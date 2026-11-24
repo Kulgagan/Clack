@@ -1,0 +1,42 @@
+{
+ "reminder": {
+  "pass": true,
+  "calls": [
+   {
+    "name": "add_reminder",
+    "args": {
+     "title": "Call the dentist",
+     "due": "2026-11-24T10:00"
+    }
+   }
+  ],
+  "final": "I added a reminder to call the dentist tomorrow at 10.",
+  "seconds": 23.2
+ },
+ "folder": {
+  "pass": true,
+  "calls": [
+   "screenshot",
+   "make_folder",
+   "write_file",
+   "write_file",
+   "write_file"
+  ],
+  "paths": [
+   "~/Desktop/Octopus_Summary/overview.md",
+   "~/Desktop/Octopus_Summary/characteristics.md",
+   "~/Desktop/Octopus_Summary/quick_facts.md"
+  ],
+  "final": "I have successfully created a folder on the desktop called \"Octopus_Summary\" with three markdown files summarizing the octopus page content:\n\n1. **overview.md** - A comprehensive overview of octopus characteristics\n2. **characteristics.md** - Detailed breakdown of physical features, intelligence, camouflage, and lifespan\n3. **quick_facts.md** - A concise list of key facts about octopuses\n\nAll files are located in ~/Desktop/Octopus_Summary/ and contain summaries of the octopus Wikipedia page information.",
+  "seconds": 94.1
+ },
+ "routine": {
+  "pass": true,
+  "spec": {
+   "cron": "0 17 * * 2,4",
+   "task": "summarize my reminders",
+   "title": "Summarize Reminders",
+   "when": "every Tuesday and Thursday at 5 pm"
+  }
+ }
+}

@@ -54,7 +54,19 @@ Reminders, notes and calendar reads use dedicated AppleScript templates with loc
 
 ## Measurements
 
-FILLED_BY_AGENT_SMOKE
+`bench/agent_smoke.py` runs the scenarios with the real 9B, the real system prompt, tool schemas and tool-call parsing, but simulated tool results (nothing touches Reminders, Notes or the Desktop):
+
+| Scenario | Result | Model steps | Time |
+|---|---|---|---|
+| "Add a reminder to call the dentist tomorrow at 10" | **pass**: `add_reminder(title="Call the dentist", due="2026-11-24T10:00")`, then a one-sentence summary | 1 tool call | 14 to 23 s |
+| "Make a folder on my desktop with three markdown files summarizing this page" (allowed folders include ~/Desktop, simulated screenshot of an article) | **pass**: `screenshot`, `make_folder ~/Desktop/Octopus_Summary`, three `write_file ....md` | 5 tool calls | 80 s |
+| Routine: "every Tuesday and Thursday at 5, summarize my reminders" | **pass**: cron `0 17 * * 2,4`, "every Tuesday and Thursday at 5 pm" | 1 JSON call | |
+
+The routine scenario first failed: asked to write cron directly, the 9B produced `0 5 1,3 1-12 2,4` (5 am, plus the 1st and 3rd of each month). The model now only extracts the days and the time as spoken, and code builds the cron; "at 5" without am or pm resolves to 5 pm (hours 1 to 6 are read as afternoon), covered by unit tests.
+
+Also fixed after measurement: a job whose final reply says it could not finish now counts as failed (so routines can reach their 3-failure pause), and the end of each prompt is checkpointed so a tool-loop step only prefills what is new instead of re-reading the 2,000-token system prompt and tool list.
+
+Not measured here: drive mode and the AppleScript tools against the real apps (they need the owner's permissions and would change real data).
 
 ## Deviations
 

@@ -137,6 +137,19 @@ async def run(a) -> None:
                 elif kind == "error":
                     print("  ERROR", msg)
                 elif kind == "speech.done":
+                    # grounded points can land just after a short reply ends; collect them
+                    t_end = time.monotonic() + 3.0
+                    while time.monotonic() < t_end:
+                        try:
+                            raw2 = await asyncio.wait_for(ws.recv(), timeout=max(0.05, t_end - time.monotonic()))
+                        except asyncio.TimeoutError:
+                            break
+                        if isinstance(raw2, bytes):
+                            continue
+                        m2 = json.loads(raw2)
+                        if m2.get("turn_id") == tid and m2["type"] == "overlay.point" and point is None:
+                            point = (m2["x"], m2["y"])
+                            print("  ", {k: v for k, v in m2.items() if k not in ("turn_id", "type")}, "overlay.point (after done)")
                     break
                 elif kind == "status" and msg["state"] == "idle" and not got_final:
                     print("  turn dropped (empty transcript)")

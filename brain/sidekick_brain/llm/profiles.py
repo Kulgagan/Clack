@@ -68,6 +68,8 @@ def load_models_config(path: Path | None = None) -> ModelsConfig:
 def sampling_for_role(spec: ModelSpec, role: str) -> dict[str, Any]:
     """Model-card sampling with the doc's per-role overrides (BUILD.md 3.2)."""
     s = dict(spec.sampling)
+    if role == "talk" and "talk_presence_penalty" in spec.raw:
+        s["presence_penalty"] = float(spec.raw["talk_presence_penalty"])
     if role in ("scene3d", "cleanup"):
         s["presence_penalty"] = 0.0
     if role == "scene3d":

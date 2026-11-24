@@ -1,0 +1,358 @@
+{
+ "title": "House Frame",
+ "up": "y",
+ "parts": [
+  {
+   "id": "foundation_base",
+   "name": "Foundation Base",
+   "description": "Wide concrete slab that anchors the entire structure to the ground.",
+   "group": "foundation",
+   "shape": {
+    "type": "box",
+    "width": 7.5,
+    "height": 0.375,
+    "depth": 10.0
+   },
+   "position": [
+    0.0,
+    -2.671875,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d6d7e",
+   "material": "stone"
+  },
+  {
+   "id": "foundation_top",
+   "name": "Foundation Top",
+   "description": "Upper surface of the foundation where wall studs will sit.",
+   "group": "foundation",
+   "shape": {
+    "type": "box",
+    "width": 6.875,
+    "height": 0.125,
+    "depth": 9.375
+   },
+   "position": [
+    0.0,
+    -2.296875,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d6d7e",
+   "material": "stone"
+  },
+  {
+   "id": "front_stud",
+   "name": "Front Stud",
+   "description": "Vertical wooden post forming the front corner of the wall.",
+   "group": "walls",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.1,
+    "radiusBottom": 0.1,
+    "height": 3.125
+   },
+   "position": [
+    0.3125,
+    -1.171875,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "back_stud",
+   "name": "Back Stud",
+   "description": "Vertical wooden post forming the back corner of the wall.",
+   "group": "walls",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.1,
+    "radiusBottom": 0.1,
+    "height": 3.125
+   },
+   "position": [
+    3.4375,
+    -1.171875,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "left_stud",
+   "name": "Left Stud",
+   "description": "Vertical wooden post forming the left corner of the wall.",
+   "group": "walls",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.1,
+    "radiusBottom": 0.1,
+    "height": 3.125
+   },
+   "position": [
+    0.3125,
+    -1.171875,
+    -2.5
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "right_stud",
+   "name": "Right Stud",
+   "description": "Vertical wooden post forming the right corner of the wall.",
+   "group": "walls",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.1,
+    "radiusBottom": 0.1,
+    "height": 3.125
+   },
+   "position": [
+    3.4375,
+    -1.171875,
+    -2.5
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "front_joist",
+   "name": "Front Joist",
+   "description": "Horizontal beam connecting the front studs to support the floor.",
+   "group": "floor_frame",
+   "shape": {
+    "type": "box",
+    "width": 0.1875,
+    "height": 0.1875,
+    "depth": 3.125
+   },
+   "position": [
+    0.3125,
+    -2.421875,
+    -2.5
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "back_joist",
+   "name": "Back Joist",
+   "description": "Horizontal beam connecting the back studs to support the floor.",
+   "group": "floor_frame",
+   "shape": {
+    "type": "box",
+    "width": 0.1875,
+    "height": 0.1875,
+    "depth": 3.125
+   },
+   "position": [
+    3.4375,
+    -2.421875,
+    -2.5
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "left_joist",
+   "name": "Left Joist",
+   "description": "Horizontal beam connecting the left studs to support the floor.",
+   "group": "floor_frame",
+   "shape": {
+    "type": "box",
+    "width": 0.1875,
+    "height": 0.1875,
+    "depth": 3.125
+   },
+   "position": [
+    0.3125,
+    -2.421875,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "right_joist",
+   "name": "Right Joist",
+   "description": "Horizontal beam connecting the right studs to support the floor.",
+   "group": "floor_frame",
+   "shape": {
+    "type": "box",
+    "width": 0.1875,
+    "height": 0.1875,
+    "depth": 3.125
+   },
+   "position": [
+    3.4375,
+    -2.421875,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "center_joist",
+   "name": "Center Joist",
+   "description": "Middle horizontal beam providing extra support for the floor.",
+   "group": "floor_frame",
+   "shape": {
+    "type": "box",
+    "width": 0.1875,
+    "height": 0.1875,
+    "depth": 3.125
+   },
+   "position": [
+    1.875,
+    -2.421875,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "wood"
+  },
+  {
+   "id": "front_rafters",
+   "name": "Front Rafters",
+   "description": "Two angled beams meeting at the top to form the roof slope.",
+   "group": "roof_frame",
+   "shape": {
+    "type": "cone",
+    "radius": 0.1875,
+    "height": 1.875
+   },
+   "position": [
+    0.3125,
+    0.8906249999999999,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "wood"
+  },
+  {
+   "id": "back_rafters",
+   "name": "Back Rafters",
+   "description": "Two angled beams meeting at the top to form the rear roof slope.",
+   "group": "roof_frame",
+   "shape": {
+    "type": "cone",
+    "radius": 0.1875,
+    "height": 1.875
+   },
+   "position": [
+    3.4375,
+    0.8906249999999999,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "wood"
+  },
+  {
+   "id": "ridge_beam",
+   "name": "Ridge Beam",
+   "description": "Horizontal beam at the peak of the roof connecting the rafters.",
+   "group": "roof_frame",
+   "shape": {
+    "type": "box",
+    "width": 0.25,
+    "height": 0.1875,
+    "depth": 0.1875
+   },
+   "position": [
+    1.875,
+    2.765625,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "wood"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "back_rafters",
+   "text": "Back roof slope"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -3.75,
+   -2.859375,
+   -5.0
+  ],
+  "max": [
+   3.75,
+   2.859375,
+   5.0
+  ]
+ }
+}

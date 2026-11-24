@@ -68,6 +68,9 @@ class Turn:
     last_point: tuple[float, float] | None = None
     memory_ops: list[tuple[str, str, str]] = field(default_factory=list)
     agent_tasks: list[str] = field(default_factory=list)
+    l3_mark: MarkId | None = None  # right after the screenshot; grounding forks from here
+    reply_complete: bool = False  # generation ended and speech finished
+    screen_text: str = ""  # "[screen] App: ... | Image 1 is WxH | HH:MM", sent after the image
 
     def mark(self, key: str) -> None:
         self.metrics.setdefault(key, round(now_ms() - self.t0, 1))
@@ -242,21 +245,18 @@ class TurnOrchestrator:
         app, window = t.begin.frontmost_app.name, t.begin.window_title
         self.last_screenshot = (time.monotonic(), t.model_image, t.geom, app, window)
         await t.prep_task
-        parts: list = [TextPart(builder.screen_line(app, window, mimg.width, mimg.height))]
-        if self.settings("pointing.ax_in_prompt", False):
-            try:
-                await asyncio.wait_for(t.ax_event.wait(), 0.2)
-            except asyncio.TimeoutError:
-                pass
-            ax_txt = self._ax_prompt_lines(t)
-            if ax_txt:
-                parts.append(TextPart(ax_txt))
-        parts.append(t.model_image)
+        # The screenshot comes first. Phase 2 measured that any text placed before the
+        # image (even the screen line) makes the model's coordinates drift; the screen
+        # line and element list go after it, in the final fragment.
+        parts: list = [t.model_image]
         t.l3 = parts
+        t.screen_text = builder.screen_line(app, window, mimg.width, mimg.height)
         if t.cancelled:
             return
         async with self._conv_lock:
             await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
+            if hasattr(self.conv_engine, "fork"):
+                t.l3_mark = await self.conv_engine.mark(self.conv, keep=True)
         t.mark("t_warm_done")
 
     def _ax_prompt_lines(self, t: Turn) -> str:
@@ -322,6 +322,13 @@ class TurnOrchestrator:
     async def interrupt(self, reason: str = "escape", quiet: bool = False) -> None:
         r = self.replying
         if r is None or r.finished:
+            return
+        if r.reply_complete:  # already said everything; only bookkeeping is left
+            if r.gen_task is not None and not r.gen_task.done():
+                try:
+                    await asyncio.wait_for(asyncio.shield(r.gen_task), 3.0)
+                except (asyncio.TimeoutError, Exception):  # noqa: BLE001
+                    pass
             return
         r.interrupted = True
         if r.speech:
@@ -422,7 +429,8 @@ class TurnOrchestrator:
             ts, img, geom, app, win = self.last_screenshot
             if time.monotonic() - ts < PART_CLICK_SCREENSHOT_MAX_AGE_S:
                 t.model_image, t.geom = img, geom
-                t.l3 = [TextPart(builder.screen_line(app, win, int(geom.image.w), int(geom.image.h))), img]
+                t.l3 = [img]
+                t.screen_text = builder.screen_line(app, win, int(geom.image.w), int(geom.image.h))
                 async with self._conv_lock:
                     await self.conv_engine.extend(self.conv, Fragment(open_parts=t.l3))
         if t.shot_task is not None:
@@ -437,6 +445,12 @@ class TurnOrchestrator:
             async with self._conv_lock:
                 await self.conv_engine.extend(self.conv, Fragment(open_parts=t.l3))
         final: list = []
+        if t.screen_text:
+            final.append(TextPart("\n" + t.screen_text))
+        if self.settings("pointing.ax_in_prompt", False):
+            ax_txt = self._ax_prompt_lines(t)
+            if ax_txt:
+                final.append(TextPart(ax_txt))
         if t.strokes and t.full_image is not None and t.geom is not None:
             crop_parts = await asyncio.to_thread(self._stroke_parts, t)
             if crop_parts:
@@ -496,12 +510,17 @@ class TurnOrchestrator:
             asyncio.ensure_future(self.send(P.SpeechSentenceStart(turn_id=t.id, idx=idx)))
 
         def on_done() -> None:
+            t.reply_complete = True
             t.mark("t_done")
             asyncio.ensure_future(self._speech_done(t))
             loop.call_soon(done.set)
 
+        def on_error(message: str) -> None:
+            asyncio.ensure_future(self.send(P.ErrorMsg(code="audio_output", message=message, turn_id=t.id)))
+
         sp = SpeechPipeline(tts, self.mm.player if tts else None, on_start, on_done,
-                            voice=self.settings("voice.voice"), speed=float(self.settings("voice.speed", 1.0)))
+                            voice=self.settings("voice.voice"), speed=float(self.settings("voice.speed", 1.0)),
+                            on_error=on_error)
         t.speech = sp
         return sp
 
@@ -519,19 +538,33 @@ class TurnOrchestrator:
         chunker = SentenceChunker()
         done = asyncio.Event()
         speech = self._speech(t, done)
-        pending: list[tuple[int, P.Msg]] = []
+        pending: list[tuple[int, Any]] = []  # (idx, message or task returning messages)
+        visual_tasks: list[asyncio.Task] = []
+        final_last: list[int | None] = [None]
         n_visual = 0
         chunks_emitted = 0
         last_chunk: list = [None]  # (idx, text) of the most recent chunk
 
+        async def send_msgs(msgs: list[P.Msg]) -> None:
+            for m in msgs:
+                if final_last[0] is not None and getattr(m, "idx", None) is not None and m.idx > final_last[0]:
+                    m.idx = final_last[0]
+                await self.send(m)
+
         async def release(upto: int) -> None:
             nonlocal pending
             keep = []
-            for idx, msg in pending:
-                if idx <= upto:
-                    await self.send(msg)
+            for idx, item in pending:
+                if idx > upto:
+                    keep.append((idx, item))
+                elif isinstance(item, asyncio.Task):
+                    if item.done():
+                        await send_msgs(item.result() if not item.exception() else [])
+                    else:  # still grounding: send as soon as it is ready
+                        item.add_done_callback(
+                            lambda f: asyncio.ensure_future(send_msgs(f.result() if not f.exception() else [])))
                 else:
-                    keep.append((idx, msg))
+                    await send_msgs([item])
             pending = keep
 
         async def emit_chunk(c) -> None:
@@ -568,8 +601,9 @@ class TurnOrchestrator:
                     n_visual += 1
                     if n_visual > MAX_VISUAL_TAGS:
                         return
-                    msgs = await self._visual(t, p, idx)
-                    pending.extend((idx, m) for m in msgs)
+                    task = asyncio.create_task(self._visual(t, p, idx, len(t.tags_log) - 1))
+                    visual_tasks.append(task)
+                    pending.append((idx, task))
                 elif p.name == "CARD":
                     cid = "card_" + uuid.uuid4().hex[:8]
                     t.card_ids.append(cid)
@@ -607,8 +641,9 @@ class TurnOrchestrator:
                 for c in chunker.flush():
                     await emit_chunk(c)
                 last = max(0, chunker.next_idx - 1)
-                for _, m in pending:  # tags after all text belong to the last sentence
-                    if getattr(m, "idx", None) is not None and m.idx > last:
+                final_last[0] = last  # tags after all text belong to the last sentence
+                for _, m in pending:
+                    if not isinstance(m, asyncio.Task) and getattr(m, "idx", None) is not None and m.idx > last:
                         m.idx = last
                 pending = [(min(i, last), m) for i, m in pending]
                 if chunks_emitted == 0 and pending:
@@ -622,6 +657,8 @@ class TurnOrchestrator:
                 await asyncio.wait_for(done.wait(), timeout=300)
             except asyncio.TimeoutError:
                 pass
+        if visual_tasks:
+            await asyncio.gather(*visual_tasks, return_exceptions=True)
         await self._finish(t, gen_stats, spec)
 
     async def _draft(self, t: Turn, text: str) -> None:
@@ -632,7 +669,18 @@ class TurnOrchestrator:
         txt = finalize(text, allow_newlines=allow_nl)
         await self.send(P.InsertText(turn_id=t.id, text=txt, purpose="draft", allow_newlines=allow_nl and "\n" in txt))
 
-    async def _visual(self, t: Turn, p, idx: int) -> list[P.Msg]:
+    async def _ground(self, t: Turn, label: str, kind: str):
+        if not (label and t.l3_mark is not None and self.settings("pointing.ground", True)):
+            return None
+        from .vision.ground import ground
+
+        try:
+            return await asyncio.wait_for(ground(self.conv_engine, self.conv, t.l3_mark, label, kind), 6.0)
+        except Exception:  # noqa: BLE001
+            log.exception("grounding failed")
+            return None
+
+    async def _visual(self, t: Turn, p, idx: int, log_i: int = -1) -> list[P.Msg]:
         g = t.geom
         if g is None:
             return []
@@ -649,6 +697,12 @@ class TurnOrchestrator:
             else:
                 x, y = C.model_point_to_display(p.numbers[0], p.numbers[1], g)
                 label = p.label
+                gp = await self._ground(t, label, "point")
+                if gp is not None:
+                    gx, gy = C.model_point_to_display(gp[0], gp[1], g)
+                    if ((gx - x) ** 2 + (gy - y) ** 2) ** 0.5 <= 400:  # same region as the reply's guess
+                        x, y = gx, gy
+                        t.metrics["points_grounded"] = t.metrics.get("points_grounded", 0) + 1
                 if snap_on and t.ax:
                     r = snap_point((x, y), label, t.ax, disp, debug=self.settings("debug.log_level") == "debug")
                     x, y, snapped = r.x, r.y, r.snapped
@@ -658,7 +712,7 @@ class TurnOrchestrator:
                         x, y = ref
             t.metrics["points_total"] = t.metrics.get("points_total", 0) + 1
             t.metrics["points_snapped"] = t.metrics.get("points_snapped", 0) + int(snapped)
-            t.tags_log[-1]["snapped"] = snapped
+            t.tags_log[log_i]["snapped"] = snapped
             if p.name == "POINT":
                 t.last_point = (x, y)
                 out.append(P.OverlayPoint(turn_id=t.id, idx=idx, display_id=t.display_id, x=x, y=y, label=label, snapped=snapped))
@@ -667,6 +721,12 @@ class TurnOrchestrator:
                                          shape=P.Shape(kind="arrow", x=x, y=y), label=label or None))
             return out
         box = C.model_box_to_display(tuple(p.numbers), g)  # type: ignore[arg-type]
+        if p.name == "CIRCLE" and p.label:
+            gb = await self._ground(t, p.label, "box")
+            if gb is not None:
+                nb = C.model_box_to_display(tuple(gb), g)  # type: ignore[arg-type]
+                if abs((nb[0] + nb[2]) / 2 - (box[0] + box[2]) / 2) + abs((nb[1] + nb[3]) / 2 - (box[1] + box[3]) / 2) <= 500:
+                    box = nb
         if p.name == "CIRCLE" and snap_on and t.ax:
             box, _ = snap_box(box, t.ax, disp)
         kind = {"CIRCLE": "circle", "HIGHLIGHT": "highlight", "UNDERLINE": "underline"}[p.name]

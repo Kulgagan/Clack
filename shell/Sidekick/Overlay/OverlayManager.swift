@@ -27,6 +27,7 @@ final class OverlayManager {
     private var captions: [Int: String] = [:]
     private var clearWork: DispatchWorkItem?
     private var turnCards: [String] = []
+    private var speechEnded = false
 
     init() {
         rebuildPanels()
@@ -54,6 +55,7 @@ final class OverlayManager {
         if turnId != nil { clearDrawings(); buddy.release() }
         turnId = id
         turnDisplay = display
+        speechEnded = false
         startedIdx = -1
         queue.removeAll()
         captions.removeAll()
@@ -82,6 +84,13 @@ final class OverlayManager {
         let rest = queue
         queue.removeAll()
         rest.forEach { $0.run() }
+        speechEnded = true
+        scheduleClear(after: 1.5)
+        for id in turnCards { cards[id]?.scheduleDismiss(after: 20) }
+        turnCards.removeAll()
+    }
+
+    private func scheduleClear(after seconds: TimeInterval) {
         clearWork?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -90,14 +99,18 @@ final class OverlayManager {
             self.buddy.release()
         }
         clearWork = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w)
-        for id in turnCards { cards[id]?.scheduleDismiss(after: 20) }
-        turnCards.removeAll()
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
     }
 
     private func enqueue(turn: String, idx: Int, _ run: @escaping () -> Void) {
         guard turn == turnId else { return }
-        if idx <= startedIdx { run() } else { queue.append((idx, run)) }
+        if idx <= startedIdx || speechEnded {
+            run()
+            // a grounded point can land just after a short reply ended: keep it visible
+            if speechEnded { scheduleClear(after: 2.5) }
+        } else {
+            queue.append((idx, run))
+        }
     }
 
     // MARK: - items

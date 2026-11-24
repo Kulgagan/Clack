@@ -1,0 +1,307 @@
+{
+ "title": "Animal Cell",
+ "up": "y",
+ "parts": [
+  {
+   "id": "cell_membrane",
+   "name": "Cell Membrane",
+   "description": "Flexible outer boundary that controls what enters and leaves the cell.",
+   "group": "membrane",
+   "shape": {
+    "type": "sphere",
+    "radius": 5.0
+   },
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#e0ac69",
+   "material": "organic"
+  },
+  {
+   "id": "nucleus_membrane",
+   "name": "Nuclear Envelope",
+   "description": "Double membrane surrounding the genetic material inside the nucleus.",
+   "group": "nucleus",
+   "shape": {
+    "type": "sphere",
+    "radius": 2.5
+   },
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "nucleolus",
+   "name": "Nucleolus",
+   "description": "Dense region inside the nucleus where ribosome production begins.",
+   "group": "nucleus",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.8
+   },
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#3e2723",
+   "material": "organic"
+  },
+  {
+   "id": "chromatin",
+   "name": "Chromatin",
+   "description": "Loose DNA and protein complex filling the space around the nucleolus.",
+   "group": "nucleus",
+   "shape": {
+    "type": "sphere",
+    "radius": 2.0
+   },
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#455a64",
+   "material": "organic"
+  },
+  {
+   "id": "mitochondria_1",
+   "name": "Mitochondrion",
+   "description": "Powerhouse of the cell generating energy through cellular respiration.",
+   "group": "mitochondria",
+   "shape": {
+    "type": "capsule",
+    "radius": 0.4,
+    "length": 1.2
+   },
+   "position": [
+    2.5,
+    1.5,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4e342e",
+   "material": "organic"
+  },
+  {
+   "id": "mitochondria_2",
+   "name": "Mitochondrion",
+   "description": "Another energy factory located near the cell center.",
+   "group": "mitochondria",
+   "shape": {
+    "type": "capsule",
+    "radius": 0.4,
+    "length": 1.2
+   },
+   "position": [
+    -2.5,
+    1.5,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4e342e",
+   "material": "organic"
+  },
+  {
+   "id": "mitochondria_3",
+   "name": "Mitochondrion",
+   "description": "Energy generator positioned at the top of the cell.",
+   "group": "mitochondria",
+   "shape": {
+    "type": "capsule",
+    "radius": 0.4,
+    "length": 1.2
+   },
+   "position": [
+    0.0,
+    3.5,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4e342e",
+   "material": "organic"
+  },
+  {
+   "id": "golgi_stack",
+   "name": "Golgi Apparatus",
+   "description": "Stack of flattened sacs that modify and package proteins for transport.",
+   "group": "golgi",
+   "shape": {
+    "type": "box",
+    "width": 1.5,
+    "height": 0.6,
+    "depth": 1.5
+   },
+   "position": [
+    0.0,
+    -2.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8d6e63",
+   "material": "organic"
+  },
+  {
+   "id": "golgi_cisternae",
+   "name": "Golgi Cisternae",
+   "description": "Individual flattened membranes within the Golgi stack.",
+   "group": "golgi",
+   "shape": {
+    "type": "box",
+    "width": 1.0,
+    "height": 0.2,
+    "depth": 1.0
+   },
+   "position": [
+    0.0,
+    -1.8,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a1887f",
+   "material": "organic"
+  },
+  {
+   "id": "ribosome_cluster_1",
+   "name": "Ribosome",
+   "description": "Tiny machine that synthesizes proteins based on genetic instructions.",
+   "group": "ribosomes",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.08
+   },
+   "position": [
+    1.5,
+    0.5,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "ribosome_cluster_2",
+   "name": "Ribosome",
+   "description": "Free ribosome floating in the cytoplasm.",
+   "group": "ribosomes",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.08
+   },
+   "position": [
+    -1.5,
+    0.5,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "cytoplasm",
+   "name": "Cytoplasm",
+   "description": "Gel-like substance filling the cell interior holding all organelles.",
+   "group": "cytoplasm",
+   "shape": {
+    "type": "sphere",
+    "radius": 4.8
+   },
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#d7ccc8",
+   "material": "organic"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "cell_membrane",
+   "text": "Outer boundary"
+  },
+  {
+   "partId": "nucleus_membrane",
+   "text": "DNA container"
+  },
+  {
+   "partId": "mitochondria_1",
+   "text": "Energy source"
+  },
+  {
+   "partId": "golgi_stack",
+   "text": "Protein packaging"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -5.0,
+   -5.0,
+   -5.0
+  ],
+  "max": [
+   5.0,
+   5.0,
+   5.0
+  ]
+ }
+}

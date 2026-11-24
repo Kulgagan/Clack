@@ -114,8 +114,11 @@ class OpenAICompatEngine:
     async def extend(self, conv: ConvHandle, fragment: Fragment) -> None:
         apply_fragment(conv, fragment)
 
-    async def mark(self, conv: ConvHandle) -> MarkId:
+    async def mark(self, conv: ConvHandle, keep: bool = False) -> MarkId:
         return MarkId(tuple(conv.messages), tuple(conv.open_parts))
+
+    async def fork(self, conv: ConvHandle, mark: MarkId) -> ConvHandle:
+        return ConvHandle(id=conv.id + "-fork", messages=list(mark.messages), open_parts=list(mark.open_parts))
 
     async def rollback(self, conv: ConvHandle, mark: MarkId) -> None:
         conv.messages = list(mark.messages)

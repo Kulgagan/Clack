@@ -1,0 +1,319 @@
+{
+ "title": "Camera Lens",
+ "up": "y",
+ "parts": [
+  {
+   "id": "mount_base",
+   "name": "Mount Base",
+   "description": "The threaded metal base that screws into the camera body.",
+   "group": "mount",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 3.0,
+    "radiusBottom": 3.0,
+    "height": 2.3333333333333335
+   },
+   "position": [
+    0.0,
+    -1.9833333333333334,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  },
+  {
+   "id": "rear_ring",
+   "name": "Rear Ring",
+   "description": "Outer ring on the mount for attaching filters or accessories.",
+   "group": "mount",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 3.666666666666667,
+    "radiusBottom": 3.666666666666667,
+    "height": 1.0
+   },
+   "position": [
+    0.0,
+    -0.9833333333333332,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2c3e50",
+   "material": "metal"
+  },
+  {
+   "id": "rear_lens",
+   "name": "Rear Lens Element",
+   "description": "The lens element closest to the camera sensor.",
+   "group": "lens_group",
+   "shape": {
+    "type": "sphere",
+    "radius": 1.2
+   },
+   "position": [
+    0.0,
+    0.3500000000000003,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#3498db",
+   "material": "glass"
+  },
+  {
+   "id": "rear_mount",
+   "name": "Rear Mount Collar",
+   "description": "Metal collar holding the rear lens element in place.",
+   "group": "lens_group",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 2.3333333333333335,
+    "radiusBottom": 2.3333333333333335,
+    "height": 0.8
+   },
+   "position": [
+    0.0,
+    0.3500000000000003,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  },
+  {
+   "id": "mid_ring",
+   "name": "Middle Ring",
+   "description": "Ring separating the front and rear lens groups.",
+   "group": "lens_group",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 2.5333333333333337,
+    "radiusBottom": 2.5333333333333337,
+    "height": 0.5333333333333333
+   },
+   "position": [
+    0.0,
+    1.1500000000000004,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2c3e50",
+   "material": "metal"
+  },
+  {
+   "id": "front_lens",
+   "name": "Front Lens Element",
+   "description": "The largest lens element closest to the subject.",
+   "group": "lens_group",
+   "shape": {
+    "type": "sphere",
+    "radius": 1.4666666666666668
+   },
+   "position": [
+    0.0,
+    1.6833333333333333,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#3498db",
+   "material": "glass"
+  },
+  {
+   "id": "front_mount",
+   "name": "Front Mount Collar",
+   "description": "Metal collar holding the front lens element.",
+   "group": "lens_group",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 2.5333333333333337,
+    "radiusBottom": 2.5333333333333337,
+    "height": 0.8
+   },
+   "position": [
+    0.0,
+    1.6833333333333333,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  },
+  {
+   "id": "aperture_blades",
+   "name": "Aperture Blades",
+   "description": "Set of metal blades that form the adjustable opening.",
+   "group": "aperture",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      2.3333333333333335,
+      0.0
+     ],
+     [
+      1.6666666666666667,
+      0.33333333333333337
+     ],
+     [
+      1.3333333333333335,
+      0.5333333333333333
+     ],
+     [
+      1.0,
+      0.6666666666666667
+     ],
+     [
+      0.6666666666666667,
+      0.8
+     ],
+     [
+      0.33333333333333337,
+      0.8666666666666667
+     ],
+     [
+      0.0,
+      0.8666666666666667
+     ]
+    ]
+   },
+   "position": [
+    0.0,
+    1.6833333333333333,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#000000",
+   "material": "metal"
+  },
+  {
+   "id": "focus_ring",
+   "name": "Focus Ring",
+   "description": "Rotatable ring used to manually adjust the focus distance.",
+   "group": "controls",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 3.666666666666667,
+    "radiusBottom": 3.666666666666667,
+    "height": 0.5333333333333333
+   },
+   "position": [
+    0.0,
+    2.2166666666666672,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#e74c3c",
+   "material": "plastic"
+  },
+  {
+   "id": "zoom_ring",
+   "name": "Zoom Ring",
+   "description": "Outer ring used to change the focal length of the lens.",
+   "group": "controls",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 5.0,
+    "radiusBottom": 5.0,
+    "height": 1.0
+   },
+   "position": [
+    0.0,
+    2.2166666666666672,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#e74c3c",
+   "material": "plastic"
+  },
+  {
+   "id": "lens_barrel",
+   "name": "Lens Barrel",
+   "description": "Main body tube that holds all internal lens components.",
+   "group": "body",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 2.666666666666667,
+    "radiusBottom": 2.666666666666667,
+    "height": 2.666666666666667
+   },
+   "position": [
+    0.0,
+    0.18333333333333351,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2c3e50",
+   "material": "plastic"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "focus_ring",
+   "text": "Adjust focus here"
+  },
+  {
+   "partId": "zoom_ring",
+   "text": "Change focal length"
+  },
+  {
+   "partId": "aperture_blades",
+   "text": "Controls light amount"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -5.0,
+   -3.15,
+   -5.0
+  ],
+  "max": [
+   5.0,
+   3.15,
+   5.0
+  ]
+ }
+}

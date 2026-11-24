@@ -484,15 +484,18 @@ class MLXEngine:
         except GenerationCancelled:
             log.debug("extend cancelled")
 
-    async def mark(self, conv: ConvHandle) -> MarkId:
+    async def mark(self, conv: ConvHandle, keep: bool = False) -> MarkId:
+        """Pin a checkpoint at the current end. keep=True leaves earlier marks pinned
+        (used for the per-turn screenshot mark that grounding forks from)."""
         st: _ConvState = conv.private
         async with st.lock:
             def _do():
-                # Keep the first pinned checkpoint after position 0 (end of L1, used to
-                # rebuild L2 when old turns are dropped); the newest mark replaces the rest.
-                pinned = [c for c in st.checkpoints[1:] if c.pinned]
-                for c in pinned[1:]:
-                    c.pinned = False
+                if not keep:
+                    # Keep the first pinned checkpoint after position 0 (end of L1, used to
+                    # rebuild L2 when old turns are dropped); the newest mark replaces the rest.
+                    pinned = [c for c in st.checkpoints[1:] if c.pinned]
+                    for c in pinned[1:]:
+                        c.pinned = False
                 return self._add_checkpoint(st, pinned=True).n_tokens
 
             n = await self.worker.run(_do, PRIO_PREFILL)
@@ -504,6 +507,39 @@ class MLXEngine:
         # divergence point (the mark's checkpoint is pinned).
         conv.messages = list(mark.messages)
         conv.open_parts = list(mark.open_parts)
+
+    async def fork(self, conv: ConvHandle, mark: MarkId) -> ConvHandle | None:
+        """A private copy of the conversation at a mark, usable while the original
+        keeps generating (no lock needed: the cache prefix before a checkpoint is never
+        rewritten). Returns None if the checkpoint was evicted."""
+        import mlx.core as mx
+
+        st: _ConvState = conv.private
+
+        def _do():
+            cp = next((c for c in st.checkpoints if c.n_tokens == mark.token), None)
+            if cp is None:
+                return None
+            cache = self.lm.make_cache()
+            arrays = []
+            for c, saved in zip(cache, cp.layers):
+                if saved[0] == "kv":
+                    _, k, v, off = saved
+                    if k is not None:
+                        c.keys, c.values = mx.array(k[..., :off, :]), mx.array(v[..., :off, :])
+                        arrays += [c.keys, c.values]
+                    c.offset = off
+                else:
+                    c.cache = list(saved[1])
+            mx.eval(arrays)
+            new = _ConvState(cache=cache, keys=list(st.keys[: cp.n_tokens]), next_pos=cp.next_pos)
+            new.checkpoints = [self._snapshot(new, pinned=True)]
+            return new
+
+        st2 = await self.worker.run(_do, PRIO_TALK)
+        if st2 is None:
+            return None
+        return ConvHandle(id=conv.id + "-fork", messages=list(mark.messages), open_parts=list(mark.open_parts), private=st2)
 
     async def cancel(self, conv: ConvHandle) -> None:
         st: _ConvState = conv.private

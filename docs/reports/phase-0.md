@@ -142,3 +142,11 @@ Loading the owner's Ollama `qwen3.8:27b` (Q4_K_M) with a browser and editors ope
 - The 9B tends to put `[POINT]` after the sentence that names the thing. The orchestrator now attaches such a tag to the sentence whose text contains the label.
 - One reply leaked tag semantics ("moves your cursor to it") and another used the walkthrough closing line for a plain question. Phase 2 evaluates `presence_penalty` 1.5 vs 0.5 and prompt wording.
 - Cropping the screenshot to the frontmost window would cut image tokens (and warm-up) for apps that do not fill the screen. Not done (the doc captures the whole display); worth trying if latency matters more than context.
+
+## Later updates (from Phases 2 to 6)
+
+- **Screen line order:** text placed before the screenshot made the 9B's coordinates drift, so L3 now starts with the image and the `[screen]` line follows it (Phase 2). The warm prefix still ends right after the image.
+- **Grounding pass:** conversational replies give coarse coordinates, so each labeled visual tag is re-asked on a fork of the conversation taken right after the image (`MLXEngine.fork`, Phase 2).
+- **Talk presence_penalty:** 0.5 (`talk_presence_penalty` in `config/models.toml`, Phase 2).
+- **Checkpoints:** the engine now also checkpoints the end of every prompt (multi-step tool loops and repair rounds reuse it) and keeps the end-of-L1 checkpoint pinned across marks.
+- **Audio output stall:** late in the session this Mac's audio output stopped calling back (0 callbacks per second from CoreAudio). The speech pipeline now detects a stalled device within 1.5 s, finishes the reply as captions and reports an error, instead of waiting forever.

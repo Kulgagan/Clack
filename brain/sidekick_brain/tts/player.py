@@ -38,6 +38,7 @@ class AudioPlayer:
         self._stream = None
         self._playing = False
         self._idle_since = time.monotonic()
+        self.callbacks = 0  # incremented by the audio thread; a stalled device stops counting
 
     def _ensure_stream(self) -> None:
         if self._stream is not None:
@@ -51,6 +52,7 @@ class AudioPlayer:
         self._stream.start()
 
     def _callback(self, outdata, frames, time_info, status) -> None:  # audio thread
+        self.callbacks += 1
         out = outdata[:, 0]
         filled = 0
         started = []
@@ -101,6 +103,11 @@ class AudioPlayer:
         with self._lock:
             return bool(self._q)
 
+    def restart(self) -> None:
+        """Drop the stream so the next enqueue opens a fresh one (after a device stall)."""
+        self.clear()
+        self.close()
+
     def close(self) -> None:
         if self._stream is not None:
             try:
@@ -118,9 +125,12 @@ class SpeechPipeline:
     reading delay of `ms_per_word` per word between them.
     """
 
+    STALL_S = 1.5  # no audio callbacks for this long while audio is queued = device stalled
+
     def __init__(self, tts: TTSEngine | None, player: AudioPlayer | None,
                  on_start: Callable[[int], Any], on_done: Callable[[], Any],
-                 voice: str | None = None, speed: float | None = None, ms_per_word: float = 60.0) -> None:
+                 voice: str | None = None, speed: float | None = None, ms_per_word: float = 60.0,
+                 on_error: Callable[[str], Any] | None = None) -> None:
         self.tts = tts
         self.player = player
         self.on_start = on_start
@@ -134,7 +144,11 @@ class SpeechPipeline:
         self._cancelled = False
         self._done_sent = False
         self._outstanding = 0  # chunks synthesized but not yet finished playing
+        self.on_error = on_error
+        self._enqueued: list[tuple[int, str]] = []
+        self._started: set[int] = set()
         self._task = asyncio.create_task(self._worker())
+        self._watch = asyncio.create_task(self._watchdog()) if player is not None else None
         self.t_first_audio: float | None = None
 
     def say(self, idx: int, text: str) -> None:
@@ -150,11 +164,43 @@ class SpeechPipeline:
         if self.player:
             self.player.clear()
         self._task.cancel()
+        if self._watch:
+            self._watch.cancel()
+
+    async def _watchdog(self) -> None:
+        """If the output device stops calling back, finish the reply as captions only."""
+        try:
+            last_count, last_change = -1, time.monotonic()
+            while not self._done_sent and not self._cancelled:
+                await asyncio.sleep(0.25)
+                p = self.player
+                if p is None:
+                    return
+                if p.callbacks != last_count:
+                    last_count, last_change = p.callbacks, time.monotonic()
+                    continue
+                if p.busy and time.monotonic() - last_change > self.STALL_S:
+                    log.warning("audio output stalled; continuing with captions only")
+                    p.restart()
+                    self.player = None
+                    self.tts = None
+                    if self.on_error:
+                        self.on_error("Audio output is not responding, showing captions only.")
+                    for idx, text in self._enqueued:
+                        if idx not in self._started:
+                            self._started.add(idx)
+                            self.on_start(idx)
+                            await asyncio.sleep(len(text.split()) * self.ms_per_word / 1000)
+                    self._maybe_done()
+                    return
+        except asyncio.CancelledError:
+            pass
 
     # called from the audio thread
     def _segment_started(self, tag: Any) -> None:
-        if self._cancelled:
+        if self._cancelled or self.player is None:
             return
+        self._started.add(tag)
         if self.t_first_audio is None:
             self.t_first_audio = time.monotonic()
         self.loop.call_soon_threadsafe(self.on_start, tag)
@@ -193,8 +239,13 @@ class SpeechPipeline:
                     self._outstanding -= 1
                 if self._cancelled:
                     return
+                if self.player is None:  # the watchdog switched to captions only
+                    self.on_start(idx)
+                    await asyncio.sleep(len(text.split()) * self.ms_per_word / 1000)
+                    continue
+                self._enqueued.append((idx, text))
                 self.player.enqueue(idx, audio)
-            if self.tts is None or not self.player.busy:
+            if self.tts is None or self.player is None or not self.player.busy:
                 self._maybe_done()
         except asyncio.CancelledError:
             pass

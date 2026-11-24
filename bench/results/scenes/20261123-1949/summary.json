@@ -1,0 +1,133 @@
+{
+ "summary": {
+  "model": "qwen3_5_9b",
+  "n": 15,
+  "valid_after_repair": 0.9333333333333333,
+  "valid_first_try": 0.8666666666666667,
+  "parts_median": 14.0,
+  "seconds_median": 122.4
+ },
+ "rows": [
+  {
+   "prompt": "a V8 engine with labeled pistons, crankshaft, camshafts, valves and cylinder heads",
+   "valid": true,
+   "parts": 15,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 95.9
+  },
+  {
+   "prompt": "a DNA double helix with the sugar-phosphate backbones and base pairs",
+   "valid": true,
+   "parts": 21,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 211.5
+  },
+  {
+   "prompt": "a caffeine molecule with its carbon, nitrogen, oxygen and hydrogen atoms and bonds",
+   "valid": true,
+   "parts": 36,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 203.2
+  },
+  {
+   "prompt": "a bicycle with frame, wheels, pedals, chain, saddle and handlebars",
+   "valid": true,
+   "parts": 14,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 148.0
+  },
+  {
+   "prompt": "a human eye with cornea, iris, pupil, lens, retina and optic nerve",
+   "valid": true,
+   "parts": 7,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 56.9
+  },
+  {
+   "prompt": "a CPU cooler with heat sink fins, heat pipes, fan and base plate",
+   "valid": true,
+   "parts": 19,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 111.9
+  },
+  {
+   "prompt": "a suspension bridge with towers, main cables, suspenders and deck",
+   "valid": true,
+   "parts": 13,
+   "repaired": true,
+   "attempts": 2,
+   "seconds": 409.7
+  },
+  {
+   "prompt": "the Eiffel Tower with its legs, platforms and spire",
+   "valid": true,
+   "parts": 19,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 194.4
+  },
+  {
+   "prompt": "a human heart with atria, ventricles, aorta and valves",
+   "valid": true,
+   "parts": 10,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 67.0
+  },
+  {
+   "prompt": "a jet engine with fan, compressor, combustion chamber, turbine and nozzle",
+   "valid": true,
+   "parts": 17,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 122.4
+  },
+  {
+   "prompt": "an acoustic guitar with body, neck, headstock, strings and sound hole",
+   "valid": false,
+   "errors": [
+    "parts.4.shape.extrude.points: Value error, at most 64 points",
+    "parts.4.shape.extrude.depth: Field required"
+   ],
+   "seconds": 505.7
+  },
+  {
+   "prompt": "a camera lens with lens elements, aperture blades, focus ring and mount",
+   "valid": true,
+   "parts": 11,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 72.1
+  },
+  {
+   "prompt": "a wind turbine with tower, nacelle, hub and three blades",
+   "valid": true,
+   "parts": 8,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 69.3
+  },
+  {
+   "prompt": "an animal cell with nucleus, mitochondria, ribosomes, membrane and Golgi apparatus",
+   "valid": true,
+   "parts": 12,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 133.3
+  },
+  {
+   "prompt": "a house frame with foundation, studs, joists, rafters and ridge beam",
+   "valid": true,
+   "parts": 14,
+   "repaired": false,
+   "attempts": 1,
+   "seconds": 107.8
+  }
+ ]
+}

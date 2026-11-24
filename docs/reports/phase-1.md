@@ -41,13 +41,15 @@ Brain only, driven by `bench/fake_shell.py`: Kokoro-spoken questions streamed in
 | STT final after chord up | 0.16 to 0.69 s (waits for the running 128-token prefill chunk) | |
 | POINT inside the right button (no snapping) | 3 / 4 | |
 
-The final regression run is in `phase-2.md` (it also exercises snapping).
+The final regression run (after the Phase 2 changes) is in `phase-2.md`: 6 / 6 points correct, median 3.8 s, measured while the Mac was swapping heavily.
+
+Memory footprint: the Balanced set (9B, 2B, Parakeet, Kokoro, spaCy) uses about 10 to 12 GB, matching the doc's budget. On this 24 GB Mac with a browser and editors open, hours of evaluation runs pushed swap from 3 GB to 9 GB and slowed the same prefill work by about 55%. If that happens in daily use, closing heavy apps, or replacing the 2B cleanup model with the 9B (saves about 1.7 GB, slower cleanup), are the levers.
 
 Interrupt latency: playback stops at the next audio callback (480-sample blocks at 24 kHz, 20 ms) plus device output latency, so Esc to silence is about 20 to 50 ms after the message arrives. It has not been measured with a real keypress on hardware.
 
 ## Tests
 
-`brain`: 120 pytest tests (tags, chunker, coords, snap, strokes, guards, vocab, memory, 3D validation, agents policy, protocol fixtures). `shell`: 22 Swift Testing tests (ChordStateMachine, DisplayMap, strokes, all protocol fixtures decode). All pass.
+`brain`: 125 pytest tests (tags, chunker, coords, snap, strokes, guards, vocab, memory, 3D validation, agents policy, protocol fixtures). `shell`: 22 Swift Testing tests (ChordStateMachine, DisplayMap, strokes, all protocol fixtures decode). All pass.
 
 ## Deviations
 

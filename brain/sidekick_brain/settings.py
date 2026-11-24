@@ -14,7 +14,7 @@ DEFAULTS: dict[str, Any] = {
     "hotkeys": {"talk": "ctrl+option", "dictate": "fn+ctrl", "typed": "ctrl ctrl", "home": "ctrl+cmd+a"},
     "voice": {"tts_enabled": True, "voice": "af_heart", "speed": 1.0, "captions": True},
     "dictation": {"cleanup": True, "language": "en"},
-    "pointing": {"zoom_refine": False, "ax_in_prompt": False, "snap": True},
+    "pointing": {"zoom_refine": False, "ax_in_prompt": False, "snap": True, "ground": True},
     "conversation": {"idle_reset_min": 10, "history_turns": 20},
     "agents": {
         "enabled": False,

@@ -25,6 +25,7 @@ max_image_side = 1024                # Phase 0: 1280 warms in 9.4 s (too slow); 
 context = 16384
 disable_thinking = { chat_template_kwargs = { enable_thinking = false } }
 sampling = { temperature = 0.7, top_p = 0.8, top_k = 20, min_p = 0.0, presence_penalty = 1.5 }
+talk_presence_penalty = 0.5          # Phase 2 eval: 0.5 beats 1.5 (78% vs 72% grounded+snapped hits, fewer tag leaks)
 supports_json_schema = false
 
 [models.qwen3_5_2b]
@@ -50,4 +51,5 @@ max_image_side = 1280
 context = 16384
 disable_thinking = { chat_template_kwargs = { enable_thinking = false } }
 sampling = { temperature = 0.7, top_p = 0.8, top_k = 20, presence_penalty = 1.5 }
+talk_presence_penalty = 0.5
 supports_json_schema = true

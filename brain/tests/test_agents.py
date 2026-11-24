@@ -50,10 +50,26 @@ def test_applescript_tiers():
 def test_routine_detection_and_parse():
     assert looks_like_routine("every Tuesday and Thursday at 5, summarize my reminders")
     assert not looks_like_routine("add a reminder to call the dentist tomorrow at 10")
-    spec = parse_routine_json('{"cron": "0 17 * * 2,4", "task": "Summarize my reminders", "title": "Reminder summary", "when": "every Tuesday and Thursday at 5 pm"}')
+    spec = parse_routine_json('{"days": ["tuesday", "thursday"], "time": "5", "task": "Summarize my reminders", "title": "Reminder summary"}')
     assert spec["cron"] == "0 17 * * 2,4"
+    assert spec["when"] == "every Tuesday and Thursday at 5 pm"
     with pytest.raises(ValueError):
-        parse_routine_json('{"cron": "every tuesday", "task": "x"}')
+        parse_routine_json('{"days": ["someday"], "time": "5", "task": "x"}')
+
+
+def test_time_and_days():
+    from sidekick_brain.agents.scheduler import parse_days, parse_time
+
+    assert parse_time("5") == (17, 0)
+    assert parse_time("5 am") == (5, 0)
+    assert parse_time("9:30 in the morning") == (9, 30)
+    assert parse_time("7") == (7, 0)
+    assert parse_time("noon") == (12, 0)
+    assert parse_time("") == (9, 0)
+    assert parse_time("6:15 pm") == (18, 15)
+    assert parse_days(["daily"]) is None
+    assert parse_days(["weekdays"]) == [1, 2, 3, 4, 5]
+    assert parse_days(["Tue", "thursday"]) == [2, 4]
 
 
 def test_applescript_helpers():

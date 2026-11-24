@@ -26,14 +26,14 @@ The doc's set is 20 utterances recorded by the owner. None exist yet, so the eva
 | Metric | Result | Target |
 |---|---|---|
 | WER, raw Parakeet transcript | 7.7% | |
-| WER, after cleanup + guards | **2.1%** | cleaned WER <= raw WER |
+| WER, after cleanup + guards | **2.1%**, then **1.3%** with the filler pass | cleaned WER <= raw WER |
 | Words added by cleanup | **0** | 0 |
 | Cleanup accepted by the guards | 20 / 20 | |
 | STT (offline pass) median | 128 ms | |
 | Cleanup (2B) median | 253 ms | |
-| Release to text ready (STT + cleanup) median | **381 ms** | 0.8 s |
+| Release to text ready (STT + cleanup) median | **381 ms** (463 ms in a re-run while the Mac was swapping) | 0.8 s |
 
-Two utterances kept a sentence-initial "Um," after cleanup; the deterministic filler pass added afterwards removes it (unit tested). The remaining errors are recognition mistakes ("you uh merge" heard as "you unmerge").
+Two utterances kept a sentence-initial "Um," after cleanup; the deterministic filler pass added afterwards removes it (unit tested), which took the cleaned WER from 2.1% to 1.3% in the re-run. The remaining errors are recognition mistakes ("you uh merge" heard as "you unmerge").
 
 The insertion itself (AX or paste) is not included in the measured time; it runs in the shell and typically takes a few milliseconds (AX) or about 250 ms until the pasteboard is restored (paste happens immediately).
 

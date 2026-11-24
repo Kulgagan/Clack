@@ -1,0 +1,379 @@
+{
+ "title": "Wind turbine",
+ "up": "y",
+ "parts": [
+  {
+   "id": "base_plate",
+   "name": "Base plate",
+   "description": "Wide foundation that anchors the tower to the ground.",
+   "group": "tower",
+   "shape": {
+    "type": "box",
+    "width": 1.4610389610389611,
+    "height": 0.12987012987012989,
+    "depth": 1.4610389610389611
+   },
+   "position": [
+    0.0,
+    -4.935064935064935,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "plastic"
+  },
+  {
+   "id": "tower",
+   "name": "Tower",
+   "description": "Tall cylindrical column that supports the nacelle and blades.",
+   "group": "tower",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.487012987012987,
+    "radiusBottom": 0.8116883116883117,
+    "height": 3.896103896103896
+   },
+   "position": [
+    0.0,
+    -2.987012987012987,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#dcdcdc",
+   "material": "metal"
+  },
+  {
+   "id": "nacelle_base",
+   "name": "Nacelle base",
+   "description": "Flared bottom of the nacelle that fits over the tower.",
+   "group": "nacelle",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.8116883116883117,
+    "radiusBottom": 0.8116883116883117,
+    "height": 0.0974025974025974
+   },
+   "position": [
+    0.0,
+    -0.35714285714285704,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "metal"
+  },
+  {
+   "id": "nacelle_body",
+   "name": "Nacelle body",
+   "description": "Housing containing the generator and gearbox.",
+   "group": "nacelle",
+   "shape": {
+    "type": "box",
+    "width": 1.1363636363636362,
+    "height": 0.7142857142857143,
+    "depth": 0.5844155844155844
+   },
+   "position": [
+    0.0,
+    0.03246753246753235,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "metal"
+  },
+  {
+   "id": "hub_center",
+   "name": "Hub center",
+   "description": "Central connection point where the three blades attach.",
+   "group": "rotor",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.1948051948051948
+   },
+   "position": [
+    0.0,
+    0.7792207792207794,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#333333",
+   "material": "metal"
+  },
+  {
+   "id": "blade_left",
+   "name": "Left blade",
+   "description": "Aerodynamic wing that rotates to catch the wind.",
+   "group": "rotor",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.16233766233766234,
+      0.0
+     ],
+     [
+      0.16233766233766234,
+      0.16233766233766234
+     ],
+     [
+      0.16233766233766234,
+      0.3896103896103896
+     ],
+     [
+      0.16233766233766234,
+      0.6493506493506493
+     ],
+     [
+      0.16233766233766234,
+      1.038961038961039
+     ],
+     [
+      0.16233766233766234,
+      1.4610389610389611
+     ],
+     [
+      0.16233766233766234,
+      1.948051948051948
+     ],
+     [
+      0.16233766233766234,
+      2.435064935064935
+     ],
+     [
+      0.16233766233766234,
+      2.9220779220779223
+     ],
+     [
+      0.16233766233766234,
+      3.409090909090909
+     ],
+     [
+      0.16233766233766234,
+      3.896103896103896
+     ],
+     [
+      0.16233766233766234,
+      4.220779220779221
+     ],
+     [
+      0.0,
+      4.220779220779221
+     ]
+    ]
+   },
+   "position": [
+    0.0,
+    0.7792207792207794,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -120.0
+   ],
+   "color": "#ffffff",
+   "material": "plastic"
+  },
+  {
+   "id": "blade_top",
+   "name": "Top blade",
+   "description": "Aerodynamic wing that rotates to catch the wind.",
+   "group": "rotor",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.16233766233766234,
+      0.0
+     ],
+     [
+      0.16233766233766234,
+      0.16233766233766234
+     ],
+     [
+      0.16233766233766234,
+      0.3896103896103896
+     ],
+     [
+      0.16233766233766234,
+      0.6493506493506493
+     ],
+     [
+      0.16233766233766234,
+      1.038961038961039
+     ],
+     [
+      0.16233766233766234,
+      1.4610389610389611
+     ],
+     [
+      0.16233766233766234,
+      1.948051948051948
+     ],
+     [
+      0.16233766233766234,
+      2.435064935064935
+     ],
+     [
+      0.16233766233766234,
+      2.9220779220779223
+     ],
+     [
+      0.16233766233766234,
+      3.409090909090909
+     ],
+     [
+      0.16233766233766234,
+      3.896103896103896
+     ],
+     [
+      0.16233766233766234,
+      4.220779220779221
+     ],
+     [
+      0.0,
+      4.220779220779221
+     ]
+    ]
+   },
+   "position": [
+    0.0,
+    0.7792207792207794,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "plastic"
+  },
+  {
+   "id": "blade_right",
+   "name": "Right blade",
+   "description": "Aerodynamic wing that rotates to catch the wind.",
+   "group": "rotor",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.16233766233766234,
+      0.0
+     ],
+     [
+      0.16233766233766234,
+      0.16233766233766234
+     ],
+     [
+      0.16233766233766234,
+      0.3896103896103896
+     ],
+     [
+      0.16233766233766234,
+      0.6493506493506493
+     ],
+     [
+      0.16233766233766234,
+      1.038961038961039
+     ],
+     [
+      0.16233766233766234,
+      1.4610389610389611
+     ],
+     [
+      0.16233766233766234,
+      1.948051948051948
+     ],
+     [
+      0.16233766233766234,
+      2.435064935064935
+     ],
+     [
+      0.16233766233766234,
+      2.9220779220779223
+     ],
+     [
+      0.16233766233766234,
+      3.409090909090909
+     ],
+     [
+      0.16233766233766234,
+      3.896103896103896
+     ],
+     [
+      0.16233766233766234,
+      4.220779220779221
+     ],
+     [
+      0.0,
+      4.220779220779221
+     ]
+    ]
+   },
+   "position": [
+    0.0,
+    0.7792207792207794,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "color": "#ffffff",
+   "material": "plastic"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "base_plate",
+   "text": "Foundation"
+  },
+  {
+   "partId": "tower",
+   "text": "Support column"
+  },
+  {
+   "partId": "hub_center",
+   "text": "Blade connection"
+  },
+  {
+   "partId": "blade_left",
+   "text": "Wind catcher"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -3.7364708601291245,
+   -5.0,
+   -0.8116883116883117
+  ],
+  "max": [
+   3.7364708601291245,
+   5.0,
+   0.8116883116883117
+  ]
+ }
+}

@@ -29,25 +29,26 @@ log = logging.getLogger(__name__)
 
 ROUTINE_SCHEMA = {
     "type": "object",
-    "required": ["cron", "task", "title", "when"],
+    "required": ["days", "time", "task", "title"],
     "properties": {
-        "cron": {"type": "string", "description": "5-field crontab: minute hour day month weekday"},
+        "days": {"type": "array", "items": {"type": "string"},
+                 "description": "daily, weekdays, weekends, or day names like tuesday"},
+        "time": {"type": "string", "description": "the time exactly as the user said it, e.g. 5, 5 pm, 9:30 in the morning"},
         "task": {"type": "string"},
         "title": {"type": "string"},
-        "when": {"type": "string", "description": "the schedule in plain words"},
     },
 }
 ROUTINE_PROMPT = (
-    "Turn the user's request into a recurring task. Reply with JSON only: "
-    '{"cron": "<minute hour day month weekday>", "task": "<what to do each time, as an instruction>", '
-    '"title": "<2 to 5 words>", "when": "<the schedule in plain words>"}. '
-    "Weekdays in cron: 0 or 7 Sunday, 1 Monday through 6 Saturday. If no time is given use 9:00. "
-    "Times like 'at 5' with no am or pm mean 17:00 for evening tasks and 5:00 only if they say morning. "
-    "Never use em dashes."
+    "Extract a recurring task from the user's request. Reply with JSON only: "
+    '{"days": ["<daily | weekdays | weekends | monday ... sunday>"], "time": "<the time exactly as said, or empty>", '
+    '"task": "<what to do each time, as an instruction>", "title": "<2 to 5 words>"}. '
+    "Do not convert the time; copy the user's words. Never use em dashes."
 )
 ROUTINE_WORDS = re.compile(r"\b(every|each|daily|weekly|weekdays?|monthly|hourly|every morning|every evening)\b", re.IGNORECASE)
 OFFLINE_HINTS = ("network", "offline", "connection", "unreachable", "timed out", "name resolution")
 MAX_FAILURES = 3
+DAY_NUM = {"sunday": 0, "monday": 1, "tuesday": 2, "wednesday": 3, "thursday": 4, "friday": 5, "saturday": 6}
+DAY_NAME = {v: k.capitalize() for k, v in DAY_NUM.items()}
 
 
 def looks_like_routine(text: str) -> bool:
@@ -64,17 +65,88 @@ def validate_cron(expr: str) -> str:
     return expr
 
 
+def parse_time(spoken: str) -> tuple[int, int]:
+    """'5' -> 17:00, '5 pm' -> 17:00, '9:30 in the morning' -> 9:30, 'noon' -> 12:00, '' -> 9:00.
+    Without am/pm, hours 1 to 6 are read as afternoon or evening."""
+    t = spoken.lower().strip()
+    if not t:
+        return 9, 0
+    if "noon" in t or "midday" in t:
+        return 12, 0
+    if "midnight" in t:
+        return 0, 0
+    m = re.search(r"(\d{1,2})(?:[:.](\d{2}))?", t)
+    if not m:
+        named = {"morning": 9, "afternoon": 14, "evening": 18, "night": 21}
+        for k, v in named.items():
+            if k in t:
+                return v, 0
+        raise ValueError(f"no time in {spoken!r}")
+    h, mi = int(m.group(1)), int(m.group(2) or 0)
+    pm = re.search(r"\b(pm|p\.m\.|afternoon|evening|tonight|night)\b", t)
+    am = re.search(r"\b(am|a\.m\.|morning)\b", t)
+    if pm and h < 12:
+        h += 12
+    elif am and h == 12:
+        h = 0
+    elif not pm and not am and 1 <= h <= 6:
+        h += 12
+    if not (0 <= h <= 23 and 0 <= mi <= 59):
+        raise ValueError(f"bad time {spoken!r}")
+    return h, mi
+
+
+def parse_days(days: list[str] | str) -> list[int] | None:
+    """None means every day."""
+    items = [days] if isinstance(days, str) else list(days or [])
+    out: set[int] = set()
+    for d in items:
+        d = str(d).lower().strip()
+        if d in ("daily", "every day", "everyday", "day", ""):
+            return None
+        if d in ("weekdays", "weekday"):
+            out |= {1, 2, 3, 4, 5}
+            continue
+        if d in ("weekends", "weekend"):
+            out |= {0, 6}
+            continue
+        match = next((n for name, n in DAY_NUM.items() if name.startswith(d[:3])), None)
+        if match is None:
+            raise ValueError(f"unknown day {d!r}")
+        out.add(match)
+    return sorted(out) if out and len(out) < 7 else None
+
+
+def describe(days: list[int] | None, h: int, mi: int) -> str:
+    clock = f"{(h % 12) or 12}{':%02d' % mi if mi else ''} {'am' if h < 12 else 'pm'}"
+    if days is None:
+        return f"every day at {clock}"
+    if days == [1, 2, 3, 4, 5]:
+        return f"every weekday at {clock}"
+    if days == [0, 6]:
+        return f"every weekend day at {clock}"
+    names = [DAY_NAME[d] for d in days]
+    joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return f"every {joined} at {clock}"
+
+
+def spec_from_fields(fields: dict) -> dict[str, str]:
+    days = parse_days(fields.get("days", []))
+    h, mi = parse_time(str(fields.get("time", "")))
+    dow = "*" if days is None else ",".join(str(d) for d in days)
+    cron = validate_cron(f"{mi} {h} * * {dow}")
+    task = str(fields.get("task", "")).strip()
+    if not task:
+        raise ValueError("empty task")
+    return {"cron": cron, "task": task, "title": str(fields.get("title") or task[:40]).strip(),
+            "when": describe(days, h, mi)}
+
+
 def parse_routine_json(text: str) -> dict[str, str]:
     data = repair_json(text, return_objects=True)
     if not isinstance(data, dict):
         raise ValueError("not a JSON object")
-    out = {k: str(data.get(k, "")).strip() for k in ("cron", "task", "title", "when")}
-    out["cron"] = validate_cron(out["cron"])
-    if not out["task"]:
-        raise ValueError("empty task")
-    out["title"] = out["title"] or out["task"][:40]
-    out["when"] = (out["when"] or out["cron"]).replace("—", ", ")
-    return out
+    return spec_from_fields(data)
 
 
 @dataclass

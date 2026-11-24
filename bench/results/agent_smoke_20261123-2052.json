@@ -1,0 +1,42 @@
+{
+ "reminder": {
+  "pass": true,
+  "calls": [
+   {
+    "name": "add_reminder",
+    "args": {
+     "title": "Call the dentist",
+     "due": "2026-11-24T10:00"
+    }
+   }
+  ],
+  "final": "I've added a reminder to call the dentist for tomorrow at 10:00.",
+  "seconds": 14.5
+ },
+ "folder": {
+  "pass": true,
+  "calls": [
+   "screenshot",
+   "make_folder",
+   "write_file",
+   "write_file",
+   "write_file"
+  ],
+  "paths": [
+   "~/Desktop/octopus-summary/characteristics.md",
+   "~/Desktop/octopus-summary/intelligence.md",
+   "~/Desktop/octopus-summary/camouflage-lifespan.md"
+  ],
+  "final": "I have successfully created a folder on the desktop called \"octopus-summary\" with three markdown files summarizing the octopus page:\n\n1. characteristics.md - covering basic characteristics (soft-bodied, eight-limbed mollusc, three hearts, blue blood)\n2. intelligence.md - covering intelligence and behavior (highly intelligent, can solve puzzles)\n3. camouflage-lifespan.md - covering camouflage (chromatophores) and lifespan (less than two years)\n\nAll three markdown files are now in the ~/Desktop/octopus-summary folder.",
+  "seconds": 80.5
+ },
+ "routine": {
+  "pass": false,
+  "spec": {
+   "cron": "0 5 1,3 1-12 2,4",
+   "task": "Summarize my reminders",
+   "title": "Tuesday Thursday Summary",
+   "when": "Every Tuesday and Thursday at 5:00 AM"
+  }
+ }
+}

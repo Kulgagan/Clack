@@ -319,10 +319,30 @@ def _trim_words(text: str, n: int = 25) -> str:
     return " ".join(w[:n]) + ("" if len(w) <= n else ".")
 
 
+def _decimate(points: list, limit: int = MAX_POINTS) -> list:
+    """Evenly keep at most `limit` points, always keeping the first and last."""
+    if len(points) <= limit:
+        return points
+    step = (len(points) - 1) / (limit - 1)
+    return [points[round(i * step)] for i in range(limit)]
+
+
+def _local_repairs(data: dict) -> dict:
+    """Cheap fixes that do not need the model: over-long point lists are decimated."""
+    for p in data.get("parts", []) if isinstance(data.get("parts"), list) else []:
+        shape = p.get("shape") if isinstance(p, dict) else None
+        if isinstance(shape, dict):
+            for key in ("points", "path"):
+                if isinstance(shape.get(key), list) and len(shape[key]) > MAX_POINTS:
+                    shape[key] = _decimate(shape[key])
+    return data
+
+
 def validate_scene(data: Any) -> tuple[dict, BBox]:
     """Return (normalized scene dict, bbox after normalization) or raise SceneInvalid."""
     if not isinstance(data, dict):
         raise SceneInvalid(["top level must be a JSON object"])
+    data = _local_repairs(data)
     errors: list[str] = []
     try:
         scene = Scene.model_validate(data)

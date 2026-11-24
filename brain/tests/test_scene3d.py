@@ -77,11 +77,13 @@ def test_negative_size_fails():
         validate_scene(s)
 
 
-def test_too_many_points_fail():
-    pts = [[1, i] for i in range(65)]
+def test_too_many_points_decimated_to_64():
+    pts = [[1, i] for i in range(200)]
     s = {"title": "X", "parts": [part(0, shape={"type": "lathe", "points": pts}), part(1), part(2), part(3)]}
-    with pytest.raises(SceneInvalid):
-        validate_scene(s)
+    scene, _ = validate_scene(s)
+    out = scene["parts"][0]["shape"]["points"]
+    assert len(out) == 64
+    assert out[0][1] < out[-1][1]  # order and endpoints kept
 
 
 def test_bad_annotation_dropped_and_description_trimmed():

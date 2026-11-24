@@ -107,6 +107,9 @@ async def zoom_refine(eng, full, g, xd, yd, label):
     return None
 
 
+OPTS = {"screen_size": True, "prompt_extra": "", "ground": True}
+
+
 async def run_all(items: list[dict], presences: list[float], zoom: bool, model: str) -> dict[float, list[dict]]:
     cfg = load_models_config()
     spec = cfg.models[model]
@@ -117,6 +120,8 @@ async def run_all(items: list[dict], presences: list[float], zoom: bool, model: 
 
 async def run(eng, spec, items: list[dict], presence: float, zoom: bool) -> list[dict]:
     l1 = builder.build_l1(coord_format=spec.resolved_coord_format, image_size=None, profile_md="", volatile_md="", daily=[])
+    if OPTS["prompt_extra"]:
+        l1 = ChatMessage("system", l1.content + "\n" + OPTS["prompt_extra"])
     conv = await eng.open_conversation([l1])
     base = await eng.mark(conv)
     params = GenParams.from_sampling(spec.sampling, max_tokens=300, presence_penalty=presence)
@@ -131,12 +136,16 @@ async def run(eng, spec, items: list[dict], presence: float, zoom: bool) -> list
         key = it.get("img_key", it.get("image"))
         if key != last_key:
             await eng.rollback(conv, base)
-            await eng.extend(conv, Fragment(open_parts=[TextPart(builder.screen_line(it["app"], "", mimg.width, mimg.height)),
-                                                        ImagePart.from_pil(mimg)]))
-            m_img = await eng.mark(conv)
+            line = builder.screen_line(it["app"], "", mimg.width, mimg.height)
+            if not OPTS["screen_size"]:
+                line = re.sub(r" \| Image 1 is \d+x\d+", "", line)
+            # same order as talk mode: screenshot first, screen line after it
+            await eng.extend(conv, Fragment(open_parts=[ImagePart.from_pil(mimg)]))
+            m_img = await eng.mark(conv, keep=True)
             last_key = key
         out = []
-        async for piece in eng.generate(conv, Fragment(open_parts=[TextPart(builder.user_said(it["question"]))]), params):
+        final = [TextPart("\n" + line), TextPart(builder.user_said(it["question"]))]
+        async for piece in eng.generate(conv, Fragment(open_parts=final), params):
             out.append(piece)
         await eng.rollback(conv, m_img)
         text = "".join(out)
@@ -151,15 +160,25 @@ async def run(eng, spec, items: list[dict], presence: float, zoom: bool) -> list
         row["words"] = len(spoken.split())
         if pt_tag and len(pt_tag.numbers) == 2:
             raw = C.model_point_to_display(pt_tag.numbers[0], pt_tag.numbers[1], g)
-            snap = snap_point(raw, pt_tag.label, it["elements"], (g.display.w, g.display.h))
+            grounded = raw
+            if OPTS["ground"]:
+                from sidekick_brain.vision.ground import ground
+
+                gp = await ground(eng, conv, m_img, pt_tag.label or it["label"], "point")
+                if gp is not None:
+                    cand = C.model_point_to_display(gp[0], gp[1], g)
+                    if math.hypot(cand[0] - raw[0], cand[1] - raw[1]) <= 400:
+                        grounded = cand
+            snap = snap_point(grounded, pt_tag.label, it["elements"], (g.display.w, g.display.h))
             row.update(raw_hit=inside(raw, it["box"]), raw_dist=dist(raw, it["box"]),
+                       ground_hit=inside(grounded, it["box"]), ground_dist=dist(grounded, it["box"]),
                        snap_hit=inside((snap.x, snap.y), it["box"]), snapped=snap.snapped)
             if zoom:
                 ref = None if snap.snapped else await zoom_refine(eng, full, g, raw[0], raw[1], pt_tag.label or it["label"])
                 p = (snap.x, snap.y) if snap.snapped else (ref or raw)
                 row["zoom_hit"] = inside(p, it["box"])
         else:
-            row.update(raw_hit=False, snap_hit=False, raw_dist=None, snapped=False, zoom_hit=False, no_point=True)
+            row.update(raw_hit=False, ground_hit=False, snap_hit=False, raw_dist=None, snapped=False, no_point=True)
         rows.append(row)
         print(json.dumps({k: v for k, v in row.items() if k != "reply"}), flush=True)
     return rows
@@ -175,9 +194,10 @@ def report(rows: list[dict], presence: float) -> str:
     for name, rs in groups.items():
         n = len(rs)
         d = [r["raw_dist"] for r in rs if r.get("raw_dist") is not None]
-        line = (f"- {name}: raw hit {sum(r['raw_hit'] for r in rs) / n:.0%}, snapped hit {sum(r['snap_hit'] for r in rs) / n:.0%}")
-        if any("zoom_hit" in r for r in rs):
-            line += f", snap+zoom hit {sum(r.get('zoom_hit', False) for r in rs) / n:.0%}"
+        line = (f"- {name}: raw hit {sum(r['raw_hit'] for r in rs) / n:.0%}, grounded hit {sum(r.get('ground_hit', False) for r in rs) / n:.0%}, "
+                f"grounded+snapped hit {sum(r['snap_hit'] for r in rs) / n:.0%}")
+        if OPTS.get("zoom"):
+            line += f", +zoom hit {sum(r.get('zoom_hit', False) for r in rs) / n:.0%}"
         line += f", median raw distance {statistics.median(d):.0f} pt" if d else ""
         lines.append(line)
     n = len(rows)
@@ -195,7 +215,15 @@ def main():
     ap.add_argument("--q", type=int, default=3, help="questions per synthetic screen")
     ap.add_argument("--presence", default="1.5", help="comma list of presence_penalty values")
     ap.add_argument("--zoom", action="store_true", help="also score zoom refine")
+    ap.add_argument("--no-screen-size", action="store_true", help="omit 'Image 1 is WxH' from the screen line")
+    ap.add_argument("--prompt-extra", default="", help="extra line appended to the system prompt")
+    ap.add_argument("--label", default="", help="tag for the results file")
+    ap.add_argument("--no-ground", action="store_true", help="skip the grounding pass")
     a = ap.parse_args()
+    OPTS["screen_size"] = not a.no_screen_size
+    OPTS["prompt_extra"] = a.prompt_extra
+    OPTS["ground"] = not a.no_ground
+    OPTS["zoom"] = a.zoom
     items = load_synthetic(a.n, a.q) if a.synthetic else load_real()
     if not items:
         raise SystemExit("no eval items: capture samples with the shell's Debug > Capture eval sample, then run make_pointing_set.py")
@@ -207,7 +235,7 @@ def main():
         tag = "synthetic" if a.synthetic else "real"
         (RESULTS / f"pointing_{tag}_pp{pp}_{datetime.now().strftime('%Y%m%d-%H%M')}.json").write_text(json.dumps(rows, indent=1))
     text = "\n\n".join(out)
-    (RESULTS / f"pointing_{'synthetic' if a.synthetic else 'real'}_{datetime.now().strftime('%Y%m%d-%H%M')}.md").write_text(text + "\n")
+    (RESULTS / f"pointing_{'synthetic' if a.synthetic else 'real'}{a.label}_{datetime.now().strftime('%Y%m%d-%H%M')}.md").write_text(text + "\n")
     print(text)
 
 
