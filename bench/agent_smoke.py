@@ -15,12 +15,12 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from sidekick_brain.agents.loop import AGENT_SYSTEM
-from sidekick_brain.agents.scheduler import ROUTINE_PROMPT, ROUTINE_SCHEMA, parse_routine_json
-from sidekick_brain.agents.tools.builtin import builtin_tools
-from sidekick_brain.llm.engine import ChatMessage, GenParams
-from sidekick_brain.llm.factory import make_engine
-from sidekick_brain.llm.profiles import load_models_config
+from clack_brain.agents.loop import AGENT_SYSTEM
+from clack_brain.agents.scheduler import ROUTINE_PROMPT, ROUTINE_SCHEMA, parse_routine_json
+from clack_brain.agents.tools.builtin import builtin_tools
+from clack_brain.llm.engine import ChatMessage, GenParams
+from clack_brain.llm.factory import make_engine
+from clack_brain.llm.profiles import load_models_config
 
 PAGE = ("Screenshot of Safari (Octopus - Wikipedia). Visible text: The octopus is a soft-bodied, eight-limbed mollusc. "
         "Octopuses have three hearts and blue blood. They are highly intelligent and can solve puzzles. They change color "
@@ -30,7 +30,7 @@ PAGE = ("Screenshot of Safari (Octopus - Wikipedia). Visible text: The octopus i
 async def run_loop(eng, task: str, folders: str, fake: dict, max_steps: int = 10) -> tuple[list, str, float]:
     tools = builtin_tools()
     now = datetime.now()
-    msgs = [ChatMessage("system", AGENT_SYSTEM.format(now=now.strftime("%A %Y-%m-%d %H:%M"), folder="~/Sidekick/Jobs/job_test",
+    msgs = [ChatMessage("system", AGENT_SYSTEM.format(now=now.strftime("%A %Y-%m-%d %H:%M"), folder="~/Clack/Jobs/job_test",
                                                       folders=folders, example=now.replace(hour=10, minute=0).strftime("%Y-%m-%dT%H:%M"))),
             ChatMessage("user", task)]
     params = GenParams(temperature=0.6, top_p=0.8, top_k=20, max_tokens=1200)
@@ -58,7 +58,7 @@ async def main() -> None:
     out = {}
     tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
 
-    calls, final, secs = await run_loop(eng, "Add a reminder to call the dentist tomorrow at 10", "~/Sidekick",
+    calls, final, secs = await run_loop(eng, "Add a reminder to call the dentist tomorrow at 10", "~/Clack",
                                         {"add_reminder": lambda a: f"Added reminder '{a.get('title')}' due {a.get('due')}"})
     first = calls[0] if calls else {}
     ok = (first.get("name") == "add_reminder" and "dentist" in str(first.get("args", {}).get("title", "")).lower()
@@ -68,7 +68,7 @@ async def main() -> None:
 
     files = {}
     calls, final, secs = await run_loop(
-        eng, "Make a folder on my desktop with three markdown files summarizing this page", "~/Sidekick, ~/Desktop",
+        eng, "Make a folder on my desktop with three markdown files summarizing this page", "~/Clack, ~/Desktop",
         {"screenshot": PAGE, "ax_find": "No element matches. Use screenshot.",
          "make_folder": lambda a: f"created {a.get('path')}",
          "write_file": lambda a: files.setdefault(a.get("path"), a.get("content", "")) and f"wrote {a.get('path')}"})

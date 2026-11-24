@@ -1,6 +1,6 @@
 """Shell <-> Brain WebSocket protocol (BUILD.md 6). Source of truth.
 
-Mirrored as Codable structs in shell/Sidekick/Core/Messages.swift. Every
+Mirrored as Codable structs in shell/Clack/Core/Messages.swift. Every
 message type has a fixture in protocol/fixtures/ decoded by both test suites.
 All screen geometry is display-local points, top-left origin, plus display_id.
 
@@ -9,7 +9,7 @@ shared nested object. Messages have no behavior; each docstring names who sends
 it and who handles it.
 
 Calls: pydantic only.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: server.py (parse_shell_message, Brain.send), turn.py, dictation/flow.py,
     scene3d/manager.py, agents/loop.py, home_api.py (build messages);
     protocol/gen_fixtures.py (writes the fixtures); tests.
@@ -68,7 +68,7 @@ class TurnDisplay(Msg):
 class FocusedElement(Msg):
     """The focused text element at turn start (secure fields refuse dictation; caret places the bubble).
 
-    From shell/Sidekick/AX/FocusedElement.swift.
+    From shell/Clack/AX/FocusedElement.swift.
     """
 
     role: str = ""
@@ -78,7 +78,7 @@ class FocusedElement(Msg):
 
 
 class ScreenImage(Msg):
-    """A base64 JPEG screenshot at native resolution. From shell/Sidekick/Capture/ScreenCapture.swift."""
+    """A base64 JPEG screenshot at native resolution. From shell/Clack/Capture/ScreenCapture.swift."""
 
     jpeg_b64: str
     w_px: int
@@ -86,7 +86,7 @@ class ScreenImage(Msg):
 
 
 class AXElement(Msg):
-    """One Accessibility element (role, text, frame in display points). From shell/Sidekick/AX/AXSnapshot.swift.
+    """One Accessibility element (role, text, frame in display points). From shell/Clack/AX/AXSnapshot.swift.
 
     Used by vision/snap.py for snapping and by the agent tools.
     """

@@ -1,11 +1,11 @@
 """macOS memory facts used for profile switching (BUILD.md 2.3).
 
 Reads total RAM, the kernel's memory pressure level, the GPU wired-memory limit
-and swap, so Sidekick can refuse to load the 27B when the Mac is short on memory.
+and swap, so Clack can refuse to load the 27B when the Mac is short on memory.
 This file is macOS-specific (`sysctl`, `memory_pressure`).
 
 Calls: the `sysctl` and `memory_pressure` command-line tools, psutil.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: runtime.ModelManager.switch_profile (pressure check), home_api.py
     (memory status in Home > Settings).
 """

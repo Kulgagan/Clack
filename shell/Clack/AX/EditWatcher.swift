@@ -3,7 +3,7 @@
 // Calls: AX helpers (AX.string, AX.focusedElement), Foundation Timer.
 // Needs: Accessibility permission and the element/text that was just inserted.
 // Used by: App/TurnController.swift, which sends dictation.edit_observed to the brain
-//     (brain/sidekick_brain/dictation/vocab.py learns from it).
+//     (brain/clack_brain/dictation/vocab.py learns from it).
 
 import ApplicationServices
 import Foundation

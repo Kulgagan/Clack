@@ -9,7 +9,7 @@
 
 import ApplicationServices
 import AppKit
-import SidekickCore
+import ClackCore
 
 /// The element focused at turn.begin (BUILD.md 15.2): role, secure flag, caret rect.
 struct FocusedElement {

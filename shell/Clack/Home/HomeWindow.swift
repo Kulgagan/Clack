@@ -1,8 +1,8 @@
 // HomeWindow.swift: the native window that hosts the Home UI.
 //
-// Calls: WKWebView (loads the brain's /home page), WebAssets (sidekick:// scheme),
+// Calls: WKWebView (loads the brain's /home page), WebAssets (clack:// scheme),
 //     NSWorkspace.open (external links).
-// Needs: the Home URL with token, sent by the brain as home.url (brain/sidekick_brain/server.py).
+// Needs: the Home URL with token, sent by the brain as home.url (brain/clack_brain/server.py).
 // Used by: App/AppDelegate.swift (menu bar "Open Home" and the Control+Command+A hotkey).
 
 import AppKit
@@ -23,7 +23,7 @@ final class HomeWindow: NSObject, WKNavigationDelegate {
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
                              styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-            w.title = "Sidekick"
+            w.title = "Clack"
             w.isReleasedWhenClosed = false
             w.minSize = NSSize(width: 720, height: 480)
             let cfg = WKWebViewConfiguration()
@@ -32,7 +32,7 @@ final class HomeWindow: NSObject, WKNavigationDelegate {
             v.navigationDelegate = self
             w.contentView = v
             w.center()
-            w.setFrameAutosaveName("SidekickHome")
+            w.setFrameAutosaveName("ClackHome")
             window = w
             web = v
         }

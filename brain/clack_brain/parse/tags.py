@@ -7,7 +7,7 @@ Tag and TypeBlock events as it arrives, parses tag arguments, and cleans text
 for speech.
 
 Calls: re only.
-Needs: nothing from other Sidekick files (the tag grammar is in prompt/system_prompt.md).
+Needs: nothing from other Clack files (the tag grammar is in prompt/system_prompt.md).
 Used by: turn.py (streaming parse of every reply), vision/ground.py and
     agents/loop.py (parse_all / parse_tag on short outputs).
 """

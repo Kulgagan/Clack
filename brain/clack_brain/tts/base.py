@@ -1,10 +1,10 @@
-"""Text-to-speech interfaces. No Sidekick-specific imports (reusable).
+"""Text-to-speech interfaces. No Clack-specific imports (reusable).
 
 Defines the `TTSEngine` protocol that speech engines implement and the `Runner`
 type used to run blocking synthesis off the event loop.
 
 Calls: asyncio.to_thread (default runner), numpy (audio type).
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: tts/kokoro.py (implements TTSEngine), tts/player.py (consumes it).
 """
 

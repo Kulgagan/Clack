@@ -1,4 +1,4 @@
-brain/sidekick_brain/dictation/data/en_common_words.txt is derived from
+brain/clack_brain/dictation/data/en_common_words.txt is derived from
 "FrequencyWords" by Hermit Dave (https://github.com/hermitdave/FrequencyWords),
 content/2018/en/en_50k.txt, filtered to lowercase alphabetic words.
 

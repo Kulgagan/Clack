@@ -13,7 +13,7 @@ Calls: settings.Settings / app_support_dir, memory.store.MemoryStore,
     dictation.flow.DictationFlow, runtime.ModelManager, turn.TurnOrchestrator,
     scene3d.manager.SceneManager, agents.loop.AgentManager (lazily),
     mlx_worker.default_worker, protocol (parse and build messages), home.mount_home.
-Needs: the token and port from __main__.py; the shell (shell/Sidekick/Bridge/
+Needs: the token and port from __main__.py; the shell (shell/Clack/Bridge/
     BrainClient.swift) connecting to /ws with that token.
 Used by: __main__.py (creates Brain and the app); every subsystem holds a
     reference to the Brain for send/speak and shared state.
@@ -312,7 +312,7 @@ def create_app(brain: Brain) -> FastAPI:
         Brain.handle, TurnOrchestrator.on_audio, home.mount_home.
     Needs: the Brain from __main__.py.
     """
-    app = FastAPI(title="Sidekick brain", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Clack brain", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.on_event("startup")
     async def _startup() -> None:

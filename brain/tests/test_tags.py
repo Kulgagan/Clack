@@ -1,4 +1,4 @@
-from sidekick_brain.parse.tags import (
+from clack_brain.parse.tags import (
     Tag,
     TagParser,
     Text,
@@ -122,7 +122,7 @@ def test_sanitizer():
 
 
 def test_xml_tool_call_parsing():
-    from sidekick_brain.llm.engine import parse_xml_tool_calls
+    from clack_brain.llm.engine import parse_xml_tool_calls
 
     text = ("I'll add that.\n<tool_call>\n<function=add_reminder>\n<parameter=title>\nCall the dentist\n</parameter>\n"
             "<parameter=due>\n2026-11-24T10:00\n</parameter>\n</function>\n</tool_call>")

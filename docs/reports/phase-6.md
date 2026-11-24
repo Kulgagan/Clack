@@ -4,9 +4,9 @@ Date: 2026-11-23. Agents are **off by default** (Home > Settings > Agents).
 
 ## What was built
 
-**Jobs** (`brain/sidekick_brain/agents/loop.py`):
+**Jobs** (`brain/clack_brain/agents/loop.py`):
 - **Starting a job:** `[AGENT:task]` from talk mode (the system prompt gains the agent rule only while agents are on), or a typed question starting with "agent,".
-- **Job shape:** each job has its own conversation, a working folder `~/Sidekick/Jobs/<job_id>/` and a status card in the shell: a live step log, a Stop / Retry button and a follow-up box (`job.update` / `job.control`).
+- **Job shape:** each job has its own conversation, a working folder `~/Clack/Jobs/<job_id>/` and a status card in the shell: a live step log, a Stop / Retry button and a follow-up box (`job.update` / `job.control`).
 - **Tool loop:** OpenAI-style tool calling with the `agent` role.
   - On MLX the Qwen3.5 template renders the tools and the `<tool_call><function=...>` output is parsed.
   - On the OpenAI-compatible engine native `tools` are used, with an XML fallback.
@@ -38,7 +38,7 @@ Reminders, notes and calendar reads use dedicated AppleScript templates with loc
 - Voice answers: hold the talk chord and say yes, allow, always or no. A pending question takes priority over a talk turn, so a one-word "yes" works, and answering is not logged as a turn.
 - A declined request stays declined for 30 minutes for the same tool and target.
 
-**Drive mode** (`shell/Sidekick/Control/`):
+**Drive mode** (`shell/Clack/Control/`):
 - **Prefers AX:** `AXUIElementPerformAction(kAXPressAction)` and setting values, without moving your cursor.
 - **Fallback:** CGEvent mouse and keyboard events marked `eventSourceUserData = 0x51DE`.
 - **Visible:** the buddy flies to each target first.
@@ -47,7 +47,7 @@ Reminders, notes and calendar reads use dedicated AppleScript templates with loc
 
 **Routines** (`agents/scheduler.py`):
 - **Creating one:** "every Tuesday and Thursday at 5, summarize my reminders" becomes `{cron, task, title, when}` through a JSON-constrained call (validated with APScheduler, with one repair round).
-- **Confirmation:** Sidekick asks "I'll summarize my reminders every Tuesday and Thursday at 5 pm. Okay?" and a spoken yes or no answers it.
+- **Confirmation:** Clack asks "I'll summarize my reminders every Tuesday and Thursday at 5 pm. Okay?" and a spoken yes or no answers it.
 - **Storage and scheduling:** stored in `routines.json`, scheduled with APScheduler while the app runs. Missed runs coalesce into one catch-up run within 12 hours (for example after sleep).
 - **Failures:** a routine pauses after 3 consecutive failures (offline failures do not count) and tells you.
 - **Managing:** Home > Routines and jobs, where you can run now, pause, resume or delete.
@@ -71,7 +71,7 @@ Not measured here: drive mode and the AppleScript tools against the real apps (t
 ## Deviations
 
 - The 9B runs the agent role with thinking **off**. The doc asks for low/medium reasoning, but Qwen3.5 has no effort setting and full thinking at about 14 tok/s would add minutes per step. On the 27B (Ollama) the agent role uses `reasoning_effort: low`.
-- Default allowed folders stay `["~/Sidekick"]` as in the doc. The Desktop acceptance test needs `~/Desktop` added in Home > Settings > Agents.
+- Default allowed folders stay `["~/Clack"]` as in the doc. The Desktop acceptance test needs `~/Desktop` added in Home > Settings > Agents.
 - **Phase 6b (personas) is not implemented.** It is optional in the doc.
 
 ## Manual acceptance checks (owner)

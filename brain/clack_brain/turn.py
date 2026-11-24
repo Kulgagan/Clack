@@ -17,7 +17,7 @@ Calls: the talk engine (MLXEngine / OpenAICompatEngine: open_conversation, exten
     vision.images / vision.snap / vision.ground, dictation.guards (drafts),
     protocol messages, and Brain subsystems: models, memory, scenes, dictation,
     agents, settings, send.
-Needs: server.Brain and the shell's turn.* messages (shell/Sidekick/App/TurnController.swift).
+Needs: server.Brain and the shell's turn.* messages (shell/Clack/App/TurnController.swift).
 Used by: server.Brain (brain.turns; routes turn messages and audio here),
     memory/summarize.py and agents/loop.py (check for an active turn / last_activity),
     home_api.py (new_chat, ensure_conversation).

@@ -6,8 +6,8 @@ worker. Jobs are small (one prefill chunk, one decode step, one TTS chunk), so a
 priority queue lets interactive work (speech-to-text, text-to-speech, talk
 decoding) cut in between the steps of slower work (prefill, background calls).
 
-Calls: threading, heapq, concurrent.futures (no Sidekick imports).
-Needs: nothing from other Sidekick files.
+Calls: threading, heapq, concurrent.futures (no Clack imports).
+Needs: nothing from other Clack files.
 Used by: server.py (default_worker), runtime.ModelManager (audio jobs at PRIO_AUDIO),
     llm/mlx_engine.py (prefill/decode jobs), llm/factory.py.
 """

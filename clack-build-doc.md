@@ -1,8 +1,8 @@
-# Sidekick: Build Doc
+# Clack: Build Doc
 
 A local, screen-aware voice buddy for macOS that lives next to the cursor. It is inspired by HeyClicky, but every model (speech-to-text, LLM, text-to-speech) runs on the user's Mac.
 
-- Working name: **Sidekick** (rename freely; do not use the HeyClicky or Clicky name, logo or assets).
+- Working name: **Clack** (rename freely; do not use the HeyClicky or Clicky name, logo or assets).
 - Doc version: 1.0 (2026-11-23)
 - Target machine: Apple Silicon Mac, **24 GB unified memory**, macOS 14.2 or later
 - Languages: Swift (macOS shell app) + Python 3.12 (the "brain")
@@ -18,13 +18,13 @@ A local, screen-aware voice buddy for macOS that lives next to the cursor. It is
 5. **Privacy:** never write screenshots or raw audio to disk unless `debug.save_captures = true`. Screenshots live in memory for the length of a turn only.
 6. **Tests:** every pure module listed in Section 20.2 gets unit tests. Python: `pytest`. Swift: XCTest.
 7. **Style rule from the owner:** no em dashes in any user-facing string, prompt or generated text. Use commas, colons or periods.
-8. Keep the `stt/` and `tts/` Python packages free of Sidekick-specific imports so they can be reused by other local voice projects.
+8. Keep the `stt/` and `tts/` Python packages free of Clack-specific imports so they can be reused by other local voice projects.
 
 ---
 
 ## 1. Product summary
 
-Hold a hotkey and talk. Sidekick takes a screenshot of the display under your cursor, hears your question, and answers out loud. While it talks it can:
+Hold a hotkey and talk. Clack takes a screenshot of the display under your cursor, hears your question, and answers out loud. While it talks it can:
 
 - fly a small "buddy" cursor to the thing it is talking about
 - circle, underline, highlight or draw arrows on the screen (hand-drawn look)
@@ -34,9 +34,9 @@ Hold a hotkey and talk. Sidekick takes a screenshot of the display under your cu
 
 It also does system-wide dictation with LLM cleanup. It remembers you through plain markdown memory files, and in Phase 6 it can run agent tasks and drive the computer with your permission.
 
-### 1.1 Feature parity map (HeyClicky to Sidekick)
+### 1.1 Feature parity map (HeyClicky to Clack)
 
-| HeyClicky feature | Sidekick phase | Notes |
+| HeyClicky feature | Clack phase | Notes |
 |---|---|---|
 | Push-to-talk voice Q&A about the screen | 1 | Control+Option hold |
 | Buddy cursor flies to UI elements (POINT tags) | 1 | Same tag idea as open-source Clicky |
@@ -85,14 +85,14 @@ Windows support, cloud models, photos on cards, multi-display screenshots in one
 | Cleanup LLM | Qwen3.5-2B, 4-bit: ~1.5 GB | same |
 | Speech-to-text | Parakeet TDT 0.6B v2: ~1.3 GB (peak ~3 GB) | same |
 | Text-to-speech | Kokoro-82M: ~0.2 GB | same |
-| **Total for Sidekick** | **~10 to 12 GB** | **~18 to 19 GB** |
+| **Total for Clack** | **~10 to 12 GB** | **~18 to 19 GB** |
 | Left for macOS, browser, Xcode | ~12 GB (comfortable) | ~5 GB (close heavy apps) |
 
 ### 2.3 Rules
 
 - **Exactly one big LLM is resident at a time.** Profiles are switched explicitly; there is no per-request routing between the 9B and the 27B on 24 GB. Per-request routing is enabled automatically only when `hw.memsize >= 48 GB`.
 - Switching to Quality unloads the 9B first, then loads the 27B. Show a "Loading quality model..." status, and refuse to switch if `memory_pressure` reports warn or critical.
-- Quality profile setup screen shows the exact sysctl command and explains the risk. Sidekick never runs `sudo` itself.
+- Quality profile setup screen shows the exact sysctl command and explains the risk. Clack never runs `sudo` itself.
 - **Do not use any repo named "Qwen3.8-9B".** There is no official 9B Qwen3.8. Those repos are third-party distillations of Qwen3.5-9B, and their naming is disputed on Hugging Face.
 
 ---
@@ -129,7 +129,7 @@ Windows support, cloud models, photos on cards, multi-display screenshots in one
 ## 4. Architecture
 
 ```
-┌──────────────────────────── Sidekick.app (Swift) ─────────────────────────────┐
+┌──────────────────────────── Clack.app (Swift) ─────────────────────────────┐
 │ Hotkeys (CGEventTap)   Mic (AVAudioEngine)   ScreenCaptureKit   Mouse trail   │
 │ Accessibility (AX snapshot, focused element, text insertion, AX actions)      │
 │ Overlay panels: buddy cursor (SwiftUI), drawings (WKWebView + rough.js),      │
@@ -171,8 +171,8 @@ Windows support, cloud models, photos on cards, multi-display screenshots in one
 
 ### 4.4 Process lifecycle
 
-- **Production:** the shell launches the brain with `uv run --project <bundle>/brain sidekick-brain --port 0 --token <random>`. The brain prints `READY port=<n>` as its first stdout line. The shell connects with the token in the `Authorization` header. If the brain dies, the shell restarts it at most 3 times per minute and shows an error state on the buddy.
-- **Development:** set `SIDEKICK_BRAIN_URL=ws://127.0.0.1:8765/ws` and `SIDEKICK_BRAIN_TOKEN=dev` so the shell connects to a brain you run yourself in a terminal (hot reload).
+- **Production:** the shell launches the brain with `uv run --project <bundle>/brain clack-brain --port 0 --token <random>`. The brain prints `READY port=<n>` as its first stdout line. The shell connects with the token in the `Authorization` header. If the brain dies, the shell restarts it at most 3 times per minute and shows an error state on the buddy.
+- **Development:** set `CLACK_BRAIN_URL=ws://127.0.0.1:8765/ws` and `CLACK_BRAIN_TOKEN=dev` so the shell connects to a brain you run yourself in a terminal (hot reload).
 - **Runtime (only for OpenAICompatEngine):** `runtime.mode = "external"` (the user runs llama-server or LM Studio) or `"managed"` (the brain starts `llama-server` with the profile's arguments and stops it on exit).
 
 ---
@@ -180,7 +180,7 @@ Windows support, cloud models, photos on cards, multi-display screenshots in one
 ## 5. Repo layout
 
 ```
-sidekick/
+clack/
   README.md
   docs/
     BUILD.md                      # this document
@@ -188,21 +188,21 @@ sidekick/
   LICENSES/clicky-MIT.txt
   protocol/
     fixtures/*.json               # sample messages decoded by both Swift and Python tests
-  shell/                          # Xcode project "Sidekick", deployment target macOS 14.2
-    Sidekick/App/                 # AppDelegate, MenuBarController, Permissions, Onboarding
-    Sidekick/Hotkeys/             # EventTap.swift, ChordStateMachine.swift
-    Sidekick/Capture/             # ScreenCapture.swift (SCK), DisplayMap.swift
-    Sidekick/Audio/               # MicCapture.swift (16 kHz mono PCM16)
-    Sidekick/AX/                  # AXSnapshot.swift, FocusedElement.swift, TextInserter.swift, EditWatcher.swift
-    Sidekick/Overlay/             # OverlayPanel, BuddyCursorView, DrawLayer, CaptionView, CardPanel, Scene3DPanel, TextBoxPanel
-    Sidekick/Bridge/              # BrainClient.swift (URLSessionWebSocketTask), Messages.swift (Codable)
-    Sidekick/Control/             # Phase 6: InputSynth.swift, DriveSession.swift
-    Sidekick/Home/                # Phase 5: HomeWindow, SettingsView
-    Sidekick/Resources/web/       # overlay.html, rough.min.js, scene3d.html, three.module.min.js, OrbitControls.js
-    SidekickTests/
+  shell/                          # Xcode project "Clack", deployment target macOS 14.2
+    Clack/App/                 # AppDelegate, MenuBarController, Permissions, Onboarding
+    Clack/Hotkeys/             # EventTap.swift, ChordStateMachine.swift
+    Clack/Capture/             # ScreenCapture.swift (SCK), DisplayMap.swift
+    Clack/Audio/               # MicCapture.swift (16 kHz mono PCM16)
+    Clack/AX/                  # AXSnapshot.swift, FocusedElement.swift, TextInserter.swift, EditWatcher.swift
+    Clack/Overlay/             # OverlayPanel, BuddyCursorView, DrawLayer, CaptionView, CardPanel, Scene3DPanel, TextBoxPanel
+    Clack/Bridge/              # BrainClient.swift (URLSessionWebSocketTask), Messages.swift (Codable)
+    Clack/Control/             # Phase 6: InputSynth.swift, DriveSession.swift
+    Clack/Home/                # Phase 5: HomeWindow, SettingsView
+    Clack/Resources/web/       # overlay.html, rough.min.js, scene3d.html, three.module.min.js, OrbitControls.js
+    ClackTests/
   brain/
     pyproject.toml                # uv-managed, Python 3.12
-    sidekick_brain/
+    clack_brain/
       __main__.py  server.py  protocol.py  settings.py
       turn.py                     # TurnOrchestrator
       stt/       base.py parakeet.py
@@ -238,7 +238,7 @@ Swift: no third-party dependencies. JS libraries (rough.js, Three.js, OrbitContr
 - One WebSocket at `ws://127.0.0.1:<port>/ws`, header `Authorization: Bearer <token>`. Bind to 127.0.0.1 only.
 - **Text frames:** JSON objects with `"type"` and, where relevant, `"turn_id"` (UUID string). Images are base64 JPEG inside JSON (localhost, a few MB is fine).
 - **Binary frames:** microphone audio only: raw PCM16 little-endian, 16 kHz, mono, 20 ms per frame (640 bytes). Audio belongs to the currently open turn.
-- Source of truth for message shapes: pydantic models in `brain/sidekick_brain/protocol.py`. Mirror them as Codable structs in `shell/Sidekick/Bridge/Messages.swift`. Every message type has a fixture in `protocol/fixtures/` that both test suites decode.
+- Source of truth for message shapes: pydantic models in `brain/clack_brain/protocol.py`. Mirror them as Codable structs in `shell/Clack/Bridge/Messages.swift`. Every message type has a fixture in `protocol/fixtures/` that both test suites decode.
 
 ### 6.2 Coordinate convention on the wire
 
@@ -397,7 +397,7 @@ The stroke and 3D parts appear only when relevant. For the warm prefix, everythi
 ### 8.2 System prompt (`prompt/system_prompt.md`)
 
 ```
-You are Sidekick, a friendly expert who sits next to the user's cursor on their Mac.
+You are Clack, a friendly expert who sits next to the user's cursor on their Mac.
 Each turn you get a screenshot of the display the user is looking at (image 1), and
 sometimes a zoomed view of an area they circled (image 2). Your reply is spoken aloud.
 
@@ -570,7 +570,7 @@ Clamp every result to its display bounds. Boxes convert corner by corner, then n
 
 ### 10.2 Capture and the model image
 
-- Shell: `SCScreenshotManager.captureImage` with an `SCContentFilter` for the display under the cursor that **excludes all of Sidekick's own windows** (overlay, cards, 3D panel, text box), so drawings never show up in what the model sees. Capture at native resolution and encode as JPEG quality 85 for `turn.screenshot.full`.
+- Shell: `SCScreenshotManager.captureImage` with an `SCContentFilter` for the display under the cursor that **excludes all of Clack's own windows** (overlay, cards, 3D panel, text box), so drawings never show up in what the model sees. Capture at native resolution and encode as JPEG quality 85 for `turn.screenshot.full`.
 - Brain (`vision/images.py`): build the model image from F:
   - scale so the longest side is `max_image_side` (default 1280; **[DECIDE IN PHASE 0]**: 1024 vs 1280 vs 1536 for the accuracy/latency trade-off), keeping the aspect ratio
   - round each side to a multiple of `image_multiple` (32) so the model's image processor does not resize again behind our back. Example: a 1512x982 pt display becomes 1280x832.
@@ -666,7 +666,7 @@ Behind the flag `pointing.ax_in_prompt` (default off), add up to 60 interactive 
 | Text box | panel that becomes key only while typing | interactive | double-tap Control |
 | Home | normal window | interactive | Phase 5 |
 
-All Sidekick windows are excluded from screen capture (Section 10.2).
+All Clack windows are excluded from screen capture (Section 10.2).
 
 ### 13.2 Buddy cursor
 
@@ -749,7 +749,7 @@ Pydantic model from the schema, plus: unique ids, annotation `partId`s that exis
 ### 14.5 Renderer (`Resources/web/scene3d.html`)
 
 - Three.js (vendored, ES module) + OrbitControls: drag to rotate, scroll to zoom, right-drag to pan. Hemisphere light + directional light with soft shadows off by default (performance). `MeshStandardMaterial` with metalness and roughness per material, and `side: DoubleSide` for lathe and extrude shapes to avoid dark shells.
-- Hover: raycast, emissive highlight, tooltip with the part name. Click: `window.webkit.messageHandlers.sidekick.postMessage({type:"part_clicked", partId})`.
+- Hover: raycast, emissive highlight, tooltip with the part name. Click: `window.webkit.messageHandlers.clack.postMessage({type:"part_clicked", partId})`.
 - `scene.focus`: highlight the part (outline via emissive pulse), tween the camera to frame it over 500 ms.
 - Header shows the title. Buttons: reset view, explode (move parts outward along the vector from the scene center, 40%), close.
 - Fallback if WebGL2 fails: show a list of parts with descriptions.
@@ -828,7 +828,7 @@ Done through talk mode: hold Control+Option in an email or message field and say
 
 ## 16. Memory
 
-### 16.1 Files (`~/Library/Application Support/Sidekick/`)
+### 16.1 Files (`~/Library/Application Support/Clack/`)
 
 ```
 memory/PROFILE.md          # name, language, how they like answers; "## Answer style" section
@@ -873,7 +873,7 @@ No screenshots or audio, ever (unless `debug.save_captures`, which writes to `de
 
 ### 17.1 Jobs
 
-- `[AGENT:task]` from talk mode, or "agent, ..." in a typed question, creates a **job**: an asyncio task in the brain with its own conversation, working folder `~/Sidekick/Jobs/<job_id>/`, and status card ("Working on: ..." with a live step log, stop button, follow-up box).
+- `[AGENT:task]` from talk mode, or "agent, ..." in a typed question, creates a **job**: an asyncio task in the brain with its own conversation, working folder `~/Clack/Jobs/<job_id>/`, and status card ("Working on: ..." with a live step log, stop button, follow-up box).
 - The job loop uses OpenAI-style tool calling with the `agent` role. On Balanced it shares the resident 9B and runs between talk turns; talk turns take priority, so pause the job loop while a talk turn is active. Setting `agents.quality_when_idle` (default off): if the user has been idle for 2 minutes, unload the 9B, load the 27B, run the job, then swap back.
 - Limits: 40 tool calls per job, 20 min wall clock. A job that is waiting on the user stops after 20 min without an answer and can be resumed with Retry.
 - Results: a final card plus a spoken one-liner if the user is not mid-turn.
@@ -1005,7 +1005,7 @@ history_turns = 20
 [agents]
 enabled = false
 quality_when_idle = false
-allowed_folders = ["~/Sidekick"]
+allowed_folders = ["~/Clack"]
 web_fetch = false
 [debug]
 save_captures = false
@@ -1025,7 +1025,7 @@ log_level = "info"
 | Accessibility | AX snapshot, focused element, insertion, AX actions, posting events | `AXIsProcessTrusted()` |
 | Input Monitoring | listen-only event tap for hotkeys | `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)` |
 
-**Onboarding** (first launch): a short guided flow in the spirit of HeyClicky's tutorial. Grant each permission (deep-link to the right System Settings pane); set the Globe/Fn key to "Do Nothing"; say hello out loud; watch Sidekick point at something; circle something and ask about it; try dictation in a sample text box; check the model download/status.
+**Onboarding** (first launch): a short guided flow in the spirit of HeyClicky's tutorial. Grant each permission (deep-link to the right System Settings pane); set the Globe/Fn key to "Do Nothing"; say hello out loud; watch Clack point at something; circle something and ask about it; try dictation in a sample text box; check the model download/status.
 
 ### 19.2 Gotchas
 

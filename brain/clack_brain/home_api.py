@@ -1,7 +1,7 @@
 """Home window API + page (BUILD.md Phase 5).
 
 Served on the brain's localhost port. Every /api route requires the brain token
-(header X-Sidekick-Token, or ?token= for the initial page load).
+(header X-Clack-Token, or ?token= for the initial page load).
 
 Calls: Brain methods and state (change_setting, send, turns, models, memory,
     scenes, dictionary, agents, permissions), sysinfo (memory status),
@@ -40,7 +40,7 @@ def mount(app: FastAPI, brain: "Brain") -> None:
 
         Calls: nothing. Needs: Brain.token.
         """
-        tok = req.headers.get("x-sidekick-token") or req.query_params.get("token")
+        tok = req.headers.get("x-clack-token") or req.query_params.get("token")
         if tok != brain.token:
             raise HTTPException(status_code=401, detail="bad token")
 

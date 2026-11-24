@@ -3,7 +3,7 @@ import threading
 
 import numpy as np
 
-from sidekick_brain.tts.player import SpeechPipeline
+from clack_brain.tts.player import SpeechPipeline
 
 
 class FakeTTS:

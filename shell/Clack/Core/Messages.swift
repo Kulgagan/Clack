@@ -1,15 +1,15 @@
-// Messages.swift (SidekickCore): Codable structs for every WebSocket message.
+// Messages.swift (ClackCore): Codable structs for every WebSocket message.
 //
 // Calls: Foundation Codable / JSONEncoder / JSONSerialization, JSONValue.
-// Needs: brain/sidekick_brain/protocol.py as the source of truth (same field names, snake_case
+// Needs: brain/clack_brain/protocol.py as the source of truth (same field names, snake_case
 //     on the wire via CodingKeys); fixtures in protocol/fixtures/ keep the two in sync.
 // Used by: Bridge/BrainClient.swift (encode / decode), App/TurnController.swift and most of
-//     App/, AX/, Overlay/, Control/ (build and read messages), SidekickTests/CoreTests.swift.
+//     App/, AX/, Overlay/, Control/ (build and read messages), ClackTests/CoreTests.swift.
 
 import Foundation
 
-// Codable mirror of brain/sidekick_brain/protocol.py (the source of truth).
-// Every message type has a fixture in protocol/fixtures/ decoded by SidekickTests.
+// Codable mirror of brain/clack_brain/protocol.py (the source of truth).
+// Every message type has a fixture in protocol/fixtures/ decoded by ClackTests.
 // Geometry on the wire: display-local points, top-left origin, plus display_id.
 
 // MARK: - Shared

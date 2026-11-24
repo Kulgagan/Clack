@@ -1,8 +1,8 @@
-// main.swift: process entry point for the Sidekick menu bar app.
+// main.swift: process entry point for the Clack menu bar app.
 //
 // Calls: NSApplication.shared, AppDelegate (App/AppDelegate.swift), app.run().
 // Needs: macOS AppKit; .accessory activation policy keeps it out of the Dock (LSUIElement).
-// Used by: the Sidekick executable target (Package.swift).
+// Used by: the Clack executable target (Package.swift).
 
 import AppKit
 

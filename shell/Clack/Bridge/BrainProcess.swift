@@ -1,19 +1,19 @@
 // BrainProcess.swift: starts, watches and restarts the Python brain process.
 //
-// Calls: Foundation Process + Pipe (runs `uv run --project <brain> sidekick-brain ...`),
+// Calls: Foundation Process + Pipe (runs `uv run --project <brain> clack-brain ...`),
 //     SecRandomCopyBytes (per-launch token), FileHandle (brain.log).
 // Needs: uv installed (Homebrew, ~/.local/bin or ~/.cargo/bin); the brain project path from
-//     SIDEKICK_BRAIN_PROJECT, Info.plist SidekickBrainProject (set by build_app.sh) or the
-//     bundle's Resources/brain; brain/sidekick_brain/__main__.py printing READY port=<n>.
+//     CLACK_BRAIN_PROJECT, Info.plist ClackBrainProject (set by build_app.sh) or the
+//     bundle's Resources/brain; brain/clack_brain/__main__.py printing READY port=<n>.
 // Used by: App/AppDelegate.swift (start / stop; onEndpoint connects BrainClient).
 
 import Foundation
 
 /// Launches and supervises the Python brain (BUILD.md 4.4).
 ///
-/// Production: `uv run --project <brain> sidekick-brain --port 0 --token <random>`,
-/// reading `READY port=<n>` from stdout. Development: set SIDEKICK_BRAIN_URL and
-/// SIDEKICK_BRAIN_TOKEN to connect to a brain you run yourself.
+/// Production: `uv run --project <brain> clack-brain --port 0 --token <random>`,
+/// reading `READY port=<n>` from stdout. Development: set CLACK_BRAIN_URL and
+/// CLACK_BRAIN_TOKEN to connect to a brain you run yourself.
 final class BrainProcess {
     /// Where to connect: ws://127.0.0.1:<port>/ws and the bearer token.
     struct Endpoint { let url: URL; let token: String }
@@ -34,13 +34,13 @@ final class BrainProcess {
         return Data(bytes).base64EncodedString().replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "+", with: "-")
     }
 
-    /// Use SIDEKICK_BRAIN_URL / SIDEKICK_BRAIN_TOKEN if set (external dev brain), else launch.
+    /// Use CLACK_BRAIN_URL / CLACK_BRAIN_TOKEN if set (external dev brain), else launch.
     /// Calls: launch, onEndpoint. Needs: nothing.
     func start() {
         let env = ProcessInfo.processInfo.environment
-        if let s = env["SIDEKICK_BRAIN_URL"], let url = URL(string: s) {
+        if let s = env["CLACK_BRAIN_URL"], let url = URL(string: s) {
             external = true
-            onEndpoint?(Endpoint(url: url, token: env["SIDEKICK_BRAIN_TOKEN"] ?? "dev"))
+            onEndpoint?(Endpoint(url: url, token: env["CLACK_BRAIN_TOKEN"] ?? "dev"))
             return
         }
         launch()
@@ -60,8 +60,8 @@ final class BrainProcess {
     /// Locate the brain project folder. Calls: ProcessInfo, Bundle.main. Needs: one of the sources above.
     private func brainProject() -> String? {
         let env = ProcessInfo.processInfo.environment
-        if let p = env["SIDEKICK_BRAIN_PROJECT"] { return p }
-        if let p = Bundle.main.object(forInfoDictionaryKey: "SidekickBrainProject") as? String, !p.isEmpty { return p }
+        if let p = env["CLACK_BRAIN_PROJECT"] { return p }
+        if let p = Bundle.main.object(forInfoDictionaryKey: "ClackBrainProject") as? String, !p.isEmpty { return p }
         if let r = Bundle.main.resourceURL?.appendingPathComponent("brain").path,
            FileManager.default.fileExists(atPath: r + "/pyproject.toml") { return r }
         return nil
@@ -74,9 +74,9 @@ final class BrainProcess {
         return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    /// Open ~/Library/Logs/Sidekick/brain.log for appending (the brain's stderr). Calls: FileManager, FileHandle. Needs: nothing.
+    /// Open ~/Library/Logs/Clack/brain.log for appending (the brain's stderr). Calls: FileManager, FileHandle. Needs: nothing.
     private func logHandle() -> FileHandle? {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Sidekick")
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Clack")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let f = dir.appendingPathComponent("brain.log")
         if !FileManager.default.fileExists(atPath: f.path) { FileManager.default.createFile(atPath: f.path, contents: nil) }
@@ -97,16 +97,16 @@ final class BrainProcess {
         let now = Date()
         restarts = restarts.filter { now.timeIntervalSince($0) < 60 }
         if restarts.count >= 3 {
-            onFailure?("The brain keeps crashing. See ~/Library/Logs/Sidekick/brain.log")
+            onFailure?("The brain keeps crashing. See ~/Library/Logs/Clack/brain.log")
             DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.restarts.removeAll(); self?.launch() }
             return
         }
         restarts.append(now)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: uv)
-        var args = ["run", "--project", project, "sidekick-brain", "--port", "0", "--token", token, "--exit-on-stdin-eof"]
-        // Development hook, e.g. SIDEKICK_BRAIN_EXTRA_ARGS="--no-models" for UI and recovery tests.
-        if let extra = ProcessInfo.processInfo.environment["SIDEKICK_BRAIN_EXTRA_ARGS"] {
+        var args = ["run", "--project", project, "clack-brain", "--port", "0", "--token", token, "--exit-on-stdin-eof"]
+        // Development hook, e.g. CLACK_BRAIN_EXTRA_ARGS="--no-models" for UI and recovery tests.
+        if let extra = ProcessInfo.processInfo.environment["CLACK_BRAIN_EXTRA_ARGS"] {
             args += extra.split(separator: " ").map(String.init)
         }
         p.arguments = args
@@ -141,7 +141,7 @@ final class BrainProcess {
             guard let self else { return }
             DispatchQueue.main.async {
                 if self.stopping || self.relaunchPending { return }
-                NSLog("Sidekick: brain exited with status \(proc.terminationStatus), restarting")
+                NSLog("Clack: brain exited with status \(proc.terminationStatus), restarting")
                 self.onFailure?("Brain stopped, restarting")
                 self.relaunchPending = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.launch() }

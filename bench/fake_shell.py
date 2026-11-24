@@ -39,7 +39,7 @@ def jpeg_b64(img: Image.Image) -> str:
 async def run(a) -> None:
     from scipy.signal import resample_poly
 
-    from sidekick_brain.tts.kokoro import KokoroTTS
+    from clack_brain.tts.kokoro import KokoroTTS
 
     tts = KokoroTTS()
     await tts.load()

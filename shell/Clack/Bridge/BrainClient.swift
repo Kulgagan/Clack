@@ -2,12 +2,12 @@
 //
 // Calls: URLSessionWebSocketTask, BrainMessage.decode / encodeShellMessage (Core/Messages.swift).
 // Needs: an endpoint (URL + token) from BrainProcess (Bridge/BrainProcess.swift); the brain's
-//     /ws route (brain/sidekick_brain/server.py).
+//     /ws route (brain/clack_brain/server.py).
 // Used by: App/AppDelegate.swift (connect, hello), App/TurnController.swift (all turn messages
 //     and audio).
 
 import Foundation
-import SidekickCore
+import ClackCore
 
 /// WebSocket client to the brain (BUILD.md 6.1). JSON text frames + binary audio.
 final class BrainClient: NSObject, URLSessionWebSocketDelegate {
@@ -20,7 +20,7 @@ final class BrainClient: NSObject, URLSessionWebSocketDelegate {
     private var endpoint: BrainProcess.Endpoint?
     private(set) var connected = false
     private var reconnectWork: DispatchWorkItem?
-    private let sendQueue = DispatchQueue(label: "sidekick.ws.send")
+    private let sendQueue = DispatchQueue(label: "clack.ws.send")
 
     /// Create the URLSession (delegate callbacks on the main queue). Calls: URLSession. Needs: nothing.
     override init() {
@@ -81,7 +81,7 @@ final class BrainClient: NSObject, URLSessionWebSocketDelegate {
             let m = try BrainMessage.decode(data)
             DispatchQueue.main.async { self.onMessage?(m) }
         } catch {
-            NSLog("Sidekick: undecodable brain message: \(error)")
+            NSLog("Clack: undecodable brain message: \(error)")
         }
     }
 
@@ -99,7 +99,7 @@ final class BrainClient: NSObject, URLSessionWebSocketDelegate {
         guard let t = task else { return }
         sendQueue.async {
             guard let data = try? encodeShellMessage(m), let s = String(data: data, encoding: .utf8) else { return }
-            t.send(.string(s)) { err in if let err { NSLog("Sidekick: send failed: \(err.localizedDescription)") } }
+            t.send(.string(s)) { err in if let err { NSLog("Clack: send failed: \(err.localizedDescription)") } }
         }
     }
 

@@ -1,18 +1,18 @@
-// Panels.swift: the small interactive windows Sidekick shows over other apps.
+// Panels.swift: the small interactive windows Clack shows over other apps.
 //
 // Cards, the 3D model panel, the typed-question box, the transcript/notice bubble, agent
 // permission prompts and agent job cards. All are non-activating (they never steal focus
 // except the text box while typing) and hidden from screen capture.
 //
 // Calls: AppKit (NSPanel, NSTextField, NSVisualEffectView), WebKit (3D panel loads
-//     sidekick://local/scene3d.html via WebAssets; Three.js runs in Resources/web/scene3d.html).
+//     clack://local/scene3d.html via WebAssets; Three.js runs in Resources/web/scene3d.html).
 // Needs: brain messages (card.show, scene.show / focus, permission.request, job.update) routed
 //     through Overlay/OverlayManager.swift and App/TurnController.swift.
 // Used by: Overlay/OverlayManager.swift (CardPanel, Scene3DPanel, JobPanel, BubblePanel),
 //     App/TurnController.swift (TextBoxPanel, PromptPanel, bubble notices).
 
 import AppKit
-import SidekickCore
+import ClackCore
 import WebKit
 
 /// Base for interactive panels that never steal focus from the user's app.
@@ -152,7 +152,7 @@ final class CardPanel: NonActivatingPanel {
 // MARK: - 3D scene panel (BUILD.md 14.5)
 
 /// 3D model panel (scene.show): a resizable WKWebView running scene3d.html (Three.js, orbit controls).
-/// Calls: WebAssets, WKUserContentController ("sidekick" message handler). Needs: scene JSON from the brain.
+/// Calls: WebAssets, WKUserContentController ("clack" message handler). Needs: scene JSON from the brain.
 final class Scene3DPanel: NonActivatingPanel, WKScriptMessageHandler {
     let web: WKWebView
     private(set) var sceneId: String?
@@ -168,9 +168,9 @@ final class Scene3DPanel: NonActivatingPanel, WKScriptMessageHandler {
         cfg.userContentController = ucc
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 640, height: 480), configuration: cfg)
         super.init(rect: NSRect(x: 0, y: 0, width: 640, height: 480), resizable: true)
-        ucc.add(WeakHandler(self), name: "sidekick")
+        ucc.add(WeakHandler(self), name: "clack")
         level = .floating
-        title = "Sidekick 3D"
+        title = "Clack 3D"
         contentView = web
         minSize = NSSize(width: 360, height: 280)
         web.load(URLRequest(url: WebAssets.url("scene3d.html")))
@@ -256,7 +256,7 @@ final class TextBoxPanel: NonActivatingPanel, NSTextFieldDelegate {
         bg.wantsLayer = true
         bg.layer?.cornerRadius = 14
         contentView = bg
-        field.placeholderString = "Ask Sidekick about your screen..."
+        field.placeholderString = "Ask Clack about your screen..."
         field.font = NSFont.systemFont(ofSize: 17)
         field.isBordered = false
         field.drawsBackground = false

@@ -8,7 +8,7 @@
 import AppKit
 import Carbon.HIToolbox
 import CoreGraphics
-import SidekickCore
+import ClackCore
 
 /// Synthetic mouse and keyboard events, all marked so the event tap can tell
 /// them apart from the user's own input (BUILD.md 17.4).

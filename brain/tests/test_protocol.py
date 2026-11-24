@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from sidekick_brain import protocol as P
+from clack_brain import protocol as P
 
 FIXTURES = Path(__file__).resolve().parents[2] / "protocol" / "fixtures"
 

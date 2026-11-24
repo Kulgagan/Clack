@@ -24,14 +24,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 import psutil  # noqa: E402
 from synth_ui import make_screen  # noqa: E402
 
-from sidekick_brain import sysinfo  # noqa: E402
-from sidekick_brain.llm.engine import ChatMessage, Fragment, GenParams, ImagePart, TextPart  # noqa: E402
-from sidekick_brain.llm.factory import make_engine  # noqa: E402
-from sidekick_brain.llm.profiles import load_models_config  # noqa: E402
-from sidekick_brain.vision.images import make_model_image  # noqa: E402
+from clack_brain import sysinfo  # noqa: E402
+from clack_brain.llm.engine import ChatMessage, Fragment, GenParams, ImagePart, TextPart  # noqa: E402
+from clack_brain.llm.factory import make_engine  # noqa: E402
+from clack_brain.llm.profiles import load_models_config  # noqa: E402
+from clack_brain.vision.images import make_model_image  # noqa: E402
 
 RESULTS = Path(__file__).parent / "results"
-SYSTEM_PROMPT = (Path(__file__).resolve().parents[1] / "brain" / "sidekick_brain" / "prompt" / "system_prompt.md")
+SYSTEM_PROMPT = (Path(__file__).resolve().parents[1] / "brain" / "clack_brain" / "prompt" / "system_prompt.md")
 
 FILLER_FACTS = [
     "Prefers short, direct answers.", "Works as a software engineer on macOS apps.",
@@ -53,7 +53,7 @@ def system_text(target_tokens: int, count_tokens) -> str:
     if SYSTEM_PROMPT.exists():
         base = SYSTEM_PROMPT.read_text()
     else:
-        base = "You are Sidekick, a friendly expert who sits next to the user's cursor on their Mac.\n"
+        base = "You are Clack, a friendly expert who sits next to the user's cursor on their Mac.\n"
     base = base.replace("{COORD_SPEC}", "x and y are integers from 0 to 1000, relative to image 1.")
     base = base.replace("{PROFILE}", "\n".join("- " + f for f in FILLER_FACTS))
     base = base.replace("{VOLATILE}", "- Debugging a flaky build script.").replace("{DAILY}", "")

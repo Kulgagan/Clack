@@ -35,4 +35,4 @@ def mount_home(app: FastAPI, brain: "Brain") -> None:
 
             Calls: nothing. Needs: nothing.
             """
-            return "<title>Sidekick</title><p>Sidekick Home is not built yet.</p>"
+            return "<title>Clack</title><p>Clack Home is not built yet.</p>"

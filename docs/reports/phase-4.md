@@ -4,17 +4,17 @@ Date: 2026-11-23.
 
 ## What was built
 
-**Memory** (`brain/sidekick_brain/memory/`, files under `~/Library/Application Support/Sidekick/`):
+**Memory** (`brain/clack_brain/memory/`, files under `~/Library/Application Support/Clack/`):
 - `memory/PROFILE.md` and `memory/VOLATILE.md`. `[REMEMBER:profile|volatile:...]` appends `- fact`; a line with rapidfuzz ratio > 85 is replaced. Answer-style facts go under `## Answer style`. VOLATILE is capped at 40 facts (oldest dropped). `[FORGET:...]` removes the best-matching line if its score is above 70. Memory edits take effect in the next conversation (L1 is built at conversation start), and "new chat" starts one immediately.
 - `[SEEN:...]` goes to the turn record, to `screen_log.jsonl`, and stays in L2 as part of the text-only history, which is how "what was I looking at earlier?" is answered. A reply without SEEN is skipped (no extra call).
 - Turn records in `conversations/YYYY-MM-DD/<conv_id>.jsonl` with the fields of Section 16.2 (plus the card contents for replay). Metrics in `metrics/turns.jsonl`.
 - Daily summaries (`memory/summarize.py`): when a new day starts or after 30 minutes idle, each past day without a summary is summarized (summary role, text only, at most 120 words) into `daily/<date>.md`, in the background and never during a turn. The last 2 go into L1.
 - No screenshots or audio are written unless `debug.save_captures` is on (then `debug/` gets the JPEGs and WAVs and the buddy shows a red dot).
 
-**3D** (`brain/sidekick_brain/scene3d/`, `shell/Sidekick/Resources/web/scene3d.html`):
+**3D** (`brain/clack_brain/scene3d/`, `shell/Clack/Resources/web/scene3d.html`):
 - `[SCENE3D:...]` starts a background `complete()` on the scene3d role (temperature 0.4, presence 0) with `scene_prompt.md` (rules plus a 6-part desk lamp example) and the JSON schema (`schema.json`, used as a constraint on engines that support it).
 - `validate.py`: pydantic models for the nine shapes, unique snake_case ids, finite numbers, sizes > 0, 4 to 60 parts. Local repairs that need no model: descriptions trimmed to 25 words, annotations for missing parts dropped, point lists over 64 decimated to 64. Bounding box from rotated shape extents; the scene is scaled and centered into a 10-unit cube and the box is passed for the camera fit.
-- One repair round with the validation errors; if it still fails Sidekick says "I couldn't build that model" and shows a card.
+- One repair round with the validation errors; if it still fails Clack says "I couldn't build that model" and shows a card.
 - `scene.show` opens a resizable non-activating panel with Three.js (vendored r160) + OrbitControls: drag to rotate, scroll to zoom, right-drag to pan, hemisphere + two directional lights, per-material metalness/roughness, double-sided lathe/extrude, hover glow and tooltip, click to ask (`turn.begin{part_click}` + `ui.part_clicked`), `[FOCUS3D]` pulses the part and tweens the camera over 500 ms, reset view, explode (40% outward), close, part list fallback without WebGL2.
 - While a scene is open, L3 includes `[3D model open] <title>. Parts: id (name), ...`. A part click asks "What is this part and what does it do?" and includes the latest screenshot only if it is under 10 s old.
 - Scenes are saved to `scenes/<scene_id>.json` and can be reopened from Home > History.
@@ -53,4 +53,4 @@ Quality is what the doc's risk table expected from a 9B: the wind turbine, jet e
 1. Say "remember that I prefer short answers", then "new chat", then ask something: the answer should be noticeably shorter, and PROFILE.md (Home > Memory) shows the fact under "Answer style".
 2. After a few turns in different apps, ask "what was I looking at a few minutes ago?".
 3. Ask "show me how a V8 engine works in 3D". After about 2 minutes the 3D panel opens; click a piston and hear an explanation; ask "which part is the crankshaft?" and see it highlighted.
-4. Leave Sidekick running overnight; the next day `daily/<yesterday>.md` exists and Home > Memory lists it.
+4. Leave Clack running overnight; the next day `daily/<yesterday>.md` exists and Home > Memory lists it.

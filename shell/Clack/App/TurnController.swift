@@ -6,12 +6,12 @@
 //     TextInserter + EditWatcher (insert.text and vocabulary learning), DriveSession (agents),
 //     TextBoxPanel / PromptPanel (Overlay/Panels.swift), Permissions.
 // Needs: Microphone, Screen Recording, Accessibility and Input Monitoring permissions; brain
-//     messages decoded by Core/Messages.swift; its counterpart is brain/sidekick_brain/turn.py.
+//     messages decoded by Core/Messages.swift; its counterpart is brain/clack_brain/turn.py.
 // Used by: App/AppDelegate.swift (creates it and forwards every brain message to handle(_:)).
 
 import AppKit
 import ApplicationServices
-import SidekickCore
+import ClackCore
 
 /// Shell-side coordinator: chord events -> capture + messages; brain messages ->
 /// overlays, insertion, prompts (BUILD.md 7.1, 15, 17).
@@ -41,7 +41,7 @@ final class TurnController {
     private let textBox = TextBoxPanel()
     private var prompts: [String: PromptPanel] = [:]
     private let editWatcher = EditWatcher()
-    private let axQueue = DispatchQueue(label: "sidekick.ax", qos: .userInitiated)
+    private let axQueue = DispatchQueue(label: "clack.ax", qos: .userInitiated)
     private var lastAXRefs: [Int: AXUIElement] = [:]
     private var homeCombo: (ModifierSet, String) = ([.control, .command], "a")
 
@@ -128,7 +128,7 @@ final class TurnController {
 
     /// Apply settings.update: rebind chords and the Home hotkey, captions on/off, red debug dot.
     /// Calls: EventTap.configure, ModifierSet.parse, BuddyCursorView.setRecordingIndicator.
-    /// Needs: values pushed by the brain (brain/sidekick_brain/server.py SHELL_KEYS).
+    /// Needs: values pushed by the brain (brain/clack_brain/server.py SHELL_KEYS).
     func applySettings(_ values: [String: JSONValue]) {
         let talk = values["hotkeys.talk"]?.stringValue ?? "ctrl+option"
         let dictate = values["hotkeys.dictate"]?.stringValue ?? "fn+ctrl"
@@ -368,7 +368,7 @@ final class TurnController {
         case .homeURL(let h): homeURL = URL(string: h.url)
         case .speak: break
         case .settingsUpdate(let s): applySettings(s.values)
-        case .unknown(let t): NSLog("Sidekick: unknown brain message \(t)")
+        case .unknown(let t): NSLog("Clack: unknown brain message \(t)")
         }
     }
 

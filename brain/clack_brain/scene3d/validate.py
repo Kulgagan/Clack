@@ -9,7 +9,7 @@ point at missing parts are dropped). The scene is scaled and centered to fit a
 Calls: pydantic (the shape and scene models), math.
 Needs: scene JSON from the model (scene3d/generate.py); the same shape set is
     described in scene3d/schema.json and rendered by
-    shell/Sidekick/Resources/web/scene3d.html (Three.js).
+    shell/Clack/Resources/web/scene3d.html (Three.js).
 Used by: scene3d/generate.py (validate_scene, SceneInvalid), scene3d/manager.py (SceneInvalid).
 """
 

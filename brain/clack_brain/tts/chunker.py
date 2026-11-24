@@ -4,10 +4,10 @@ First chunk: as soon as there are >= 4 words and a `, . ; : ! ?` boundary, or at
 12 words. Later chunks: sentence boundaries (`. ! ?` + space or end), or 30 words.
 Never splits inside numbers ("3.5", "1,000") or after common abbreviations.
 
-This module has no Sidekick-specific imports so it can be reused.
+This module has no Clack-specific imports so it can be reused.
 
 Calls: re only.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: turn.py (splits the streaming reply into sentences; each chunk's idx
     ties tags and overlays to the sentence they belong to).
 """

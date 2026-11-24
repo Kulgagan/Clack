@@ -1,7 +1,7 @@
-# Sidekick
+# Clack
 
 A local, screen-aware voice buddy for macOS that lives next to your cursor. Hold
-Control+Option and talk: Sidekick looks at the display under your cursor, answers out
+Control+Option and talk: Clack looks at the display under your cursor, answers out
 loud, points at things with a buddy cursor, draws on the screen, shows cards, builds
 3D models you can click, drafts text into the app you are in, does system-wide
 dictation, remembers you in plain markdown files and (opt-in) runs agent tasks with
@@ -10,7 +10,7 @@ permission prompts.
 Every model (speech-to-text, LLM, text-to-speech) runs on the Mac. Nothing is sent to
 the cloud.
 
-- Full design: [`sidekick-build-doc.md`](sidekick-build-doc.md)
+- Full design: [`clack-build-doc.md`](clack-build-doc.md)
 - What was built, measured and changed, phase by phase: [`docs/reports/`](docs/reports/)
 
 ---
@@ -65,7 +65,7 @@ the end of its report.
 
 ## Platform: macOS on Apple Silicon only
 
-Sidekick runs **only on Apple Silicon Macs (M1 or later) with macOS 14.2 or later**. It
+Clack runs **only on Apple Silicon Macs (M1 or later) with macOS 14.2 or later**. It
 does not run on Windows, Linux or Intel Macs. Windows support is a non-goal of v1 (build
 doc, section 1.2).
 
@@ -74,7 +74,7 @@ doc, section 1.2).
 | Layer | Depends on | Used for |
 |---|---|---|
 | Shell (`shell/`) | Swift, AppKit | Menu bar app, overlay panels, Home window |
-| | ScreenCaptureKit | Native-resolution capture of the display under the cursor, excluding Sidekick's own windows |
+| | ScreenCaptureKit | Native-resolution capture of the display under the cursor, excluding Clack's own windows |
 | | Accessibility API (AXUIElement) | Element snapshots for snapping, text insertion, secure-field detection, edit watching, drive-mode presses |
 | | CGEventTap, CGEvent | Global hotkey chords, mouse trail, synthetic clicks and keys |
 | | AVAudioEngine | 16 kHz mic capture with a 300 ms pre-roll |
@@ -84,7 +84,7 @@ doc, section 1.2).
 | Speech | `parakeet-mlx`, `mlx-audio` | Parakeet speech-to-text and Kokoro text-to-speech on MLX |
 | System info | `sysctl` | Total RAM, memory pressure level, GPU wired-memory limit |
 | Agent tools | `osascript` (AppleScript) | Reminders, Notes, Calendar and general app scripting |
-| Data paths | `~/Library/Application Support/Sidekick/`, `~/Library/Logs/Sidekick/` | Settings, memory, history, logs |
+| Data paths | `~/Library/Application Support/Clack/`, `~/Library/Logs/Clack/` | Settings, memory, history, logs |
 
 The parts that are not tied to the Mac are the WebSocket protocol, tag parser, sentence
 chunker, memory store, 3D validation, Home UI and the OpenAI-compatible engine. A port
@@ -118,8 +118,8 @@ new model backends, and would lose the staged-prefill speedups described below.
   read through the Accessibility API, which corrects most near misses on native apps.
 - **Memory-pressure awareness.** The brain reads `kern.memorystatus_vm_pressure_level`
   and refuses to load the 27B under warn or critical pressure. Home shows the
-  `iogpu.wired_limit_mb` guidance, capped at 19456 MB (Sidekick never runs `sudo`).
-- **Native capture and privacy.** ScreenCaptureKit excludes Sidekick's windows, and all
+  `iogpu.wired_limit_mb` guidance, capped at 19456 MB (Clack never runs `sudo`).
+- **Native capture and privacy.** ScreenCaptureKit excludes Clack's windows, and all
   panels set `sharingType = .none`. Screenshots and audio live in memory for one turn.
 - **Lifecycle.** The app launches the brain with a stdin "lifeline". If the app dies,
   the brain exits instead of holding about 10 GB of models.
@@ -174,7 +174,7 @@ Thinking is turned off for every role. Sampling follows the Qwen model card
   - **Fast and accurate.** About 0.25 s to transcribe a whole clip on release, with 0%
     word errors on the benchmark clips.
   - **Run once on release.** Its streaming mode was slower than real time here, so
-    Sidekick runs a single pass when you let go of the key and re-transcribes in the
+    Clack runs a single pass when you let go of the key and re-transcribes in the
     background for live partials.
   - **English only** (v2).
 - **Kokoro-82M** speaks the answers.
@@ -191,7 +191,7 @@ Thinking is turned off for every role. Sampling follows the Qwen model card
 
 ### Load order and switching
 
-At startup (`brain/sidekick_brain/runtime.py`) models load in this order:
+At startup (`brain/clack_brain/runtime.py`) models load in this order:
 
 1. Parakeet (speech-to-text)
 2. Kokoro (text-to-speech)
@@ -212,7 +212,7 @@ Switching to Quality works like this:
 
 ### Fallbacks within a turn
 
-These are the places where Sidekick tries one thing and falls back to another:
+These are the places where Clack tries one thing and falls back to another:
 
 | Step | First | Then |
 |---|---|---|
@@ -234,7 +234,7 @@ to the 9B.
 |---|---|---|
 | Shell: hotkeys, mic, screen capture, Accessibility, overlays, insertion, drive mode | Swift, AppKit, ScreenCaptureKit, WebKit (SwiftPM package) | `shell/` |
 | Brain: STT, prompts, LLM engines, tag parser, TTS and playback, memory, 3D, dictation, agents, Home UI | Python 3.12, MLX, FastAPI | `brain/` |
-| Protocol: one localhost WebSocket, JSON + PCM16 audio | pydantic models mirrored as Codable | `brain/sidekick_brain/protocol.py`, `protocol/fixtures/` |
+| Protocol: one localhost WebSocket, JSON + PCM16 audio | pydantic models mirrored as Codable | `brain/clack_brain/protocol.py`, `protocol/fixtures/` |
 | Model profiles | TOML | `config/models.toml` |
 | Benchmarks and evals | Python, results in `bench/results/` | `bench/` |
 
@@ -263,8 +263,8 @@ hf download mlx-community/Kokoro-82M-bf16
 shell/scripts/make_dev_cert.sh
 
 # 4. Build the app
-shell/scripts/build_app.sh          # -> build/Sidekick.app
-open build/Sidekick.app
+shell/scripts/build_app.sh          # -> build/Clack.app
+open build/Clack.app
 ```
 
 ### Quality models (optional)
@@ -281,12 +281,12 @@ apps before switching (see [Known limitations](#known-limitations)).
 brew install ollama
 ollama pull qwen3.8:27b
 
-# 2. Raise the context. Ollama ignores the 16K that Sidekick requests and defaults
+# 2. Raise the context. Ollama ignores the 16K that Clack requests and defaults
 #    to 4,096 tokens, which truncates the system prompt and screenshot.
 OLLAMA_CONTEXT_LENGTH=16384 ollama serve
 ```
 
-Keep `ollama serve` running. Sidekick connects to it at `http://127.0.0.1:11434/v1`
+Keep `ollama serve` running. Clack connects to it at `http://127.0.0.1:11434/v1`
 (`runtime = "external"` in `config/models.toml`); it does not start Ollama itself.
 
 **Option B: llama-server with a smaller GGUF (may fit 24 GB better)**
@@ -317,7 +317,7 @@ sudo sysctl iogpu.wired_limit_mb=19456   # never higher than 19456 on a 24 GB Ma
 sudo sysctl iogpu.wired_limit_mb=0       # restore the default
 ```
 
-Sidekick never runs `sudo` itself. Home > Settings shows the same guidance.
+Clack never runs `sudo` itself. Home > Settings shows the same guidance.
 
 **Switching.** Open Home > Settings > Profile and choose Quality. The switch is refused
 under memory pressure. The menu bar shows "Loading quality model..." while the 9B
@@ -337,10 +337,10 @@ It also explains how to set the Globe/Fn key to "Do Nothing".
 The app starts the brain itself:
 
 ```sh
-uv run --project brain sidekick-brain --port 0 --token <random>
+uv run --project brain clack-brain --port 0 --token <random>
 ```
 
-The brain's log is `~/Library/Logs/Sidekick/brain.log`.
+The brain's log is `~/Library/Logs/Clack/brain.log`.
 
 ## Using it
 
@@ -361,10 +361,10 @@ All hotkeys can be rebound in Home > Settings.
 
 ```sh
 # Run the brain in a terminal (restart it to pick up your edits)
-cd brain && uv run sidekick-brain --port 8765 --token dev
+cd brain && uv run clack-brain --port 8765 --token dev
 
 # shell pointed at it
-SIDEKICK_BRAIN_URL=ws://127.0.0.1:8765/ws SIDEKICK_BRAIN_TOKEN=dev build/Sidekick.app/Contents/MacOS/Sidekick
+CLACK_BRAIN_URL=ws://127.0.0.1:8765/ws CLACK_BRAIN_TOKEN=dev build/Clack.app/Contents/MacOS/Clack
 
 # drive the brain without the app (synthetic screen + Kokoro-spoken questions)
 uv run --project brain python bench/fake_shell.py --turns 4
@@ -398,11 +398,11 @@ Benchmarks (each writes to `bench/results/`):
 
 ## Data on disk
 
-Everything lives in `~/Library/Application Support/Sidekick/`:
+Everything lives in `~/Library/Application Support/Clack/`:
 
 | Path | Contents |
 |---|---|
-| `memory/PROFILE.md`, `memory/VOLATILE.md` | What Sidekick remembers about you |
+| `memory/PROFILE.md`, `memory/VOLATILE.md` | What Clack remembers about you |
 | `conversations/<date>/<id>.jsonl` | Turn records |
 | `screen_log.jsonl` | What it saw on screen |
 | `daily/<date>.md` | Daily summaries |
@@ -412,7 +412,7 @@ Everything lives in `~/Library/Application Support/Sidekick/`:
 | `settings.toml` | Settings |
 | `metrics/turns.jsonl` | Turn metrics |
 
-Agent jobs work in `~/Sidekick/Jobs/<job_id>/`.
+Agent jobs work in `~/Clack/Jobs/<job_id>/`.
 
 ## Licenses
 

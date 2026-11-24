@@ -1,8 +1,8 @@
 import pytest
 
-from sidekick_brain.agents.permissions import PermissionPolicy, applescript_tier, parse_voice_answer, shell_denied
-from sidekick_brain.agents.scheduler import looks_like_routine, parse_routine_json
-from sidekick_brain.agents.tools.builtin import as_date_lines, as_string, strip_html
+from clack_brain.agents.permissions import PermissionPolicy, applescript_tier, parse_voice_answer, shell_denied
+from clack_brain.agents.scheduler import looks_like_routine, parse_routine_json
+from clack_brain.agents.tools.builtin import as_date_lines, as_string, strip_html
 
 
 def test_voice_answers():
@@ -58,7 +58,7 @@ def test_routine_detection_and_parse():
 
 
 def test_time_and_days():
-    from sidekick_brain.agents.scheduler import parse_days, parse_time
+    from clack_brain.agents.scheduler import parse_days, parse_time
 
     assert parse_time("5") == (17, 0)
     assert parse_time("5 am") == (5, 0)

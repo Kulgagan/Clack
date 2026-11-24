@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from sidekick_brain.scene3d.validate import SceneInvalid, validate_scene
+from clack_brain.scene3d.validate import SceneInvalid, validate_scene
 
-PROMPT = Path(__file__).resolve().parents[1] / "sidekick_brain" / "prompt" / "scene_prompt.md"
+PROMPT = Path(__file__).resolve().parents[1] / "clack_brain" / "prompt" / "scene_prompt.md"
 
 
 def lamp():

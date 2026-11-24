@@ -1,4 +1,4 @@
-# Defaults for ~/Library/Application Support/Sidekick/settings.toml (BUILD.md 18.2).
+# Defaults for ~/Library/Application Support/Clack/settings.toml (BUILD.md 18.2).
 # The brain creates the real file on first start; edit it there or in Home > Settings.
 
 profile = "balanced"
@@ -31,7 +31,7 @@ history_turns = 20
 [agents]
 enabled = false
 quality_when_idle = false
-allowed_folders = ["~/Sidekick"]
+allowed_folders = ["~/Clack"]
 web_fetch = false
 mcp_servers = []
 

@@ -2,7 +2,7 @@
 //
 // Calls: NSScreen / CGDisplayBounds (geometry), CGEvent (mouse location),
 //     ScreenCaptureKit (SCShareableContent, SCContentFilter, SCScreenshotManager),
-//     ImageIO (JPEG encoding), SidekickCore.DisplayMap.
+//     ImageIO (JPEG encoding), ClackCore.DisplayMap.
 // Needs: Screen Recording permission; macOS 14.2+ for SCScreenshotManager.
 // Used by: App/TurnController.swift (turn.screenshot, capture.result), App/MenuBarController.swift
 //     (Debug > Capture eval sample), and Displays.* across App/, Overlay/ and Control/.
@@ -11,7 +11,7 @@ import AppKit
 import CoreGraphics
 import ImageIO
 import ScreenCaptureKit
-import SidekickCore
+import ClackCore
 import UniformTypeIdentifiers
 
 /// NSScreen <-> DisplayGeometry helpers.
@@ -46,7 +46,7 @@ enum Displays {
         CGEvent(source: nil)?.location ?? .zero
     }
 
-    /// The display under the mouse (the one Sidekick captures). Calls: mouseGlobal, map. Needs: nothing.
+    /// The display under the mouse (the one Clack captures). Calls: mouseGlobal, map. Needs: nothing.
     static func displayUnderMouse() -> DisplayGeometry? {
         let p = mouseGlobal()
         return map().display(atGlobalX: p.x, y: p.y)
@@ -56,7 +56,7 @@ enum Displays {
     static func screen(for id: UInt32) -> NSScreen? { NSScreen.screens.first { Self.id(of: $0) == id } }
 }
 
-/// ScreenCaptureKit screenshot of one display, excluding all of Sidekick's windows (BUILD.md 10.2).
+/// ScreenCaptureKit screenshot of one display, excluding all of Clack's windows (BUILD.md 10.2).
 /// Calls: ScreenCaptureKit, ImageIO. Needs: Screen Recording permission.
 enum ScreenCapture {
     /// A captured screenshot: JPEG bytes, pixel size and the CGImage.
@@ -70,7 +70,7 @@ enum ScreenCapture {
     /// Capture failures: no display, permission denied, JPEG encoding failed.
     enum CaptureError: Error { case noDisplay, denied(String), encode }
 
-    /// Capture one display at native resolution with the cursor, excluding Sidekick's own windows.
+    /// Capture one display at native resolution with the cursor, excluding Clack's own windows.
     /// Calls: SCShareableContent, SCContentFilter, SCScreenshotManager.captureImage, encodeJPEG.
     /// Needs: Screen Recording permission.
     static func capture(displayId: UInt32, quality: Double = 0.85) async throws -> Shot {

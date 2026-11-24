@@ -1,11 +1,11 @@
 """Speech-to-text interfaces (BUILD.md 9.5).
 
-This package has no Sidekick-specific imports. Heavy work runs through an
+This package has no Clack-specific imports. Heavy work runs through an
 injected `runner`: an async callable that executes a sync function (for example
 on a dedicated MLX thread). The default is `asyncio.to_thread`.
 
 Calls: asyncio.to_thread, numpy.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: stt/parakeet.py (implements STTEngine / STTSession), turn.py and
     dictation/flow.py (consume STTResult).
 """

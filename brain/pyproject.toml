@@ -1,7 +1,7 @@
 [project]
-name = "sidekick-brain"
+name = "clack-brain"
 version = "0.1.0"
-description = "Sidekick brain: local STT, LLM, TTS and turn orchestration"
+description = "Clack brain: local STT, LLM, TTS and turn orchestration"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi",
@@ -30,14 +30,14 @@ dependencies = [
 dev = ["pytest", "pytest-asyncio", "websockets"]
 
 [project.scripts]
-sidekick-brain = "sidekick_brain.__main__:main"
+clack-brain = "clack_brain.__main__:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["sidekick_brain"]
+packages = ["clack_brain"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

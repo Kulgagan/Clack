@@ -18,9 +18,9 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import resample_poly
 
-from sidekick_brain.mlx_worker import PRIO_AUDIO, MLXWorker
-from sidekick_brain.stt.parakeet import ParakeetSTT
-from sidekick_brain.tts.kokoro import KokoroTTS
+from clack_brain.mlx_worker import PRIO_AUDIO, MLXWorker
+from clack_brain.stt.parakeet import ParakeetSTT
+from clack_brain.tts.kokoro import KokoroTTS
 
 RESULTS = Path(__file__).parent / "results"
 

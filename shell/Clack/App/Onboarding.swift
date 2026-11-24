@@ -22,7 +22,7 @@ final class OnboardingWindow: NSObject {
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 620), styleMask: [.titled, .closable],
                              backing: .buffered, defer: false)
-            w.title = "Welcome to Sidekick"
+            w.title = "Welcome to Clack"
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: OnboardingView(done: { [weak self] in
                 UserDefaults.standard.set(true, forKey: "onboarded")
@@ -47,7 +47,7 @@ struct OnboardingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Sidekick lives next to your cursor. Everything runs on this Mac.")
+                Text("Clack lives next to your cursor. Everything runs on this Mac.")
                     .font(.headline)
                 Text("1. Permissions").font(.title3).bold()
                 perm("Microphone", "Hear you while you hold the hotkey.", Permissions.mic) {
@@ -63,7 +63,7 @@ struct OnboardingView: View {
                 perm("Input Monitoring", "Notice the Control+Option hotkey (listen only).", Permissions.inputMonitoring) {
                     Permissions.requestInputMonitoring(); Permissions.open(.inputMonitoring)
                 }
-                Text("If a switch is on but still shows as missing, quit and reopen Sidekick.")
+                Text("If a switch is on but still shows as missing, quit and reopen Clack.")
                     .font(.caption).foregroundStyle(.secondary)
 
                 Text("2. The Fn / Globe key").font(.title3).bold()

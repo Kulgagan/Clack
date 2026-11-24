@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Create a local self-signed code-signing identity "Sidekick Dev" in the login
+# Create a local self-signed code-signing identity "Clack Dev" in the login
 # keychain. macOS ties Screen Recording / Accessibility / Microphone / Input
 # Monitoring grants to the code signature; a stable identity keeps them across
 # rebuilds (ad-hoc signing loses them every time). Safe to re-run: it does
@@ -8,7 +8,7 @@
 # Needs: macOS with the login keychain unlocked.
 # Used by: developers once before build_app.sh.
 set -euo pipefail
-NAME="Sidekick Dev"
+NAME="Clack Dev"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 if security find-identity -p codesigning "$KEYCHAIN" | grep -q "\"$NAME\""; then
   echo "Identity \"$NAME\" already exists."

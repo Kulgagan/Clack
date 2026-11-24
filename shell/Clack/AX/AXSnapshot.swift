@@ -5,11 +5,11 @@
 // Needs: Accessibility permission; the display geometry (Core/DisplayMap.swift).
 // Used by: App/TurnController.swift (turn.ax_snapshot and agent capture.result; keeps the
 //     id -> element map for drive-mode presses), App/MenuBarController.swift (eval capture).
-//     The brain snaps points to these in brain/sidekick_brain/vision/snap.py.
+//     The brain snaps points to these in brain/clack_brain/vision/snap.py.
 
 import ApplicationServices
 import AppKit
-import SidekickCore
+import ClackCore
 
 /// Walks the frontmost app's focused window (BUILD.md 11.1): max depth 30,
 /// max 400 elements, 150 ms budget, visible only, frames in display-local points.

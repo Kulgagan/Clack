@@ -18,7 +18,7 @@ are computed incrementally from the running `next_pos`, which mirrors
 language model explicitly, so staged prefill never re-derives them from a
 partial sequence. The vision tower runs only for images whose tokens are new.
 
-This is the main reason Sidekick is fast on Apple Silicon: the screenshot is
+This is the main reason Clack is fast on Apple Silicon: the screenshot is
 prefilled while the user is still talking, so only the transcript is new on release.
 
 Calls: mlx_vlm.load (model + processor), mlx.core, mlx_lm.sample_utils.make_sampler,

@@ -9,9 +9,9 @@ Date: 2026-11-23.
 - Menu bar app (`LSUIElement`), onboarding window with live permission status and deep links, `Permissions` checks for Microphone, Screen Recording, Accessibility and Input Monitoring.
 - `EventTap`: a listen-only CGEventTap feeding `ChordStateMachine` (Control+Option push-to-talk, 70 ms settle window, tap / hold / double-tap, cancel on key press, Esc observed).
 - `MicCapture`: AVAudioEngine to 16 kHz mono PCM16 in 20 ms frames, a 300 ms pre-roll ring buffer armed as soon as the first chord modifier goes down.
-- `ScreenCapture`: ScreenCaptureKit capture of the display under the cursor at native resolution, excluding every Sidekick window, JPEG quality 85. All Sidekick panels also set `sharingType = .none`.
+- `ScreenCapture`: ScreenCaptureKit capture of the display under the cursor at native resolution, excluding every Clack window, JPEG quality 85. All Clack panels also set `sharingType = .none`.
 - `AXSnapshot`: focused window and open menus (max depth 30, 400 elements, 150 ms budget, visible only), frames in display-local points, `AXManualAccessibility` set once per Electron app.
-- `BrainProcess`: launches `uv run --project <brain> sidekick-brain --port 0 --token <random>`, reads `READY port=<n>`, restarts at most 3 times per minute. `SIDEKICK_BRAIN_URL` / `SIDEKICK_BRAIN_TOKEN` connect to a brain you run yourself.
+- `BrainProcess`: launches `uv run --project <brain> clack-brain --port 0 --token <random>`, reads `READY port=<n>`, restarts at most 3 times per minute. `CLACK_BRAIN_URL` / `CLACK_BRAIN_TOKEN` connect to a brain you run yourself.
 - `BrainClient`: URLSessionWebSocketTask with the bearer token, auto-reconnect.
 - Overlay: one transparent click-through `NSPanel` per display (level `.screenSaver`, all spaces, full-screen auxiliary). A `BuddyPanel` carries the buddy cursor, which follows at (+18, +18) pt with a spring and flies along a curved Bezier path (0.35 to 0.7 s, ease-in-out). Its states are idle, listening (pulse plus a mic level ring), thinking (three dots), speaking (glow), error (red blink) and offline. Bottom-center captions show the current sentence only.
 - `OverlayManager` applies the timing rule: items with `idx` wait for `speech.sentence_start`, then the buddy returns and drawings clear 1.5 s after `speech.done`.
@@ -61,7 +61,7 @@ Interrupt latency: playback stops at the next audio callback (480-sample blocks 
 
 These need a person at the keyboard with permissions granted:
 
-1. Open `build/Sidekick.app`, grant the four permissions, wait for "Ready" in the menu.
+1. Open `build/Clack.app`, grant the four permissions, wait for "Ready" in the menu.
 2. In System Settings, hold Control+Option and ask "where do I turn on Night Shift?". Expect a spoken answer and the buddy landing on the Night Shift control.
 3. Repeat with 10 different apps or questions; at least 6 should land correctly (Phase 1 counts raw pointing; snapping now helps too).
 4. Home > Debug shows the median release-to-first-audio over your last 20 turns; compare with 3.5 s.

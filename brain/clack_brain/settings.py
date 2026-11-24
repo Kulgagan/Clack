@@ -1,10 +1,10 @@
-"""User settings in ~/Library/Application Support/Sidekick/settings.toml (BUILD.md 18.2).
+"""User settings in ~/Library/Application Support/Clack/settings.toml (BUILD.md 18.2).
 
 Holds the defaults, loads and merges the user's file, writes changes atomically
 and notifies listeners so settings apply without a restart.
 
 Calls: tomllib (read), a small TOML writer in this file (write).
-Needs: nothing from other Sidekick files; SIDEKICK_HOME overrides the data folder.
+Needs: nothing from other Clack files; CLACK_HOME overrides the data folder.
 Used by: server.Brain (owns the Settings instance), runtime.py, turn.py,
     dictation/flow.py, agents/loop.py, home_api.py (reads DEFAULTS and edits values).
 """
@@ -28,7 +28,7 @@ DEFAULTS: dict[str, Any] = {
     "agents": {
         "enabled": False,
         "quality_when_idle": False,
-        "allowed_folders": ["~/Sidekick"],
+        "allowed_folders": ["~/Clack"],
         "web_fetch": False,
         "mcp_servers": [],
     },
@@ -37,13 +37,13 @@ DEFAULTS: dict[str, Any] = {
 
 
 def app_support_dir() -> Path:
-    """Return (and create) Sidekick's data folder.
+    """Return (and create) Clack's data folder.
 
-    Calls: nothing from other files. Needs: SIDEKICK_HOME if set, else
-        ~/Library/Application Support/Sidekick (macOS location).
+    Calls: nothing from other files. Needs: CLACK_HOME if set, else
+        ~/Library/Application Support/Clack (macOS location).
     """
-    env = os.environ.get("SIDEKICK_HOME")
-    p = Path(env) if env else Path.home() / "Library" / "Application Support" / "Sidekick"
+    env = os.environ.get("CLACK_HOME")
+    p = Path(env) if env else Path.home() / "Library" / "Application Support" / "Clack"
     p.mkdir(parents=True, exist_ok=True)
     return p
 

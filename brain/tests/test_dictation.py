@@ -1,5 +1,5 @@
-from sidekick_brain.dictation.guards import check_cleanup, choose, finalize
-from sidekick_brain.dictation.vocab import Dictionary, learn_from_edit
+from clack_brain.dictation.guards import check_cleanup, choose, finalize
+from clack_brain.dictation.vocab import Dictionary, learn_from_edit
 
 
 def test_wrapper_rejected():
@@ -62,7 +62,7 @@ def test_dictionary_apply(tmp_path):
 
 
 def test_drop_fillers():
-    from sidekick_brain.dictation.guards import drop_fillers
+    from clack_brain.dictation.guards import drop_fillers
 
     assert drop_fillers("Um, so I think we should go.") == "So I think we should go."
     assert drop_fillers("The numbers look um better. Uh, thanks.") == "The numbers look better. Thanks."
@@ -70,6 +70,6 @@ def test_drop_fillers():
 
 
 def test_drop_fillers_leaves_other_text():
-    from sidekick_brain.dictation.guards import drop_fillers
+    from clack_brain.dictation.guards import drop_fillers
 
     assert drop_fillers("see e.g. this and i.e. that") == "see e.g. this and i.e. that"

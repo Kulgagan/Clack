@@ -21,7 +21,7 @@ final class MicCapture {
     private let engine = AVAudioEngine()
     private var converter: AVAudioConverter?
     private let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
-    private let queue = DispatchQueue(label: "sidekick.mic")
+    private let queue = DispatchQueue(label: "clack.mic")
     private var pending = Data()
     private var preroll: [Data] = []
     private let prerollFrames = 15  // 300 ms
@@ -46,7 +46,7 @@ final class MicCapture {
             try engine.start()
             running = true
         } catch {
-            NSLog("Sidekick: mic start failed: \(error)")
+            NSLog("Clack: mic start failed: \(error)")
         }
     }
 

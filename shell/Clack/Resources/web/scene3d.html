@@ -1,15 +1,15 @@
 <!doctype html>
 <!-- scene3d.html: the interactive 3D model viewer. -->
 <!-- Calls: Three.js (three.module.min.js r160) and OrbitControls.js (bundled), WebGL2; -->
-<!-- window.webkit.messageHandlers.sidekick to talk back to Swift (ready, part_clicked, close). -->
-<!-- Needs: a validated scene from brain/sidekick_brain/scene3d/validate.py (parts with shapes, -->
+<!-- window.webkit.messageHandlers.clack to talk back to Swift (ready, part_clicked, close). -->
+<!-- Needs: a validated scene from brain/clack_brain/scene3d/validate.py (parts with shapes, -->
 <!-- positions, rotations in degrees, colors, materials, and a bbox for the camera). -->
-<!-- Used by: shell/Sidekick/Overlay/Panels.swift (Scene3DPanel calls window.scene3d.load / focus); -->
+<!-- Used by: shell/Clack/Overlay/Panels.swift (Scene3DPanel calls window.scene3d.load / focus); -->
 <!-- bench/render_scenes.swift uses window.scene3d.snapshot to render eval images. -->
 <html>
 <head>
 <meta charset="utf-8">
-<title>Sidekick 3D</title>
+<title>Clack 3D</title>
 <style>
   :root { color-scheme: dark; }
   html, body { margin: 0; height: 100%; background: #16181c; color: #e8eaed; font-family: -apple-system, "SF Pro Text", sans-serif; overflow: hidden; }
@@ -44,7 +44,7 @@ import * as THREE from "three";
 import { OrbitControls } from "./OrbitControls.js";
 
 // Send a message to Swift (Scene3DPanel), or log it when opened in a browser. Calls: webkit message handler.
-const post = (m) => { try { window.webkit.messageHandlers.sidekick.postMessage(m); } catch (e) { console.log(m); } };
+const post = (m) => { try { window.webkit.messageHandlers.clack.postMessage(m); } catch (e) { console.log(m); } };
 const view = document.getElementById("view");
 const tip = document.getElementById("tip");
 let renderer, scene, camera, controls, meshes = [], byId = {}, sceneId = null, spec = null;

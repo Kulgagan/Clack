@@ -2,29 +2,29 @@
 //
 // Calls: WebKit WKURLSchemeHandler, UniformTypeIdentifiers (MIME types).
 // Needs: Resources/web/ (overlay.html, scene3d.html, rough.js, Three.js, Caveat font) in
-//     the app bundle, or SIDEKICK_WEB_DIR / the source tree during development.
+//     the app bundle, or CLACK_WEB_DIR / the source tree during development.
 // Used by: Overlay/OverlayPanel.swift, Overlay/Panels.swift (3D panel), Home/HomeWindow.swift.
 
 import Foundation
 import UniformTypeIdentifiers
 import WebKit
 
-/// Serves Resources/web/* under sidekick://local/<file> so ES modules and fonts
+/// Serves Resources/web/* under clack://local/<file> so ES modules and fonts
 /// load offline with correct MIME types (file:// module loading is unreliable).
 final class WebAssets: NSObject, WKURLSchemeHandler {
-    static let scheme = "sidekick"
+    static let scheme = "clack"
     static let shared = WebAssets()
 
     /// Folder holding the web files. Calls: Bundle.main, ProcessInfo. Needs: nothing.
     static var directory: URL {
-        if let env = ProcessInfo.processInfo.environment["SIDEKICK_WEB_DIR"] { return URL(fileURLWithPath: env) }
+        if let env = ProcessInfo.processInfo.environment["CLACK_WEB_DIR"] { return URL(fileURLWithPath: env) }
         if let u = Bundle.main.url(forResource: "web", withExtension: nil) { return u }
-        // swift run during development: Sidekick/Overlay/WebAssets.swift -> Sidekick/Resources/web
+        // swift run during development: Clack/Overlay/WebAssets.swift -> Clack/Resources/web
         return URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/web")
     }
 
-    /// sidekick://local/<file> URL for a bundled file. Calls: nothing. Needs: nothing.
+    /// clack://local/<file> URL for a bundled file. Calls: nothing. Needs: nothing.
     static func url(_ file: String) -> URL { URL(string: "\(scheme)://local/\(file)")! }
 
     /// A WKWebView configuration with this scheme handler installed. Calls: WKWebViewConfiguration. Needs: nothing.
@@ -35,14 +35,14 @@ final class WebAssets: NSObject, WKURLSchemeHandler {
         return cfg
     }
 
-    /// Answer a sidekick:// request with the file's bytes and MIME type (404 outside the folder).
+    /// Answer a clack:// request with the file's bytes and MIME type (404 outside the folder).
     /// Calls: Data(contentsOf:), HTTPURLResponse, UTType. Needs: the web folder.
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url else { return }
         let name = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let file = Self.directory.appendingPathComponent(name).standardizedFileURL
         guard file.path.hasPrefix(Self.directory.standardizedFileURL.path), let data = try? Data(contentsOf: file) else {
-            task.didFailWithError(NSError(domain: "sidekick", code: 404))
+            task.didFailWithError(NSError(domain: "clack", code: 404))
             return
         }
         let mime: String

@@ -5,7 +5,7 @@ wrappers, quotes, newlines or tags), removes leftover fillers deterministically
 and normalizes text right before insertion.
 
 Calls: re and unicodedata only.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: dictation/flow.py (choose, words), turn.py (finalize and is_terminal for
     [TYPE] drafts).
 """

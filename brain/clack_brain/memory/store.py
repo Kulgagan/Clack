@@ -51,7 +51,7 @@ def _fact_text(line: str) -> str:
 
 
 class MemoryStore:
-    """All of Sidekick's on-disk memory and logs.
+    """All of Clack's on-disk memory and logs.
 
     Calls: rapidfuzz, json. Needs: a root folder (the app support dir).
     """

@@ -4,11 +4,11 @@
 //     OverlayManager (buddy, drawings, panels), TurnController (turn logic), MenuBarController,
 //     OnboardingWindow, HomeWindow, Permissions, Displays.
 // Needs: macOS permissions (Microphone, Screen Recording, Accessibility, Input Monitoring);
-//     the brain at ../brain (or SIDEKICK_BRAIN_URL / SIDEKICK_BRAIN_TOKEN for a dev brain).
+//     the brain at ../brain (or CLACK_BRAIN_URL / CLACK_BRAIN_TOKEN for a dev brain).
 // Used by: App/main.swift.
 
 import AppKit
-import SidekickCore
+import ClackCore
 
 /// Application delegate that owns every long-lived shell object.
 /// Calls: see the file header. Needs: nothing else.

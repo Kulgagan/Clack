@@ -4,12 +4,12 @@
 //     movement), InputSynth (CGEvent fallback), AX.frame / isSettable, OverlayManager.buddy
 //     (flies ahead of each action), Displays.map (display -> global points).
 // Needs: Accessibility permission; the id -> AXUIElement map from the latest AXSnapshot;
-//     drive.session / drive.action messages from the brain (brain/sidekick_brain/agents/loop.py).
+//     drive.session / drive.action messages from the brain (brain/clack_brain/agents/loop.py).
 // Used by: App/TurnController.swift (routes drive messages, physical mouse moves, Esc).
 
 import AppKit
 import ApplicationServices
-import SidekickCore
+import ClackCore
 
 /// Phase 6 drive mode (BUILD.md 17.4). Prefers AX actions (no cursor movement);
 /// falls back to synthetic CGEvents marked with eventSourceUserData = 0x51DE.

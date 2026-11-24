@@ -1,5 +1,5 @@
 // Offscreen renders of generated 3D scenes for a manual look (BUILD.md 20.5).
-// Loads shell/Sidekick/Resources/web/scene3d.html in a WKWebView (same scheme
+// Loads shell/Clack/Resources/web/scene3d.html in a WKWebView (same scheme
 // handler as the app), loads each scene JSON and snapshots it to PNG.
 //
 // Usage: swift bench/render_scenes.swift bench/results/scenes/<run>
@@ -11,7 +11,7 @@ let args = CommandLine.arguments
 guard args.count > 1 else { print("usage: render_scenes.swift <scene dir>"); exit(1) }
 let sceneDir = URL(fileURLWithPath: args[1])
 let webDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("shell/Sidekick/Resources/web")
+    .appendingPathComponent("shell/Clack/Resources/web")
 
 final class Assets: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
@@ -37,16 +37,16 @@ final class Renderer: NSObject, WKScriptMessageHandler {
     init(files: [URL]) {
         self.files = files
         let cfg = WKWebViewConfiguration()
-        cfg.setURLSchemeHandler(Assets(), forURLScheme: "sidekick")
+        cfg.setURLSchemeHandler(Assets(), forURLScheme: "clack")
         let ucc = WKUserContentController()
         cfg.userContentController = ucc
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), configuration: cfg)
         window = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 800, height: 600), styleMask: [.borderless], backing: .buffered, defer: false)
         super.init()
-        ucc.add(self, name: "sidekick")
+        ucc.add(self, name: "clack")
         window.contentView = web
         window.orderFrontRegardless()
-        web.load(URLRequest(url: URL(string: "sidekick://local/scene3d.html")!))
+        web.load(URLRequest(url: URL(string: "clack://local/scene3d.html")!))
     }
 
     func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {

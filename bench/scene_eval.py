@@ -17,10 +17,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from sidekick_brain.llm.factory import make_engine
-from sidekick_brain.llm.profiles import load_models_config, sampling_for_role
-from sidekick_brain.scene3d.generate import generate_scene
-from sidekick_brain.scene3d.validate import SceneInvalid
+from clack_brain.llm.factory import make_engine
+from clack_brain.llm.profiles import load_models_config, sampling_for_role
+from clack_brain.scene3d.generate import generate_scene
+from clack_brain.scene3d.validate import SceneInvalid
 
 PROMPTS = [
     "a V8 engine with labeled pistons, crankshaft, camshafts, valves and cylinder heads",

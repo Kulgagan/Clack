@@ -23,7 +23,7 @@ Date: 2026-11-23. All numbers measured on the target machine. Raw results are in
 
 ## 1. MLXEngine staged prefill (Section 7.4): works
 
-Implemented in `brain/sidekick_brain/llm/mlx_engine.py`, inside the 2-day time-box (about half a day).
+Implemented in `brain/clack_brain/llm/mlx_engine.py`, inside the 2-day time-box (about half a day).
 
 - Token-diff prefill: the full prompt is rendered with the chat template, compared with the cached token list (image tokens are keyed by image hash so two same-size images never collide), and only new tokens are fed.
 - Checkpoints instead of trimming: a checkpoint stores the Gated DeltaNet recurrent arrays (small, fixed size) by reference and only the offset of the 8 full-attention KV caches. KV entries before an offset are never rewritten, so a checkpoint costs almost nothing and restore is O(layers).
@@ -131,11 +131,11 @@ Loading the owner's Ollama `qwen3.8:27b` (Q4_K_M) with a browser and editors ope
 
 1. **Quality model source:** the owner's Ollama `qwen3.8:27b` Q4_K_M via OpenAICompatEngine instead of a downloaded IQ3_M / UD-Q3_K_XL GGUF (owner's choice, disk space). No 9B GGUF, so no same-model MLX vs llama.cpp comparison.
 2. **Speech-to-text:** offline Parakeet passes instead of `transcribe_stream` (measured above). Long hands-free dictation is committed in at most 25 s segments cut at quiet frames.
-3. **Shell build system:** SwiftPM package instead of an Xcode project (no Xcode installed); tests use Swift Testing instead of XCTest (XCTest is not shipped with the Command Line Tools). `scripts/build_app.sh` assembles and signs `Sidekick.app`.
-4. **Signing:** a local self-signed "Sidekick Dev" code-signing certificate (owner's choice) instead of an Apple Development identity.
+3. **Shell build system:** SwiftPM package instead of an Xcode project (no Xcode installed); tests use Swift Testing instead of XCTest (XCTest is not shipped with the Command Line Tools). `scripts/build_app.sh` assembles and signs `Clack.app`.
+4. **Signing:** a local self-signed "Clack Dev" code-signing certificate (owner's choice) instead of an Apple Development identity.
 5. **Extra dependencies:** `misaki[en]`, `en_core_web_sm` (Kokoro G2P), `torch` (pulled in by spaCy), `scipy` (resampling in benches), `websockets` (dev).
 6. **Vocabulary word list:** FrequencyWords en_50k (CC BY-SA 4.0, see `LICENSES/`), filtered to 46,982 lowercase words.
-7. **Pure Swift code** lives in `shell/Sidekick/Core/` (a separate SwiftPM target, so it can be unit tested) rather than in `Hotkeys/`, `Capture/` and `Bridge/`.
+7. **Pure Swift code** lives in `shell/Clack/Core/` (a separate SwiftPM target, so it can be unit tested) rather than in `Hotkeys/`, `Capture/` and `Bridge/`.
 
 ## Observations for later phases
 

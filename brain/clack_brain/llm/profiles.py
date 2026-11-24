@@ -4,7 +4,7 @@ Parses the [profiles.*] (role -> model key) and [models.*] (how to run each
 model) tables, and applies the per-role sampling overrides.
 
 Calls: tomllib.
-Needs: config/models.toml at the repo root, or the file named by SIDEKICK_MODELS_TOML.
+Needs: config/models.toml at the repo root, or the file named by CLACK_MODELS_TOML.
 Used by: runtime.ModelManager (which model serves which role, sampling),
     llm/factory.py (ModelSpec), turn.py and vision/snap.py (coord format, image size).
 """
@@ -22,11 +22,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def default_models_path() -> Path:
-    """Path of models.toml: SIDEKICK_MODELS_TOML if set, else <repo>/config/models.toml.
+    """Path of models.toml: CLACK_MODELS_TOML if set, else <repo>/config/models.toml.
 
-    Calls: nothing. Needs: the repo layout (this file lives in brain/sidekick_brain/llm/).
+    Calls: nothing. Needs: the repo layout (this file lives in brain/clack_brain/llm/).
     """
-    env = os.environ.get("SIDEKICK_MODELS_TOML")
+    env = os.environ.get("CLACK_MODELS_TOML")
     if env:
         return Path(env)
     return REPO_ROOT / "config" / "models.toml"

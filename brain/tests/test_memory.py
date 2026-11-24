@@ -1,6 +1,6 @@
 from datetime import date
 
-from sidekick_brain.memory.store import ANSWER_STYLE_HEADING, VOLATILE_CAP, MemoryStore
+from clack_brain.memory.store import ANSWER_STYLE_HEADING, VOLATILE_CAP, MemoryStore
 
 
 def test_remember_and_dedupe_replace(tmp_path):

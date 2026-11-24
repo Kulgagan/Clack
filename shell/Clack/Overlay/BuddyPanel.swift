@@ -7,7 +7,7 @@
 // Used by: Overlay/OverlayManager.swift (overlay.point flights, states), Control/DriveSession.swift.
 
 import AppKit
-import SidekickCore
+import ClackCore
 
 /// A small click-through panel that carries the buddy cursor anywhere on any
 /// display. It follows the real cursor at (+18, +18) pt with a spring and flies

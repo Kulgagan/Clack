@@ -8,12 +8,12 @@
 
 import AppKit
 import CoreGraphics
-import SidekickCore
+import ClackCore
 
 /// Listen-only CGEventTap for flagsChanged / keyDown / mouse moves (BUILD.md 15.1, 17.4).
 /// Needs Input Monitoring. Events are observed, never consumed.
 final class EventTap {
-    /// eventSourceUserData value marking Sidekick's own synthetic events. Calls: nothing. Needs: nothing.
+    /// eventSourceUserData value marking Clack's own synthetic events. Calls: nothing. Needs: nothing.
     static let syntheticMarker: Int64 = 0x51DE
 
     var onChord: ((ChordEvent) -> Void)?

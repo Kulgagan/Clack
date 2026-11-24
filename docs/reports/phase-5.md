@@ -4,12 +4,12 @@ Date: 2026-11-23.
 
 ## What was built
 
-**Home window.** The window itself is native (`shell/Sidekick/Home/HomeWindow.swift`, opened from the menu bar or Control+Command+A). Its UI is a page the brain serves on its localhost port (`brain/sidekick_brain/home/home.html` + `home_api.py`), so it reads conversation logs, memory files and metrics directly. Every API call needs the per-launch token. Tabs:
+**Home window.** The window itself is native (`shell/Clack/Home/HomeWindow.swift`, opened from the menu bar or Control+Command+A). Its UI is a page the brain serves on its localhost port (`brain/clack_brain/home/home.html` + `home_api.py`), so it reads conversation logs, memory files and metrics directly. Every API call needs the per-launch token. Tabs:
 
 | Tab | Contents |
 |---|---|
-| History | Days, conversations and turns (you, Sidekick, what it saw, tags with snap status, interrupted marker), the day's summary. "Open 3D model" replays a saved scene in the 3D panel; "Show card" replays a card. |
-| Settings | Profile with live memory status (total RAM, pressure level, free %, swap, wired limit) and the loaded models. Unload the talk model, reload models. Quality switch flow: disabled under memory pressure, shows the `sudo sysctl iogpu.wired_limit_mb=19456` guidance, the 19456 cap and how to restore (Sidekick never runs sudo). Hotkey rebinding, voice (on/off, 11 Kokoro voices, speed), captions, dictation cleanup, pointing (snap, zoom refine, element list in prompt), conversation (idle reset, turns kept, new conversation), agents (enable, quality when idle, web fetch, allowed folders, MCP servers JSON), debug (save captures, log level). |
+| History | Days, conversations and turns (you, Clack, what it saw, tags with snap status, interrupted marker), the day's summary. "Open 3D model" replays a saved scene in the 3D panel; "Show card" replays a card. |
+| Settings | Profile with live memory status (total RAM, pressure level, free %, swap, wired limit) and the loaded models. Unload the talk model, reload models. Quality switch flow: disabled under memory pressure, shows the `sudo sysctl iogpu.wired_limit_mb=19456` guidance, the 19456 cap and how to restore (Clack never runs sudo). Hotkey rebinding, voice (on/off, 11 Kokoro voices, speed), captions, dictation cleanup, pointing (snap, zoom refine, element list in prompt), conversation (idle reset, turns kept, new conversation), agents (enable, quality when idle, web fetch, allowed folders, MCP servers JSON), debug (save captures, log level). |
 | Memory | Editors for PROFILE.md and VOLATILE.md, the recent daily summaries. |
 | Dictation | The learned dictionary: edit words and "heard as" spellings, add, remove. |
 | Routines and jobs | Routines with schedule, status, failures, next run, and Run now / Pause / Resume / Delete; recent agent jobs. |
@@ -27,7 +27,7 @@ Date: 2026-11-23.
 **Error states and recovery.**
 - The buddy shows offline (grey) while the socket is down, error (red blink) on failures and a toast with the reason.
 - Screen-capture failures point to the Screen Recording pane.
-- If the brain dies, the shell restarts it once (at most 3 times a minute, then a 60 s back-off with a message pointing to `~/Library/Logs/Sidekick/brain.log`).
+- If the brain dies, the shell restarts it once (at most 3 times a minute, then a 60 s back-off with a message pointing to `~/Library/Logs/Clack/brain.log`).
 - The brain gets a stdin "lifeline" pipe from the app and exits when it closes, so a force-quit app never leaves an orphaned brain holding 10 GB of models.
 - Ollama being down surfaces as an error on the next turn, not a crash.
 
@@ -53,4 +53,4 @@ Two bugs were found and fixed while testing recovery:
 
 1. Change each setting in Home and confirm it applies without restarting: rebind the talk chord and use it, turn captions off, change the voice and speed.
 2. Switch to Quality (close heavy apps first); confirm the "Loading quality model..." status, then switch back. Under memory pressure the button is disabled.
-3. In Activity Monitor, force-quit the `python ... sidekick-brain` process; the buddy goes grey and comes back within about 2 s, then shows loading until the models are back.
+3. In Activity Monitor, force-quit the `python ... clack-brain` process; the buddy goes grey and comes back within about 2 s, then shows loading until the models are back.

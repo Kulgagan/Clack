@@ -6,7 +6,7 @@ staged prefill, the `Engine` protocol, and helpers for tool calls and the
 OpenAI message format.
 
 Calls: Pillow (image decode/encode), hashlib, base64.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: llm/mlx_engine.py and llm/openai_compat.py (implement Engine), and by
     every caller that builds prompts: turn.py, prompt/builder.py, vision/ground.py,
     dictation/cleanup.py, scene3d/generate.py, memory/summarize.py, agents/*.

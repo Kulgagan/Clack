@@ -1,4 +1,4 @@
-// Permissions.swift: checks and requests the four macOS permissions Sidekick needs.
+// Permissions.swift: checks and requests the four macOS permissions Clack needs.
 //
 // Calls: AVCaptureDevice (Microphone), CGPreflight/RequestScreenCaptureAccess (Screen Recording),
 //     AXIsProcessTrusted(WithOptions) (Accessibility), IOHIDCheckAccess/RequestAccess
@@ -12,7 +12,7 @@ import ApplicationServices
 import AVFoundation
 import CoreGraphics
 import IOKit.hid
-import SidekickCore
+import ClackCore
 
 /// Permission checks and System Settings deep links (BUILD.md 19.1).
 /// Calls: system permission APIs listed above. Needs: nothing.
@@ -52,7 +52,7 @@ enum Permissions {
     /// Ask for Input Monitoring. Calls: IOHIDRequestAccess. Needs: nothing.
     static func requestInputMonitoring() { _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent) }
 
-    /// System Settings panes Sidekick links to. Calls: nothing. Needs: nothing.
+    /// System Settings panes Clack links to. Calls: nothing. Needs: nothing.
     enum Pane: String {
         case microphone = "Privacy_Microphone"
         case screen = "Privacy_ScreenCapture"

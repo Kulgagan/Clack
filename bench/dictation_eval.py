@@ -21,12 +21,12 @@ from pathlib import Path
 
 import numpy as np
 
-from sidekick_brain.dictation.cleanup import clean_text
-from sidekick_brain.dictation.guards import choose, words
-from sidekick_brain.llm.factory import make_engine
-from sidekick_brain.llm.profiles import load_models_config, sampling_for_role
-from sidekick_brain.mlx_worker import PRIO_AUDIO, MLXWorker
-from sidekick_brain.stt.parakeet import ParakeetSTT
+from clack_brain.dictation.cleanup import clean_text
+from clack_brain.dictation.guards import choose, words
+from clack_brain.llm.factory import make_engine
+from clack_brain.llm.profiles import load_models_config, sampling_for_role
+from clack_brain.mlx_worker import PRIO_AUDIO, MLXWorker
+from clack_brain.stt.parakeet import ParakeetSTT
 
 FIXTURES = Path(__file__).parent / "fixtures" / "dictation"
 RESULTS = Path(__file__).parent / "results"
@@ -105,7 +105,7 @@ async def main() -> None:
         source = "synthetic (Kokoro-spoken stand-in set)"
         from scipy.signal import resample_poly
 
-        from sidekick_brain.tts.kokoro import KokoroTTS
+        from clack_brain.tts.kokoro import KokoroTTS
 
         tts = KokoroTTS(runner=lambda fn: worker.run(fn, PRIO_AUDIO))
         await tts.load()

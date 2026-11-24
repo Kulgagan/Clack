@@ -6,7 +6,7 @@
 // Used by: App/AppDelegate.swift (status text from brain status messages, profile checkmarks).
 
 import AppKit
-import SidekickCore
+import ClackCore
 
 /// Menu bar item: status line, Open Home, Profile, Permissions, Debug, Quit. Calls: see the file header. Needs: the AppDelegate.
 final class MenuBarController: NSObject {
@@ -21,7 +21,7 @@ final class MenuBarController: NSObject {
         self.app = app
         super.init()
         if let b = item.button {
-            b.image = NSImage(systemSymbolName: "cursorarrow.rays", accessibilityDescription: "Sidekick")
+            b.image = NSImage(systemSymbolName: "cursorarrow.rays", accessibilityDescription: "Clack")
             b.image?.isTemplate = true
         }
         let m = NSMenu()
@@ -45,7 +45,7 @@ final class MenuBarController: NSObject {
         debug.submenu = dm
         m.addItem(debug)
         m.addItem(.separator())
-        m.addItem(withTitle: "Quit Sidekick", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        m.addItem(withTitle: "Quit Clack", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = m
     }
 
@@ -70,11 +70,11 @@ final class MenuBarController: NSObject {
         a.messageText = "Switch to the Quality profile?"
         a.informativeText = """
         This loads Qwen3.8-27B (about 15 to 18 GB) instead of the 9B. On a 24 GB Mac, close heavy apps first. \
-        Sidekick refuses to switch if macOS reports memory pressure.
+        Clack refuses to switch if macOS reports memory pressure.
 
         Optional, at your own risk: raise the GPU wired memory limit until the next reboot with
           sudo sysctl iogpu.wired_limit_mb=19456
-        Never go above 19456 on this machine. Use 0 to restore the default. Sidekick never runs sudo itself.
+        Never go above 19456 on this machine. Use 0 to restore the default. Clack never runs sudo itself.
         """
         a.addButton(withTitle: "Switch")
         a.addButton(withTitle: "Cancel")
@@ -85,15 +85,15 @@ final class MenuBarController: NSObject {
     /// Calls: EvalCapture.capture. Needs: nothing.
     @objc private func captureEval() { EvalCapture.capture() }
 
-    /// Open ~/Library/Logs/Sidekick/brain.log. Calls: NSWorkspace.open. Needs: nothing.
+    /// Open ~/Library/Logs/Clack/brain.log. Calls: NSWorkspace.open. Needs: nothing.
     @objc private func openLog() {
-        let f = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Sidekick/brain.log")
+        let f = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Clack/brain.log")
         NSWorkspace.shared.open(f)
     }
 }
 
 /// Debug: save F + the AX snapshot + metadata for the pointing eval (BUILD.md 20.4).
-/// Writes <stamp>.jpg and <stamp>.json to bench/fixtures/pointing/raw (or SIDEKICK_EVAL_DIR) for
+/// Writes <stamp>.jpg and <stamp>.json to bench/fixtures/pointing/raw (or CLACK_EVAL_DIR) for
 /// bench/make_pointing_set.py. Calls: AXSnapshot.capture, ScreenCapture.capture, AX.focusedWindowTitle.
 /// Needs: Screen Recording and Accessibility permission.
 enum EvalCapture {
@@ -103,11 +103,11 @@ enum EvalCapture {
         let front = NSWorkspace.shared.frontmostApplication
         let pid = front?.processIdentifier ?? 0
         let dir: URL = {
-            if let env = ProcessInfo.processInfo.environment["SIDEKICK_EVAL_DIR"] { return URL(fileURLWithPath: env) }
-            if let p = Bundle.main.object(forInfoDictionaryKey: "SidekickBrainProject") as? String {
+            if let env = ProcessInfo.processInfo.environment["CLACK_EVAL_DIR"] { return URL(fileURLWithPath: env) }
+            if let p = Bundle.main.object(forInfoDictionaryKey: "ClackBrainProject") as? String {
                 return URL(fileURLWithPath: p).deletingLastPathComponent().appendingPathComponent("bench/fixtures/pointing/raw")
             }
-            return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Sidekick/eval")
+            return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Clack/eval")
         }()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")

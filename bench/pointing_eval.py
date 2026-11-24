@@ -29,14 +29,14 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from sidekick_brain.llm.engine import ChatMessage, Fragment, GenParams, ImagePart, TextPart  # noqa: E402
-from sidekick_brain.llm.factory import make_engine  # noqa: E402
-from sidekick_brain.llm.profiles import load_models_config  # noqa: E402
-from sidekick_brain.parse.tags import Tag, parse_all, parse_tag, strip_tags  # noqa: E402
-from sidekick_brain.prompt import builder  # noqa: E402
-from sidekick_brain.vision import coords as C  # noqa: E402
-from sidekick_brain.vision.images import centered_crop, make_model_image  # noqa: E402
-from sidekick_brain.vision.snap import Element, snap_point  # noqa: E402
+from clack_brain.llm.engine import ChatMessage, Fragment, GenParams, ImagePart, TextPart  # noqa: E402
+from clack_brain.llm.factory import make_engine  # noqa: E402
+from clack_brain.llm.profiles import load_models_config  # noqa: E402
+from clack_brain.parse.tags import Tag, parse_all, parse_tag, strip_tags  # noqa: E402
+from clack_brain.prompt import builder  # noqa: E402
+from clack_brain.vision import coords as C  # noqa: E402
+from clack_brain.vision.images import centered_crop, make_model_image  # noqa: E402
+from clack_brain.vision.snap import Element, snap_point  # noqa: E402
 
 ROOT = Path(__file__).parent / "fixtures" / "pointing"
 RESULTS = Path(__file__).parent / "results"
@@ -162,7 +162,7 @@ async def run(eng, spec, items: list[dict], presence: float, zoom: bool) -> list
             raw = C.model_point_to_display(pt_tag.numbers[0], pt_tag.numbers[1], g)
             grounded = raw
             if OPTS["ground"]:
-                from sidekick_brain.vision.ground import ground
+                from clack_brain.vision.ground import ground
 
                 gp = await ground(eng, conv, m_img, pt_tag.label or it["label"], "point")
                 if gp is not None:

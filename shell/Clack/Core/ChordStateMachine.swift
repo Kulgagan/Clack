@@ -1,10 +1,10 @@
-// ChordStateMachine.swift (SidekickCore): pure hotkey logic for the talk, dictate and typed chords.
+// ChordStateMachine.swift (ClackCore): pure hotkey logic for the talk, dictate and typed chords.
 //
 // Calls: Foundation only (no event APIs, so it is unit tested).
 // Needs: modifier changes, key downs and timer ticks with timestamps, fed by Hotkeys/EventTap.swift;
 //     chord strings from settings (hotkeys.talk / dictate / typed via settings.update).
 // Used by: Hotkeys/EventTap.swift, App/TurnController.swift (ChordEvent handling),
-//     SidekickTests/CoreTests.swift.
+//     ClackTests/CoreTests.swift.
 
 import Foundation
 

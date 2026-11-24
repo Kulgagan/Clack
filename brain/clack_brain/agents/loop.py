@@ -1,6 +1,6 @@
 """Agent jobs: a tool-calling loop with permission prompts (BUILD.md 17).
 
-A job has its own conversation, a working folder ~/Sidekick/Jobs/<job_id>/,
+A job has its own conversation, a working folder ~/Clack/Jobs/<job_id>/,
 a status card (live step log, stop button, follow-up box) and limits of 40
 tool calls and 20 minutes. Talk turns take priority: the loop waits while a
 talk turn is active. Results come back as a card plus a spoken one-liner when
@@ -14,7 +14,7 @@ Calls: the agent engine's chat_tools / complete (MLXEngine or OpenAICompatEngine
     ModelManager.switch_profile (quality_when_idle).
 Needs: server.Brain (settings agents.*, models, turns for talk priority), and the
     shell for capture.request / drive.action / permission.request round trips
-    (shell/Sidekick/Control/DriveSession.swift, overlay permission panel).
+    (shell/Clack/Control/DriveSession.swift, overlay permission panel).
 Used by: server.Brain (creates AgentManager when agents are enabled and routes
     permission / capture / drive / job messages to it), turn.py ([AGENT:...] tags,
     voice answers to pending questions), agents/scheduler.py (runs routine jobs),
@@ -50,7 +50,7 @@ MAX_SECONDS = 20 * 60
 WAIT_ANSWER_S = 20 * 60
 IDLE_FOR_QUALITY_S = 120
 
-AGENT_SYSTEM = """You are Sidekick's agent. You complete one task on the user's Mac by calling tools.
+AGENT_SYSTEM = """You are Clack's agent. You complete one task on the user's Mac by calling tools.
 Now: {now}. Job folder (relative paths go here): {folder}. Allowed folders: {folders}.
 
 Rules:
@@ -74,7 +74,7 @@ class Job:
     """
 
     def __init__(self, mgr: "AgentManager", task: str, title: str | None = None, source: str = "talk") -> None:
-        """Create the job and its folder ~/Sidekick/Jobs/<job_id>/.
+        """Create the job and its folder ~/Clack/Jobs/<job_id>/.
 
         Calls: PermissionPolicy(). Needs: agents.allowed_folders from settings.
         """
@@ -83,9 +83,9 @@ class Job:
         self.task = task
         self.title = (title or task)[:80]
         self.source = source
-        self.folder = Path.home() / "Sidekick" / "Jobs" / self.id
+        self.folder = Path.home() / "Clack" / "Jobs" / self.id
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.allowed_folders: list[str] = list(mgr.b.settings.get("agents.allowed_folders", ["~/Sidekick"]))
+        self.allowed_folders: list[str] = list(mgr.b.settings.get("agents.allowed_folders", ["~/Clack"]))
         self.state = "queued"
         self.steps: list[str] = []
         self.result: str | None = None
@@ -313,7 +313,7 @@ class AgentManager:
         try:
             return await asyncio.wait_for(fut, timeout)
         except asyncio.TimeoutError:
-            raise ToolError("the Sidekick app did not answer (is it running with permissions?)") from None
+            raise ToolError("the Clack app did not answer (is it running with permissions?)") from None
         finally:
             self._pending_shell.pop(msg.request_id, None)
 

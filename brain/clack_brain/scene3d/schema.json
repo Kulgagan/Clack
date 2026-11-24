@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sidekick 3D scene",
+  "title": "Clack 3D scene",
   "type": "object",
   "required": ["title", "parts"],
   "additionalProperties": false,

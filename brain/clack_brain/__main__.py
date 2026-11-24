@@ -1,15 +1,15 @@
-"""Entry point: `sidekick-brain --port 0 --token <random>`.
+"""Entry point: `clack-brain --port 0 --token <random>`.
 
 Prints `READY port=<n>` as the first stdout line once the socket is bound.
 Production: the shell launches this with --port 0. Development: run it yourself
 with --port 8765 --token dev and point the shell at it with
-SIDEKICK_BRAIN_URL / SIDEKICK_BRAIN_TOKEN.
+CLACK_BRAIN_URL / CLACK_BRAIN_TOKEN.
 
 Calls: server.Brain and server.create_app (builds the FastAPI app), uvicorn (serves it).
-Needs: command-line flags or the SIDEKICK_BRAIN_PORT / SIDEKICK_BRAIN_TOKEN /
-    SIDEKICK_LOG_LEVEL environment variables; the shell's BrainProcess.swift reads
+Needs: command-line flags or the CLACK_BRAIN_PORT / CLACK_BRAIN_TOKEN /
+    CLACK_LOG_LEVEL environment variables; the shell's BrainProcess.swift reads
     the READY line and holds stdin open as a lifeline.
-Used by: the `sidekick-brain` script in pyproject.toml, launched by shell/Sidekick/Bridge/BrainProcess.swift.
+Used by: the `clack-brain` script in pyproject.toml, launched by shell/Clack/Bridge/BrainProcess.swift.
 """
 
 from __future__ import annotations
@@ -30,11 +30,11 @@ def main() -> None:
     Needs: a free localhost port (0 = any); with --exit-on-stdin-eof, a stdin pipe
         held by the app so the brain exits when the app dies.
     """
-    ap = argparse.ArgumentParser(prog="sidekick-brain")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("SIDEKICK_BRAIN_PORT", "8765")))
-    ap.add_argument("--token", default=os.environ.get("SIDEKICK_BRAIN_TOKEN"))
+    ap = argparse.ArgumentParser(prog="clack-brain")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("CLACK_BRAIN_PORT", "8765")))
+    ap.add_argument("--token", default=os.environ.get("CLACK_BRAIN_TOKEN"))
     ap.add_argument("--no-models", action="store_true", help="start without loading models (protocol testing)")
-    ap.add_argument("--log-level", default=os.environ.get("SIDEKICK_LOG_LEVEL", "info"))
+    ap.add_argument("--log-level", default=os.environ.get("CLACK_LOG_LEVEL", "info"))
     ap.add_argument("--exit-on-stdin-eof", action="store_true",
                     help="exit when stdin closes (the app holds a pipe open; it closes if the app dies)")
     a = ap.parse_args()

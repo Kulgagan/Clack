@@ -21,12 +21,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from synth_ui import make_dense_screen, make_screen  # noqa: E402
 
-from sidekick_brain.llm.engine import ChatMessage, Fragment, GenParams, ImagePart, TextPart  # noqa: E402
-from sidekick_brain.llm.factory import make_engine  # noqa: E402
-from sidekick_brain.llm.profiles import load_models_config  # noqa: E402
-from sidekick_brain.parse.tags import Tag, parse_all, parse_tag  # noqa: E402
-from sidekick_brain.vision.coords import COORD_FORMATS, coord_spec, model_to_image  # noqa: E402
-from sidekick_brain.vision.images import make_model_image  # noqa: E402
+from clack_brain.llm.engine import ChatMessage, Fragment, GenParams, ImagePart, TextPart  # noqa: E402
+from clack_brain.llm.factory import make_engine  # noqa: E402
+from clack_brain.llm.profiles import load_models_config  # noqa: E402
+from clack_brain.parse.tags import Tag, parse_all, parse_tag  # noqa: E402
+from clack_brain.vision.coords import COORD_FORMATS, coord_spec, model_to_image  # noqa: E402
+from clack_brain.vision.images import make_model_image  # noqa: E402
 
 RESULTS = Path(__file__).parent / "results"
 SCALE = 2.0  # synthetic screens are Retina 2x

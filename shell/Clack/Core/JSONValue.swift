@@ -1,4 +1,4 @@
-// JSONValue.swift (SidekickCore): an enum that holds any JSON value inside Codable messages.
+// JSONValue.swift (ClackCore): an enum that holds any JSON value inside Codable messages.
 //
 // Calls: Foundation (Codable, JSONEncoder).
 // Needs: nothing else.

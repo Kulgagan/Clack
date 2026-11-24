@@ -8,7 +8,7 @@ Tiers:
 Declined requests stay declined for 30 minutes for the same tool + target.
 
 Calls: re and time only.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: agents/loop.py (PermissionPolicy per job, voice answers),
     agents/tools/builtin.py (shell deny list, AppleScript tiers).
 """

@@ -1,6 +1,6 @@
 import pytest
 
-from sidekick_brain.vision.coords import (
+from clack_brain.vision.coords import (
     CropTransform,
     Size,
     TurnGeometry,
@@ -13,9 +13,9 @@ from sidekick_brain.vision.coords import (
     model_to_image,
     crop_model_point_to_display,
 )
-from sidekick_brain.vision.images import crop_image, model_image_size
-from sidekick_brain.vision.snap import Element, snap_box, snap_point
-from sidekick_brain.vision.strokes import classify, split_on_pauses
+from clack_brain.vision.images import crop_image, model_image_size
+from clack_brain.vision.snap import Element, snap_box, snap_point
+from clack_brain.vision.strokes import classify, split_on_pauses
 
 GEOM = TurnGeometry(image=Size(1280, 832), full=Size(3024, 1964), display=Size(1512, 982), coord_format="norm1000")
 

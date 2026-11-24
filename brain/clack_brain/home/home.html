@@ -1,13 +1,13 @@
 <!doctype html>
 <!-- home.html: the Home window UI (History, Settings, Memory, Dictation, Routines and jobs, Debug). -->
-<!-- Calls: the brain's /api/* routes in brain/sidekick_brain/home_api.py, with the token from the page URL. -->
-<!-- Needs: to be served by the brain at /home?token=... and shown in shell/Sidekick/Home/HomeWindow.swift. -->
+<!-- Calls: the brain's /api/* routes in brain/clack_brain/home_api.py, with the token from the page URL. -->
+<!-- Needs: to be served by the brain at /home?token=... and shown in shell/Clack/Home/HomeWindow.swift. -->
 <!-- Used by: HomeWindow.swift (also calls window.refresh() when the window is reopened). -->
 <html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sidekick</title>
+<title>Clack</title>
 <style>
   :root {
     --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e3e3e0;
@@ -66,7 +66,7 @@
 <body>
 <div class="app">
   <nav>
-    <h1>Sidekick</h1>
+    <h1>Clack</h1>
     <div class="st"><span class="dot" id="dot"></span><span id="stateText">Connecting...</span></div>
     <button data-tab="history" class="on">History</button>
     <button data-tab="settings">Settings</button>
@@ -82,7 +82,7 @@
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
 // Fetch a brain API route with the token; throws on HTTP errors. Calls: fetch. Needs: TOKEN.
 const api = async (path, opts = {}) => {
-  const r = await fetch(path, Object.assign({ headers: { "X-Sidekick-Token": TOKEN, "Content-Type": "application/json" } }, opts));
+  const r = await fetch(path, Object.assign({ headers: { "X-Clack-Token": TOKEN, "Content-Type": "application/json" } }, opts));
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
@@ -124,7 +124,7 @@ async function renderHistory(day) {
     for (const t of c.turns) {
       const tags = (t.tags || []).filter((x) => !["SEEN"].includes(x.name)).map((x) => `<span class="pill">${esc(x.name)}${x.snapped ? " snapped" : ""}</span>`).join("");
       h += `<div class="turn"><div class="who">${esc((t.ts || "").slice(11, 16))} · ${esc(t.app || "")} · ${esc(t.mode)}${t.interrupted ? " · interrupted" : ""}</div>
-        <div><b>You:</b> ${esc(t.user)}</div><div><b>Sidekick:</b> ${esc(t.spoken)}</div>
+        <div><b>You:</b> ${esc(t.user)}</div><div><b>Clack:</b> ${esc(t.spoken)}</div>
         ${t.seen ? `<div class="seen">Saw: ${esc(t.seen)}</div>` : ""}<div>${tags}
         ${t.scene_id ? `<button class="b" data-scene="${esc(t.scene_id)}">Open 3D model</button>` : ""}
         ${(t.cards || []).filter((x) => x.title || x.body).map((x) => `<button class="b" data-card='${esc(JSON.stringify(x))}'>Show card: ${esc(x.title || "note")}</button>`).join(" ")}
@@ -169,10 +169,10 @@ async function renderSettings() {
       <button class="b" id="toQuality" ${prof === "quality" || !pressureOk ? "disabled" : ""}>Switch to Quality...</button>
       <button class="b" id="unload">Unload talk model</button><button class="b" id="reload">Reload models</button></div>
     <div id="qualityBox" style="display:none" class="warnbox">
-      <p><b>Quality loads Qwen3.8-27B</b> (about 15 to 18 GB) after unloading the 9B. On a 24 GB Mac that leaves about 5 GB for everything else, so close heavy apps first. Sidekick refuses to switch when macOS reports memory pressure.</p>
+      <p><b>Quality loads Qwen3.8-27B</b> (about 15 to 18 GB) after unloading the 9B. On a 24 GB Mac that leaves about 5 GB for everything else, so close heavy apps first. Clack refuses to switch when macOS reports memory pressure.</p>
       <p>Optional, at your own risk: macOS lets the GPU wire about 75% of RAM. You can raise it until the next reboot with</p>
       <p><code>sudo sysctl iogpu.wired_limit_mb=19456</code></p>
-      <p>Never go above 19456 on this machine: wired memory cannot be paged out and macOS can freeze. <code>sudo sysctl iogpu.wired_limit_mb=0</code> restores the default. Sidekick never runs sudo itself.</p>
+      <p>Never go above 19456 on this machine: wired memory cannot be paged out and macOS can freeze. <code>sudo sysctl iogpu.wired_limit_mb=0</code> restores the default. Clack never runs sudo itself.</p>
       <p class="muted small">Measured in Phase 0: the Ollama Q4_K_M build pushed this Mac to warn pressure on its own and prefilled at about 27 tokens per second, too slow for voice. A 3-bit GGUF may fit better.</p>
       <button class="b primary" id="confirmQuality">I understand, switch now</button></div>
     ${!pressureOk ? `<p class="muted small">Quality is disabled while memory pressure is ${esc(m.pressure)}.</p>` : ""}
@@ -207,7 +207,7 @@ async function renderSettings() {
     <div class="row"><label>Allowed folders</label><input type="text" style="width:420px" id="folders" value="${esc((get("agents.allowed_folders") || []).join(", "))}"><button class="b" id="saveFolders">Save</button></div>
     <div class="row"><label>MCP servers (JSON)</label></div>
     <textarea id="mcp" style="min-height:90px">${esc(JSON.stringify(get("agents.mcp_servers") || [], null, 2))}</textarea>
-    <div class="row"><button class="b" id="saveMcp">Save MCP servers</button><span class="muted small">[{"name": "files", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Sidekick"]}]</span></div>
+    <div class="row"><button class="b" id="saveMcp">Save MCP servers</button><span class="muted small">[{"name": "files", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Clack"]}]</span></div>
   </div>
   <div class="card"><h3 style="margin-top:0">Debug</h3>
     ${toggle("debug.save_captures", "Save screenshots and audio to debug/", "shows a red dot on the buddy while on")}

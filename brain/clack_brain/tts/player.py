@@ -5,11 +5,11 @@ Pipeline: chunk queue -> synth worker (synthesizes chunk k+1 while k plays)
 `on_start(k)` callback fires. When the queue is empty and the producer has
 called `end()`, `on_done()` fires once.
 
-No Sidekick-specific imports (reusable).
+No Clack-specific imports (reusable).
 
 Calls: sounddevice (CoreAudio output on macOS), numpy, a TTSEngine's synthesize
     (tts/kokoro.py in practice).
-Needs: nothing from other Sidekick files; callers pass the TTS engine, the
+Needs: nothing from other Clack files; callers pass the TTS engine, the
     player and the start/done callbacks.
 Used by: runtime.ModelManager (owns the single AudioPlayer), turn.py
     (one SpeechPipeline per spoken reply; on_start sends speech.sentence_start,

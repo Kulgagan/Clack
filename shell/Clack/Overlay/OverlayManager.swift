@@ -9,7 +9,7 @@
 //     Control/DriveSession.swift (buddy).
 
 import AppKit
-import SidekickCore
+import ClackCore
 
 /// Owns the per-display overlay panels, the buddy, cards and the 3D panel, and
 /// applies the overlay timing rule (BUILD.md 6.4): items with `idx` wait for

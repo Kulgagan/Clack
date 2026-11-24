@@ -2,18 +2,18 @@
 
 Run: uv run --project brain python protocol/gen_fixtures.py
 
-Calls: sidekick_brain.protocol (SHELL_TYPES, BRAIN_TYPES, shell_adapter,
+Calls: clack_brain.protocol (SHELL_TYPES, BRAIN_TYPES, shell_adapter,
     brain_adapter) to validate every example before writing it.
-Needs: an example in EXAMPLES for every message type in brain/sidekick_brain/protocol.py.
+Needs: an example in EXAMPLES for every message type in brain/clack_brain/protocol.py.
 Used by: developers after changing protocol.py. The fixtures are decoded by
-    brain/tests/test_protocol.py and shell/SidekickTests/CoreTests.swift, which keeps
+    brain/tests/test_protocol.py and shell/ClackTests/CoreTests.swift, which keeps
     the Python models and the Swift Codable mirror (Core/Messages.swift) in sync.
 """
 
 import json
 from pathlib import Path
 
-from sidekick_brain import protocol as P
+from clack_brain import protocol as P
 
 TINY_JPEG = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="
 T = "3f2c1a9e-5b7d-4c1e-9a2b-0d4e6f8a1b2c"

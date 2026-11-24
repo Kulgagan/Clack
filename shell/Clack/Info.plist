@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>dev.local.sidekick</string>
+	<string>dev.local.clack</string>
 	<key>CFBundleName</key>
-	<string>Sidekick</string>
+	<string>Clack</string>
 	<key>CFBundleDisplayName</key>
-	<string>Sidekick</string>
+	<string>Clack</string>
 	<key>CFBundleExecutable</key>
-	<string>Sidekick</string>
+	<string>Clack</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -23,10 +23,10 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Sidekick listens while you hold the talk or dictation hotkey. Audio stays on this Mac.</string>
+	<string>Clack listens while you hold the talk or dictation hotkey. Audio stays on this Mac.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Sidekick agents can create notes, reminders and calendar entries when you allow it.</string>
-	<key>SidekickBrainProject</key>
+	<string>Clack agents can create notes, reminders and calendar entries when you allow it.</string>
+	<key>ClackBrainProject</key>
 	<string>__BRAIN_PROJECT__</string>
 </dict>
 </plist>

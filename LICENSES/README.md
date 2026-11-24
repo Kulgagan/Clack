@@ -2,10 +2,10 @@
 
 | Component | Where | License |
 |---|---|---|
-| rough.js 4.6.6 | `shell/Sidekick/Resources/web/rough.min.js` | MIT (`roughjs-MIT.txt`) |
-| three.js r160 + OrbitControls | `shell/Sidekick/Resources/web/` | MIT (`threejs-MIT.txt`) |
-| Caveat font | `shell/Sidekick/Resources/web/Caveat.ttf` | SIL OFL 1.1 (`Caveat-OFL.txt`) |
-| FrequencyWords en_50k (derived word list) | `brain/sidekick_brain/dictation/data/en_common_words.txt` | CC BY-SA 4.0 (`FrequencyWords-CC-BY-SA-4.0.txt`) |
+| rough.js 4.6.6 | `shell/Clack/Resources/web/rough.min.js` | MIT (`roughjs-MIT.txt`) |
+| three.js r160 + OrbitControls | `shell/Clack/Resources/web/` | MIT (`threejs-MIT.txt`) |
+| Caveat font | `shell/Clack/Resources/web/Caveat.ttf` | SIL OFL 1.1 (`Caveat-OFL.txt`) |
+| FrequencyWords en_50k (derived word list) | `brain/clack_brain/dictation/data/en_common_words.txt` | CC BY-SA 4.0 (`FrequencyWords-CC-BY-SA-4.0.txt`) |
 
 No code was copied from open-source Clicky (github.com/farzaa/clicky); the shell
 was written from scratch, so no `clicky-MIT.txt` notice is needed. If Clicky

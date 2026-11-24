@@ -1,12 +1,12 @@
-// StrokeClassifier.swift (SidekickCore): classifies mouse strokes drawn while talking.
+// StrokeClassifier.swift (ClackCore): classifies mouse strokes drawn while talking.
 //
 // Calls: Foundation only.
-// Needs: nothing else; same thresholds as brain/sidekick_brain/vision/strokes.py.
-// Used by: App/TurnController.swift (sends turn.stroke), SidekickTests/CoreTests.swift.
+// Needs: nothing else; same thresholds as brain/clack_brain/vision/strokes.py.
+// Used by: App/TurnController.swift (sends turn.stroke), ClackTests/CoreTests.swift.
 
 import Foundation
 
-/// Mirror of brain/sidekick_brain/vision/strokes.py for live rendering (BUILD.md 12).
+/// Mirror of brain/clack_brain/vision/strokes.py for live rendering (BUILD.md 12).
 public enum StrokeKind: String, Sendable { case point, circle, scribble, ignore }
 
 /// A classified stroke: kind plus bounding box [x1, y1, x2, y2] in display points.

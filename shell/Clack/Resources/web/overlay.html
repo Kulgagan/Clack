@@ -1,18 +1,18 @@
 <!doctype html>
 <!-- overlay.html: the transparent drawing layer shown on every display. -->
 <!-- Calls: rough.js (rough.min.js, hand-drawn SVG shapes), the bundled Caveat font for labels. -->
-<!-- Needs: to be loaded by shell/Sidekick/Overlay/OverlayPanel.swift via sidekick://local/ (WebAssets.swift). -->
+<!-- Needs: to be loaded by shell/Clack/Overlay/OverlayPanel.swift via clack://local/ (WebAssets.swift). -->
 <!-- Used by: Overlay/OverlayManager.swift, which calls window.overlay.circle / arrow / highlight / -->
 <!-- underline / box / badge / trail / clearTrail / clear with display-local point coordinates. -->
 <html>
 <head>
 <meta charset="utf-8">
-<title>Sidekick overlay</title>
+<title>Clack overlay</title>
 <style>
-  @font-face { font-family: "SidekickHand"; src: url("Caveat.ttf") format("truetype"); }
+  @font-face { font-family: "ClackHand"; src: url("Caveat.ttf") format("truetype"); }
   html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; width: 100%; height: 100%; }
   svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
-  .label { font-family: "SidekickHand", "Bradley Hand", cursive; font-size: 24px; font-weight: 600;
+  .label { font-family: "ClackHand", "Bradley Hand", cursive; font-size: 24px; font-weight: 600;
            paint-order: stroke; stroke: rgba(255,255,255,0.92); stroke-width: 5px; stroke-linejoin: round; }
   .fade { transition: opacity 600ms ease; }
   .badge-text { font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 15px; font-weight: 700; fill: white; }

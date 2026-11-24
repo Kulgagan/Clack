@@ -1,4 +1,4 @@
-from sidekick_brain.tts.chunker import SentenceChunker
+from clack_brain.tts.chunker import SentenceChunker
 
 
 def run(pieces):

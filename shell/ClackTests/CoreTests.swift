@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import SidekickCore
+@testable import ClackCore
 
 // MARK: - ChordStateMachine
 

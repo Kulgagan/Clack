@@ -1,11 +1,11 @@
-// DisplayMap.swift (SidekickCore): converts between display-local, global Quartz and
+// DisplayMap.swift (ClackCore): converts between display-local, global Quartz and
 // AppKit coordinates.
 //
 // Calls: Foundation only.
 // Needs: display frames from NSScreen / CGDisplay (wrapped by the app).
 // Used by: Capture/ScreenCapture.swift (builds the map), Overlay/*, App/TurnController.swift,
-//     Control/DriveSession.swift, SidekickTests/CoreTests.swift. The brain mirrors D->G in
-//     brain/sidekick_brain/vision/coords.py.
+//     Control/DriveSession.swift, ClackTests/CoreTests.swift. The brain mirrors D->G in
+//     brain/clack_brain/vision/coords.py.
 
 import Foundation
 

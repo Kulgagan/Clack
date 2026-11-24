@@ -355,7 +355,7 @@ def _click() -> Tool:
 
     return Tool("click", tool_schema("click", "Click an on-screen element. Prefer target_id from ax_find or screenshot; otherwise x,y in 0-1000 screen coordinates.",
                                      {"target_id": {"type": "integer"}, "x": {"type": "number"}, "y": {"type": "number"}, "label": {"type": "string"}}),
-                lambda a: "ask_once", lambda a: ("Let Sidekick use your mouse and keyboard?", "It will click and type in your apps until this job ends. Move the mouse or press Esc to take over.", ""), run)
+                lambda a: "ask_once", lambda a: ("Let Clack use your mouse and keyboard?", "It will click and type in your apps until this job ends. Move the mouse or press Esc to take over.", ""), run)
 
 
 def _type_text() -> Tool:
@@ -368,7 +368,7 @@ def _type_text() -> Tool:
         return await job.drive("type_text", args)
 
     return Tool("type_text", tool_schema("type_text", "Type text into the focused field.", {"text": {"type": "string"}, "target_id": {"type": "integer"}}, ["text"]),
-                lambda a: "ask_once", lambda a: ("Let Sidekick use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
+                lambda a: "ask_once", lambda a: ("Let Clack use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
 
 
 def _key() -> Tool:
@@ -381,7 +381,7 @@ def _key() -> Tool:
         return await job.drive("key", args)
 
     return Tool("key", tool_schema("key", "Press a key combination, e.g. cmd+n or return.", {"combo": {"type": "string"}}, ["combo"]),
-                lambda a: "ask_once", lambda a: ("Let Sidekick use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
+                lambda a: "ask_once", lambda a: ("Let Clack use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
 
 
 def _scroll() -> Tool:
@@ -394,7 +394,7 @@ def _scroll() -> Tool:
         return await job.drive("scroll", args)
 
     return Tool("scroll", tool_schema("scroll", "Scroll by dx, dy pixels (negative dy scrolls down).", {"dx": {"type": "number"}, "dy": {"type": "number"}}),
-                lambda a: "ask_once", lambda a: ("Let Sidekick use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
+                lambda a: "ask_once", lambda a: ("Let Clack use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
 
 
 def _web_fetch() -> Tool:
@@ -406,7 +406,7 @@ def _web_fetch() -> Tool:
         """Calls: httpx.AsyncClient.get, strip_html. Needs: args["url"]."""
         import httpx
 
-        async with httpx.AsyncClient(timeout=20, follow_redirects=True, headers={"User-Agent": "Sidekick/0.1 (local assistant)"}) as c:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True, headers={"User-Agent": "Clack/0.1 (local assistant)"}) as c:
             r = await c.get(args["url"])
         text = strip_html(r.text) if "html" in r.headers.get("content-type", "") else r.text
         return f"HTTP {r.status_code}\n" + text[:12000]

@@ -5,7 +5,7 @@ percentile of frame RMS seen so far times a factor, never below an absolute
 minimum. If speech frames total under 250 ms, the turn counts as empty.
 
 Calls: numpy only.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: stt/parakeet.py (one SpeechActivity per session; also feeds the mic level meter).
 """
 

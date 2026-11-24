@@ -3,11 +3,11 @@
 Mirrored in Swift only for live rendering.
 
 Decides whether a mouse path was a point, a circle, a scribble or noise. The shell's
-shell/Sidekick/Core/StrokeClassifier.swift uses the same rules and sends the result
+shell/Clack/Core/StrokeClassifier.swift uses the same rules and sends the result
 as `turn.stroke`; this Python copy is the reference that the unit tests pin down.
 
 Calls: math only.
-Needs: nothing from other Sidekick files.
+Needs: nothing from other Clack files.
 Used by: brain/tests/test_vision.py (keeps the Swift and Python rules in sync).
 """
 
