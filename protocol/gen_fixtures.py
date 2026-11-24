@@ -63,7 +63,7 @@ EXAMPLES = {
     "job.update": {"job_id": "job_1", "title": "Add a dentist reminder", "state": "running", "steps": ["Asked for permission", "Running AppleScript"]},
     "home.url": {"url": "http://127.0.0.1:8765/home?token=dev"},
     "speak": {"text": "Okay, you've got it."},
-    "settings.update": {"values": {"hotkeys.talk": "ctrl+option", "hotkeys.dictate": "fn+ctrl", "hotkeys.typed": "ctrl ctrl", "hotkeys.home": "ctrl+cmd+a", "voice.captions": True, "debug.save_captures": False}},
+    "settings.update": {"values": {"hotkeys.talk": "ctrl+option", "hotkeys.dictate": "fn+ctrl", "hotkeys.typed": "ctrl ctrl", "hotkeys.home": "ctrl+cmd+a", "voice.captions": True, "debug.save_captures": False, "buddy.color": "#FF5A36"}},
 }
 
 

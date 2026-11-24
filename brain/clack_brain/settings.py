@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import tomllib
 from pathlib import Path
 from typing import Any, Callable
@@ -21,6 +22,8 @@ from typing import Any, Callable
 DEFAULTS: dict[str, Any] = {
     "profile": "balanced",
     "hotkeys": {"talk": "ctrl+option", "dictate": "fn+ctrl", "typed": "ctrl ctrl", "home": "ctrl+cmd+a"},
+    # Clack's color: the buddy pointer, its glow, and the marks it draws on screen.
+    "buddy": {"color": "#FF5A36"},
     "voice": {"tts_enabled": True, "voice": "af_heart", "speed": 1.0, "captions": True},
     "dictation": {"cleanup": True, "language": "en"},
     "pointing": {"zoom_refine": False, "ax_in_prompt": False, "snap": True, "ground": True},
@@ -34,6 +37,27 @@ DEFAULTS: dict[str, Any] = {
     },
     "debug": {"save_captures": False, "log_level": "info"},
 }
+
+_HEX_COLOR = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+
+
+def normalize_hex_color(value: Any) -> str:
+    """Return a color as "#RRGGBB" in upper case. Accepts "#rgb", "#rrggbb", or either without "#".
+
+    Calls: nothing. Needs: nothing from other files.
+    Raises ValueError for anything else, so a bad value never reaches the shell.
+    """
+    m = _HEX_COLOR.fullmatch(str(value).strip())
+    if not m:
+        raise ValueError(f"not a hex color: {value!r}")
+    digits = m.group(1)
+    if len(digits) == 3:
+        digits = "".join(c * 2 for c in digits)
+    return "#" + digits.upper()
+
+
+# Keys whose values are checked before they are saved. Each check returns the clean value or raises ValueError.
+VALIDATORS: dict[str, Callable[[Any], Any]] = {"buddy.color": normalize_hex_color}
 
 
 def app_support_dir() -> Path:
@@ -106,8 +130,9 @@ class Settings:
     def __init__(self, path: Path | None = None) -> None:
         """Load settings.toml merged over DEFAULTS, or create it with the defaults.
 
-        Calls: app_support_dir, _merge, save. Needs: nothing from other files;
-            a corrupt file is ignored and the defaults are used.
+        Calls: app_support_dir, _merge, save, VALIDATORS. Needs: nothing from other files;
+            a corrupt file is ignored and the defaults are used, and a value that fails its
+            check (say a hand-edited color) falls back to its default.
         """
         self.path = path or app_support_dir() / "settings.toml"
         self.data = copy.deepcopy(DEFAULTS)
@@ -117,6 +142,11 @@ class Settings:
                 self.data = _merge(DEFAULTS, tomllib.loads(self.path.read_text()))
             except tomllib.TOMLDecodeError:
                 pass
+            for key, check in VALIDATORS.items():
+                try:
+                    self._put(key, check(self.get(key)))
+                except ValueError:
+                    self._put(key, self._default_for(key))
         else:
             self.save()
 
@@ -144,12 +174,24 @@ class Settings:
             cur = cur[part]
         return cur
 
+    def _put(self, key: str, value: Any) -> None:
+        """Store a value at a dotted key, creating sections as needed (no save, no listeners).
+
+        Calls: nothing. Needs: nothing from other files.
+        """
+        parts = key.split(".")
+        cur = self.data
+        for p in parts[:-1]:
+            cur = cur.setdefault(p, {})
+        cur[parts[-1]] = value
+
     def set(self, key: str, value: Any, save: bool = True) -> Any:
         """Set a dotted key, coercing to the default's type, save, and notify listeners.
 
-        Calls: _default_for, save, every on_change listener (server.py pushes
+        Calls: _default_for, VALIDATORS, _put, save, every on_change listener (server.py pushes
             shell-side settings and reconfigures agents/voice from there).
-        Needs: nothing from other files.
+        Needs: nothing from other files. Raises ValueError (and changes nothing) for a value
+            that fails its check, such as a buddy.color that is not a hex color.
         """
         default = self._default_for(key)
         if isinstance(default, bool):
@@ -158,11 +200,9 @@ class Settings:
             value = int(value)
         elif isinstance(default, float):
             value = float(value)
-        parts = key.split(".")
-        cur = self.data
-        for p in parts[:-1]:
-            cur = cur.setdefault(p, {})
-        cur[parts[-1]] = value
+        if key in VALIDATORS:
+            value = VALIDATORS[key](value)
+        self._put(key, value)
         if save:
             self.save()
         for fn in list(self._listeners):

@@ -1,26 +1,43 @@
 // BuddyCursorView.swift: draws the buddy cursor and its states with Core Animation.
 //
 // Calls: CAShapeLayer / CAGradientLayer / CAReplicatorLayer / CATextLayer, CABasicAnimation,
-//     NSWorkspace (Reduce Motion).
+//     NSWorkspace (Reduce Motion), HexColor (ClackCore).
 // Needs: nothing else.
 // Used by: Overlay/BuddyPanel.swift (hosts it), Overlay/OverlayManager.swift and
 //     App/TurnController.swift (apply(state) from brain status messages, mic level, labels,
-//     red recording dot when debug.save_captures is on).
+//     red recording dot when debug.save_captures is on, setColor from settings buddy.color).
 
 import AppKit
+import ClackCore
 import QuartzCore
 
-/// The buddy cursor's look (BUILD.md 13.2): a small accent-colored pointer with
-/// state visuals (idle, listening, thinking, speaking, error) and a label bubble.
+/// The buddy cursor's look (BUILD.md 13.2): a small pointer in the user's color (settings
+/// buddy.color, Clack orange by default) with state visuals (idle, listening, thinking,
+/// speaking, error) and a label bubble.
 /// Listening and speaking are a glow around the arrow, never a hard-edged shape: listening
-/// follows your voice, speaking breathes and radiates on its own.
+/// follows your voice, speaking breathes and radiates on its own. The glow is made from
+/// the same color, so changing the color changes the glow with it.
 /// Movement (follow spring, Bezier flights) lives in BuddyPanel. Drawn with Core
 /// Animation layers instead of SwiftUI for precise per-frame control.
 final class BuddyCursorView: NSView {
     /// Visual states, matching the brain's status values plus offline.
     enum State: String { case idle, listening, thinking, speaking, loading, error, offline }
 
-    static let accent = NSColor(calibratedRed: 1.0, green: 0.353, blue: 0.212, alpha: 1)
+    /// The arrow's color and the two paler tints its glow is made of. Light reads as light when it
+    /// is paler than what is glowing: the aura's core is the color 43% of the way to white, the
+    /// speaking pulses 22%.
+    private struct Palette {
+        let accent, core, wave: NSColor
+
+        /// Calls: NSColor.blended. Needs: an sRGB color.
+        init(_ c: HexColor) {
+            accent = NSColor(srgbRed: c.red, green: c.green, blue: c.blue, alpha: 1)
+            core = accent.blended(withFraction: 0.43, of: .white) ?? accent
+            wave = accent.blended(withFraction: 0.22, of: .white) ?? accent
+        }
+    }
+
+    private var palette = Palette(.clack)
 
     private let body = CAShapeLayer()
     private let dots = CAReplicatorLayer()
@@ -52,7 +69,8 @@ final class BuddyCursorView: NSView {
     /// Top-left origin. Calls: nothing. Needs: nothing.
     override var isFlipped: Bool { true }
 
-    /// Build the layers: arrow body, glow (bloom, aura, waves), thinking dots, label bubble, debug dot. Calls: apply(.idle). Needs: nothing.
+    /// Build the layers: arrow body, glow (bloom, aura, waves), thinking dots, label bubble, debug dot.
+    /// Colors come from paint (via apply). Calls: softLight, apply(.idle). Needs: nothing.
     private func setup() {
         guard let root = layer else { return }
         let path = CGMutablePath()  // a rounded arrow pointing up-left
@@ -62,7 +80,6 @@ final class BuddyCursorView: NSView {
         path.addLine(to: CGPoint(x: 7, y: 18))
         path.closeSubpath()
         body.path = path
-        body.fillColor = Self.accent.cgColor
         body.strokeColor = NSColor.white.withAlphaComponent(0.9).cgColor
         body.lineWidth = 1.5
         body.lineJoin = .round
@@ -78,16 +95,13 @@ final class BuddyCursorView: NSView {
         // reads as a disc with a rim.
         bloom.path = path
         bloom.frame = body.frame
-        bloom.fillColor = Self.accent.cgColor
-        bloom.shadowColor = Self.accent.cgColor
         bloom.shadowOffset = .zero
         bloom.shadowRadius = 13
         bloom.shadowOpacity = 0.8
 
         let c = Self.glowCentre
-        Self.softLight(aura, colour: Self.warmCore, peak: 0.55, radius: 26, centre: c)
-
-        Self.softLight(wave, colour: Self.waveLight, peak: 0.22, radius: 48, centre: c, profile: Self.wavefront)
+        Self.softLight(aura, radius: 26, centre: c)
+        Self.softLight(wave, radius: 48, centre: c, profile: Self.wavefront)
         wave.opacity = 0  // only the animation shows it
         waves.addSublayer(wave)
         waves.instanceCount = 2
@@ -99,7 +113,6 @@ final class BuddyCursorView: NSView {
 
         dot.frame = CGRect(x: 22, y: 20, width: 5, height: 5)
         dot.cornerRadius = 2.5
-        dot.backgroundColor = Self.accent.cgColor
         dots.addSublayer(dot)
         dots.instanceCount = 3
         dots.instanceTransform = CATransform3DMakeTranslation(7, 0, 0)
@@ -128,21 +141,44 @@ final class BuddyCursorView: NSView {
     /// Show the red dot while captures are being saved. Calls: nothing. Needs: settings.update debug.save_captures.
     func setRecordingIndicator(_ on: Bool) { debugDot.isHidden = !on }
 
-    /// Switch the look and animation for a state (error blinks, then returns to idle). Calls: CABasicAnimation. Needs: nothing.
+    /// Recolor the arrow, the thinking dots and the whole glow, crossfading over 0.3 s. Safe in any
+    /// state: running glow animations keep going in the new color. Calls: Palette, paint.
+    /// Needs: settings buddy.color (OverlayManager.setAccent).
+    func setColor(_ c: HexColor) {
+        palette = Palette(c)
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.3)
+        paint()
+        CATransaction.commit()
+    }
+
+    /// Put the palette on every layer that uses it. The arrow keeps grey while offline and red on
+    /// error; its shadow is the color only while glowing. Calls: glowColors. Needs: state, glow.
+    private func paint() {
+        let a = palette.accent.cgColor
+        body.fillColor = state == .offline ? NSColor.systemGray.cgColor : state == .error ? NSColor.systemRed.cgColor : a
+        body.shadowColor = glow == .off ? NSColor.black.cgColor : a
+        bloom.fillColor = a
+        bloom.shadowColor = a
+        dot.backgroundColor = a
+        aura.colors = Self.glowColors(palette.core, peak: 0.55)
+        wave.colors = Self.glowColors(palette.wave, peak: 0.22, profile: Self.wavefront)
+    }
+
+    /// Switch the look and animation for a state (error blinks, then returns to idle). Calls: setGlow, paint, CABasicAnimation. Needs: nothing.
     func apply(_ s: State) {
         state = s
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.2)
         body.removeAnimation(forKey: "blink")
         dot.removeAnimation(forKey: "shimmer")
-        body.fillColor = Self.accent.cgColor
+        paint()  // before setGlow, which fades the arrow's shadow color on its own timing
         setGlow(s == .speaking ? .speaking : s == .listening ? .listening : .off)
         switch s {
         case .idle:
             body.opacity = 0.55; dots.opacity = 0
         case .offline:
             body.opacity = 0.3; dots.opacity = 0
-            body.fillColor = NSColor.systemGray.cgColor
         case .listening:
             body.opacity = 1; dots.opacity = 0
         case .thinking, .loading:
@@ -154,7 +190,6 @@ final class BuddyCursorView: NSView {
             body.opacity = 1; dots.opacity = 0
         case .error:
             body.opacity = 1; dots.opacity = 0
-            body.fillColor = NSColor.systemRed.cgColor
             let a = CABasicAnimation(keyPath: "opacity")
             a.fromValue = 1; a.toValue = 0.1; a.duration = 0.18; a.autoreverses = true; a.repeatCount = 2
             body.add(a, forKey: "blink")
@@ -170,8 +205,6 @@ final class BuddyCursorView: NSView {
     /// Which glow is showing: none, the voice-driven listening glow, or the radiating speaking glow.
     private enum Glow { case off, listening, speaking }
 
-    static let warmCore = NSColor(calibratedRed: 1.0, green: 0.66, blue: 0.52, alpha: 1)
-    static let waveLight = NSColor(calibratedRed: 1.0, green: 0.52, blue: 0.36, alpha: 1)  // lighter than accent: reads as light on dark
     static let glowCentre = CGPoint(x: 8.5, y: 8.5)  // visual centre of the arrow
     static let wavePeriod: CFTimeInterval = 2.7
 
@@ -182,16 +215,22 @@ final class BuddyCursorView: NSView {
     static let wavefront: [(CGFloat, CGFloat)] = [(0, 0.10), (0.15, 0.22), (0.3, 0.5), (0.42, 0.82), (0.52, 1),
                                                   (0.62, 0.82), (0.74, 0.45), (0.86, 0.15), (1, 0)]
 
-    /// Fill a radial gradient layer with soft light along a radial profile of (radius 0...1, strength 0...1).
-    /// Calls: nothing. Needs: the layer, its colour, the peak alpha, the radius in points and the centre.
-    private static func softLight(_ l: CAGradientLayer, colour: NSColor, peak: CGFloat, radius: CGFloat, centre: CGPoint,
+    /// Shape a radial gradient layer as soft light along a radial profile of (radius 0...1, strength 0...1).
+    /// Its colors come from glowColors with the same profile (paint).
+    /// Calls: nothing. Needs: the layer, the radius in points and the centre.
+    private static func softLight(_ l: CAGradientLayer, radius: CGFloat, centre: CGPoint,
                                   profile: [(CGFloat, CGFloat)] = glowFalloff) {
         l.type = .radial
-        l.colors = profile.map { colour.withAlphaComponent(peak * $0.1).cgColor }
         l.locations = profile.map { NSNumber(value: Double($0.0)) }
         l.startPoint = CGPoint(x: 0.5, y: 0.5)
         l.endPoint = CGPoint(x: 1, y: 1)
         l.frame = CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2)
+    }
+
+    /// The gradient colors for soft light of one color: its alpha follows the profile up to `peak`.
+    /// Calls: nothing. Needs: the color, the peak alpha and the profile softLight was given.
+    private static func glowColors(_ colour: NSColor, peak: CGFloat, profile: [(CGFloat, CGFloat)] = glowFalloff) -> [CGColor] {
+        profile.map { colour.withAlphaComponent(peak * $0.1).cgColor }
     }
 
     /// Switch the glow. Listening: a low steady glow that brightens and swells with your voice
@@ -212,7 +251,7 @@ final class BuddyCursorView: NSView {
         CATransaction.setAnimationDuration(g == .off ? 0.35 : 0.3)
         glowLayer.opacity = g == .off ? 0 : 1
         if g != .off { waves.isHidden = g == .listening || reduceMotion }
-        body.shadowColor = (g == .off ? NSColor.black : Self.accent).cgColor
+        body.shadowColor = (g == .off ? NSColor.black : palette.accent).cgColor
         body.shadowOpacity = g == .off ? 0.3 : 1
         body.shadowRadius = g == .off ? 2 : 5
         body.shadowOffset = g == .off ? CGSize(width: 0, height: -1) : .zero

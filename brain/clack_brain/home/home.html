@@ -286,6 +286,57 @@
   .note p { margin: 0 0 12px; font-size: 14.5px; }
   .note .help { margin-bottom: 18px; }
 
+  /* ---------------------------------------------------------- Clack's color
+     A small ink "screen" shows the arrow glowing in the chosen color, breathing like it does when
+     it speaks. Swatches are glass beads; the chosen one wears an ink ring (a shape, not just a hue).
+     The glow mirrors BuddyCursorView: the aura is the color 43% of the way to white. */
+  @property --c { syntax: "<color>"; inherits: true; initial-value: #FF5A36; }
+  .tint { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+  .tint-preview {
+    --core: color-mix(in srgb, var(--c) 57%, white);
+    position: relative; flex: none; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 20px; overflow: hidden;
+    background: linear-gradient(180deg, #2E2C28, var(--ink));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 0 0 1px rgba(0, 0, 0, .55), var(--rest-shadow);
+    transition: --c 300ms var(--ease);
+  }
+  .tint-preview::before { /* the aura: Gaussian falloff, no rim */
+    content: ""; position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--core) 55%, transparent),
+      color-mix(in srgb, var(--core) 39%, transparent) 25%, color-mix(in srgb, var(--core) 14%, transparent) 50%,
+      color-mix(in srgb, var(--core) 2.5%, transparent) 75%, transparent);
+    animation: tint-breathe 1.4s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+  }
+  .tint-preview svg { position: relative; overflow: visible; filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 11px color-mix(in srgb, var(--c) 75%, transparent)); }
+  .tint-preview path { fill: var(--c); stroke: rgba(255, 255, 255, .9); stroke-width: 1.5; stroke-linejoin: round; }
+  @keyframes tint-breathe { from { transform: scale(.92); opacity: .72; } to { transform: scale(1.08); opacity: 1; } }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+  .swatch-chip {
+    --bead: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(17, 17, 17, .14), inset 0 0 0 1px rgba(17, 17, 17, .10);
+    width: 26px; height: 26px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 55%), var(--c);
+    box-shadow: var(--bead), var(--rest-shadow);
+    transition: transform var(--m-out) var(--ease), box-shadow var(--m-out) var(--ease);
+  }
+  /* custom: a hue wheel, with the custom color as a bead in the middle once one is in use */
+  .swatch--custom .swatch-chip {
+    background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, .38), rgba(255, 255, 255, 0) 55%),
+      conic-gradient(from 200deg, #FF5A36, #FFB020, #8BD13A, #22D3A6, #2EA8FF, #6E6BFF, #FF4F9A, #FF5A36);
+  }
+  .swatch--custom[data-active] .swatch-chip {
+    background: radial-gradient(circle, var(--c) 0 7.5px, rgba(255, 255, 255, .9) 8px 9px, transparent 9.5px),
+      conic-gradient(from 200deg, #FF5A36, #FFB020, #8BD13A, #22D3A6, #2EA8FF, #6E6BFF, #FF4F9A, #FF5A36);
+  }
+  .swatch input:checked + .swatch-chip, .swatch[data-active] .swatch-chip { box-shadow: var(--bead), 0 0 0 2.5px var(--paper), 0 0 0 4px var(--ink); }
+  .swatch input:focus-visible + .swatch-chip { outline: 2px solid var(--ink); outline-offset: 6px; }
+  @media (hover: hover) and (pointer: fine) {
+    .swatch:hover .swatch-chip { transform: translateY(-2px) scale(1.06); box-shadow: var(--bead), var(--lift-shadow); transition-duration: var(--m-in); }
+    .swatch:hover input:checked + .swatch-chip, .swatch[data-active]:hover .swatch-chip { box-shadow: var(--bead), 0 0 0 2.5px var(--paper), 0 0 0 4px var(--ink), var(--lift-shadow); }
+  }
+  .swatch:active .swatch-chip { transform: scale(.94); transition-duration: var(--m-press); }
+
   /* ---------------------------------------------------------- memory sheets */
   .sheet + .sheet { margin-top: 44px; }
   .sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
@@ -339,7 +390,8 @@
   @media (prefers-reduced-motion: reduce) {
     /* colours and focus still change; nothing moves */
     .btn, .btn:hover, .btn:active, .btn:focus-visible, .nav-item, .nav-item:hover, .nav-item:focus-visible,
-    .switch-track, .switch:hover .switch-track, select:hover { transform: none !important; }
+    .switch-track, .switch:hover .switch-track, select:hover, .swatch-chip, .swatch:hover .swatch-chip { transform: none !important; }
+    .tint-preview::before { animation: none; }
     .toast, .toast.show { transform: translate(-50%, 0) !important; }
   }
   @media (prefers-contrast: more) {
@@ -486,8 +538,36 @@ function num(key, label, step = 1) {
 function choice(key, label, options) {
   return row(label, "", `<select id="${fid(key)}" data-key="${key}">${options.map((v) => `<option ${v === get(key) ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`, fid(key));
 }
-// Settings tab: profile and memory status (Quality switch with the sysctl guidance), models, hotkeys,
-// voice, dictation, pointing, conversation, agents (MCP JSON), debug. Calls: api, setSetting, toggle / text / num / choice.
+// Presets for Clack's color: bright enough to glow on light and dark screens. The first is Clack's own (settings.py default).
+const TINTS = [["Ember", "#FF5A36"], ["Amber", "#FFB020"], ["Lime", "#8BD13A"], ["Mint", "#22D3A6"], ["Sky", "#2EA8FF"], ["Iris", "#6E6BFF"], ["Rose", "#FF4F9A"]];
+// Clack's color row: a live preview of the glowing arrow, preset swatches (native radios, so arrow keys move
+// between them) and a custom color. Saving goes through the shared [data-key] change handler. Calls: esc, get. Needs: STATE.
+function tintPicker() {
+  const cur = String(get("buddy.color") || TINTS[0][1]).toUpperCase();
+  const custom = !TINTS.some(([, c]) => c === cur);
+  const swatches = TINTS.map(([name, c], i) =>
+    `<label class="swatch" title="${name}${i ? "" : " (Clack’s own)"}"><input type="radio" name="buddy-color" value="${c}" data-key="buddy.color" aria-label="${name}${i ? "" : ", the default"}" ${c === cur ? "checked" : ""}><span class="swatch-chip" style="--c:${c}"></span></label>`).join("");
+  return `<div class="row row--stack"><div class="row-text"><span class="row-title" id="tintLabel">Clack’s color</span>
+      <p class="help">The pointer, the glow around it while it listens and speaks, and the marks it draws on screen.</p></div>
+    <div class="row-ctl tint">
+      <div class="tint-preview" id="tintPreview" style="--c:${esc(cur)}" aria-hidden="true"><svg viewBox="-2 -2 22 22" width="30" height="30"><path d="M0 0L18 7L9 9L7 18Z"/></svg></div>
+      <div class="swatches" id="tints" role="group" aria-labelledby="tintLabel">${swatches}
+        <label class="swatch swatch--custom" title="Custom color" ${custom ? "data-active" : ""}><input type="color" data-key="buddy.color" value="${esc(cur)}" aria-label="Custom color"><span class="swatch-chip" style="--c:${esc(cur)}"></span></label>
+      </div></div></div>`;
+}
+// Show a color in the preview and the swatches as soon as it is picked (dragging in the custom picker too);
+// it is saved on change. Calls: nothing. Needs: tintPicker's markup on the page.
+function showTint(value) {
+  const v = String(value).toUpperCase();
+  $("#tintPreview").style.setProperty("--c", v);
+  let preset = false;
+  $("#tints").querySelectorAll('input[type="radio"]').forEach((r) => { r.checked = r.value === v; preset ||= r.checked; });
+  const custom = $("#tints .swatch--custom");
+  custom.toggleAttribute("data-active", !preset);
+  if (!preset) custom.querySelector(".swatch-chip").style.setProperty("--c", v);
+}
+// Settings tab: profile and memory status (Quality switch with the sysctl guidance), models, Clack’s color, hotkeys,
+// voice, dictation, pointing, conversation, agents (MCP JSON), debug. Calls: api, setSetting, toggle / text / num / choice, tintPicker, showTint.
 async function renderSettings() {
   await refreshState();
   const m = STATE.memory, prof = STATE.profile;
@@ -524,6 +604,9 @@ async function renderSettings() {
       ${btn("I understand, switch now", `id="confirmQuality"`, "btn--ink")}
     </div>
   </section>
+  <section class="group"><h2>Appearance</h2><div class="rows">
+    ${tintPicker()}
+  </div></section>
   <section class="group"><h2>Hotkeys</h2><div class="rows">
     ${text("hotkeys.talk", "Talk (hold)", "For example ctrl+option")}
     ${text("hotkeys.dictate", "Dictate (hold, double-tap for hands-free)", "fn+ctrl; pick another chord if your keyboard has no Fn key")}
@@ -571,6 +654,7 @@ async function renderSettings() {
       setSetting(el.dataset.key, v);
     };
   });
+  $("#tints").addEventListener("input", (e) => showTint(e.target.value));
   $("#toBalanced").onclick = async () => { toast("Switching..."); await setSetting("profile", "balanced"); renderSettings(); };
   $("#toQuality").onclick = () => { $("#qualityBox").hidden = false; $("#confirmQuality").focus(); };
   $("#confirmQuality").onclick = async () => { toast("Loading quality model..."); await setSetting("profile", "quality"); renderSettings(); };

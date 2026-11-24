@@ -6,6 +6,7 @@
     "hotkeys.typed": "ctrl ctrl",
     "hotkeys.home": "ctrl+cmd+a",
     "voice.captions": true,
-    "debug.save_captures": false
+    "debug.save_captures": false,
+    "buddy.color": "#FF5A36"
   }
 }

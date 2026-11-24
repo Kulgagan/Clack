@@ -4,7 +4,8 @@
 //     BuddyPanel, BubblePanel / CardPanel / JobPanel / Scene3DPanel (Overlay/Panels.swift),
 //     Displays (coordinates), JSONValue.jsonString (scene JSON for the 3D web view).
 // Needs: brain messages decoded in Core/Messages.swift (overlay.point / draw / clear,
-//     assistant.sentence, speech.sentence_start / done, card.show, scene.*, job.update).
+//     assistant.sentence, speech.sentence_start / done, card.show, scene.*, job.update),
+//     and settings buddy.color (setAccent, from TurnController.applySettings).
 // Used by: App/AppDelegate.swift (creates it), App/TurnController.swift (forwards messages),
 //     Control/DriveSession.swift (buddy).
 
@@ -28,6 +29,8 @@ final class OverlayManager {
     var onCardClosed: ((String) -> Void)?
     var onJobControl: ((String, String, String) -> Void)?
     var captionsEnabled = true
+    /// Clack's color (settings buddy.color): the buddy, its glow, and every mark overlay.html draws.
+    private(set) var accent = HexColor.clack
 
     // turn state
     private var turnId: String?
@@ -47,16 +50,35 @@ final class OverlayManager {
         }
     }
 
-    /// Keep one OverlayPanel per current screen (reposition, add, close). Calls: Displays.id, OverlayPanel. Needs: nothing.
+    /// Keep one OverlayPanel per current screen (reposition, add, close); new panels draw in the accent.
+    /// Calls: Displays.id, OverlayPanel, paintAccent. Needs: nothing.
     func rebuildPanels() {
         var keep: [UInt32: OverlayPanel] = [:]
         for s in NSScreen.screens {
             let id = Displays.id(of: s)
-            if let p = panels[id] { p.reposition(to: s); keep[id] = p } else { keep[id] = OverlayPanel(screen: s, displayId: id) }
+            if let p = panels[id] {
+                p.reposition(to: s); keep[id] = p
+            } else {
+                let p = OverlayPanel(screen: s, displayId: id)
+                paintAccent(p)
+                keep[id] = p
+            }
         }
         for (id, p) in panels where keep[id] == nil { p.close() }
         panels = keep
     }
+
+    /// Recolor Clack: the buddy and its glow, and the circles, arrows, labels and trail on every display.
+    /// Calls: BuddyCursorView.setColor, paintAccent. Needs: settings buddy.color.
+    func setAccent(_ c: HexColor) {
+        guard c != accent else { return }  // settings.update repeats every shell key on each change
+        accent = c
+        buddy.view.setColor(c)
+        panels.values.forEach { paintAccent($0) }
+    }
+
+    /// Tell one overlay.html the accent (queued until the page has loaded). Calls: OverlayPanel.js. Needs: nothing.
+    private func paintAccent(_ p: OverlayPanel) { p.js("overlay.setAccent(\(Self.jsString(accent.hex)))") }
 
     /// Panel for a display (or any panel). Calls: nothing. Needs: nothing.
     private func panel(_ id: UInt32) -> OverlayPanel? { panels[id] ?? panels.values.first }

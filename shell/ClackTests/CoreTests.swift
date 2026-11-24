@@ -158,6 +158,24 @@ import Testing
     @Test func ignore() { #expect(StrokeClassifier.classify([[0, 0], [30, 0], [45, 0]]).kind == .ignore) }
 }
 
+// MARK: - HexColor (settings buddy.color)
+
+@Suite struct HexColorTests {
+    @Test func parsesLongAndShortForms() {
+        let c = HexColor("#FF5A36")!
+        #expect(c.red == 1 && c.green == 90.0 / 255 && c.blue == 54.0 / 255)
+        #expect(HexColor("ff5a36") == c)
+        #expect(HexColor(" #abc ")?.hex == "#AABBCC")
+        #expect(HexColor.clack.hex == "#FF5A36")
+    }
+
+    @Test func rejectsAnythingElse() {
+        for s in ["", "#", "#12345", "#1234567", "red", "#GG0000", "+12345", "#ff5a36;alert(1)", "#ＦＦ5A36"] {
+            #expect(HexColor(s) == nil, "\(s)")
+        }
+    }
+}
+
 // MARK: - Protocol fixtures
 
 @Suite struct FixtureTests {

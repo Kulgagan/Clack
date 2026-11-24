@@ -86,9 +86,15 @@ def mount(app: FastAPI, brain: "Brain") -> None:
 
     @app.post("/api/settings")
     async def set_setting(request: Request, body: dict = Body(...)) -> dict:
-        """Change one setting (applies live). Calls: check, Brain.change_setting. Needs: {key, value}."""
+        """Change one setting (applies live). Calls: check, Brain.change_setting. Needs: {key, value}.
+
+        A value the settings refuse (a bad number, a color that is not hex) is a 400 with the reason.
+        """
         check(request)
-        await brain.change_setting(body["key"], body["value"])
+        try:
+            await brain.change_setting(body["key"], body["value"])
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"ok": True, "value": brain.settings.get(body["key"])}
 
     @app.post("/api/new_chat")

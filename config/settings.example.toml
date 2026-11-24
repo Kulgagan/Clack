@@ -9,6 +9,10 @@ dictate = "fn+ctrl"
 typed = "ctrl ctrl"
 home = "ctrl+cmd+a"
 
+[buddy]
+# Clack's color: the pointer, its glow, and the marks it draws. Any "#RRGGBB".
+color = "#FF5A36"
+
 [voice]
 tts_enabled = true
 voice = "af_heart"

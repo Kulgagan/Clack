@@ -557,7 +557,7 @@ class Speak(Msg):
 
 
 class SettingsUpdate(Msg):
-    """Settings the shell applies itself (hotkeys, captions, debug red dot). Brain -> shell."""
+    """Settings the shell applies itself (hotkeys, captions, debug red dot, buddy color). Brain -> shell."""
 
     type: Literal["settings.update"] = "settings.update"
     values: dict[str, Any]

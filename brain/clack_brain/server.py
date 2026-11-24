@@ -172,10 +172,10 @@ class Brain:
 
     # ------------------------------------------------------------ settings
     SHELL_KEYS = ("hotkeys.talk", "hotkeys.dictate", "hotkeys.typed", "hotkeys.home", "voice.captions",
-                  "debug.save_captures")
+                  "debug.save_captures", "buddy.color")
 
     async def send_shell_settings(self) -> None:
-        """Push the shell-side settings (hotkeys, captions, red debug dot) to the shell.
+        """Push the shell-side settings (hotkeys, captions, red debug dot, buddy color) to the shell.
 
         Calls: send(SettingsUpdate). Needs: Settings.
         """

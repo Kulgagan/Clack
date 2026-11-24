@@ -126,8 +126,10 @@ final class TurnController {
         }
     }
 
-    /// Apply settings.update: rebind chords and the Home hotkey, captions on/off, red debug dot.
-    /// Calls: EventTap.configure, ModifierSet.parse, BuddyCursorView.setRecordingIndicator.
+    /// Apply settings.update: rebind chords and the Home hotkey, captions on/off, red debug dot,
+    /// Clack's color (Clack orange if missing or not a hex color).
+    /// Calls: EventTap.configure, ModifierSet.parse, BuddyCursorView.setRecordingIndicator,
+    /// HexColor, OverlayManager.setAccent.
     /// Needs: values pushed by the brain (brain/clack_brain/server.py SHELL_KEYS).
     func applySettings(_ values: [String: JSONValue]) {
         let talk = values["hotkeys.talk"]?.stringValue ?? "ctrl+option"
@@ -140,6 +142,7 @@ final class TurnController {
         }
         overlay.captionsEnabled = values["voice.captions"]?.boolValue ?? true
         overlay.buddy.view.setRecordingIndicator(values["debug.save_captures"]?.boolValue ?? false)
+        overlay.setAccent(values["buddy.color"]?.stringValue.flatMap(HexColor.init) ?? .clack)
     }
 
     // MARK: - turns
