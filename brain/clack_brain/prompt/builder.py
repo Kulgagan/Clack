@@ -1,0 +1,208 @@
+"""Prompt layers L1 / L2 / L3 (BUILD.md 7.2, 8.1).
+
+L1 = system prompt (rules, coordinate format, memory, daily summaries), built
+once per conversation. L2 = text-only history. L3 = this turn: screenshot,
+screen line, optional element list / stroke crop / 3D line, and the transcript.
+The layers are ordered so the engine can cache each prefix.
+
+Calls: llm.engine (ChatMessage, ImagePart, TextPart), vision.coords (coord_spec,
+    format_model_number).
+Needs: the .md templates in this folder (system_prompt.md, cleanup_prompt.md,
+    scene_prompt.md), memory text from memory/store.py, and the model's coord format.
+Used by: turn.py (most functions), dictation/cleanup.py and scene3d/generate.py
+    (load_prompt), scene3d/manager.py (scene_line).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from ..llm.engine import ChatMessage, ImagePart, Part, TextPart
+from ..vision.coords import coord_spec, format_model_number
+
+PROMPT_DIR = Path(__file__).parent
+
+AGENT_RULE = (
+    "\nAgents:\n- If they ask you to do a multi-step task on their computer (create, organize, research, "
+    "schedule), reply in one sentence and add [AGENT:clear task description].\n"
+)
+AX_RULE = (
+    "- Image 1 may come with a list of on-screen elements like #12 button \"Export\" @ 1180,44. "
+    "To point at one of them, you can write [POINT:#12] instead of coordinates.\n"
+)
+
+# Rough token budgets for a 16K context (BUILD.md 7.2).
+L1_BUDGET = 2000
+L2_BUDGET = 6000
+CHARS_PER_TOKEN = 4
+
+
+def load_prompt(name: str) -> str:
+    """Read a prompt template from this folder.
+
+    Calls: nothing. Needs: the named .md file next to this module.
+    """
+    return (PROMPT_DIR / name).read_text()
+
+
+def clip_chars(text: str, max_tokens: int) -> str:
+    """Keep whole lines from the top until about max_tokens (4 chars per token).
+
+    Calls: nothing. Needs: nothing from other files.
+    """
+    limit = max_tokens * CHARS_PER_TOKEN
+    if len(text) <= limit:
+        return text
+    lines = text.splitlines()
+    out: list[str] = []
+    total = 0
+    for line in lines:  # keep the top (headings and oldest-first lists are trimmed by callers)
+        if total + len(line) + 1 > limit:
+            break
+        out.append(line)
+        total += len(line) + 1
+    return "\n".join(out)
+
+
+def build_l1(
+    *,
+    coord_format: str,
+    image_size: tuple[int, int] | None,
+    profile_md: str,
+    volatile_md: str,
+    daily: list[str],
+    agents_enabled: bool = False,
+    ax_in_prompt: bool = False,
+) -> ChatMessage:
+    """Fill system_prompt.md: coordinate spec, optional AX / agent rules, memory, daily summaries.
+
+    Calls: load_prompt("system_prompt.md"), vision.coords.coord_spec, clip_chars.
+    Needs: PROFILE.md / VOLATILE.md / daily summaries (memory/store.py), the
+        coord format (llm/profiles.py) and the agents.enabled / pointing.ax_in_prompt settings.
+    """
+    tpl = load_prompt("system_prompt.md")
+    wi, hi = image_size or (None, None)
+    spec = coord_spec(coord_format, wi, hi)
+    text = (
+        tpl.replace("{COORD_SPEC}", spec)
+        .replace("{AX_RULE}", AX_RULE if ax_in_prompt else "")
+        .replace("{AGENT_RULE}", AGENT_RULE if agents_enabled else "")
+        .replace("{PROFILE}", clip_chars(profile_md.strip() or "(nothing yet)", 300))
+        .replace("{VOLATILE}", clip_chars(volatile_md.strip() or "(nothing yet)", 300))
+        .replace("{DAILY}", "\n".join(d.strip() for d in daily if d.strip()) or "(none)")
+    )
+    return ChatMessage("system", text)
+
+
+@dataclass
+class HistoryTurn:
+    """One past turn kept in L2 as text: what the user said, the reply, what was seen.
+
+    Calls: nothing. Needs: turn results from turn.py.
+    """
+
+    user: str
+    assistant: str  # tags stripped
+    seen: str = ""
+    interrupted: bool = False
+    extra: dict = field(default_factory=dict)
+
+    def messages(self) -> list[ChatMessage]:
+        """The user/assistant message pair, marking interruptions and appending [SEEN:...].
+
+        Calls: llm.engine.ChatMessage. Needs: nothing else.
+        """
+        a = self.assistant.strip()
+        if self.interrupted:
+            a = (a + " (interrupted)").strip()
+        if self.seen:
+            a = f"{a} [SEEN:{self.seen}]".strip()
+        return [ChatMessage("user", self.user.strip() or "(no words)"), ChatMessage("assistant", a or "(no reply)")]
+
+    def approx_tokens(self) -> int:
+        """Rough token count (4 chars per token). Calls: nothing. Needs: nothing."""
+        return (len(self.user) + len(self.assistant) + len(self.seen) + 40) // CHARS_PER_TOKEN
+
+
+def trim_history(turns: list[HistoryTurn], max_turns: int = 20, budget: int = L2_BUDGET) -> list[HistoryTurn]:
+    """Drop the oldest turns until L2 fits the turn count and token budget.
+
+    Calls: HistoryTurn.approx_tokens. Needs: max_turns from conversation.history_turns.
+    """
+    out = list(turns[-max_turns:])
+    while out and sum(t.approx_tokens() for t in out) > budget:
+        out.pop(0)
+    return out
+
+
+def screen_line(app: str, window: str, wi: int, hi: int, now: datetime | None = None) -> str:
+    """The "[screen] App | Window | Image 1 is WxH | HH:MM" line (placed after the image).
+
+    Calls: nothing. Needs: app and window names from the shell's turn.begin.
+    """
+    now = now or datetime.now()
+    parts = [f"App: {app or 'unknown'}"]
+    if window:
+        parts.append(f"Window: {window}")
+    parts.append(f"Image 1 is {wi}x{hi}")
+    parts.append(now.strftime("%H:%M"))
+    return "[screen] " + " | ".join(parts) + "\n"
+
+
+def stroke_text(kind: str, model_box: tuple[float, float, float, float] | None, model_pt: tuple[float, float] | None,
+                fmt: str) -> str:
+    """Describe the user's point or circle in model coordinates, introducing image 2 (the crop).
+
+    Calls: vision.coords.format_model_number. Needs: the stroke converted by turn.py.
+    """
+    f = lambda v: format_model_number(v, fmt)  # noqa: E731
+    if kind == "point" and model_pt:
+        return f"\n[user pointed] at {f(model_pt[0])},{f(model_pt[1])} in image 1. Image 2 is a zoomed view around it.\n"
+    if model_box:
+        x1, y1, x2, y2 = model_box
+        return f"\n[user circled] region {f(x1)},{f(y1)},{f(x2)},{f(y2)} in image 1. Image 2 is a zoomed view of it.\n"
+    return ""
+
+
+def scene_line(title: str, parts: list[tuple[str, str]]) -> str:
+    """The "[3D model open] title. Parts: id (name), ..." line (up to 60 parts).
+
+    Calls: nothing. Needs: the open scene from scene3d/manager.py.
+    """
+    listed = ", ".join(f"{pid} ({name})" for pid, name in parts[:60])
+    return f"\n[3D model open] {title}. Parts: {listed}\n"
+
+
+def ax_lines(elements: list[dict], max_items: int = 60) -> str:
+    """The optional "[screen elements]" list: #id role "label" @ x,y (pointing.ax_in_prompt).
+
+    Calls: nothing. Needs: element dicts already converted to model coordinates by turn.py.
+    """
+    rows = []
+    for e in elements[:max_items]:
+        label = e.get("title") or e.get("description") or e.get("value") or ""
+        rows.append(f"#{e['id']} {e['role_short']} \"{label[:40]}\" @ {e['x']},{e['y']}")
+    return "\n[screen elements]\n" + "\n".join(rows) + "\n" if rows else ""
+
+
+def user_said(text: str) -> str:
+    """The "[user said] ..." transcript line. Calls: nothing. Needs: the STT transcript."""
+    return f"\n[user said] {text.strip()}"
+
+
+def l3_parts(screen: str, image: ImagePart | None, extra: list[Part] | None = None) -> list[Part]:
+    """Assemble L3 parts as screen text, image, extras.
+
+    Currently unused: this is the older order, and turn.py now builds L3 itself
+    with the image first (Phase 2 finding).
+
+    Calls: llm.engine.TextPart. Needs: nothing else.
+    """
+    parts: list[Part] = [TextPart(screen)]
+    if image is not None:
+        parts.append(image)
+    if extra:
+        parts.extend(extra)
+    return parts

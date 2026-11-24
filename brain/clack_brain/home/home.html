@@ -1,0 +1,323 @@
+<!doctype html>
+<!-- home.html: the Home window UI (History, Settings, Memory, Dictation, Routines and jobs, Debug). -->
+<!-- Calls: the brain's /api/* routes in brain/sidekick_brain/home_api.py, with the token from the page URL. -->
+<!-- Needs: to be served by the brain at /home?token=... and shown in shell/Sidekick/Home/HomeWindow.swift. -->
+<!-- Used by: HomeWindow.swift (also calls window.refresh() when the window is reopened). -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidekick</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e3e3e0;
+    --accent: #e8502e; --accent-ink: #ffffff; --ok: #1f8a4c; --warn: #b26a00; --bad: #c2362b;
+    --code: #f0efec; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #18191b; --panel: #222326; --ink: #ececec; --muted: #9a9aa0; --line: #34353a;
+            --accent: #ff6a45; --accent-ink: #1a0d08; --code: #2c2d31; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  .app { display: grid; grid-template-columns: 200px 1fr; min-height: 100vh; }
+  nav { border-right: 1px solid var(--line); padding: 18px 10px; position: sticky; top: 0; height: 100vh; }
+  nav h1 { font-size: 17px; margin: 4px 10px 4px; letter-spacing: -0.01em; }
+  nav .st { margin: 0 10px 18px; color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
+  .dot.idle { background: var(--ok); } .dot.loading, .dot.thinking { background: var(--warn); } .dot.error { background: var(--bad); }
+  .dot.speaking, .dot.listening { background: var(--accent); }
+  nav button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ink); padding: 7px 10px;
+               border-radius: 7px; font: inherit; cursor: pointer; }
+  nav button.on { background: var(--panel); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+  main { padding: 26px 32px 60px; max-width: 980px; }
+  h2 { font-size: 20px; margin: 0 0 16px; letter-spacing: -0.01em; }
+  h3 { font-size: 14px; margin: 22px 0 8px; text-transform: none; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .row label { min-width: 170px; color: var(--muted); }
+  input[type=text], input[type=number], select, textarea { font: inherit; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+  textarea { width: 100%; min-height: 220px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; }
+  button.b { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 12px;
+             border-radius: 7px; cursor: pointer; }
+  button.b.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.b:disabled { opacity: 0.5; cursor: default; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  .turn { border-top: 1px solid var(--line); padding: 10px 0; }
+  .turn:first-child { border-top: 0; }
+  .who { font-size: 12px; color: var(--muted); }
+  .seen { font-size: 12px; color: var(--muted); font-style: italic; }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--code); color: var(--muted); margin-right: 4px; }
+  .days { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .days button { font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .warnbox { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--code); border-radius: 6px; margin: 8px 0; }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
+  .toast.show { opacity: 0.94; }
+  .big { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .app { grid-template-columns: 1fr; } nav { position: static; height: auto; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <h1>Sidekick</h1>
+    <div class="st"><span class="dot" id="dot"></span><span id="stateText">Connecting...</span></div>
+    <button data-tab="history" class="on">History</button>
+    <button data-tab="settings">Settings</button>
+    <button data-tab="memory">Memory</button>
+    <button data-tab="dictation">Dictation</button>
+    <button data-tab="routines">Routines and jobs</button>
+    <button data-tab="debug">Debug</button>
+  </nav>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const TOKEN = new URLSearchParams(location.search).get("token") || "";
+// Fetch a brain API route with the token; throws on HTTP errors. Calls: fetch. Needs: TOKEN.
+const api = async (path, opts = {}) => {
+  const r = await fetch(path, Object.assign({ headers: { "X-Sidekick-Token": TOKEN, "Content-Type": "application/json" } }, opts));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+// querySelector shorthand. Calls: nothing. Needs: nothing.
+const $ = (s, el = document) => el.querySelector(s);
+// HTML-escape a value. Calls: nothing. Needs: nothing.
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Show a short message at the bottom. Calls: nothing. Needs: nothing.
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2200); }
+let STATE = null, TAB = "history";
+
+// Reload /api/state (status, profile, models, memory, settings) and update the header. Calls: api. Needs: nothing.
+async function refreshState() {
+  try {
+    STATE = await api("/api/state");
+    $("#dot").className = "dot " + STATE.state;
+    $("#stateText").textContent = STATE.detail || ({ idle: "Ready", loading: "Loading", thinking: "Thinking", speaking: "Speaking", listening: "Listening", error: "Error" }[STATE.state] || STATE.state);
+  } catch (e) { $("#stateText").textContent = "Brain not reachable"; $("#dot").className = "dot error"; }
+}
+// Change one setting (applies live in the brain). Calls: api("/api/settings"). Needs: nothing.
+async function setSetting(key, value) {
+  try { await api("/api/settings", { method: "POST", body: JSON.stringify({ key, value }) }); toast("Saved"); await refreshState(); }
+  catch (e) { toast("Could not save: " + e.message); }
+}
+// Read a dotted setting from the last state. Calls: nothing. Needs: STATE.
+const get = (k) => k.split(".").reduce((o, p) => (o || {})[p], STATE.settings);
+
+// ---------------------------------------------------------------- History
+// History tab: days, conversations, turns, daily summary; replay 3D scenes and cards. Calls: api(/api/conversations, /api/scenes/.../open, /api/cards/show).
+async function renderHistory(day) {
+  const d = await api("/api/conversations" + (day ? "?day=" + day : ""));
+  let h = `<h2>History</h2><div class="days">` + d.days.slice(0, 14).map((x) =>
+    `<button class="b ${x === d.day ? "primary" : ""}" data-day="${x}">${x}</button>`).join("") + `</div>`;
+  if (d.daily_summary) h += `<div class="card"><div class="who">Summary of the day</div>${esc(d.daily_summary)}</div>`;
+  if (!d.conversations.length) h += `<div class="card muted">No conversations yet. Hold Control+Option and ask something.</div>`;
+  for (const c of d.conversations) {
+    h += `<div class="card"><div class="who">Conversation ${esc(c.conv_id)} · ${esc((c.start || "").slice(11, 16))}</div>`;
+    for (const t of c.turns) {
+      const tags = (t.tags || []).filter((x) => !["SEEN"].includes(x.name)).map((x) => `<span class="pill">${esc(x.name)}${x.snapped ? " snapped" : ""}</span>`).join("");
+      h += `<div class="turn"><div class="who">${esc((t.ts || "").slice(11, 16))} · ${esc(t.app || "")} · ${esc(t.mode)}${t.interrupted ? " · interrupted" : ""}</div>
+        <div><b>You:</b> ${esc(t.user)}</div><div><b>Sidekick:</b> ${esc(t.spoken)}</div>
+        ${t.seen ? `<div class="seen">Saw: ${esc(t.seen)}</div>` : ""}<div>${tags}
+        ${t.scene_id ? `<button class="b" data-scene="${esc(t.scene_id)}">Open 3D model</button>` : ""}
+        ${(t.cards || []).filter((x) => x.title || x.body).map((x) => `<button class="b" data-card='${esc(JSON.stringify(x))}'>Show card: ${esc(x.title || "note")}</button>`).join(" ")}
+        </div></div>`;
+    }
+    h += `</div>`;
+  }
+  $("#main").innerHTML = h;
+  $("#main").querySelectorAll("[data-day]").forEach((b) => b.onclick = () => renderHistory(b.dataset.day));
+  $("#main").querySelectorAll("[data-scene]").forEach((b) => b.onclick = async () => {
+    try { await api(`/api/scenes/${b.dataset.scene}/open`, { method: "POST" }); toast("Opened in the 3D panel"); } catch (e) { toast(e.message); }
+  });
+  $("#main").querySelectorAll("[data-card]").forEach((b) => b.onclick = async () => {
+    const c = JSON.parse(b.dataset.card); await api("/api/cards/show", { method: "POST", body: JSON.stringify({ card_id: c.id, title: c.title, body: c.body }) });
+  });
+}
+
+// --------------------------------------------------------------- Settings
+const VOICES = ["af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "am_adam", "am_michael", "bf_emma", "bf_isabella", "bm_george", "bm_lewis"];
+// Settings form helpers: a checkbox, a text field and a number field bound to a setting key. Calls: get.
+function toggle(key, label, help = "") {
+  return `<div class="row"><label>${label}</label><input type="checkbox" data-key="${key}" ${get(key) ? "checked" : ""}> <span class="muted small">${help}</span></div>`;
+}
+function text(key, label, help = "") {
+  return `<div class="row"><label>${label}</label><input type="text" data-key="${key}" value="${esc(get(key))}"> <span class="muted small">${help}</span></div>`;
+}
+function num(key, label, step = 1) {
+  return `<div class="row"><label>${label}</label><input type="number" step="${step}" data-key="${key}" value="${esc(get(key))}"></div>`;
+}
+// Settings tab: profile and memory status (Quality switch with the sysctl guidance), models, hotkeys,
+// voice, dictation, pointing, conversation, agents (MCP JSON), debug. Calls: api, setSetting, toggle / text / num.
+async function renderSettings() {
+  await refreshState();
+  const m = STATE.memory, prof = STATE.profile;
+  const pressureOk = m.pressure === "normal";
+  let h = `<h2>Settings</h2>
+  <div class="card"><h3 style="margin-top:0">Profile</h3>
+    <div class="row"><label>Active profile</label><b>${prof === "quality" ? "Quality (Qwen3.8-27B)" : "Balanced (Qwen3.5-9B)"}</b></div>
+    <div class="row"><label>Memory</label><span>${STATE.memsize_gb} GB total · pressure <b>${esc(m.pressure)}</b> · ${m.free_percent ?? "?"}% free · swap ${m.swap_used_gb} GB · wired limit ${m.wired_limit_mb ? m.wired_limit_mb + " MB" : "default"}</span></div>
+    <div class="row"><label>Loaded</label><span>${STATE.models_loaded.map((x) => `<span class="pill">${esc(x)}</span>`).join("") || "nothing yet"}${STATE.loading ? ` · loading ${esc(STATE.loading)}` : ""}</span></div>
+    <div class="row"><button class="b" id="toBalanced" ${prof === "balanced" ? "disabled" : ""}>Use Balanced</button>
+      <button class="b" id="toQuality" ${prof === "quality" || !pressureOk ? "disabled" : ""}>Switch to Quality...</button>
+      <button class="b" id="unload">Unload talk model</button><button class="b" id="reload">Reload models</button></div>
+    <div id="qualityBox" style="display:none" class="warnbox">
+      <p><b>Quality loads Qwen3.8-27B</b> (about 15 to 18 GB) after unloading the 9B. On a 24 GB Mac that leaves about 5 GB for everything else, so close heavy apps first. Sidekick refuses to switch when macOS reports memory pressure.</p>
+      <p>Optional, at your own risk: macOS lets the GPU wire about 75% of RAM. You can raise it until the next reboot with</p>
+      <p><code>sudo sysctl iogpu.wired_limit_mb=19456</code></p>
+      <p>Never go above 19456 on this machine: wired memory cannot be paged out and macOS can freeze. <code>sudo sysctl iogpu.wired_limit_mb=0</code> restores the default. Sidekick never runs sudo itself.</p>
+      <p class="muted small">Measured in Phase 0: the Ollama Q4_K_M build pushed this Mac to warn pressure on its own and prefilled at about 27 tokens per second, too slow for voice. A 3-bit GGUF may fit better.</p>
+      <button class="b primary" id="confirmQuality">I understand, switch now</button></div>
+    ${!pressureOk ? `<p class="muted small">Quality is disabled while memory pressure is ${esc(m.pressure)}.</p>` : ""}
+  </div>
+  <div class="card"><h3 style="margin-top:0">Hotkeys</h3>
+    ${text("hotkeys.talk", "Talk (hold)", "for example ctrl+option")}
+    ${text("hotkeys.dictate", "Dictate (hold, double-tap for hands-free)", "fn+ctrl; pick another chord if your keyboard has no Fn key")}
+    ${text("hotkeys.typed", "Typed question (double-tap)", "ctrl ctrl")}
+    ${text("hotkeys.home", "Open Home", "ctrl+cmd+a")}
+  </div>
+  <div class="card"><h3 style="margin-top:0">Voice</h3>
+    ${toggle("voice.tts_enabled", "Speak answers", "off means captions only")}
+    <div class="row"><label>Voice</label><select data-key="voice.voice">${VOICES.map((v) => `<option ${v === get("voice.voice") ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+    ${num("voice.speed", "Speed", 0.05)}
+    ${toggle("voice.captions", "Captions")}
+  </div>
+  <div class="card"><h3 style="margin-top:0">Dictation and pointing</h3>
+    ${toggle("dictation.cleanup", "Clean up dictation", "fix punctuation and remove fillers with the small model")}
+    ${toggle("pointing.snap", "Snap to on-screen controls", "uses Accessibility")}
+    ${toggle("pointing.zoom_refine", "Zoom refine", "one extra small vision call when a point is not snapped")}
+    ${toggle("pointing.ax_in_prompt", "Element list in the prompt", "experimental, about 800 extra tokens")}
+  </div>
+  <div class="card"><h3 style="margin-top:0">Conversation</h3>
+    ${num("conversation.idle_reset_min", "New conversation after (min idle)")}
+    ${num("conversation.history_turns", "Turns kept")}
+    <div class="row"><button class="b" id="newChat">Start a new conversation now</button></div>
+  </div>
+  <div class="card"><h3 style="margin-top:0">Agents</h3>
+    ${toggle("agents.enabled", "Enable agents", "multi-step tasks, routines and drive mode, always with permission prompts")}
+    ${toggle("agents.quality_when_idle", "Use Quality for jobs when idle", "swaps models after 2 minutes idle")}
+    ${toggle("agents.web_fetch", "Allow web fetch tool", "network access for agents, asks each time")}
+    <div class="row"><label>Allowed folders</label><input type="text" style="width:420px" id="folders" value="${esc((get("agents.allowed_folders") || []).join(", "))}"><button class="b" id="saveFolders">Save</button></div>
+    <div class="row"><label>MCP servers (JSON)</label></div>
+    <textarea id="mcp" style="min-height:90px">${esc(JSON.stringify(get("agents.mcp_servers") || [], null, 2))}</textarea>
+    <div class="row"><button class="b" id="saveMcp">Save MCP servers</button><span class="muted small">[{"name": "files", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Sidekick"]}]</span></div>
+  </div>
+  <div class="card"><h3 style="margin-top:0">Debug</h3>
+    ${toggle("debug.save_captures", "Save screenshots and audio to debug/", "shows a red dot on the buddy while on")}
+    <div class="row"><label>Log level</label><select data-key="debug.log_level">${["debug", "info", "warning"].map((v) => `<option ${v === get("debug.log_level") ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+  </div>`;
+  $("#main").innerHTML = h;
+  $("#main").querySelectorAll("[data-key]").forEach((el) => {
+    el.onchange = () => {
+      let v = el.type === "checkbox" ? el.checked : el.value;
+      if (el.type === "number") v = Number(v);
+      setSetting(el.dataset.key, v);
+    };
+  });
+  $("#toBalanced").onclick = async () => { toast("Switching..."); await setSetting("profile", "balanced"); renderSettings(); };
+  $("#toQuality").onclick = () => { $("#qualityBox").style.display = "block"; };
+  $("#confirmQuality").onclick = async () => { toast("Loading quality model..."); await setSetting("profile", "quality"); renderSettings(); };
+  $("#unload").onclick = async () => { await api("/api/models/unload_talk", { method: "POST" }); toast("Unloaded"); renderSettings(); };
+  $("#reload").onclick = async () => { toast("Reloading..."); await api("/api/models/reload", { method: "POST" }); renderSettings(); };
+  $("#newChat").onclick = async () => { await api("/api/new_chat", { method: "POST" }); toast("New conversation"); };
+  $("#saveFolders").onclick = () => setSetting("agents.allowed_folders", $("#folders").value.split(",").map((s) => s.trim()).filter(Boolean));
+  $("#saveMcp").onclick = () => { try { setSetting("agents.mcp_servers", JSON.parse($("#mcp").value || "[]")); } catch (e) { toast("Invalid JSON"); } };
+}
+
+// ----------------------------------------------------------------- Memory
+// Memory tab: edit PROFILE.md / VOLATILE.md, list daily summaries. Calls: api("/api/memory").
+async function renderMemory() {
+  const m = await api("/api/memory");
+  $("#main").innerHTML = `<h2>Memory</h2>
+    <p class="muted">Plain markdown files. Edits take effect in the next conversation. Say "remember that..." or "forget that..." to change them by voice.</p>
+    <div class="card"><h3 style="margin-top:0">PROFILE.md</h3><textarea id="profile">${esc(m.profile)}</textarea>
+      <div class="row"><button class="b primary" data-save="profile">Save profile</button></div></div>
+    <div class="card"><h3 style="margin-top:0">VOLATILE.md</h3><textarea id="volatile">${esc(m.volatile)}</textarea>
+      <div class="row"><button class="b primary" data-save="volatile">Save working notes</button></div></div>
+    <div class="card"><h3 style="margin-top:0">Recent days</h3>${m.daily.map((d) => `<p>${esc(d)}</p>`).join("") || '<p class="muted">No daily summaries yet.</p>'}</div>`;
+  $("#main").querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => {
+    await api("/api/memory", { method: "PUT", body: JSON.stringify({ kind: b.dataset.save, text: $("#" + b.dataset.save).value }) });
+    toast("Saved");
+  });
+}
+
+// -------------------------------------------------------------- Dictation
+let DICT = [];
+// Dictation tab: load the learned dictionary. Calls: api("/api/dictionary"), drawDictation.
+async function renderDictation() {
+  DICT = (await api("/api/dictionary")).entries || [];
+  drawDictation();
+}
+// Render the dictionary editor (add, edit, delete, save). Calls: api("/api/dictionary", PUT).
+function drawDictation() {
+  const rows = DICT.map((e, i) => `<tr><td><input type="text" data-i="${i}" data-f="word" value="${esc(e.word)}"></td>
+    <td><input type="text" style="width:100%" data-i="${i}" data-f="heard_as" value="${esc((e.heard_as || []).join(", "))}"></td>
+    <td><button class="b" data-del="${i}">Remove</button></td></tr>`).join("");
+  $("#main").innerHTML = `<h2>Dictation dictionary</h2>
+    <p class="muted">Learned from your corrections within 20 seconds of a dictation. "Heard as" spellings are replaced before cleanup, and the words are passed to the cleanup model as preferred spellings.</p>
+    <div class="card"><table><thead><tr><th>Word</th><th>Heard as (comma separated)</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">Nothing learned yet.</td></tr>'}</tbody></table>
+    <div class="row"><button class="b" id="add">Add word</button><button class="b primary" id="saveDict">Save</button></div></div>`;
+  const collect = () => $("#main").querySelectorAll("[data-i]").forEach((el) => {
+    const e = DICT[+el.dataset.i]; if (!e) return;
+    if (el.dataset.f === "word") e.word = el.value.trim();
+    else e.heard_as = el.value.split(",").map((s) => s.trim()).filter(Boolean);
+  });
+  const save = async () => { await api("/api/dictionary", { method: "PUT", body: JSON.stringify({ entries: DICT.filter((e) => e.word) }) }); toast("Saved"); renderDictation(); };
+  $("#add").onclick = () => { collect(); DICT.push({ word: "", heard_as: [] }); drawDictation(); };
+  $("#saveDict").onclick = () => { collect(); save(); };
+  $("#main").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { collect(); DICT.splice(+b.dataset.del, 1); save(); });
+}
+
+// --------------------------------------------------------------- Routines
+// Routines tab: routines with next run and actions, recent agent jobs. Calls: api(/api/routines, /api/routines/{id}/{action}).
+async function renderRoutines() {
+  const r = await api("/api/routines");
+  if (!r.enabled) {
+    $("#main").innerHTML = `<h2>Routines and jobs</h2><div class="card">Agents are off. Turn them on in Settings, then say something like "every Tuesday and Thursday at 5, summarize my reminders".</div>`;
+    return;
+  }
+  const rows = r.routines.map((x) => `<tr><td><b>${esc(x.title)}</b><div class="muted small">${esc(x.task)}</div></td><td><code>${esc(x.cron)}</code></td>
+    <td>${x.paused ? '<span class="pill">paused</span>' : '<span class="pill">active</span>'} ${x.failures ? `${x.failures} failures` : ""}</td><td class="small">${esc(x.next_run || "")}</td>
+    <td><button class="b" data-a="run" data-id="${x.id}">Run now</button> <button class="b" data-a="${x.paused ? "resume" : "pause"}" data-id="${x.id}">${x.paused ? "Resume" : "Pause"}</button> <button class="b" data-a="delete" data-id="${x.id}">Delete</button></td></tr>`).join("");
+  const jobs = r.jobs.map((j) => `<tr><td>${esc(j.title)}</td><td><span class="pill">${esc(j.state)}</span></td><td class="small">${esc(j.started || "")}</td><td class="small">${esc(j.result || "")}</td></tr>`).join("");
+  $("#main").innerHTML = `<h2>Routines and jobs</h2>
+    <div class="card"><h3 style="margin-top:0">Routines</h3><table><thead><tr><th>Routine</th><th>Schedule</th><th>Status</th><th>Next run</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No routines yet.</td></tr>'}</tbody></table></div>
+    <div class="card"><h3 style="margin-top:0">Recent jobs</h3><table><thead><tr><th>Task</th><th>State</th><th>Started</th><th>Result</th></tr></thead><tbody>${jobs || '<tr><td colspan="4" class="muted">No jobs yet.</td></tr>'}</tbody></table></div>`;
+  $("#main").querySelectorAll("[data-a]").forEach((b) => b.onclick = async () => {
+    await api(`/api/routines/${b.dataset.id}/${b.dataset.a}`, { method: "POST" }); renderRoutines();
+  });
+}
+
+// ------------------------------------------------------------------ Debug
+// Debug tab: release-to-first-audio and dictation medians, recent turn metrics. Calls: api("/api/metrics").
+async function renderDebug() {
+  const m = await api("/api/metrics");
+  const ms = (v) => v == null ? "n/a" : (v / 1000).toFixed(2) + " s";
+  const rows = m.recent.slice().reverse().map((r) => `<tr><td>${esc(r.mode)}</td><td>${r.t_chord_up != null && r.t_first_audio != null ? ms(r.t_first_audio - r.t_chord_up) : (r.finalize_to_insert_ms != null ? ms(r.finalize_to_insert_ms) : "")}</td>
+    <td>${r.t_stt_final != null && r.t_chord_up != null ? ms(r.t_stt_final - r.t_chord_up) : ""}</td><td>${r.prefill_tokens_cached ?? ""}/${r.prefill_tokens_new ?? ""}</td>
+    <td>${r.decode_tps ? r.decode_tps.toFixed(1) : ""}</td><td>${r.points_total != null ? `${r.points_snapped}/${r.points_total}` : ""}</td><td>${r.interrupted ? "yes" : ""}</td></tr>`).join("");
+  $("#main").innerHTML = `<h2>Debug</h2>
+    <div class="grid2"><div class="card"><div class="muted">Talk: release to first audio (median of last 20)</div><div class="big">${ms(m.talk_first_audio_median_ms)}</div><div class="muted small">${m.talk_turns} talk turns logged</div></div>
+    <div class="card"><div class="muted">Dictation: release to insert (median)</div><div class="big">${ms(m.dictation_median_ms)}</div></div></div>
+    <div class="card"><table><thead><tr><th>Mode</th><th>To first audio / insert</th><th>STT final</th><th>Cached/new tokens</th><th>Decode tok/s</th><th>Points snapped</th><th>Interrupted</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">No turns yet.</td></tr>'}</tbody></table></div>`;
+}
+
+// Tab switching; window.refresh is called by HomeWindow.swift; state refreshes every 3 s.
+const RENDER = { history: renderHistory, settings: renderSettings, memory: renderMemory, dictation: renderDictation, routines: renderRoutines, debug: renderDebug };
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
+  TAB = b.dataset.tab; RENDER[TAB]().catch((e) => { $("#main").innerHTML = `<div class="card">Could not load: ${esc(e.message)}</div>`; });
+});
+window.refresh = () => { refreshState(); RENDER[TAB](); };
+refreshState().then(() => RENDER[TAB]());
+setInterval(refreshState, 3000);
+</script>
+</body>
+</html>

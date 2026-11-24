@@ -1,6 +1,11 @@
 #!/bin/zsh
 # Build Sidekick.app with SwiftPM and sign it with the "Sidekick Dev" identity.
 # Usage: scripts/build_app.sh [debug|release]   (default release)
+# Calls: swift build (Package.swift), sed (fills __BRAIN_PROJECT__ / __BUILD_NUMBER__ in Info.plist),
+#     security + codesign (signing with the entitlements).
+# Needs: the Xcode Command Line Tools; optionally the "Sidekick Dev" identity from make_dev_cert.sh.
+# Output: build/Sidekick.app with Resources/web copied in; BrainProcess.swift finds the brain
+#     through the SidekickBrainProject Info.plist key.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CONFIG=${1:-release}

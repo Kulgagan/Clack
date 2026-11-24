@@ -4,6 +4,9 @@
 # Monitoring grants to the code signature; a stable identity keeps them across
 # rebuilds (ad-hoc signing loses them every time). Safe to re-run: it does
 # nothing if the identity already exists.
+# Calls: /usr/bin/openssl (key + self-signed cert + PKCS#12), security import (login keychain).
+# Needs: macOS with the login keychain unlocked.
+# Used by: developers once before build_app.sh.
 set -euo pipefail
 NAME="Sidekick Dev"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"

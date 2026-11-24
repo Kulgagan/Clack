@@ -5,30 +5,247 @@ Control+Option and talk: Sidekick looks at the display under your cursor, answer
 loud, points at things with a buddy cursor, draws on the screen, shows cards, builds
 3D models you can click, drafts text into the app you are in, does system-wide
 dictation, remembers you in plain markdown files and (opt-in) runs agent tasks with
-permission prompts. Every model (speech-to-text, LLM, text-to-speech) runs on the Mac.
+permission prompts.
 
-The full design is in [`docs/BUILD.md`](docs/BUILD.md); what was built, measured and
-changed is in [`docs/reports/`](docs/reports/).
+Every model (speech-to-text, LLM, text-to-speech) runs on the Mac. Nothing is sent to
+the cloud.
+
+- Full design: [`sidekick-build-doc.md`](sidekick-build-doc.md)
+- What was built, measured and changed, phase by phase: [`docs/reports/`](docs/reports/)
+
+---
+
+## Status
+
+All six phases of the build doc are implemented. Each one was checked with unit tests
+and benchmarks (125 Python tests, 22 Swift tests). Numbers below were measured on the
+development machine: a MacBook Air M3 with 24 GB.
+
+| Phase | Feature | State | Measured |
+|---|---|---|---|
+| 0 | Measure and decide (engine, image size, coordinate format) | Done | 0.29 s to first token once the screenshot is warm |
+| 1 | Talk + point: push-to-talk, buddy cursor, captions, interrupt | Done | Median 3.1 s from releasing the hotkey to first audio (about 1.3 s when the image is already warm) |
+| 2 | Pointing accuracy, circling, drawings, cards, typed questions, walkthroughs | Done | 78% of points on target after grounding + snapping, vs 50% raw (synthetic screens) |
+| 3 | Dictation, cleanup, learned vocabulary, drafting into the focused field | Done | 381 ms release to text ready; cleanup adds 0 words; word error rate 7.7% → 1.3% |
+| 4 | Memory (PROFILE / VOLATILE / screen log / daily summaries) and 3D models | Done | 93% of 3D scenes valid after repair; generation takes a median of about 2 minutes |
+| 5 | Home window, settings, error recovery | Done | Settings apply without restart; brain recovers 1.8 s after a crash |
+| 6 | Agents: jobs, tools, permission prompts, drive mode, routines, MCP | Done, off by default | 3 / 3 smoke scenarios pass (with simulated tool results) |
+| 6b | Personas | Not started | Optional in the build doc |
+
+### Not yet verified
+
+These need a person at the Mac with permissions granted. The list for each phase is at
+the end of its report.
+
+- **Pointing on real apps.** All pointing numbers so far come from synthetic screens.
+  Capture real samples with Debug > "Capture eval sample", then run
+  `bench/make_pointing_set.py` and `bench/pointing_eval.py`. Dense, small-text settings
+  screens are the known weak spot (56% after snapping).
+- **Dictation with a real voice.** The eval so far used Kokoro-generated speech. Record
+  20 utterances in `bench/fixtures/dictation/` and check insertion in Notes, Safari,
+  Chrome, Slack, VS Code and Terminal.
+- **Agents against real apps.** Reminders, Notes, Calendar, drive mode and its
+  mouse-move kill switch.
+- **Daily summaries** after leaving it running overnight.
+
+### Known limitations
+
+- **The Quality profile (27B) is not practical on 24 GB.** It pushed memory pressure to
+  "warn" on its own and reads prompts at about 27 tok/s, too slow for voice. It stays
+  opt-in, and switching to it is refused under memory pressure.
+- **Ollama limits the 27B to its default 4,096-token context**, because it ignores the
+  context size requested over its OpenAI-compatible API. Set `OLLAMA_CONTEXT_LENGTH`
+  or create a Modelfile alias with a larger `num_ctx`.
+- **3D models are slow and uneven** with the 9B: about 2 minutes each at 14 tok/s, and
+  complex subjects (molecules, cells, a DNA helix) come out weak.
+- **Long sessions can swap.** After hours of heavy use alongside a browser and editors,
+  swap reached 9 GB and the same prefill work ran about 55% slower.
+
+---
+
+## Platform: macOS on Apple Silicon only
+
+Sidekick runs **only on Apple Silicon Macs (M1 or later) with macOS 14.2 or later**. It
+does not run on Windows, Linux or Intel Macs. Windows support is a non-goal of v1 (build
+doc, section 1.2).
+
+### Apple-only dependencies
+
+| Layer | Depends on | Used for |
+|---|---|---|
+| Shell (`shell/`) | Swift, AppKit | Menu bar app, overlay panels, Home window |
+| | ScreenCaptureKit | Native-resolution capture of the display under the cursor, excluding Sidekick's own windows |
+| | Accessibility API (AXUIElement) | Element snapshots for snapping, text insertion, secure-field detection, edit watching, drive-mode presses |
+| | CGEventTap, CGEvent | Global hotkey chords, mouse trail, synthetic clicks and keys |
+| | AVAudioEngine | 16 kHz mic capture with a 300 ms pre-roll |
+| | WebKit (WKWebView) | rough.js drawings, the Three.js 3D panel, the Home UI |
+| | Text Input Sources (TIS) | Finding the layout-correct key code for Cmd+V |
+| Brain LLMs | `mlx`, `mlx-lm`, `mlx-vlm` | Running the Qwen models on the Apple GPU |
+| Speech | `parakeet-mlx`, `mlx-audio` | Parakeet speech-to-text and Kokoro text-to-speech on MLX |
+| System info | `sysctl` | Total RAM, memory pressure level, GPU wired-memory limit |
+| Agent tools | `osascript` (AppleScript) | Reminders, Notes, Calendar and general app scripting |
+| Data paths | `~/Library/Application Support/Sidekick/`, `~/Library/Logs/Sidekick/` | Settings, memory, history, logs |
+
+The parts that are not tied to the Mac are the WebSocket protocol, tag parser, sentence
+chunker, memory store, 3D validation, Home UI and the OpenAI-compatible engine. A port
+to another OS would need a new shell (screen capture, UI Automation, input hooks) and
+new model backends, and would lose the staged-prefill speedups described below.
+
+### How it is optimized for the Mac
+
+- **Unified memory budget.** On Apple Silicon the CPU and GPU share RAM, and macOS lets
+  the GPU wire only about 75% of it (about 18 GB on a 24 GB Mac). The Balanced profile
+  is sized to about 10 to 12 GB in total, leaving room for macOS and your apps. Only one
+  big LLM is ever resident.
+- **In-process MLX engine with staged prefill** (`llm/mlx_engine.py`). The prompt is
+  built in layers that are prefilled at different times:
+  - **L1** (system prompt and memory) at startup.
+  - **L2** (conversation history) in idle time after each turn.
+  - **L3** (the screenshot) *while you are still talking*.
+
+  On release only your transcript is new. Only new tokens are fed, by diffing against
+  the cached token list. Checkpoints store the 9B's small recurrent state plus KV-cache
+  offsets, so rolling back costs almost nothing. This took time to first token from
+  16.3 s cold to 0.29 s with a warm image. A generic llama.cpp/Ollama server cannot do
+  this for Qwen3.5's hybrid architecture.
+- **One GPU worker with priorities** (`mlx_worker.py`). All MLX work runs on a single
+  thread with a priority queue. Prefill runs in 128-token chunks so speech-to-text and
+  text-to-speech can cut in between, at a 3% throughput cost.
+- **Grounding on a fork.** Pointing coordinates are re-asked on a fork of the
+  conversation taken right after the screenshot. The fork reuses the warm image
+  prefix, so each precise point costs about 1 s and runs in the background.
+- **Accessibility snapping.** Model points are snapped to real on-screen elements
+  read through the Accessibility API, which corrects most near misses on native apps.
+- **Memory-pressure awareness.** The brain reads `kern.memorystatus_vm_pressure_level`
+  and refuses to load the 27B under warn or critical pressure. Home shows the
+  `iogpu.wired_limit_mb` guidance, capped at 19456 MB (Sidekick never runs `sudo`).
+- **Native capture and privacy.** ScreenCaptureKit excludes Sidekick's windows, and all
+  panels set `sharingType = .none`. Screenshots and audio live in memory for one turn.
+- **Lifecycle.** The app launches the brain with a stdin "lifeline". If the app dies,
+  the brain exits instead of holding about 10 GB of models.
+
+---
+
+## Models
+
+### Profiles and roles
+
+Each job ("role") is pinned to one model by the active profile in
+[`config/models.toml`](config/models.toml). There is no automatic chain of "try model A,
+then model B". The profile decides, and you switch profiles explicitly in Home >
+Settings.
+
+| Role | What it does | Balanced (default) | Quality (opt-in) |
+|---|---|---|---|
+| `talk` | Voice answers, screen vision, pointing/drawing tags, drafting | Qwen3.5-9B 4-bit, MLX | Qwen3.8-27B Q4_K_M, Ollama |
+| `scene3d` | JSON 3D scene generation | Qwen3.5-9B | Qwen3.8-27B |
+| `summary` | Daily summaries | Qwen3.5-9B | Qwen3.8-27B |
+| `agent` | Agent tool loop | Qwen3.5-9B | Qwen3.8-27B |
+| `cleanup` | Dictation cleanup | Qwen3.5-2B 4-bit, MLX | Qwen3.5-2B (same) |
+| Speech-to-text | | Parakeet TDT 0.6B v2 (`parakeet-mlx`) | same |
+| Text-to-speech | | Kokoro-82M bf16 (`mlx-audio`), voice `af_heart` | same |
+
+Thinking is turned off for every role. Sampling follows the Qwen model card
+(temperature 0.7, top_p 0.8, top_k 20), with per-role overrides:
+
+| Role | Override |
+|---|---|
+| `talk` | presence penalty 0.5 |
+| `scene3d` | temperature 0.4, presence penalty 0 |
+| `cleanup` | temperature 0.2, presence penalty 0 |
+
+### Why these models
+
+- **Qwen3.5-9B (4-bit, MLX)** is the main brain.
+  - **Fits.** About 6 to 7 GB including vision, the largest capable vision model that
+    fits alongside everything else in about 10 to 12 GB.
+  - **Sees and points.** It reads screenshots and answers on a 0 to 1000 coordinate
+    grid. Calibration gave a 4.5 pt median error on synthetic buttons at 1024 px
+    images.
+  - **Fast enough to speak.** It decodes at 13 to 16 tok/s, above the roughly 10 tok/s
+    speech needs, and its hybrid architecture makes the staged prefill above cheap.
+- **Qwen3.5-2B (4-bit, MLX)** cleans up dictation.
+  - **Small job, small model.** Cleanup only removes fillers and fixes punctuation, so
+    a small model is enough.
+  - **Fast and light.** Median 253 ms per cleanup, about 1.75 GB.
+  - **Safe.** It added 0 words in the eval, and the guards reject any output that
+    changes meaning.
+- **Parakeet TDT 0.6B v2** transcribes speech.
+  - **Fast and accurate.** About 0.25 s to transcribe a whole clip on release, with 0%
+    word errors on the benchmark clips.
+  - **Run once on release.** Its streaming mode was slower than real time here, so
+    Sidekick runs a single pass when you let go of the key and re-transcribes in the
+    background for live partials.
+  - **English only** (v2).
+- **Kokoro-82M** speaks the answers.
+  - **Tiny.** About 170 MB.
+  - **Quick to start.** About 170 ms to synthesize the first sentence.
+  - **Pipelined.** Sentence k+1 is synthesized while sentence k plays. 11 voices are
+    selectable in Home.
+- **Qwen3.8-27B (Quality)** is the smarter option for machines with more headroom, using
+  the owner's existing Ollama build through the OpenAI-compatible engine. On 24 GB it
+  causes memory pressure and reads prompts too slowly for voice, so it stays opt-in. A
+  smaller IQ3_M GGUF served by `llama-server` (the `managed` runtime) may fit better.
+- **Not used: any repo named "Qwen3.8-9B".** These are unofficial distillations of
+  Qwen3.5-9B.
+
+### Load order and switching
+
+At startup (`brain/sidekick_brain/runtime.py`) models load in this order:
+
+1. Parakeet (speech-to-text)
+2. Kokoro (text-to-speech)
+3. The cleanup model (Qwen3.5-2B)
+4. The remaining profile models (Qwen3.5-9B on Balanced, the 27B on Quality)
+
+Loading takes about 30 s, and the menu bar shows the status.
+
+Switching to Quality works like this:
+
+- **Pressure check first.** If memory pressure is warn or critical, the switch is
+  refused and you stay on Balanced.
+- **One big LLM at a time.** The 9B is unloaded before the 27B loads, with a "Loading
+  quality model..." status.
+- **No per-request routing on 24 GB.** Routing between the 9B and 27B per request is
+  allowed only on Macs with 48 GB or more.
+- **Bad setting.** An unknown profile name in `settings.toml` falls back to Balanced.
+
+### Fallbacks within a turn
+
+These are the places where Sidekick tries one thing and falls back to another:
+
+| Step | First | Then |
+|---|---|---|
+| Pointing | The grounding pass's precise point (if within 400 pt of the reply's guess) | The reply's own guess. Either is snapped to the best Accessibility element (score ≥ 0.55). Zoom refine is optional for talk and always on for agent clicks. |
+| Dictation cleanup | 2B cleanup (for 4+ words) | The raw transcript, if cleanup times out after 1.2 s, errors, or fails the guards |
+| Text insertion | Accessibility (set the selected text and verify it) | Paste with layout-aware Cmd+V, restoring the clipboard after 250 ms. Multi-line drafts always paste. |
+| Agent tool calls on the 27B | Native OpenAI `tools` | Parsing `<tool_call>` XML from the text |
+| Agent jobs with `agents.quality_when_idle` | Swap to the 27B after 2 minutes idle | Stay on the 9B if memory pressure refuses the swap |
+| 3D scene | First generation | One repair round with the validation errors, then "I couldn't build that model" |
+
+If the Quality engine (Ollama) is down, the turn reports an error. It does not fall back
+to the 9B.
+
+---
 
 ## Pieces
 
 | Part | Tech | Where |
 |---|---|---|
-| Shell (hotkeys, mic, screen capture, Accessibility, overlays, insertion, drive mode) | Swift, AppKit, ScreenCaptureKit, WebKit | `shell/` |
-| Brain (STT, prompts, LLM engines, tag parser, TTS + playback, memory, 3D, dictation, agents, Home UI) | Python 3.12, MLX | `brain/` |
-| Protocol (one localhost WebSocket, JSON + PCM16 audio) | pydantic models mirrored as Codable | `brain/sidekick_brain/protocol.py`, `protocol/fixtures/` |
-| Benchmarks and evals | | `bench/`, results in `bench/results/` |
-
-Default models (Balanced profile): Qwen3.5-9B 4-bit (talk, vision, 3D, agents) and
-Qwen3.5-2B 4-bit (dictation cleanup) on MLX, Parakeet TDT 0.6B v2 (speech-to-text),
-Kokoro-82M (text-to-speech). The Quality profile uses Qwen3.8-27B through Ollama.
+| Shell: hotkeys, mic, screen capture, Accessibility, overlays, insertion, drive mode | Swift, AppKit, ScreenCaptureKit, WebKit (SwiftPM package) | `shell/` |
+| Brain: STT, prompts, LLM engines, tag parser, TTS and playback, memory, 3D, dictation, agents, Home UI | Python 3.12, MLX, FastAPI | `brain/` |
+| Protocol: one localhost WebSocket, JSON + PCM16 audio | pydantic models mirrored as Codable | `brain/sidekick_brain/protocol.py`, `protocol/fixtures/` |
+| Model profiles | TOML | `config/models.toml` |
+| Benchmarks and evals | Python, results in `bench/results/` | `bench/` |
 
 ## Requirements
 
-- Apple Silicon Mac, macOS 14.2 or later (built and measured on an M3 with 24 GB)
+- Apple Silicon Mac, macOS 14.2 or later. Built and measured on an M3 with 24 GB; 16 GB
+  will be tight with Balanced.
 - [uv](https://docs.astral.sh/uv/) (`brew install uv`) and the Xcode Command Line Tools
-- About 12 GB of disk for models and the Python environment
-- Optional for Quality: [Ollama](https://ollama.com) with `qwen3.8:27b`
+  (full Xcode is not needed).
+- About 12 GB of disk for models and the Python environment.
+- Optional, for Quality: [Ollama](https://ollama.com) with `qwen3.8:27b`.
 
 ## Setup
 
@@ -50,11 +267,80 @@ shell/scripts/build_app.sh          # -> build/Sidekick.app
 open build/Sidekick.app
 ```
 
-On first launch the onboarding window asks for Microphone, Screen Recording,
-Accessibility and Input Monitoring, and explains how to set the Globe/Fn key to
-"Do Nothing". The app starts the brain itself (`uv run --project brain sidekick-brain
---port 0 --token <random>`); its log is `~/Library/Logs/Sidekick/brain.log`. Models load
-in about 30 s; the menu bar icon shows the status.
+### Quality models (optional)
+
+Quality swaps the 9B for Qwen3.8-27B in the `talk`, `scene3d`, `summary` and `agent`
+roles. The 2B cleanup model, Parakeet and Kokoro from the Balanced setup are still used,
+so do the Balanced steps first. Expect the 27B to use about 15 to 19 GB, so close heavy
+apps before switching (see [Known limitations](#known-limitations)).
+
+**Option A: Ollama (what `config/models.toml` is set up for)**
+
+```sh
+# 1. Install Ollama and pull the model (Q4_K_M, about 17 GB)
+brew install ollama
+ollama pull qwen3.8:27b
+
+# 2. Raise the context. Ollama ignores the 16K that Sidekick requests and defaults
+#    to 4,096 tokens, which truncates the system prompt and screenshot.
+OLLAMA_CONTEXT_LENGTH=16384 ollama serve
+```
+
+Keep `ollama serve` running. Sidekick connects to it at `http://127.0.0.1:11434/v1`
+(`runtime = "external"` in `config/models.toml`); it does not start Ollama itself.
+
+**Option B: llama-server with a smaller GGUF (may fit 24 GB better)**
+
+An IQ3_M quant (about 13.9 GB, plus about 0.9 GB for the vision projector) is lighter
+than Ollama's Q4_K_M. Download the GGUF and its `mmproj` file from an established
+quantizer (bartowski, unsloth, ggml-org or lmstudio-community) into `~/models/`, then
+install llama.cpp:
+
+```sh
+brew install llama.cpp
+```
+
+In `config/models.toml`, under `[models.qwen3_8_27b]`:
+
+- set `base_url = "http://127.0.0.1:8080/v1"`
+- set `runtime = "managed"`
+- uncomment `managed_cmd`, and fix the file names in it if yours differ
+
+With `managed`, the brain starts and stops `llama-server` itself. This path has not been
+benchmarked yet.
+
+**Raising the GPU memory limit (optional).** macOS lets the GPU wire about 18 GB on a
+24 GB Mac. For the 27B you can raise that until the next reboot:
+
+```sh
+sudo sysctl iogpu.wired_limit_mb=19456   # never higher than 19456 on a 24 GB Mac
+sudo sysctl iogpu.wired_limit_mb=0       # restore the default
+```
+
+Sidekick never runs `sudo` itself. Home > Settings shows the same guidance.
+
+**Switching.** Open Home > Settings > Profile and choose Quality. The switch is refused
+under memory pressure. The menu bar shows "Loading quality model..." while the 9B
+unloads and the 27B loads.
+
+### First launch
+
+On first launch the onboarding window asks for four permissions:
+
+- Microphone
+- Screen Recording
+- Accessibility
+- Input Monitoring
+
+It also explains how to set the Globe/Fn key to "Do Nothing".
+
+The app starts the brain itself:
+
+```sh
+uv run --project brain sidekick-brain --port 0 --token <random>
+```
+
+The brain's log is `~/Library/Logs/Sidekick/brain.log`.
 
 ## Using it
 
@@ -74,7 +360,7 @@ All hotkeys can be rebound in Home > Settings.
 ## Development
 
 ```sh
-# brain in a terminal, with hot reload of your edits on restart
+# Run the brain in a terminal (restart it to pick up your edits)
 cd brain && uv run sidekick-brain --port 8765 --token dev
 
 # shell pointed at it
@@ -89,20 +375,46 @@ cd shell && swift test                 # Swift Testing: chords, DisplayMap, stro
 uv run --project brain python protocol/gen_fixtures.py   # after changing protocol.py
 ```
 
-Benchmarks (each writes to `bench/results/`): `ttft.py`, `coords_calibration.py`,
-`stt_tts_bench.py`, `pointing_eval.py` (+ `make_pointing_set.py` for real captures made
-with the menu bar's Debug > Capture eval sample), `scene_eval.py`, `dictation_eval.py`.
+Benchmarks (each writes to `bench/results/`):
+
+| Script | Measures |
+|---|---|
+| `ttft.py` | Time to first token |
+| `coords_calibration.py` | Coordinate format and accuracy |
+| `stt_tts_bench.py` | Speech-to-text and text-to-speech speed |
+| `pointing_eval.py` | Pointing hit rates (build real-capture sets with `make_pointing_set.py`) |
+| `scene_eval.py` | 3D scene validity |
+| `dictation_eval.py` | Dictation accuracy |
+| `agent_smoke.py` | Agent scenarios |
 
 ## Privacy
 
-Screenshots and audio stay in memory for one turn and are never written to disk unless
-Debug > "Save screenshots and audio" is on (a red dot then shows on the buddy). The
-brain listens on 127.0.0.1 only and requires a per-launch token. The network is used
-only for model downloads and, if you enable it, the agents' web fetch tool or MCP servers.
+- **Nothing is saved by default.** Screenshots and audio stay in memory for one turn.
+  They are written to disk only if Debug > "Save screenshots and audio" is on, and a
+  red dot then shows on the buddy.
+- **The brain is local only.** It listens on 127.0.0.1 and requires a per-launch token.
+- **Network use is limited.** The network is used only for model downloads and, if you
+  enable them, the agents' web fetch tool or MCP servers.
 
 ## Data on disk
 
-`~/Library/Application Support/Sidekick/`: `memory/PROFILE.md`, `memory/VOLATILE.md`,
-`conversations/<date>/<id>.jsonl`, `screen_log.jsonl`, `daily/<date>.md`,
-`scenes/<id>.json`, `dictionary.json`, `routines.json`, `settings.toml`,
-`metrics/turns.jsonl`. Agent jobs work in `~/Sidekick/Jobs/<job_id>/`.
+Everything lives in `~/Library/Application Support/Sidekick/`:
+
+| Path | Contents |
+|---|---|
+| `memory/PROFILE.md`, `memory/VOLATILE.md` | What Sidekick remembers about you |
+| `conversations/<date>/<id>.jsonl` | Turn records |
+| `screen_log.jsonl` | What it saw on screen |
+| `daily/<date>.md` | Daily summaries |
+| `scenes/<id>.json` | Saved 3D scenes |
+| `dictionary.json` | Learned dictation vocabulary |
+| `routines.json` | Scheduled routines |
+| `settings.toml` | Settings |
+| `metrics/turns.jsonl` | Turn metrics |
+
+Agent jobs work in `~/Sidekick/Jobs/<job_id>/`.
+
+## Licenses
+
+Third-party notices (Three.js, rough.js, the Caveat font, FrequencyWords) are in
+[`LICENSES/`](LICENSES/).

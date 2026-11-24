@@ -1,0 +1,308 @@
+<!doctype html>
+<!-- scene3d.html: the interactive 3D model viewer. -->
+<!-- Calls: Three.js (three.module.min.js r160) and OrbitControls.js (bundled), WebGL2; -->
+<!-- window.webkit.messageHandlers.sidekick to talk back to Swift (ready, part_clicked, close). -->
+<!-- Needs: a validated scene from brain/sidekick_brain/scene3d/validate.py (parts with shapes, -->
+<!-- positions, rotations in degrees, colors, materials, and a bbox for the camera). -->
+<!-- Used by: shell/Sidekick/Overlay/Panels.swift (Scene3DPanel calls window.scene3d.load / focus); -->
+<!-- bench/render_scenes.swift uses window.scene3d.snapshot to render eval images. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sidekick 3D</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #16181c; color: #e8eaed; font-family: -apple-system, "SF Pro Text", sans-serif; overflow: hidden; }
+  #header { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; gap: 8px;
+            padding: 0 10px; background: rgba(22,24,28,0.86); backdrop-filter: blur(8px); z-index: 5; -webkit-user-select: none; }
+  #title { flex: 1; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { background: #2b2f36; color: #e8eaed; border: 1px solid #3c414a; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  button:hover { background: #363b44; }
+  #view { position: absolute; top: 40px; left: 0; right: 0; bottom: 0; }
+  #tip { position: absolute; pointer-events: none; background: rgba(0,0,0,0.78); padding: 4px 8px; border-radius: 6px;
+         font-size: 12px; display: none; z-index: 6; max-width: 260px; }
+  #tip b { display: block; }
+  .ann { position: absolute; pointer-events: none; font-size: 12px; background: rgba(255,90,54,0.92); color: white;
+         padding: 2px 7px; border-radius: 10px; transform: translate(-50%, -150%); white-space: nowrap; }
+  #fallback { display: none; padding: 52px 16px 16px; overflow: auto; height: calc(100% - 68px); }
+  #fallback li { margin-bottom: 8px; }
+</style>
+<script type="importmap">{ "imports": { "three": "./three.module.min.js" } }</script>
+</head>
+<body>
+<div id="header">
+  <div id="title">3D model</div>
+  <button id="reset">Reset view</button>
+  <button id="explode">Explode</button>
+  <button id="close">Close</button>
+</div>
+<div id="view"></div>
+<div id="tip"></div>
+<div id="fallback"><ul id="partlist"></ul></div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "./OrbitControls.js";
+
+// Send a message to Swift (Scene3DPanel), or log it when opened in a browser. Calls: webkit message handler.
+const post = (m) => { try { window.webkit.messageHandlers.sidekick.postMessage(m); } catch (e) { console.log(m); } };
+const view = document.getElementById("view");
+const tip = document.getElementById("tip");
+let renderer, scene, camera, controls, meshes = [], byId = {}, sceneId = null, spec = null;
+let exploded = false, hovered = null, anns = [], tweens = [];
+
+// Material presets (metalness / roughness / transparency) for the scene's material names.
+const MATS = {
+  metal: { metalness: 0.8, roughness: 0.35 }, plastic: { metalness: 0.05, roughness: 0.55 },
+  glass: { metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.35 }, rubber: { metalness: 0, roughness: 0.9 },
+  organic: { metalness: 0, roughness: 0.7 }, stone: { metalness: 0, roughness: 0.95 }, wood: { metalness: 0, roughness: 0.8 },
+  emissive: { metalness: 0, roughness: 0.4 },
+};
+
+// True if WebGL2 is available (otherwise a part list is shown). Calls: canvas.getContext. Needs: nothing.
+function webglOK() {
+  try { const c = document.createElement("canvas"); return !!c.getContext("webgl2"); } catch (e) { return false; }
+}
+
+// Create the renderer, scene, camera, orbit controls and lights; hook resize, hover and click
+// (a click is a press without dragging). Calls: THREE, OrbitControls, onResize, onMove, onClick, animate.
+function init() {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(view.clientWidth, view.clientHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  view.appendChild(renderer.domElement);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x16181c);
+  camera = new THREE.PerspectiveCamera(40, view.clientWidth / view.clientHeight, 0.05, 500);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.4));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.6);
+  dl.position.set(6, 10, 8);
+  scene.add(dl);
+  const dl2 = new THREE.DirectionalLight(0xffffff, 0.5);
+  dl2.position.set(-8, 4, -6);
+  scene.add(dl2);
+  window.addEventListener("resize", onResize);
+  renderer.domElement.addEventListener("pointermove", onMove);
+  let down = null;
+  renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) onClick(e);
+    down = null;
+  });
+  animate();
+}
+
+// Keep the renderer and camera matched to the view size. Calls: THREE. Needs: nothing.
+function onResize() {
+  const w = Math.max(1, view.clientWidth), h = Math.max(1, view.clientHeight);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+// Three.js geometry for one of the nine shape types. Calls: THREE geometries. Needs: a shape spec.
+function geometry(s) {
+  switch (s.type) {
+    case "box": return new THREE.BoxGeometry(s.width, s.height, s.depth);
+    case "sphere": return new THREE.SphereGeometry(s.radius, 32, 16);
+    case "cylinder": return new THREE.CylinderGeometry(s.radiusTop, s.radiusBottom, s.height, 32);
+    case "cone": return new THREE.ConeGeometry(s.radius, s.height, 32);
+    case "torus": return new THREE.TorusGeometry(s.radius, s.tube, 16, 48);
+    case "capsule": return new THREE.CapsuleGeometry(s.radius, s.length, 8, 16);
+    case "lathe": return new THREE.LatheGeometry(s.points.map(([r, y]) => new THREE.Vector2(r, y)), 48);
+    case "extrude": {
+      const sh = new THREE.Shape(s.points.map(([x, y]) => new THREE.Vector2(x, y)));
+      return new THREE.ExtrudeGeometry(sh, { depth: s.depth, bevelEnabled: false });
+    }
+    case "tube": {
+      const curve = new THREE.CatmullRomCurve3(s.path.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      return new THREE.TubeGeometry(curve, Math.max(16, s.path.length * 8), s.radius, 12, false);
+    }
+  }
+  return new THREE.BoxGeometry(0.2, 0.2, 0.2);
+}
+
+// MeshStandardMaterial from color + material preset (double-sided lathe/extrude, emissive glow). Calls: THREE. Needs: a part spec.
+function material(p) {
+  const m = MATS[p.material] || MATS.plastic;
+  const opts = Object.assign({ color: new THREE.Color(p.color || "#9aa0a6") }, m);
+  if (p.shape.type === "lathe" || p.shape.type === "extrude") opts.side = THREE.DoubleSide;
+  const mat = new THREE.MeshStandardMaterial(opts);
+  if (p.material === "emissive") { mat.emissive = new THREE.Color(p.color); mat.emissiveIntensity = 0.9; }
+  mat.userData.baseEmissive = mat.emissive.clone();
+  mat.userData.baseIntensity = mat.emissiveIntensity;
+  return mat;
+}
+
+// Remove and dispose every mesh and annotation. Calls: THREE dispose. Needs: nothing.
+function clearScene() {
+  meshes.forEach((m) => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); });
+  meshes = []; byId = {}; anns.forEach((a) => a.el.remove()); anns = [];
+}
+
+// Frame the scene's bounding box from an angle. Calls: tweenCamera. Needs: spec.bbox.
+function fitCamera() {
+  const bb = spec.bbox || { min: [-5, -5, -5], max: [5, 5, 5] };
+  const c = new THREE.Vector3((bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, (bb.min[2] + bb.max[2]) / 2);
+  const r = 0.5 * Math.hypot(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]);
+  const d = r / Math.sin((camera.fov * Math.PI / 180) / 2) * 1.05;
+  tweenCamera(c.clone().add(new THREE.Vector3(0.6, 0.45, 0.75).normalize().multiplyScalar(d)), c, 450);
+}
+
+// Load a scene: build a mesh per part, add annotations, fit the camera (or show the fallback list).
+// Calls: webglOK, showFallback, init, clearScene, geometry, material, fitCamera. Needs: the scene JSON and its id.
+function load(s, id) {
+  spec = s; sceneId = id;
+  document.getElementById("title").textContent = s.title || "3D model";
+  if (!webglOK()) { showFallback(); return; }
+  if (!renderer) init();
+  clearScene();
+  for (const p of s.parts) {
+    const mesh = new THREE.Mesh(geometry(p.shape), material(p));
+    mesh.position.set(...p.position);
+    const r = (p.rotation || [0, 0, 0]).map((d) => d * Math.PI / 180);
+    mesh.rotation.set(r[0], r[1], r[2], "XYZ");
+    mesh.userData = { part: p, home: mesh.position.clone() };
+    scene.add(mesh);
+    meshes.push(mesh);
+    byId[p.id] = mesh;
+  }
+  for (const a of (s.annotations || [])) {
+    const m = byId[a.partId]; if (!m) continue;
+    const el = document.createElement("div"); el.className = "ann"; el.textContent = a.text; document.body.appendChild(el);
+    anns.push({ el, mesh: m });
+  }
+  exploded = false;
+  onResize();
+  fitCamera();
+}
+
+// No WebGL2: show a clickable list of parts instead. Calls: post. Needs: spec.
+function showFallback() {
+  document.getElementById("view").style.display = "none";
+  const fb = document.getElementById("fallback"); fb.style.display = "block";
+  const ul = document.getElementById("partlist"); ul.innerHTML = "";
+  for (const p of spec.parts) {
+    const li = document.createElement("li");
+    li.innerHTML = `<b></b>: <span></span>`;
+    li.querySelector("b").textContent = p.name; li.querySelector("span").textContent = p.description || "";
+    li.onclick = () => post({ type: "part_clicked", partId: p.id });
+    ul.appendChild(li);
+  }
+}
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+// Mesh under the pointer, if any. Calls: THREE.Raycaster. Needs: nothing.
+function pick(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(meshes, false)[0];
+  return hit ? hit.object : null;
+}
+// Turn a mesh's hover glow on or off. Calls: THREE. Needs: nothing.
+function setGlow(m, on) {
+  if (!m) return;
+  const mat = m.material;
+  if (on) { mat.emissive = new THREE.Color(0xff7a45); mat.emissiveIntensity = 0.45; }
+  else { mat.emissive = mat.userData.baseEmissive.clone(); mat.emissiveIntensity = mat.userData.baseIntensity; }
+}
+// Hover: glow the part and show its name and description in a tooltip. Calls: pick, setGlow. Needs: nothing.
+function onMove(e) {
+  const m = pick(e);
+  if (m !== hovered) { if (!m || !m.userData.pulsing) setGlow(hovered, false); hovered = m; if (m) setGlow(m, true); }
+  if (m) {
+    const p = m.userData.part;
+    tip.innerHTML = "<b></b><span></span>";
+    tip.querySelector("b").textContent = p.name;
+    tip.querySelector("span").textContent = p.description || "";
+    tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px"; tip.style.display = "block";
+    renderer.domElement.style.cursor = "pointer";
+  } else { tip.style.display = "none"; renderer.domElement.style.cursor = "default"; }
+}
+// Click: tell Swift which part was clicked (it asks the brain about it). Calls: pick, post. Needs: nothing.
+function onClick(e) {
+  const m = pick(e);
+  if (m) post({ type: "part_clicked", partId: m.userData.part.id });
+}
+
+// Animate camera position and orbit target over `ms`. Calls: nothing (runs in animate). Needs: nothing.
+function tweenCamera(pos, target, ms) {
+  const p0 = camera.position.clone(), t0 = controls.target.clone(), start = performance.now();
+  tweens.push((now) => {
+    const k = Math.min(1, (now - start) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    camera.position.lerpVectors(p0, pos, e); controls.target.lerpVectors(t0, target, e);
+    return k >= 1;
+  });
+}
+
+// FOCUS3D: move the camera to a part and pulse it for 3 s. Calls: tweenCamera, setGlow. Needs: a part id.
+function focus(partId) {
+  const m = byId[partId]; if (!m) return;
+  const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3()).length() || 1;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  tweenCamera(c.clone().add(dir.multiplyScalar(Math.max(size * 2.2, 3))), c, 500);
+  m.userData.pulsing = true;
+  const start = performance.now();
+  tweens.push((now) => {
+    const t = (now - start) / 1000;
+    m.material.emissive = new THREE.Color(0xff7a45);
+    m.material.emissiveIntensity = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 6));
+    if (t > 3) { m.userData.pulsing = false; setGlow(m, m === hovered); return true; }
+    return false;
+  });
+}
+
+// Explode / un-explode: move parts 40% outward from the center, animated. Calls: nothing. Needs: nothing.
+function toggleExplode() {
+  exploded = !exploded;
+  const start = performance.now();
+  const from = meshes.map((m) => m.position.clone());
+  tweens.push((now) => {
+    const k = Math.min(1, (now - start) / 600), e = 1 - Math.pow(1 - k, 3);
+    meshes.forEach((m, i) => {
+      const to = exploded ? m.userData.home.clone().multiplyScalar(1.4) : m.userData.home.clone();
+      m.position.lerpVectors(from[i], to, e);
+    });
+    return k >= 1;
+  });
+}
+
+const tmp = new THREE.Vector3();
+// Render loop: run tweens, update controls, render, position annotation labels. Calls: THREE. Needs: nothing.
+function animate(now) {
+  requestAnimationFrame(animate);
+  if (!renderer) return;
+  tweens = tweens.filter((fn) => !fn(now || performance.now()));
+  controls.update();
+  renderer.render(scene, camera);
+  for (const a of anns) {
+    a.mesh.getWorldPosition(tmp); tmp.project(camera);
+    const r = renderer.domElement.getBoundingClientRect();
+    a.el.style.left = (r.left + (tmp.x + 1) / 2 * r.width) + "px";
+    a.el.style.top = (r.top + (1 - tmp.y) / 2 * r.height) + "px";
+    a.el.style.display = tmp.z < 1 ? "block" : "none";
+  }
+}
+
+// Header buttons: Reset view, Explode, Close. Calls: toggleExplode, fitCamera, post.
+document.getElementById("reset").onclick = () => { if (exploded) toggleExplode(); fitCamera(); };
+document.getElementById("explode").onclick = toggleExplode;
+document.getElementById("close").onclick = () => post({ type: "close", sceneId });
+// Test hook: finish camera moves, render one frame now and return it as a PNG data URL.
+function snapshot() {
+  if (!renderer) return null;
+  tweens = tweens.filter((fn) => !fn(performance.now() + 1e6));
+  controls.update();
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL("image/png");
+}
+// API used by Swift: load, focus, explode, snapshot.
+window.scene3d = { load, focus, explode: toggleExplode, snapshot };
+post({ type: "ready" });
+</script>
+</body>
+</html>

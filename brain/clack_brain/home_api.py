@@ -1,0 +1,239 @@
+"""Home window API + page (BUILD.md Phase 5).
+
+Served on the brain's localhost port. Every /api route requires the brain token
+(header X-Sidekick-Token, or ?token= for the initial page load).
+
+Calls: Brain methods and state (change_setting, send, turns, models, memory,
+    scenes, dictionary, agents, permissions), sysinfo (memory status),
+    protocol messages (Status, SceneShow, CardShow), settings.DEFAULTS.
+Needs: the Brain from server.py and the page at home/home.html. The shell's
+    HomeWindow.swift opens /home?token=... in a WKWebView.
+Used by: home.mount_home (called from server.create_app).
+"""
+
+from __future__ import annotations
+
+import statistics
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from . import protocol as P
+from . import sysinfo
+from .settings import DEFAULTS
+
+if TYPE_CHECKING:
+    from .server import Brain
+
+PAGE = Path(__file__).parent / "home" / "home.html"
+
+
+def mount(app: FastAPI, brain: "Brain") -> None:
+    """Register /home and every /api route on the FastAPI app.
+
+    Calls: see each route below. Needs: the Brain (its token guards every route).
+    """
+    def check(req: Request) -> None:
+        """Reject a request without the brain token (401).
+
+        Calls: nothing. Needs: Brain.token.
+        """
+        tok = req.headers.get("x-sidekick-token") or req.query_params.get("token")
+        if tok != brain.token:
+            raise HTTPException(status_code=401, detail="bad token")
+
+    @app.get("/home", response_class=HTMLResponse)
+    async def home(request: Request) -> HTMLResponse:
+        """Serve the Home page. Calls: check. Needs: home/home.html."""
+        check(request)
+        return HTMLResponse(PAGE.read_text(), headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/state")
+    async def state(request: Request) -> dict:
+        """Status, profiles, loaded models, memory status, settings and permissions for Home.
+
+        Calls: check, ModelManager.loaded_names, sysinfo.snapshot / memsize_bytes /
+            per_request_routing_allowed. Needs: Brain state and settings.
+        """
+        check(request)
+        mm = brain.models
+        cfg = mm.cfg
+        return {
+            "state": brain.state, "detail": brain.state_detail, "profile": mm.profile,
+            "profiles": {name: {role: cfg.models[k].key for role, k in roles.items()} for name, roles in cfg.profiles.items()},
+            "models_loaded": mm.loaded_names(), "loading": mm.loading,
+            "memory": sysinfo.snapshot(), "memsize_gb": round(sysinfo.memsize_bytes() / 1024**3),
+            "per_request_routing": sysinfo.per_request_routing_allowed(),
+            "settings": brain.settings.data, "defaults": DEFAULTS,
+            "permissions": brain.permissions.model_dump(),
+            "agents_enabled": bool(brain.settings.get("agents.enabled")),
+        }
+
+    @app.post("/api/settings")
+    async def set_setting(request: Request, body: dict = Body(...)) -> dict:
+        """Change one setting (applies live). Calls: check, Brain.change_setting. Needs: {key, value}."""
+        check(request)
+        await brain.change_setting(body["key"], body["value"])
+        return {"ok": True, "value": brain.settings.get(body["key"])}
+
+    @app.post("/api/new_chat")
+    async def new_chat(request: Request) -> dict:
+        """Start a new conversation. Calls: check, TurnOrchestrator.new_chat. Needs: nothing."""
+        check(request)
+        await brain.turns.new_chat()
+        return {"ok": True}
+
+    @app.post("/api/models/{action}")
+    async def models(request: Request, action: str) -> dict:
+        """Unload the talk model or reload all models.
+
+        Calls: check, ModelManager._unload_model / load_all,
+            TurnOrchestrator.ensure_conversation, Brain.send(Status).
+        Needs: action "unload_talk" or "reload".
+        """
+        check(request)
+        mm = brain.models
+        if action == "unload_talk":
+            key = mm.spec("talk").key
+            await mm._unload_model(key)
+            mm.ready.clear()
+            await brain.send(P.Status(state="idle", detail="Talk model unloaded"))
+        elif action == "reload":
+            await mm.load_all()
+            await brain.turns.ensure_conversation(force_new=True)
+            await brain.send(P.Status(state="idle"))
+        else:
+            raise HTTPException(404)
+        return {"ok": True, "models_loaded": mm.loaded_names()}
+
+    # ---------------------------------------------------------- history
+    @app.get("/api/conversations")
+    async def conversations(request: Request, day: str | None = None) -> dict:
+        """A day's conversations and its daily summary (History tab).
+
+        Calls: check, MemoryStore.conversation_days / conversations / daily_path.
+        Needs: an optional ?day=YYYY-MM-DD (default: most recent day).
+        """
+        check(request)
+        days = brain.memory.conversation_days()
+        d = day or (days[0] if days else None)
+        convs = brain.memory.conversations(d) if d else []
+        daily = brain.memory.daily_path(__import__("datetime").date.fromisoformat(d)) if d else None
+        return {"days": days, "day": d, "conversations": convs,
+                "daily_summary": daily.read_text() if daily and daily.exists() else None}
+
+    @app.get("/api/scenes/{scene_id}")
+    async def scene(request: Request, scene_id: str) -> dict:
+        """Return a saved 3D scene. Calls: check, MemoryStore.load_scene. Needs: the scene id."""
+        check(request)
+        s = brain.memory.load_scene(scene_id)
+        if s is None:
+            raise HTTPException(404)
+        return s
+
+    @app.post("/api/scenes/{scene_id}/open")
+    async def open_scene(request: Request, scene_id: str) -> dict:
+        """Reopen a saved scene in the shell's 3D panel.
+
+        Calls: check, SceneManager.reopen, Brain.send(SceneShow). Needs: the scene id.
+        """
+        check(request)
+        s = brain.scenes.reopen(scene_id)
+        if s is None:
+            raise HTTPException(404)
+        await brain.send(P.SceneShow(scene_id=scene_id, scene=s))
+        return {"ok": True}
+
+    @app.post("/api/cards/show")
+    async def show_card(request: Request, body: dict = Body(...)) -> dict:
+        """Replay a card from History. Calls: check, Brain.send(CardShow). Needs: {card_id, title, body}."""
+        check(request)
+        await brain.send(P.CardShow(turn_id="replay", idx=0, card_id=body.get("card_id", "replay"),
+                                    title=body.get("title", ""), body=body.get("body", "")))
+        return {"ok": True}
+
+    # ------------------------------------------------------- memory files
+    @app.get("/api/memory")
+    async def get_memory(request: Request) -> dict:
+        """PROFILE.md, VOLATILE.md and recent daily summaries (Memory tab).
+
+        Calls: check, MemoryStore.read / recent_daily. Needs: nothing.
+        """
+        check(request)
+        return {"profile": brain.memory.read("profile"), "volatile": brain.memory.read("volatile"),
+                "daily": brain.memory.recent_daily(7)}
+
+    @app.put("/api/memory")
+    async def put_memory(request: Request, body: dict = Body(...)) -> dict:
+        """Save an edited memory file. Calls: check, MemoryStore.write. Needs: {kind, text}."""
+        check(request)
+        kind = body["kind"]
+        if kind not in ("profile", "volatile"):
+            raise HTTPException(400)
+        brain.memory.write(kind, body["text"].replace("—", ", "))
+        return {"ok": True}
+
+    # ------------------------------------------------------- dictionary
+    @app.get("/api/dictionary")
+    async def get_dict(request: Request) -> dict:
+        """Learned vocabulary entries (Dictation tab). Calls: check. Needs: Brain.dictionary."""
+        check(request)
+        return {"entries": [e.__dict__ for e in brain.dictionary.entries]}
+
+    @app.put("/api/dictionary")
+    async def put_dict(request: Request, body: dict = Body(...)) -> dict:
+        """Replace the dictionary. Calls: check, Dictionary.replace_all. Needs: {entries}."""
+        check(request)
+        brain.dictionary.replace_all(body.get("entries", []))
+        return {"ok": True, "entries": [e.__dict__ for e in brain.dictionary.entries]}
+
+    # ----------------------------------------------------------- metrics
+    @app.get("/api/metrics")
+    async def metrics(request: Request) -> dict:
+        """Median release-to-first-audio (last 20 talk turns), dictation median, recent rows.
+
+        Calls: check, MemoryStore.recent_metrics, statistics.median.
+        Needs: metrics rows logged by turn.py and dictation/flow.py.
+        """
+        check(request)
+        rows = brain.memory.recent_metrics(200)
+        talk = [r for r in rows if r.get("mode") in ("talk", "type") and r.get("t_first_audio") and r.get("t_chord_up") is not None]
+        lat = [r["t_first_audio"] - r["t_chord_up"] for r in talk][-20:]
+        dict_rows = [r for r in rows if r.get("mode") == "dictate" and r.get("finalize_to_insert_ms")]
+        return {
+            "talk_first_audio_median_ms": statistics.median(lat) if lat else None,
+            "talk_turns": len(talk),
+            "dictation_median_ms": statistics.median([r["finalize_to_insert_ms"] for r in dict_rows[-20:]]) if dict_rows else None,
+            "recent": rows[-30:],
+        }
+
+    # ------------------------------------------------------- agents (6)
+    @app.get("/api/routines")
+    async def routines(request: Request) -> dict:
+        """Routines and recent jobs (Routines tab).
+
+        Calls: check, Routines.list, AgentManager.jobs_summary. Needs: agents enabled.
+        """
+        check(request)
+        if brain.agents is None:
+            return {"enabled": False, "routines": [], "jobs": []}
+        return {"enabled": True, "routines": brain.agents.routines.list(), "jobs": brain.agents.jobs_summary()}
+
+    @app.post("/api/routines/{rid}/{action}")
+    async def routine_action(request: Request, rid: str, action: str) -> dict:
+        """Run now / pause / resume / delete a routine.
+
+        Calls: check, Routines.action, Routines.list. Needs: agents enabled.
+        """
+        check(request)
+        if brain.agents is None:
+            raise HTTPException(400, "agents are off")
+        ok = await brain.agents.routines.action(rid, action)
+        return {"ok": ok, "routines": brain.agents.routines.list()}
+
+    @app.exception_handler(HTTPException)
+    async def http_err(request: Request, exc: HTTPException) -> JSONResponse:
+        """Return HTTP errors as {"error": detail} JSON. Calls: nothing. Needs: nothing."""
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)

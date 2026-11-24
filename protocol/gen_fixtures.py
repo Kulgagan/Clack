@@ -1,6 +1,13 @@
 """Write one fixture per protocol message type into protocol/fixtures/.
 
 Run: uv run --project brain python protocol/gen_fixtures.py
+
+Calls: sidekick_brain.protocol (SHELL_TYPES, BRAIN_TYPES, shell_adapter,
+    brain_adapter) to validate every example before writing it.
+Needs: an example in EXAMPLES for every message type in brain/sidekick_brain/protocol.py.
+Used by: developers after changing protocol.py. The fixtures are decoded by
+    brain/tests/test_protocol.py and shell/SidekickTests/CoreTests.swift, which keeps
+    the Python models and the Swift Codable mirror (Core/Messages.swift) in sync.
 """
 
 import json
@@ -61,7 +68,11 @@ EXAMPLES = {
 
 
 def main():
-    out = Path(__file__).parent / "fixtures"
+    """Validate each example against its pydantic model and write protocol/fixtures/<type>.json.
+
+    Calls: protocol.shell_adapter / brain_adapter.validate_python. Needs: EXAMPLES above.
+    """
+    out =Path(__file__).parent / "fixtures"
     out.mkdir(exist_ok=True)
     for t in P.SHELL_TYPES + P.BRAIN_TYPES:
         data = {"type": t, **EXAMPLES[t]}

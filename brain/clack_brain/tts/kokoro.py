@@ -1,0 +1,93 @@
+"""Kokoro-82M through mlx-audio (BUILD.md 9.4).
+
+Loads the Kokoro text-to-speech model, warms it up with realistic sentences and
+turns text into 24 kHz float32 audio.
+
+Calls: mlx_audio.tts.utils.load_model and model.generate (runs on the GPU through MLX).
+Needs: the Kokoro weights in the Hugging Face cache (mlx-community/Kokoro-82M-bf16),
+    misaki[en] + spaCy en_core_web_sm for pronunciation, and a `runner` from
+    runtime.ModelManager that executes on the shared MLX worker thread (mlx_worker.py).
+Used by: runtime.ModelManager (creates it), tts/player.SpeechPipeline (synthesizes each sentence).
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any
+
+import numpy as np
+
+from .base import Runner, default_runner
+
+log = logging.getLogger(__name__)
+
+DEFAULT_MODEL = "mlx-community/Kokoro-82M-bf16"
+
+
+class KokoroTTS:
+    """Kokoro speech synthesizer implementing tts.base.TTSEngine.
+
+    Calls: mlx_audio. Needs: a runner (MLX worker) and the voice/speed from settings.
+    """
+
+    sample_rate = 24000
+
+    def __init__(self, model_id: str = DEFAULT_MODEL, voice: str = "af_heart", speed: float = 1.0,
+                 runner: Runner | None = None, lang_code: str = "a") -> None:
+        """Store options; nothing is loaded until `load`.
+
+        Calls: nothing. Needs: voice and speed from settings (voice.voice / voice.speed)
+            and the MLX runner from runtime.ModelManager.
+        """
+        self.model_id = model_id
+        self.voice = voice
+        self.speed = speed
+        self.lang_code = lang_code
+        self.runner = runner or default_runner
+        self.model: Any = None
+        self.load_s: float | None = None
+
+    async def load(self) -> None:
+        """Load the model and warm it up (pronunciation and GPU kernels) on the runner.
+
+        Calls: mlx_audio.tts.utils.load_model, _synth_sync (three warm-up sentences).
+        Needs: the Kokoro weights in the Hugging Face cache.
+        """
+        def _load():
+            """Blocking load + warm-up, run on the MLX worker. Calls: load_model, _synth_sync."""
+            from mlx_audio.tts.utils import load_model
+
+            t = time.monotonic()
+            self.model = load_model(self.model_id)
+            self.sample_rate = int(getattr(self.model, "sample_rate", 24000))
+            # Warm up G2P (spaCy, lexicon, number handling) and kernels with realistic text;
+            # the first real call is otherwise several seconds slower.
+            for warm in ("Ready.", "Sure, click the blue Export button at the top right of the window.",
+                         "It's version 3.5, from March 14th, 2026. Mr. Smith's MacBook has 24 GB."):
+                self._synth_sync(warm, self.voice, self.speed)
+            self.load_s = time.monotonic() - t
+
+        await self.runner(_load)
+
+    def _synth_sync(self, text: str, voice: str, speed: float) -> np.ndarray:
+        """Blocking synthesis: join every audio segment Kokoro yields into one array.
+
+        Calls: self.model.generate (mlx_audio). Needs: `load` to have run; must be
+            called on the MLX worker thread.
+        """
+        parts = []
+        for res in self.model.generate(text=text, voice=voice, speed=speed, lang_code=self.lang_code, verbose=False):
+            parts.append(np.asarray(res.audio, dtype=np.float32).reshape(-1))
+        if not parts:
+            return np.zeros(0, dtype=np.float32)
+        return np.concatenate(parts)
+
+    async def synthesize(self, text: str, voice: str | None = None, speed: float | None = None) -> np.ndarray:
+        """Synthesize text on the runner, using the current voice/speed unless overridden.
+
+        Calls: _synth_sync through self.runner (the MLX worker at audio priority).
+        Needs: a loaded model.
+        """
+        v, s = voice or self.voice, speed or self.speed
+        return await self.runner(lambda: self._synth_sync(text, v, s))
