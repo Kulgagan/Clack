@@ -14,8 +14,10 @@ import ClackCore
 /// along a curved path (0.35 to 0.7 s, ease-in-out) to targets (BUILD.md 13.2).
 final class BuddyPanel: NSPanel {
     let view: BuddyCursorView
-    static let tipInset = CGPoint(x: 12, y: 12)
-    static let size = CGSize(width: 320, height: 72)
+    // The tip sits 48 pt inside the panel so the speaking glow (about 40 pt around the arrow)
+    // is never cut off by the panel edge; the panel is click-through, so the margin costs nothing.
+    static let tipInset = CGPoint(x: 48, y: 48)
+    static let size = CGSize(width: 360, height: 112)
 
     private var timer: Timer?
     private var pos = CGPoint.zero  // tip position, global Quartz points
