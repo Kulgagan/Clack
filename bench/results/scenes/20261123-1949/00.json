@@ -1,0 +1,391 @@
+{
+ "title": "V8 Engine",
+ "up": "y",
+ "parts": [
+  {
+   "id": "engine_block_base",
+   "name": "Engine Block Base",
+   "description": "Main structural frame holding the cylinders and crankshaft.",
+   "group": "block",
+   "shape": {
+    "type": "box",
+    "width": 10.0,
+    "height": 1.6,
+    "depth": 8.0
+   },
+   "position": [
+    0.0,
+    -0.9000000000000001,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  },
+  {
+   "id": "cylinder_wall",
+   "name": "Cylinder Wall",
+   "description": "Vertical tube forming the combustion chamber for one piston.",
+   "group": "cylinder",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.6,
+    "radiusBottom": 0.6,
+    "height": 3.2
+   },
+   "position": [
+    1.0,
+    0.6999999999999997,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#333333",
+   "material": "metal"
+  },
+  {
+   "id": "piston_rod",
+   "name": "Piston Rod",
+   "description": "Rod connecting the piston to the crankshaft.",
+   "group": "piston",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.2,
+    "radiusBottom": 0.2,
+    "height": 1.4
+   },
+   "position": [
+    1.0,
+    2.0999999999999996,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#888888",
+   "material": "metal"
+  },
+  {
+   "id": "piston_head",
+   "name": "Piston Head",
+   "description": "Top part of the piston that moves up and down inside the cylinder.",
+   "group": "piston",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.6,
+    "radiusBottom": 0.6,
+    "height": 0.6
+   },
+   "position": [
+    1.0,
+    3.0999999999999996,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#cccccc",
+   "material": "metal"
+  },
+  {
+   "id": "crankshaft",
+   "name": "Crankshaft",
+   "description": "Central shaft that converts piston motion into rotation.",
+   "group": "crankshaft",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.24,
+    "radiusBottom": 0.24,
+    "height": 8.0
+   },
+   "position": [
+    0.0,
+    -0.9000000000000001,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#222222",
+   "material": "metal"
+  },
+  {
+   "id": "crank_journal",
+   "name": "Crank Journal",
+   "description": "Offset part of the crankshaft that connects to the piston rod.",
+   "group": "crankshaft",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.24
+   },
+   "position": [
+    1.0,
+    2.0999999999999996,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#222222",
+   "material": "metal"
+  },
+  {
+   "id": "camshaft",
+   "name": "Camshaft",
+   "description": "Rotating shaft that pushes the valves open and closed.",
+   "group": "valve_train",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.16,
+    "radiusBottom": 0.16,
+    "height": 2.4
+   },
+   "position": [
+    0.0,
+    1.5,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#444444",
+   "material": "metal"
+  },
+  {
+   "id": "cam_lobe",
+   "name": "Cam Lobe",
+   "description": "Raised bump on the camshaft that lifts the valve.",
+   "group": "valve_train",
+   "shape": {
+    "type": "torus",
+    "radius": 0.48,
+    "tube": 0.16
+   },
+   "position": [
+    0.0,
+    2.0999999999999996,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#444444",
+   "material": "metal"
+  },
+  {
+   "id": "valve_stem",
+   "name": "Valve Stem",
+   "description": "Thin rod that moves up and down to control airflow.",
+   "group": "valve_train",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.06,
+    "radiusBottom": 0.06,
+    "height": 1.0
+   },
+   "position": [
+    0.0,
+    2.7,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#aaaaaa",
+   "material": "metal"
+  },
+  {
+   "id": "valve_head",
+   "name": "Valve Head",
+   "description": "Flat disc at the top of the valve that seals the port.",
+   "group": "valve_train",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.2,
+    "radiusBottom": 0.2,
+    "height": 0.2
+   },
+   "position": [
+    0.0,
+    3.7,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#dddddd",
+   "material": "metal"
+  },
+  {
+   "id": "intake_port",
+   "name": "Intake Port",
+   "description": "Opening in the cylinder head for air to enter the engine.",
+   "group": "head",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.32,
+    "radiusBottom": 0.32,
+    "height": 0.6
+   },
+   "position": [
+    0.0,
+    4.3,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#888888",
+   "material": "metal"
+  },
+  {
+   "id": "exhaust_port",
+   "name": "Exhaust Port",
+   "description": "Opening in the cylinder head for burnt gas to leave.",
+   "group": "head",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.32,
+    "radiusBottom": 0.32,
+    "height": 0.6
+   },
+   "position": [
+    0.0,
+    4.3,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#888888",
+   "material": "metal"
+  },
+  {
+   "id": "cylinder_head_top",
+   "name": "Cylinder Head Top",
+   "description": "Upper cover sealing the cylinders and containing the valves.",
+   "group": "head",
+   "shape": {
+    "type": "box",
+    "width": 4.0,
+    "height": 1.2,
+    "depth": 4.0
+   },
+   "position": [
+    0.0,
+    4.3,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  },
+  {
+   "id": "spark_plug_housing",
+   "name": "Spark Plug Housing",
+   "description": "Small tube holding the spark plug near the intake port.",
+   "group": "head",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.16,
+    "radiusBottom": 0.16,
+    "height": 0.8
+   },
+   "position": [
+    0.0,
+    4.5,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "plastic"
+  },
+  {
+   "id": "spark_plug",
+   "name": "Spark Plug",
+   "description": "Component that creates the electric spark to ignite fuel.",
+   "group": "head",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.12
+   },
+   "position": [
+    0.0,
+    4.7,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "emissive"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "piston_head",
+   "text": "Moves up and down"
+  },
+  {
+   "partId": "crankshaft",
+   "text": "Main rotating shaft"
+  },
+  {
+   "partId": "camshaft",
+   "text": "Opens and closes valves"
+  },
+  {
+   "partId": "spark_plug",
+   "text": "Creates ignition spark"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -5.0,
+   -4.9,
+   -4.0
+  ],
+  "max": [
+   5.0,
+   4.9,
+   4.0
+  ]
+ }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "turn.ax_snapshot",
+  "turn_id": "3f2c1a9e-5b7d-4c1e-9a2b-0d4e6f8a1b2c",
+  "elements": [
+    {
+      "id": 1,
+      "role": "AXButton",
+      "subrole": "",
+      "title": "Night Shift...",
+      "description": "",
+      "value": "",
+      "help": "",
+      "frame": [
+        1100,
+        640,
+        120,
+        28
+      ],
+      "enabled": true
+    }
+  ]
+}

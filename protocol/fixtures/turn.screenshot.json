@@ -1,0 +1,9 @@
+{
+  "type": "turn.screenshot",
+  "turn_id": "3f2c1a9e-5b7d-4c1e-9a2b-0d4e6f8a1b2c",
+  "full": {
+    "jpeg_b64": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==",
+    "w_px": 1,
+    "h_px": 1
+  }
+}

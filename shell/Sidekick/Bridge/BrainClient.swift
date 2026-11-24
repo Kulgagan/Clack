@@ -1,0 +1,113 @@
+import Foundation
+import SidekickCore
+
+/// WebSocket client to the brain (BUILD.md 6.1). JSON text frames + binary audio.
+final class BrainClient: NSObject, URLSessionWebSocketDelegate {
+    var onMessage: ((BrainMessage) -> Void)?
+    var onConnected: (() -> Void)?
+    var onDisconnected: ((String) -> Void)?
+
+    private var session: URLSession!
+    private var task: URLSessionWebSocketTask?
+    private var endpoint: BrainProcess.Endpoint?
+    private(set) var connected = false
+    private var reconnectWork: DispatchWorkItem?
+    private let sendQueue = DispatchQueue(label: "sidekick.ws.send")
+
+    override init() {
+        super.init()
+        let cfg = URLSessionConfiguration.default
+        cfg.timeoutIntervalForRequest = 30
+        session = URLSession(configuration: cfg, delegate: self, delegateQueue: OperationQueue.main)
+    }
+
+    func connect(_ ep: BrainProcess.Endpoint) {
+        endpoint = ep
+        reconnectWork?.cancel()
+        task?.cancel(with: .goingAway, reason: nil)
+        var req = URLRequest(url: ep.url)
+        req.setValue("Bearer \(ep.token)", forHTTPHeaderField: "Authorization")
+        let t = session.webSocketTask(with: req)
+        t.maximumMessageSize = 64 * 1024 * 1024
+        task = t
+        t.resume()
+        receive(t)
+    }
+
+    private func scheduleReconnect(_ reason: String) {
+        guard reconnectWork == nil else { return }
+        let w = DispatchWorkItem { [weak self] in
+            self?.reconnectWork = nil
+            if let ep = self?.endpoint { self?.connect(ep) }
+        }
+        reconnectWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: w)
+    }
+
+    private func receive(_ t: URLSessionWebSocketTask) {
+        t.receive { [weak self] result in
+            guard let self, t === self.task else { return }
+            switch result {
+            case .success(let msg):
+                switch msg {
+                case .string(let s):
+                    if let d = s.data(using: .utf8) { self.dispatch(d) }
+                case .data(let d):
+                    self.dispatch(d)
+                @unknown default: break
+                }
+                self.receive(t)
+            case .failure(let err):
+                self.markDisconnected(err.localizedDescription)
+            }
+        }
+    }
+
+    private func dispatch(_ data: Data) {
+        do {
+            let m = try BrainMessage.decode(data)
+            DispatchQueue.main.async { self.onMessage?(m) }
+        } catch {
+            NSLog("Sidekick: undecodable brain message: \(error)")
+        }
+    }
+
+    private func markDisconnected(_ reason: String) {
+        if connected {
+            connected = false
+            DispatchQueue.main.async { self.onDisconnected?(reason) }
+        }
+        scheduleReconnect(reason)
+    }
+
+    func send<M: ShellMessage>(_ m: M) {
+        guard let t = task else { return }
+        sendQueue.async {
+            guard let data = try? encodeShellMessage(m), let s = String(data: data, encoding: .utf8) else { return }
+            t.send(.string(s)) { err in if let err { NSLog("Sidekick: send failed: \(err.localizedDescription)") } }
+        }
+    }
+
+    func sendAudio(_ frame: Data) {
+        guard let t = task, connected else { return }
+        sendQueue.async { t.send(.data(frame)) { _ in } }
+    }
+
+    // MARK: URLSessionWebSocketDelegate
+
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
+        guard webSocketTask === task else { return }
+        connected = true
+        onConnected?()
+    }
+
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
+        guard webSocketTask === task else { return }
+        markDisconnected("closed \(closeCode.rawValue)")
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard task === self.task else { return }
+        markDisconnected(error?.localizedDescription ?? "completed")
+    }
+}

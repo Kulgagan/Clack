@@ -1,0 +1,91 @@
+import ApplicationServices
+import AppKit
+import SidekickCore
+
+/// Walks the frontmost app's focused window (BUILD.md 11.1): max depth 30,
+/// max 400 elements, 150 ms budget, visible only, frames in display-local points.
+enum AXSnapshot {
+    static let keepRoles: Set<String> = [
+        "AXButton", "AXMenuItem", "AXMenuBarItem", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXTextField",
+        "AXTextArea", "AXTab", "AXLink", "AXRow", "AXCell", "AXImage", "AXStaticText", "AXComboBox", "AXSlider",
+        "AXSwitch", "AXDisclosureTriangle", "AXMenuButton", "AXSearchField", "AXIncrementor", "AXColorWell",
+        "AXSegmentedControl", "AXRadioGroup", "AXHeading",
+    ]
+    private static var manualAXDone = Set<pid_t>()
+
+    /// Electron apps expose a sparse tree unless AXManualAccessibility is set.
+    static func enableManualAccessibility(pid: pid_t) {
+        guard !manualAXDone.contains(pid) else { return }
+        manualAXDone.insert(pid)
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    }
+
+    static func capture(pid: pid_t, display: DisplayGeometry, budget: TimeInterval = 0.150,
+                        maxElements: Int = 400, maxDepth: Int = 30) -> ([AXElementInfo], [Int: AXUIElement]) {
+        let start = ProcessInfo.processInfo.systemUptime
+        enableManualAccessibility(pid: pid)
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.05)
+        var roots: [AXUIElement] = []
+        if let w = AX.element(app, kAXFocusedWindowAttribute as String) { roots.append(w) }
+        if let bar = AX.element(app, kAXMenuBarAttribute as String) {
+            // include open menus only (an open menu bar item has AXMenu children)
+            for item in AX.children(bar) where AX.children(item).contains(where: { AX.string($0, kAXRoleAttribute as String) == "AXMenu" }) {
+                roots.append(item)
+            }
+        }
+        let displayRect = CGRect(x: display.x, y: display.y, width: display.width, height: display.height)
+        var out: [AXElementInfo] = []
+        var refs: [Int: AXUIElement] = [:]
+        var stack: [(AXUIElement, Int)] = roots.map { ($0, 0) }
+        let attrs = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
+                     kAXValueAttribute, kAXHelpAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXEnabledAttribute] as [CFString]
+        var nextId = 1
+        while let (el, depth) = stack.popLast() {
+            if ProcessInfo.processInfo.systemUptime - start > budget || out.count >= maxElements { break }
+            var valuesRef: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(el, attrs as CFArray, AXCopyMultipleAttributeOptions(rawValue: 0), &valuesRef) == .success,
+                  let values = valuesRef as? [AnyObject], values.count == attrs.count else { continue }
+            func str(_ i: Int) -> String {
+                let v = values[i]
+                if let s = v as? String { return s }
+                if let n = v as? NSNumber, i == 4 { return n.stringValue }
+                return ""
+            }
+            let role = str(0)
+            var frame: CGRect?
+            if CFGetTypeID(values[6]) == AXValueGetTypeID(), CFGetTypeID(values[7]) == AXValueGetTypeID() {
+                var p = CGPoint.zero, s = CGSize.zero
+                AXValueGetValue(values[6] as! AXValue, .cgPoint, &p)
+                AXValueGetValue(values[7] as! AXValue, .cgSize, &s)
+                frame = CGRect(origin: p, size: s)
+            }
+            let visible = frame.map { $0.width > 0 && $0.height > 0 && $0.intersects(displayRect) } ?? false
+            if visible, let f = frame, keepRoles.contains(role) {
+                let title = str(2), desc = str(3)
+                var value = str(4)
+                if value.count > 80 { value = String(value.prefix(80)) }
+                let keep: Bool
+                if role == "AXStaticText" { keep = (title + value).count > 0 && (title + value).count < 60 }
+                else if role == "AXImage" { keep = !desc.isEmpty || !title.isEmpty }
+                else if role == "AXRow" || role == "AXCell" { keep = !(title + desc + value).isEmpty }
+                else { keep = true }
+                if keep {
+                    let clipped = f.intersection(displayRect)
+                    let info = AXElementInfo(
+                        id: nextId, role: role, subrole: str(1), title: title, description: desc, value: value, help: str(5),
+                        frame: [clipped.minX - display.x, clipped.minY - display.y, clipped.width, clipped.height],
+                        enabled: (values[8] as? NSNumber)?.boolValue ?? true)
+                    out.append(info)
+                    refs[nextId] = el
+                    nextId += 1
+                }
+            }
+            if depth < maxDepth, frame == nil || visible || role == "AXWindow" || role == "AXMenu" {
+                for c in AX.children(el).reversed() { stack.append((c, depth + 1)) }
+            }
+        }
+        return (out, refs)
+    }
+}

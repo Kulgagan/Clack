@@ -1,0 +1,32 @@
+{
+  "type": "hello",
+  "shell_version": "0.1.0",
+  "displays": [
+    {
+      "id": 1,
+      "frame_global": [
+        0,
+        0,
+        1440,
+        932
+      ],
+      "scale": 2.0
+    },
+    {
+      "id": 2,
+      "frame_global": [
+        1440,
+        -200,
+        1920,
+        1080
+      ],
+      "scale": 1.0
+    }
+  ],
+  "permissions": {
+    "screen": true,
+    "mic": true,
+    "ax": true,
+    "input_monitoring": false
+  }
+}

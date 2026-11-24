@@ -1,0 +1,528 @@
+{
+ "title": "CPU Cooler",
+ "up": "y",
+ "parts": [
+  {
+   "id": "base_plate",
+   "name": "Base Plate",
+   "description": "Large flat surface that makes direct contact with the processor.",
+   "group": "base",
+   "shape": {
+    "type": "box",
+    "width": 4.092071611253197,
+    "height": 0.1534526854219949,
+    "depth": 4.092071611253197
+   },
+   "position": [
+    0.0,
+    -3.951406649616368,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2f3542",
+   "material": "metal"
+  },
+  {
+   "id": "thermal_pad",
+   "name": "Thermal Pad",
+   "description": "Thin insulating layer between the base and the CPU.",
+   "group": "base",
+   "shape": {
+    "type": "box",
+    "width": 3.9897698209718673,
+    "height": 0.010230179028132993,
+    "depth": 3.9897698209718673
+   },
+   "position": [
+    0.0,
+    -3.797953964194373,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f0f0f0",
+   "material": "rubber"
+  },
+  {
+   "id": "heat_pipe_1",
+   "name": "Heat Pipe 1",
+   "description": "Vertical copper tube that transfers heat from the base to the fins.",
+   "group": "pipes",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.1534526854219949,
+    "radiusBottom": 0.1534526854219949,
+    "height": 2.557544757033248
+   },
+   "position": [
+    0.0,
+    -3.7212276214833757,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#b8860b",
+   "material": "metal"
+  },
+  {
+   "id": "heat_pipe_2",
+   "name": "Heat Pipe 2",
+   "description": "Vertical copper tube that transfers heat from the base to the fins.",
+   "group": "pipes",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.1534526854219949,
+    "radiusBottom": 0.1534526854219949,
+    "height": 2.557544757033248
+   },
+   "position": [
+    1.0230179028132993,
+    -3.7212276214833757,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#b8860b",
+   "material": "metal"
+  },
+  {
+   "id": "heat_pipe_3",
+   "name": "Heat Pipe 3",
+   "description": "Vertical copper tube that transfers heat from the base to the fins.",
+   "group": "pipes",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.1534526854219949,
+    "radiusBottom": 0.1534526854219949,
+    "height": 2.557544757033248
+   },
+   "position": [
+    -1.0230179028132993,
+    -3.7212276214833757,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#b8860b",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_1",
+   "name": "Fin Row 1",
+   "description": "First row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    -1.4705882352941173,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_2",
+   "name": "Fin Row 2",
+   "description": "Second row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    -0.9590792838874677,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_3",
+   "name": "Fin Row 3",
+   "description": "Third row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    -0.447570332480818,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_4",
+   "name": "Fin Row 4",
+   "description": "Fourth row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    0.06393861892583166,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_5",
+   "name": "Fin Row 5",
+   "description": "Fifth row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    0.5754475703324813,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_6",
+   "name": "Fin Row 6",
+   "description": "Sixth row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    1.086956521739131,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_7",
+   "name": "Fin Row 7",
+   "description": "Seventh row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    1.5984654731457806,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_8",
+   "name": "Fin Row 8",
+   "description": "Eighth row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    2.1099744245524303,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fin_row_9",
+   "name": "Fin Row 9",
+   "description": "Ninth row of thin metal fins that the heat pipes touch.",
+   "group": "fins",
+   "shape": {
+    "type": "box",
+    "width": 2.0460358056265986,
+    "height": 0.5115089514066496,
+    "depth": 0.10230179028132994
+   },
+   "position": [
+    0.0,
+    2.62148337595908,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a9a9a9",
+   "material": "metal"
+  },
+  {
+   "id": "fan_mount",
+   "name": "Fan Mount Ring",
+   "description": "Circular ring that holds the fan blades in place.",
+   "group": "fan",
+   "shape": {
+    "type": "torus",
+    "radius": 2.0460358056265986,
+    "tube": 0.07672634271099744
+   },
+   "position": [
+    0.0,
+    2.8772378516624046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2f3542",
+   "material": "plastic"
+  },
+  {
+   "id": "fan_blade_1",
+   "name": "Fan Blade 1",
+   "description": "Curved blade that pushes air up to cool the heat sink.",
+   "group": "fan",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.05115089514066497,
+      0.0
+     ],
+     [
+      0.07672634271099744,
+      0.10230179028132994
+     ],
+     [
+      0.07672634271099744,
+      0.1534526854219949
+     ],
+     [
+      0.05115089514066497,
+      0.20460358056265987
+     ]
+    ]
+   },
+   "position": [
+    0.0,
+    2.8772378516624046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2f3542",
+   "material": "plastic"
+  },
+  {
+   "id": "fan_blade_2",
+   "name": "Fan Blade 2",
+   "description": "Curved blade that pushes air up to cool the heat sink.",
+   "group": "fan",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.05115089514066497,
+      0.0
+     ],
+     [
+      0.07672634271099744,
+      0.10230179028132994
+     ],
+     [
+      0.07672634271099744,
+      0.1534526854219949
+     ],
+     [
+      0.05115089514066497,
+      0.20460358056265987
+     ]
+    ]
+   },
+   "position": [
+    0.0,
+    2.8772378516624046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "color": "#2f3542",
+   "material": "plastic"
+  },
+  {
+   "id": "fan_blade_3",
+   "name": "Fan Blade 3",
+   "description": "Curved blade that pushes air up to cool the heat sink.",
+   "group": "fan",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.05115089514066497,
+      0.0
+     ],
+     [
+      0.07672634271099744,
+      0.10230179028132994
+     ],
+     [
+      0.07672634271099744,
+      0.1534526854219949
+     ],
+     [
+      0.05115089514066497,
+      0.20460358056265987
+     ]
+    ]
+   },
+   "position": [
+    0.0,
+    2.8772378516624046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    240.0
+   ],
+   "color": "#2f3542",
+   "material": "plastic"
+  },
+  {
+   "id": "fan_motor",
+   "name": "Fan Motor",
+   "description": "Small motor hub at the center of the fan assembly.",
+   "group": "fan",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.04092071611253197,
+    "radiusBottom": 0.04092071611253197,
+    "height": 0.07672634271099744
+   },
+   "position": [
+    0.0,
+    2.8772378516624046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "base_plate",
+   "text": "Contact with CPU"
+  },
+  {
+   "partId": "heat_pipe_1",
+   "text": "Heat transfer path"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -2.1227621483375962,
+   -5.0,
+   -2.0460358056265986
+  ],
+  "max": [
+   2.1227621483375962,
+   5.0,
+   2.0460358056265986
+  ]
+ }
+}

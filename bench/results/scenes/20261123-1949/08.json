@@ -1,0 +1,299 @@
+{
+ "title": "Human Heart",
+ "up": "y",
+ "parts": [
+  {
+   "id": "left_atrium",
+   "name": "Left Atrium",
+   "description": "Upper chamber that receives oxygenated blood from the lungs.",
+   "group": "atria",
+   "shape": {
+    "type": "box",
+    "width": 2.962962962962963,
+    "height": 1.8518518518518516,
+    "depth": 2.592592592592592
+   },
+   "position": [
+    0.8148148148148149,
+    -2.0370370370370368,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#c0392b",
+   "material": "organic"
+  },
+  {
+   "id": "right_atrium",
+   "name": "Right Atrium",
+   "description": "Upper chamber that receives deoxygenated blood from the body.",
+   "group": "atria",
+   "shape": {
+    "type": "box",
+    "width": 3.333333333333333,
+    "height": 1.8518518518518516,
+    "depth": 2.592592592592592
+   },
+   "position": [
+    -0.6666666666666665,
+    -2.0370370370370368,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#c0392b",
+   "material": "organic"
+  },
+  {
+   "id": "left_ventricle",
+   "name": "Left Ventricle",
+   "description": "Thick-walled lower chamber that pumps blood to the entire body.",
+   "group": "ventricles",
+   "shape": {
+    "type": "cone",
+    "radius": 1.8518518518518516,
+    "height": 3.7037037037037033
+   },
+   "position": [
+    0.8148148148148149,
+    -3.148148148148148,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#c0392b",
+   "material": "organic"
+  },
+  {
+   "id": "right_ventricle",
+   "name": "Right Ventricle",
+   "description": "Lower chamber that pumps deoxygenated blood to the lungs.",
+   "group": "ventricles",
+   "shape": {
+    "type": "cone",
+    "radius": 2.222222222222222,
+    "height": 3.333333333333333
+   },
+   "position": [
+    -0.6666666666666665,
+    -3.148148148148148,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#c0392b",
+   "material": "organic"
+  },
+  {
+   "id": "aorta_arch",
+   "name": "Aorta Arch",
+   "description": "Large curved artery carrying oxygenated blood away from the heart.",
+   "group": "aorta",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      0.7407407407407407,
+      3.7037037037037033,
+      0.0
+     ],
+     [
+      1.4814814814814814,
+      4.444444444444444,
+      0.0
+     ],
+     [
+      2.222222222222222,
+      4.0740740740740735,
+      0.0
+     ],
+     [
+      2.222222222222222,
+      2.962962962962963,
+      0.0
+     ],
+     [
+      1.4814814814814814,
+      2.222222222222222,
+      0.0
+     ],
+     [
+      0.7407407407407407,
+      1.4814814814814814,
+      0.0
+     ]
+    ],
+    "radius": 1.111111111111111
+   },
+   "position": [
+    1.1851851851851851,
+    -0.555555555555556,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#d35400",
+   "material": "organic"
+  },
+  {
+   "id": "pulmonary_trunk",
+   "name": "Pulmonary Trunk",
+   "description": "Artery carrying deoxygenated blood from the right ventricle to lungs.",
+   "group": "aorta",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      -0.7407407407407407,
+      3.333333333333333,
+      0.0
+     ],
+     [
+      -1.4814814814814814,
+      3.7037037037037033,
+      0.0
+     ],
+     [
+      -2.222222222222222,
+      3.7037037037037033,
+      0.0
+     ]
+    ],
+    "radius": 0.8888888888888887
+   },
+   "position": [
+    -1.4074074074074072,
+    0.33333333333333276,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#d35400",
+   "material": "organic"
+  },
+  {
+   "id": "mitral_valve",
+   "name": "Mitral Valve",
+   "description": "Flap valve between left atrium and left ventricle.",
+   "group": "valves",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.5925925925925926
+   },
+   "position": [
+    0.8148148148148149,
+    -1.2962962962962965,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ecf0f1",
+   "material": "organic"
+  },
+  {
+   "id": "tricuspid_valve",
+   "name": "Tricuspid Valve",
+   "description": "Flap valve between right atrium and right ventricle.",
+   "group": "valves",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.5925925925925926
+   },
+   "position": [
+    -0.6666666666666665,
+    -1.2962962962962965,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ecf0f1",
+   "material": "organic"
+  },
+  {
+   "id": "aortic_valve",
+   "name": "Aortic Valve",
+   "description": "Flap valve at the base of the aorta.",
+   "group": "valves",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.5925925925925926
+   },
+   "position": [
+    0.8148148148148149,
+    0.5555555555555551,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ecf0f1",
+   "material": "organic"
+  },
+  {
+   "id": "pulmonary_valve",
+   "name": "Pulmonary Valve",
+   "description": "Flap valve at the base of the pulmonary trunk.",
+   "group": "valves",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.5925925925925926
+   },
+   "position": [
+    -0.6666666666666665,
+    0.5555555555555551,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ecf0f1",
+   "material": "organic"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "tricuspid_valve",
+   "text": "Right side valve"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -4.518518518518518,
+   -5.0,
+   -2.222222222222222
+  ],
+  "max": [
+   4.518518518518518,
+   5.0,
+   2.222222222222222
+  ]
+ }
+}

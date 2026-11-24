@@ -1,0 +1,407 @@
+{
+ "title": "Bicycle",
+ "up": "y",
+ "parts": [
+  {
+   "id": "front_wheel",
+   "name": "Front Wheel",
+   "description": "Large wheel at the front that steers the bicycle.",
+   "group": "wheels",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 1.875,
+    "radiusBottom": 1.875,
+    "height": 0.5
+   },
+   "position": [
+    3.125,
+    -3.90625,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2c3e50",
+   "material": "metal"
+  },
+  {
+   "id": "rear_wheel",
+   "name": "Rear Wheel",
+   "description": "Large wheel at the back that provides drive.",
+   "group": "wheels",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 1.875,
+    "radiusBottom": 1.875,
+    "height": 0.5
+   },
+   "position": [
+    -3.125,
+    -3.90625,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2c3e50",
+   "material": "metal"
+  },
+  {
+   "id": "bottom_bracket",
+   "name": "Bottom Bracket",
+   "description": "Central hub where the pedals attach to the frame.",
+   "group": "frame",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.3125
+   },
+   "position": [
+    0.0,
+    -3.90625,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "top_tube",
+   "name": "Top Tube",
+   "description": "Upper horizontal bar connecting the handlebars to the seat post.",
+   "group": "frame",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.125,
+    "radiusBottom": 0.125,
+    "height": 5.0
+   },
+   "position": [
+    0.0,
+    -0.15625000000000014,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "seat_post",
+   "name": "Seat Post",
+   "description": "Vertical tube that holds the saddle.",
+   "group": "frame",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.125,
+    "radiusBottom": 0.125,
+    "height": 3.125
+   },
+   "position": [
+    0.0,
+    2.9687500000000004,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "saddle",
+   "name": "Saddle",
+   "description": "Seat for the rider to sit on.",
+   "group": "saddle",
+   "shape": {
+    "type": "box",
+    "width": 1.25,
+    "height": 0.3125,
+    "depth": 0.9375
+   },
+   "position": [
+    0.0,
+    3.2812499999999996,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#3e2723",
+   "material": "rubber"
+  },
+  {
+   "id": "pedal_crank",
+   "name": "Pedal Crank",
+   "description": "Arm that connects the pedal to the bottom bracket.",
+   "group": "pedals",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.1875,
+    "radiusBottom": 0.1875,
+    "height": 1.25
+   },
+   "position": [
+    0.0,
+    -3.90625,
+    -1.578125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "pedal",
+   "name": "Pedal",
+   "description": "Platform where the rider puts their foot.",
+   "group": "pedals",
+   "shape": {
+    "type": "box",
+    "width": 0.5,
+    "height": 0.125,
+    "depth": 0.75
+   },
+   "position": [
+    0.0,
+    -3.90625,
+    -0.9531250000000001
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "color": "#795548",
+   "material": "plastic"
+  },
+  {
+   "id": "chainring",
+   "name": "Chainring",
+   "description": "Large gear attached to the pedals.",
+   "group": "gears",
+   "shape": {
+    "type": "torus",
+    "radius": 0.5,
+    "tube": 0.125
+   },
+   "position": [
+    0.0,
+    -3.90625,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "cassette",
+   "name": "Cassette",
+   "description": "Stack of gears on the rear wheel hub.",
+   "group": "gears",
+   "shape": {
+    "type": "torus",
+    "radius": 0.5,
+    "tube": 0.125
+   },
+   "position": [
+    -3.125,
+    -3.90625,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "chain_front",
+   "name": "Front Chain Link",
+   "description": "Segment of the chain connecting the pedals to the rear gear.",
+   "group": "chain",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      0.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      5.0
+     ]
+    ],
+    "radius": 0.03125
+   },
+   "position": [
+    0.0,
+    -3.90625,
+    -0.32812499999999994
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "chain_rear",
+   "name": "Rear Chain Link",
+   "description": "Segment of the chain connecting the rear gear to the front gear.",
+   "group": "chain",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      0.0,
+      0.0,
+      5.0
+     ],
+     [
+      -3.125,
+      0.0,
+      0.0
+     ]
+    ],
+    "radius": 0.03125
+   },
+   "position": [
+    -1.5625,
+    -3.90625,
+    -0.32812499999999994
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "handlebar_stem",
+   "name": "Handlebar Stem",
+   "description": "Short bar connecting the handlebars to the top tube.",
+   "group": "handlebars",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.09375,
+    "radiusBottom": 0.09375,
+    "height": 0.9375
+   },
+   "position": [
+    0.0,
+    0.78125,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  },
+  {
+   "id": "handlebar",
+   "name": "Handlebar",
+   "description": "Curved bar at the front for steering.",
+   "group": "handlebars",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.0625,
+      0.0
+     ],
+     [
+      0.25,
+      0.3125
+     ],
+     [
+      0.375,
+      0.5
+     ],
+     [
+      0.375,
+      0.625
+     ],
+     [
+      0.25,
+      0.5
+     ],
+     [
+      0.0625,
+      0.3125
+     ]
+    ]
+   },
+   "position": [
+    0.0,
+    1.4062499999999998,
+    -2.828125
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "metal"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "saddle",
+   "text": "Rider seat"
+  },
+  {
+   "partId": "pedal",
+   "text": "Push here to move"
+  },
+  {
+   "partId": "handlebar",
+   "text": "Steer with hands"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -5.0,
+   -4.53125,
+   -4.703125
+  ],
+  "max": [
+   5.0,
+   4.531250000000001,
+   4.703125
+  ]
+ }
+}

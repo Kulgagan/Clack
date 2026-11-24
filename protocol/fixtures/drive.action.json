@@ -1,0 +1,9 @@
+{
+  "type": "drive.action",
+  "request_id": "drv_3",
+  "action": "press",
+  "display_id": 1,
+  "x": 1160,
+  "y": 654,
+  "ax_id": 17
+}

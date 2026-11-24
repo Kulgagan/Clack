@@ -1,0 +1,75 @@
+"""Write one fixture per protocol message type into protocol/fixtures/.
+
+Run: uv run --project brain python protocol/gen_fixtures.py
+"""
+
+import json
+from pathlib import Path
+
+from sidekick_brain import protocol as P
+
+TINY_JPEG = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=="
+T = "3f2c1a9e-5b7d-4c1e-9a2b-0d4e6f8a1b2c"
+DISP = {"id": 1, "size_pt": [1440, 932], "scale": 2.0}
+
+EXAMPLES = {
+    "hello": {"shell_version": "0.1.0", "displays": [{"id": 1, "frame_global": [0, 0, 1440, 932], "scale": 2.0}, {"id": 2, "frame_global": [1440, -200, 1920, 1080], "scale": 1.0}], "permissions": {"screen": True, "mic": True, "ax": True, "input_monitoring": False}},
+    "turn.begin": {"turn_id": T, "mode": "talk", "frontmost_app": {"bundle_id": "com.apple.systempreferences", "name": "System Settings", "pid": 4242}, "window_title": "Displays", "display": DISP, "focused_element": {"role": "AXTextField", "is_secure": False, "app_bundle_id": "com.apple.systempreferences", "caret_rect_pt": [300, 200, 1, 16]}},
+    "turn.screenshot": {"turn_id": T, "full": {"jpeg_b64": TINY_JPEG, "w_px": 1, "h_px": 1}},
+    "turn.ax_snapshot": {"turn_id": T, "elements": [{"id": 1, "role": "AXButton", "subrole": "", "title": "Night Shift...", "description": "", "value": "", "help": "", "frame": [1100, 640, 120, 28], "enabled": True}]},
+    "turn.stroke": {"turn_id": T, "points": [[410, 220, 0], [690, 230, 120], [680, 300, 260], [415, 290, 400]], "kind": "circle", "bbox": [410, 220, 690, 300]},
+    "turn.text": {"turn_id": T, "text": "how do I export this as a PDF?"},
+    "turn.end": {"turn_id": T, "reason": "released"},
+    "ui.part_clicked": {"turn_id": T, "scene_id": "sc_1a2b3c", "part_id": "crankshaft"},
+    "ui.scene_closed": {"scene_id": "sc_1a2b3c"},
+    "ui.card_closed": {"card_id": "card_01"},
+    "interrupt": {"reason": "escape"},
+    "dictation.inserted": {"turn_id": T, "text": "See you on Thursday.", "method": "ax", "element_ref": "pid:4242/AXTextArea"},
+    "dictation.edit_observed": {"turn_id": T, "inserted": "Ask Shivon about it.", "now": "Ask Siobhan about it."},
+    "insert.result": {"turn_id": T, "ok": True, "method": "paste"},
+    "settings.changed": {"key": "voice.captions", "value": False},
+    "permission.response": {"request_id": "perm_7", "decision": "once"},
+    "capture.result": {"request_id": "cap_1", "display": DISP, "full": {"jpeg_b64": TINY_JPEG, "w_px": 1, "h_px": 1}, "elements": [], "frontmost_app": {"bundle_id": "com.apple.Safari", "name": "Safari", "pid": 99}, "window_title": "Apple"},
+    "drive.result": {"request_id": "drv_3", "ok": True, "method": "ax"},
+    "drive.killed": {"reason": "mouse_moved"},
+    "job.control": {"job_id": "job_1", "action": "stop"},
+    "hello.ack": {"brain_version": "0.1.0", "profile": "balanced", "models_loaded": ["qwen3_5_9b", "qwen3_5_2b", "parakeet", "kokoro"], "engine": "mlx"},
+    "status": {"state": "thinking"},
+    "stt.partial": {"turn_id": T, "text": "where do I turn on"},
+    "stt.final": {"turn_id": T, "text": "Where do I turn on Night Shift?"},
+    "assistant.sentence": {"turn_id": T, "idx": 0, "text": "It's in Displays, under the Night Shift button."},
+    "speech.sentence_start": {"turn_id": T, "idx": 0},
+    "speech.done": {"turn_id": T},
+    "overlay.point": {"turn_id": T, "idx": 0, "display_id": 1, "x": 1160, "y": 654, "label": "Night Shift...", "snapped": True},
+    "overlay.draw": {"turn_id": T, "idx": 1, "display_id": 1, "shape": {"kind": "circle", "x1": 400, "y1": 210, "x2": 700, "y2": 310}, "label": "this chart"},
+    "overlay.clear": {"turn_id": T},
+    "card.show": {"turn_id": T, "idx": 1, "card_id": "card_01", "title": "Shortcut", "body": "Press **Cmd+Shift+4**, then drag.", "anchor": {"display_id": 1, "x": 1160, "y": 654}},
+    "scene.show": {"scene_id": "sc_1a2b3c", "scene": {"title": "Desk lamp", "up": "y", "parts": [{"id": "base", "name": "Base", "description": "Heavy disc that keeps the lamp stable.", "group": "stand", "shape": {"type": "cylinder", "radiusTop": 1, "radiusBottom": 1.1, "height": 0.3}, "position": [0, 0, 0], "rotation": [0, 0, 0], "color": "#333333", "material": "metal"}], "annotations": []}},
+    "scene.focus": {"scene_id": "sc_1a2b3c", "part_id": "base"},
+    "insert.text": {"turn_id": T, "text": "Thursday works for me. See you then.", "purpose": "draft", "allow_newlines": False},
+    "error": {"code": "screen_capture_denied", "message": "Screen Recording permission is off.", "turn_id": T},
+    "permission.request": {"request_id": "perm_7", "title": "Add a reminder?", "detail": "Reminders: \"Call the dentist\" tomorrow at 10:00", "allow_always": True},
+    "permission.dismiss": {"request_id": "perm_7"},
+    "capture.request": {"request_id": "cap_1", "want_image": True},
+    "drive.action": {"request_id": "drv_3", "action": "press", "display_id": 1, "x": 1160, "y": 654, "ax_id": 17},
+    "drive.session": {"active": True, "job_id": "job_1"},
+    "job.update": {"job_id": "job_1", "title": "Add a dentist reminder", "state": "running", "steps": ["Asked for permission", "Running AppleScript"]},
+    "home.url": {"url": "http://127.0.0.1:8765/home?token=dev"},
+    "speak": {"text": "Okay, you've got it."},
+    "settings.update": {"values": {"hotkeys.talk": "ctrl+option", "hotkeys.dictate": "fn+ctrl", "hotkeys.typed": "ctrl ctrl", "hotkeys.home": "ctrl+cmd+a", "voice.captions": True, "debug.save_captures": False}},
+}
+
+
+def main():
+    out = Path(__file__).parent / "fixtures"
+    out.mkdir(exist_ok=True)
+    for t in P.SHELL_TYPES + P.BRAIN_TYPES:
+        data = {"type": t, **EXAMPLES[t]}
+        adapter = P.shell_adapter if t in P.SHELL_TYPES else P.brain_adapter
+        adapter.validate_python(data)
+        (out / f"{t}.json").write_text(json.dumps(data, indent=2) + "\n")
+    print(f"wrote {len(P.SHELL_TYPES) + len(P.BRAIN_TYPES)} fixtures")
+
+
+if __name__ == "__main__":
+    main()

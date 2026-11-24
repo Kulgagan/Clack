@@ -1,0 +1,13 @@
+{
+  "type": "card.show",
+  "turn_id": "3f2c1a9e-5b7d-4c1e-9a2b-0d4e6f8a1b2c",
+  "idx": 1,
+  "card_id": "card_01",
+  "title": "Shortcut",
+  "body": "Press **Cmd+Shift+4**, then drag.",
+  "anchor": {
+    "display_id": 1,
+    "x": 1160,
+    "y": 654
+  }
+}

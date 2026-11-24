@@ -1,0 +1,35 @@
+{
+  "type": "scene.show",
+  "scene_id": "sc_1a2b3c",
+  "scene": {
+    "title": "Desk lamp",
+    "up": "y",
+    "parts": [
+      {
+        "id": "base",
+        "name": "Base",
+        "description": "Heavy disc that keeps the lamp stable.",
+        "group": "stand",
+        "shape": {
+          "type": "cylinder",
+          "radiusTop": 1,
+          "radiusBottom": 1.1,
+          "height": 0.3
+        },
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "color": "#333333",
+        "material": "metal"
+      }
+    ],
+    "annotations": []
+  }
+}

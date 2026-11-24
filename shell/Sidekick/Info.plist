@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>dev.local.sidekick</string>
+	<key>CFBundleName</key>
+	<string>Sidekick</string>
+	<key>CFBundleDisplayName</key>
+	<string>Sidekick</string>
+	<key>CFBundleExecutable</key>
+	<string>Sidekick</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>__BUILD_NUMBER__</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.2</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Sidekick listens while you hold the talk or dictation hotkey. Audio stays on this Mac.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Sidekick agents can create notes, reminders and calendar entries when you allow it.</string>
+	<key>SidekickBrainProject</key>
+	<string>__BRAIN_PROJECT__</string>
+</dict>
+</plist>

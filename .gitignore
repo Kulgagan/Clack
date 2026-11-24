@@ -1,0 +1,11 @@
+.DS_Store
+build/
+shell/.build/
+brain/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# privacy: eval captures and recordings stay local
+bench/fixtures/pointing/raw/
+bench/fixtures/pointing/set.jsonl
+bench/fixtures/dictation/

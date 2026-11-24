@@ -1,0 +1,10 @@
+{
+  "type": "job.update",
+  "job_id": "job_1",
+  "title": "Add a dentist reminder",
+  "state": "running",
+  "steps": [
+    "Asked for permission",
+    "Running AppleScript"
+  ]
+}

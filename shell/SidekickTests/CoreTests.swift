@@ -1,0 +1,198 @@
+import Foundation
+import Testing
+@testable import SidekickCore
+
+// MARK: - ChordStateMachine
+
+@Suite struct ChordTests {
+    let ctrl: ModifierSet = [.control]
+    let talk: ModifierSet = [.control, .option]
+    let dictate: ModifierSet = [.fn, .control]
+
+    @Test func holdTalk() {
+        var m = ChordStateMachine()
+        #expect(m.flagsChanged(talk, at: 0.0) == [])
+        #expect(m.tick(at: 0.08) == [.talkBegin])
+        #expect(m.flagsChanged([], at: 2.0) == [.talkEnd(cancelled: false)])
+    }
+
+    @Test func talkWithSecondModifierLate() {
+        var m = ChordStateMachine()
+        _ = m.flagsChanged(ctrl, at: 0.0)
+        #expect(m.tick(at: 0.08) == [])  // only Control: keep waiting
+        #expect(m.flagsChanged(talk, at: 0.15) == [.talkBegin])
+        #expect(m.flagsChanged(ctrl, at: 1.5) == [.talkEnd(cancelled: false)])
+        #expect(m.flagsChanged([], at: 1.6) == [])
+    }
+
+    @Test func tapIsCancelled() {
+        var m = ChordStateMachine()
+        _ = m.flagsChanged(talk, at: 0.0)
+        #expect(m.tick(at: 0.07) == [.talkBegin])
+        #expect(m.flagsChanged([], at: 0.15) == [.talkEnd(cancelled: true)])
+    }
+
+    @Test func doubleTapControlOpensTextBox() {
+        var m = ChordStateMachine()
+        _ = m.flagsChanged(ctrl, at: 0.0)
+        _ = m.tick(at: 0.07)
+        #expect(m.flagsChanged([], at: 0.10) == [])
+        _ = m.flagsChanged(ctrl, at: 0.25)
+        #expect(m.flagsChanged([], at: 0.33) == [.typedOpen])
+    }
+
+    @Test func slowControlTapsDoNothing() {
+        var m = ChordStateMachine()
+        _ = m.flagsChanged(ctrl, at: 0.0)
+        _ = m.flagsChanged([], at: 0.1)
+        _ = m.flagsChanged(ctrl, at: 1.0)
+        #expect(m.flagsChanged([], at: 1.1) == [])
+    }
+
+    @Test func dictateDoubleTapHandsFree() {
+        var m = ChordStateMachine()
+        _ = m.flagsChanged(dictate, at: 0.0)
+        #expect(m.tick(at: 0.07) == [.dictateBegin])
+        #expect(m.flagsChanged([], at: 0.12) == [.dictateEnd(cancelled: true)])
+        _ = m.flagsChanged(dictate, at: 0.2)
+        #expect(m.tick(at: 0.27) == [.dictateBegin])
+        #expect(m.flagsChanged([], at: 0.33) == [.dictateEnd(cancelled: true), .handsFreeStart])
+        #expect(m.handsFree)
+        // a single press stops hands-free
+        _ = m.flagsChanged(dictate, at: 5.0)
+        #expect(m.tick(at: 5.08) == [.handsFreeStop])
+        #expect(!m.handsFree)
+    }
+
+    @Test func keyPressCancels() {
+        var m = ChordStateMachine()
+        _ = m.flagsChanged(talk, at: 0.0)
+        _ = m.tick(at: 0.08)
+        #expect(m.keyDown(8, at: 0.5) == [.talkEnd(cancelled: true)])  // ctrl+option+c
+        #expect(m.flagsChanged([], at: 0.6) == [])
+    }
+
+    @Test func shortcutDuringSettleIgnored() {
+        var m = ChordStateMachine()
+        _ = m.flagsChanged(ctrl, at: 0.0)
+        #expect(m.keyDown(8, at: 0.03) == [])  // ctrl+c
+        #expect(m.tick(at: 0.1) == [])
+        #expect(m.flagsChanged([], at: 0.2) == [])
+    }
+
+    @Test func otherModifiersIgnored() {
+        var m = ChordStateMachine()
+        _ = m.flagsChanged([.command, .control], at: 0.0)
+        #expect(m.tick(at: 0.1) == [])
+        #expect(m.flagsChanged([], at: 0.5) == [])
+    }
+
+    @Test func escapeObserved() {
+        var m = ChordStateMachine()
+        #expect(m.keyDown(53, at: 1.0) == [.escape])
+    }
+
+    @Test func rebinding() {
+        var m = ChordStateMachine(config: ChordConfig(talk: "ctrl+shift", dictate: "ctrl+option", typed: "ctrl ctrl"))
+        _ = m.flagsChanged([.control, .shift], at: 0)
+        #expect(m.tick(at: 0.08) == [.talkBegin])
+    }
+}
+
+// MARK: - DisplayMap
+
+@Suite struct DisplayMapTests {
+    let map = DisplayMap(displays: [
+        DisplayGeometry(id: 1, x: 0, y: 0, width: 1512, height: 982, scale: 2),
+        DisplayGeometry(id: 2, x: 1512, y: -200, width: 1920, height: 1080, scale: 1),
+    ])
+
+    @Test func displayToGlobalAndBack() {
+        let g = map.toGlobal(displayId: 2, x: 100, y: 50)!
+        #expect(g.x == 1612 && g.y == -150)
+        let d = map.toDisplay(displayId: 2, globalX: g.x, globalY: g.y)!
+        #expect(d.x == 100 && d.y == 50)
+    }
+
+    @Test func globalToAppKit() {
+        let a = map.globalToAppKit(x: 10, y: 100)
+        #expect(a.x == 10 && a.y == 882)
+        let g = map.appKitToGlobal(x: a.x, y: a.y)
+        #expect(g.y == 100)
+    }
+
+    @Test func clamping() {
+        let g = map.toGlobal(displayId: 1, x: 5000, y: -10)!
+        #expect(g.x == 1512 && g.y == 0)
+    }
+
+    @Test func displayUnderPoint() {
+        #expect(map.display(atGlobalX: 1600, y: 0)?.id == 2)
+        #expect(map.display(atGlobalX: 10, y: 10)?.id == 1)
+    }
+
+    @Test func rectToAppKit() {
+        let r = map.displayRectToAppKit(displayId: 1, x: 100, y: 100, width: 200, height: 50)!
+        #expect(r.x == 100 && r.y == 982 - 150)
+    }
+}
+
+// MARK: - Strokes
+
+@Suite struct StrokeTests {
+    @Test func point() { #expect(StrokeClassifier.classify([[10, 10], [15, 12], [20, 15]]).kind == .point) }
+
+    @Test func circle() {
+        let pts = (0...20).map { i -> [Double] in
+            let a = Double(i) / 20 * 2 * .pi
+            return [200 + 60 * cos(a), 200 + 40 * sin(a)]
+        }
+        #expect(StrokeClassifier.classify(pts).kind == .circle)
+    }
+
+    @Test func scribble() {
+        let s = StrokeClassifier.classify([[0, 0], [100, 0], [0, 10], [100, 10]])
+        #expect(s.kind == .scribble && s.bbox == [-12, -12, 112, 22])
+    }
+
+    @Test func ignore() { #expect(StrokeClassifier.classify([[0, 0], [30, 0], [45, 0]]).kind == .ignore) }
+}
+
+// MARK: - Protocol fixtures
+
+@Suite struct FixtureTests {
+    static var fixturesDir: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("protocol/fixtures")
+    }
+
+    @Test func allFixturesDecode() throws {
+        let files = try FileManager.default.contentsOfDirectory(at: Self.fixturesDir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        #expect(files.count >= 40)
+        for f in files {
+            let data = try Data(contentsOf: f)
+            struct T: Decodable { var type: String }
+            let type = try JSONDecoder().decode(T.self, from: data).type
+            if let shellType = shellMessageTypes[type] {
+                _ = try JSONDecoder().decode(shellType, from: data)
+            } else {
+                #expect(BrainMessage.knownTypes.contains(type), "unknown type \(type)")
+                let msg = try BrainMessage.decode(data)
+                if case .unknown = msg { Issue.record("\(type) decoded as unknown") }
+            }
+        }
+    }
+
+    @Test func shellEncodingRoundTrip() throws {
+        let m = TurnBegin(turnId: "t1", mode: "talk", frontmostApp: FrontApp(bundleId: "a", name: "A", pid: 1),
+                          windowTitle: "W", display: TurnDisplay(id: 1, sizePt: [1512, 982], scale: 2),
+                          focusedElement: FocusedElementInfo())
+        let data = try encodeShellMessage(m)
+        let obj = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        #expect(obj["type"] as? String == "turn.begin")
+        #expect(obj["turn_id"] as? String == "t1")
+        let back = try JSONDecoder().decode(TurnBegin.self, from: data)
+        #expect(back.display.sizePt == [1512, 982])
+    }
+}

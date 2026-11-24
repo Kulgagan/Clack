@@ -1,0 +1,578 @@
+{
+ "title": "Jet Engine",
+ "up": "y",
+ "parts": [
+  {
+   "id": "engine_mount",
+   "name": "Engine Mount",
+   "description": "Heavy base that attaches the engine to the aircraft frame.",
+   "group": "mounting",
+   "shape": {
+    "type": "box",
+    "width": 2.3796207739552333,
+    "height": 1.586413849303489,
+    "depth": 3.172827698606978
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -4.121879633495061,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2f3337",
+   "material": "metal"
+  },
+  {
+   "id": "fan_hub",
+   "name": "Fan Hub",
+   "description": "Central disc connecting the fan blades to the shaft.",
+   "group": "fan",
+   "shape": {
+    "type": "box",
+    "width": 1.586413849303489,
+    "height": 0.9915086558146805,
+    "depth": 1.586413849303489
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -2.9320692465174436,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a0a0a0",
+   "material": "metal"
+  },
+  {
+   "id": "fan_blade_1",
+   "name": "Fan Blade 1",
+   "description": "Outer curved blade that pushes air into the engine.",
+   "group": "fan",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.7932069246517445,
+      0.0
+     ],
+     [
+      1.586413849303489,
+      0.7932069246517445
+     ],
+     [
+      1.586413849303489,
+      1.3881121181405527
+     ],
+     [
+      0.7932069246517445,
+      1.3881121181405527
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -2.9320692465174436,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#dcdcdc",
+   "material": "plastic"
+  },
+  {
+   "id": "fan_blade_2",
+   "name": "Fan Blade 2",
+   "description": "Outer curved blade that pushes air into the engine.",
+   "group": "fan",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.7932069246517445,
+      0.0
+     ],
+     [
+      1.586413849303489,
+      0.7932069246517445
+     ],
+     [
+      1.586413849303489,
+      1.3881121181405527
+     ],
+     [
+      0.7932069246517445,
+      1.3881121181405527
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -2.9320692465174436,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "color": "#dcdcdc",
+   "material": "plastic"
+  },
+  {
+   "id": "fan_blade_3",
+   "name": "Fan Blade 3",
+   "description": "Outer curved blade that pushes air into the engine.",
+   "group": "fan",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.7932069246517445,
+      0.0
+     ],
+     [
+      1.586413849303489,
+      0.7932069246517445
+     ],
+     [
+      1.586413849303489,
+      1.3881121181405527
+     ],
+     [
+      0.7932069246517445,
+      1.3881121181405527
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -2.9320692465174436,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    240.0
+   ],
+   "color": "#dcdcdc",
+   "material": "plastic"
+  },
+  {
+   "id": "compressor_hub",
+   "name": "Compressor Hub",
+   "description": "Central disc connecting the compressor stages to the shaft.",
+   "group": "compressor",
+   "shape": {
+    "type": "box",
+    "width": 1.3881121181405527,
+    "height": 0.7932069246517445,
+    "depth": 1.3881121181405527
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -1.3456553972139549,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a0a0a0",
+   "material": "metal"
+  },
+  {
+   "id": "compressor_stage_1",
+   "name": "Compressor Stage 1",
+   "description": "First ring of blades that compresses incoming air.",
+   "group": "compressor",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.71388623218657,
+      0.0
+     ],
+     [
+      1.1898103869776167,
+      0.5949051934888083
+     ],
+     [
+      1.1898103869776167,
+      0.9915086558146805
+     ],
+     [
+      0.71388623218657,
+      0.9915086558146805
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -1.3456553972139549,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#c0c0c0",
+   "material": "metal"
+  },
+  {
+   "id": "compressor_stage_2",
+   "name": "Compressor Stage 2",
+   "description": "Second ring of blades that compresses the air further.",
+   "group": "compressor",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.71388623218657,
+      0.0
+     ],
+     [
+      1.1898103869776167,
+      0.5949051934888083
+     ],
+     [
+      1.1898103869776167,
+      0.9915086558146805
+     ],
+     [
+      0.71388623218657,
+      0.9915086558146805
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -1.3456553972139549,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    60.0
+   ],
+   "color": "#c0c0c0",
+   "material": "metal"
+  },
+  {
+   "id": "compressor_stage_3",
+   "name": "Compressor Stage 3",
+   "description": "Third ring of blades that compresses the air further.",
+   "group": "compressor",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.71388623218657,
+      0.0
+     ],
+     [
+      1.1898103869776167,
+      0.5949051934888083
+     ],
+     [
+      1.1898103869776167,
+      0.9915086558146805
+     ],
+     [
+      0.71388623218657,
+      0.9915086558146805
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    -1.3456553972139549,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "color": "#c0c0c0",
+   "material": "metal"
+  },
+  {
+   "id": "combustor_inlet",
+   "name": "Combustor Inlet",
+   "description": "Annular ring where compressed air enters the chamber.",
+   "group": "combustion",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 1.3881121181405527,
+    "radiusBottom": 1.3881121181405527,
+    "height": 0.5949051934888083
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    0.04245672092659773,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  },
+  {
+   "id": "combustor_chamber",
+   "name": "Combustion Chamber",
+   "description": "Ring where fuel is injected and air is burned.",
+   "group": "combustion",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 1.983017311629361,
+    "radiusBottom": 1.3881121181405527,
+    "height": 1.3881121181405527
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    0.7365127799968743,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#8b4513",
+   "material": "metal"
+  },
+  {
+   "id": "turbine_hub",
+   "name": "Turbine Hub",
+   "description": "Central disc connecting the turbine blades to the shaft.",
+   "group": "turbine",
+   "shape": {
+    "type": "box",
+    "width": 1.3881121181405527,
+    "height": 0.7932069246517445,
+    "depth": 1.3881121181405527
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    2.223775763718895,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#a0a0a0",
+   "material": "metal"
+  },
+  {
+   "id": "turbine_blade_1",
+   "name": "Turbine Blade 1",
+   "description": "First row of blades that extracts energy from hot gas.",
+   "group": "turbine",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.71388623218657,
+      0.0
+     ],
+     [
+      1.1898103869776167,
+      0.5949051934888083
+     ],
+     [
+      1.1898103869776167,
+      0.9915086558146805
+     ],
+     [
+      0.71388623218657,
+      0.9915086558146805
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    2.223775763718895,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#c0c0c0",
+   "material": "metal"
+  },
+  {
+   "id": "turbine_blade_2",
+   "name": "Turbine Blade 2",
+   "description": "Second row of blades that extracts energy from hot gas.",
+   "group": "turbine",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.71388623218657,
+      0.0
+     ],
+     [
+      1.1898103869776167,
+      0.5949051934888083
+     ],
+     [
+      1.1898103869776167,
+      0.9915086558146805
+     ],
+     [
+      0.71388623218657,
+      0.9915086558146805
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    2.223775763718895,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    60.0
+   ],
+   "color": "#c0c0c0",
+   "material": "metal"
+  },
+  {
+   "id": "turbine_blade_3",
+   "name": "Turbine Blade 3",
+   "description": "Third row of blades that extracts energy from hot gas.",
+   "group": "turbine",
+   "shape": {
+    "type": "lathe",
+    "points": [
+     [
+      0.71388623218657,
+      0.0
+     ],
+     [
+      1.1898103869776167,
+      0.5949051934888083
+     ],
+     [
+      1.1898103869776167,
+      0.9915086558146805
+     ],
+     [
+      0.71388623218657,
+      0.9915086558146805
+     ]
+    ]
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    2.223775763718895,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    120.0
+   ],
+   "color": "#c0c0c0",
+   "material": "metal"
+  },
+  {
+   "id": "nozzle_inlet",
+   "name": "Nozzle Inlet",
+   "description": "Ring where hot gas enters the exhaust nozzle.",
+   "group": "nozzle",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 1.983017311629361,
+    "radiusBottom": 1.983017311629361,
+    "height": 0.5949051934888083
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    3.611887881859447,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  },
+  {
+   "id": "nozzle_exit",
+   "name": "Nozzle Exit",
+   "description": "Tapered cone that accelerates gas out of the engine.",
+   "group": "nozzle",
+   "shape": {
+    "type": "cone",
+    "radius": 1.983017311629361,
+    "height": 1.3881121181405527
+   },
+   "position": [
+    -2.2015914776011958e-16,
+    4.305943940929724,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "metal"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "fan_blade_1",
+   "text": "Pushes air"
+  },
+  {
+   "partId": "combustor_chamber",
+   "text": "Burns fuel"
+  },
+  {
+   "partId": "turbine_blade_1",
+   "text": "Spins shaft"
+  },
+  {
+   "partId": "nozzle_exit",
+   "text": "Exhaust jet"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -1.9953472822624894,
+   -4.999999999999999,
+   -1.983017311629361
+  ],
+  "max": [
+   1.9953472822624894,
+   5.0,
+   1.983017311629361
+  ]
+ }
+}

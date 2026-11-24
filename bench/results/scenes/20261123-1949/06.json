@@ -1,0 +1,428 @@
+{
+ "title": "Suspension Bridge",
+ "up": "y",
+ "parts": [
+  {
+   "id": "left_tower_base",
+   "name": "Left Tower Base",
+   "description": "Wide foundation anchoring the left tower into the ground.",
+   "group": "towers",
+   "shape": {
+    "type": "box",
+    "width": 0.49504950495049505,
+    "height": 0.08250825082508251,
+    "depth": 0.49504950495049505
+   },
+   "position": [
+    -3.3003300330033003,
+    -3.7788778877887785,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "stone"
+  },
+  {
+   "id": "left_tower_shaft",
+   "name": "Left Tower Shaft",
+   "description": "Vertical pillar supporting the main suspension cables.",
+   "group": "towers",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.198019801980198,
+    "radiusBottom": 0.198019801980198,
+    "height": 7.425742574257425
+   },
+   "position": [
+    -3.3003300330033003,
+    -0.024752475247524518,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#7f8c8d",
+   "material": "metal"
+  },
+  {
+   "id": "right_tower_base",
+   "name": "Right Tower Base",
+   "description": "Wide foundation anchoring the right tower into the ground.",
+   "group": "towers",
+   "shape": {
+    "type": "box",
+    "width": 0.49504950495049505,
+    "height": 0.08250825082508251,
+    "depth": 0.49504950495049505
+   },
+   "position": [
+    3.3003300330033003,
+    -3.7788778877887785,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#555555",
+   "material": "stone"
+  },
+  {
+   "id": "right_tower_shaft",
+   "name": "Right Tower Shaft",
+   "description": "Vertical pillar supporting the main suspension cables.",
+   "group": "towers",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.198019801980198,
+    "radiusBottom": 0.198019801980198,
+    "height": 7.425742574257425
+   },
+   "position": [
+    3.3003300330033003,
+    -0.024752475247524518,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#7f8c8d",
+   "material": "metal"
+  },
+  {
+   "id": "main_cable_left",
+   "name": "Main Cable Left",
+   "description": "Left half of the main suspension cable connecting to the deck.",
+   "group": "cables",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      -3.3003300330033003,
+      3.7953795379537953,
+      0.0
+     ],
+     [
+      0.0,
+      3.7953795379537953,
+      0.0
+     ]
+    ],
+    "radius": 0.0495049504950495
+   },
+   "position": [
+    -1.6501650165016502,
+    -0.024752475247524518,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#d35400",
+   "material": "metal"
+  },
+  {
+   "id": "main_cable_right",
+   "name": "Main Cable Right",
+   "description": "Right half of the main suspension cable connecting to the deck.",
+   "group": "cables",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      3.3003300330033003,
+      3.7953795379537953,
+      0.0
+     ],
+     [
+      0.0,
+      3.7953795379537953,
+      0.0
+     ]
+    ],
+    "radius": 0.0495049504950495
+   },
+   "position": [
+    1.6501650165016502,
+    -0.024752475247524518,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#d35400",
+   "material": "metal"
+  },
+  {
+   "id": "suspender_1",
+   "name": "Suspender 1",
+   "description": "Vertical wire connecting the deck to the main cable on the left.",
+   "group": "suspenders",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      -2.4752475247524752,
+      0.0,
+      0.0
+     ],
+     [
+      -2.4752475247524752,
+      2.4752475247524752,
+      0.0
+     ]
+    ],
+    "radius": 0.008250825082508252
+   },
+   "position": [
+    -2.4752475247524752,
+    -2.5825082508250823,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "metal"
+  },
+  {
+   "id": "suspender_2",
+   "name": "Suspender 2",
+   "description": "Vertical wire connecting the deck to the main cable on the left.",
+   "group": "suspenders",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      -1.6501650165016502,
+      0.0,
+      0.0
+     ],
+     [
+      -1.6501650165016502,
+      3.3003300330033003,
+      0.0
+     ]
+    ],
+    "radius": 0.008250825082508252
+   },
+   "position": [
+    -1.6501650165016502,
+    -2.1699669966996695,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "metal"
+  },
+  {
+   "id": "suspender_3",
+   "name": "Suspender 3",
+   "description": "Vertical wire connecting the deck to the main cable on the left.",
+   "group": "suspenders",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      -0.8250825082508251,
+      0.0,
+      0.0
+     ],
+     [
+      -0.8250825082508251,
+      4.125412541254125,
+      0.0
+     ]
+    ],
+    "radius": 0.008250825082508252
+   },
+   "position": [
+    -0.8250825082508251,
+    -1.7574257425742572,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "metal"
+  },
+  {
+   "id": "suspender_4",
+   "name": "Suspender 4",
+   "description": "Vertical wire connecting the deck to the main cable on the right.",
+   "group": "suspenders",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      0.8250825082508251,
+      0.0,
+      0.0
+     ],
+     [
+      0.8250825082508251,
+      4.125412541254125,
+      0.0
+     ]
+    ],
+    "radius": 0.008250825082508252
+   },
+   "position": [
+    0.8250825082508251,
+    -1.7574257425742572,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "metal"
+  },
+  {
+   "id": "suspender_5",
+   "name": "Suspender 5",
+   "description": "Vertical wire connecting the deck to the main cable on the right.",
+   "group": "suspenders",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      1.6501650165016502,
+      0.0,
+      0.0
+     ],
+     [
+      1.6501650165016502,
+      3.3003300330033003,
+      0.0
+     ]
+    ],
+    "radius": 0.008250825082508252
+   },
+   "position": [
+    1.6501650165016502,
+    -2.1699669966996695,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "metal"
+  },
+  {
+   "id": "suspender_6",
+   "name": "Suspender 6",
+   "description": "Vertical wire connecting the deck to the main cable on the right.",
+   "group": "suspenders",
+   "shape": {
+    "type": "tube",
+    "path": [
+     [
+      2.4752475247524752,
+      0.0,
+      0.0
+     ],
+     [
+      2.4752475247524752,
+      2.4752475247524752,
+      0.0
+     ]
+    ],
+    "radius": 0.008250825082508252
+   },
+   "position": [
+    2.4752475247524752,
+    -2.5825082508250823,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "metal"
+  },
+  {
+   "id": "deck",
+   "name": "Bridge Deck",
+   "description": "Flat horizontal surface for vehicles to travel across.",
+   "group": "deck",
+   "shape": {
+    "type": "box",
+    "width": 6.600660066006601,
+    "height": 0.0495049504950495,
+    "depth": 0.6600660066006601
+   },
+   "position": [
+    0.0,
+    -3.7953795379537953,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#dcdde1",
+   "material": "plastic"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "left_tower_shaft",
+   "text": "Supports left cable"
+  },
+  {
+   "partId": "right_tower_shaft",
+   "text": "Supports right cable"
+  },
+  {
+   "partId": "main_cable_left",
+   "text": "Holds up the deck on the left side"
+  },
+  {
+   "partId": "main_cable_right",
+   "text": "Holds up the deck on the right side"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -5.0,
+   -3.8201320132013197,
+   -0.33003300330033003
+  ],
+  "max": [
+   5.0,
+   3.8201320132013197,
+   0.33003300330033003
+  ]
+ }
+}

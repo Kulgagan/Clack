@@ -1,0 +1,178 @@
+"""Drive the brain over its WebSocket like the Swift shell would (end-to-end test).
+
+Synthesizes the user's question with Kokoro, streams it as 20 ms PCM16 frames
+in real time, sends a screenshot (synthetic UI or a PNG/JPEG file), and reports
+latency from chord-up to the first speech.sentence_start.
+
+Usage:
+  uv run --project brain python bench/fake_shell.py --url ws://127.0.0.1:8765/ws --token dev \
+      --say "where is the export button" [--image shot.png] [--turns 3]
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import base64
+import io
+import json
+import statistics
+import sys
+import time
+import uuid
+from pathlib import Path
+
+import numpy as np
+import websockets
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).parent))
+from synth_ui import make_screen  # noqa: E402
+
+
+def jpeg_b64(img: Image.Image) -> str:
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, format="JPEG", quality=85)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+async def run(a) -> None:
+    from scipy.signal import resample_poly
+
+    from sidekick_brain.tts.kokoro import KokoroTTS
+
+    tts = KokoroTTS()
+    await tts.load()
+
+    async def to_frames(text: str) -> list[bytes]:
+        audio = resample_poly(await tts.synthesize(text), 2, 3).astype(np.float32)
+        pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2")
+        pad = np.zeros(3200, dtype="<i2")
+        pcm = np.concatenate([pad, pcm, pad])
+        return [pcm[i : i + 320].tobytes() for i in range(0, len(pcm) - 319, 320)]
+
+    if a.image:
+        full = Image.open(a.image).convert("RGB")
+        buttons = []
+    else:
+        full, buttons = make_screen(a.seed)
+    w_pt, h_pt = full.width / 2, full.height / 2
+    headers = {"Authorization": f"Bearer {a.token}"}
+    latencies, hits = [], []
+    async with websockets.connect(a.url, additional_headers=headers, max_size=64 * 1024 * 1024) as ws:
+        await ws.send(json.dumps({"type": "hello", "shell_version": "fake-0.1",
+                                  "displays": [{"id": 1, "frame_global": [0, 0, w_pt, h_pt], "scale": 2.0}],
+                                  "permissions": {"screen": True, "mic": True, "ax": True, "input_monitoring": True}}))
+        t_wait = time.monotonic()
+        while True:
+            msg = json.loads(await ws.recv())
+            if msg["type"] == "status" and msg["state"] in ("idle", "error"):
+                break
+            if time.monotonic() - t_wait > 600:
+                raise SystemExit("brain never became idle")
+        print("brain ready", flush=True)
+        for turn_i in range(a.turns):
+            target = None
+            script = [q.strip() for q in a.script.split("|")] if a.script else None
+            if script:
+                if turn_i >= len(script):
+                    break
+                question = script[turn_i]
+            elif a.say:
+                question = a.say
+            else:
+                target = buttons[turn_i % len(buttons)]
+                question = f"Where is the {target.label} button?"
+            frames = await to_frames(question)
+            # drain anything left over from the previous turn (unless barging in)
+            while not (a.barge and turn_i % 2 == 1):
+                try:
+                    await asyncio.wait_for(ws.recv(), timeout=0.3)
+                except asyncio.TimeoutError:
+                    break
+            tid = str(uuid.uuid4())
+            await ws.send(json.dumps({"type": "turn.begin", "turn_id": tid, "mode": "talk",
+                                      "frontmost_app": {"bundle_id": "com.example.app", "name": "Example", "pid": 1},
+                                      "window_title": "Main", "display": {"id": 1, "size_pt": [w_pt, h_pt], "scale": 2.0},
+                                      "focused_element": {"role": "AXWindow", "is_secure": False, "app_bundle_id": "com.example.app"}}))
+            await ws.send(json.dumps({"type": "turn.screenshot", "turn_id": tid,
+                                      "full": {"jpeg_b64": jpeg_b64(full), "w_px": full.width, "h_px": full.height}}))
+            elements = [{"id": i + 1, "role": "AXButton", "title": b.label,
+                         "frame": [b.box[0] / 2, b.box[1] / 2, (b.box[2] - b.box[0]) / 2, (b.box[3] - b.box[1]) / 2]}
+                        for i, b in enumerate(buttons)] if a.ax else []
+            await ws.send(json.dumps({"type": "turn.ax_snapshot", "turn_id": tid, "elements": elements}))
+            t_start = time.monotonic()
+            for f in frames:  # real-time pacing: the user is talking
+                await ws.send(f)
+                await asyncio.sleep(0.02)
+            await asyncio.sleep(a.hold_extra)
+            await ws.send(json.dumps({"type": "turn.end", "turn_id": tid, "reason": "released"}))
+            t_up = time.monotonic()
+            first_audio = None
+            sentences = []
+            got_final = False
+            point = None
+            while True:
+                raw = await asyncio.wait_for(ws.recv(), timeout=240)
+                if isinstance(raw, bytes):
+                    continue
+                msg = json.loads(raw)
+                if msg.get("turn_id") not in (tid, None):
+                    continue
+                kind = msg["type"]
+                if kind == "stt.final":
+                    got_final = True
+                    print(f"  stt.final +{time.monotonic() - t_up:.2f}s: {msg['text']}")
+                elif kind == "assistant.sentence":
+                    sentences.append(msg["text"])
+                elif kind == "speech.sentence_start" and first_audio is None:
+                    first_audio = time.monotonic() - t_up
+                    if a.barge and turn_i % 2 == 0 and turn_i + 1 < a.turns:
+                        print("  (barging in: next turn starts while this one speaks)")
+                        break
+                elif kind in ("overlay.point", "overlay.draw", "card.show", "insert.text"):
+                    if kind == "overlay.point" and point is None:
+                        point = (msg["x"], msg["y"])
+                    print("  ", {k: v for k, v in msg.items() if k not in ("turn_id", "type")}, kind)
+                elif kind == "error":
+                    print("  ERROR", msg)
+                elif kind == "speech.done":
+                    break
+                elif kind == "status" and msg["state"] == "idle" and not got_final:
+                    print("  turn dropped (empty transcript)")
+                    break
+            hit = None
+            if target is not None and point is not None:
+                x1, y1, x2, y2 = (v / 2 for v in target.box)
+                hit = x1 <= point[0] <= x2 and y1 <= point[1] <= y2
+                hits.append(hit)
+            fa = None if first_audio is None else round(first_audio, 2)
+            print(f"turn {turn_i}: held {t_up - t_start:.1f}s, chord-up -> first audio {fa}s, point hit: {hit}")
+            print("  reply:", " ".join(sentences))
+            if first_audio is not None:
+                latencies.append(first_audio)
+            if not (a.barge and turn_i % 2 == 0):
+                await asyncio.sleep(1.0)
+    if latencies:
+        print(f"median chord-up -> first audio: {statistics.median(latencies):.2f}s over {len(latencies)} turns")
+    if hits:
+        print(f"point hit rate: {sum(hits)}/{len(hits)}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url", default="ws://127.0.0.1:8765/ws")
+    ap.add_argument("--token", default="dev")
+    ap.add_argument("--say", default=None, help="fixed question (default: ask about each synthetic button)")
+    ap.add_argument("--seed", type=int, default=77)
+    ap.add_argument("--script", default=None, help="questions separated by | (one per turn)")
+    ap.add_argument("--image", default=None)
+    ap.add_argument("--turns", type=int, default=2)
+    ap.add_argument("--ax", action="store_true", help="send AX elements for the synthetic buttons")
+    ap.add_argument("--hold-extra", type=float, default=0.2)
+    ap.add_argument("--barge", action="store_true", help="start every second turn while the previous one is speaking")
+    asyncio.run(run(ap.parse_args()))
+
+
+if __name__ == "__main__":
+    main()

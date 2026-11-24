@@ -1,0 +1,40 @@
+# Defaults for ~/Library/Application Support/Sidekick/settings.toml (BUILD.md 18.2).
+# The brain creates the real file on first start; edit it there or in Home > Settings.
+
+profile = "balanced"
+
+[hotkeys]
+talk = "ctrl+option"
+dictate = "fn+ctrl"
+typed = "ctrl ctrl"
+home = "ctrl+cmd+a"
+
+[voice]
+tts_enabled = true
+voice = "af_heart"
+speed = 1.0
+captions = true
+
+[dictation]
+cleanup = true
+language = "en"
+
+[pointing]
+zoom_refine = false
+ax_in_prompt = false
+snap = true
+
+[conversation]
+idle_reset_min = 10
+history_turns = 20
+
+[agents]
+enabled = false
+quality_when_idle = false
+allowed_folders = ["~/Sidekick"]
+web_fetch = false
+mcp_servers = []
+
+[debug]
+save_captures = false
+log_level = "info"

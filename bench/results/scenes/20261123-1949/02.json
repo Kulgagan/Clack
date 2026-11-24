@@ -1,0 +1,854 @@
+{
+ "title": "Caffeine molecule",
+ "up": "y",
+ "parts": [
+  {
+   "id": "n1_core",
+   "name": "Nitrogen 1",
+   "description": "Central nitrogen atom in the six-membered ring.",
+   "group": "ring_a",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    -2.30267673301304,
+    0.7112216884008237,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#3498db",
+   "material": "organic"
+  },
+  {
+   "id": "c2_ring",
+   "name": "Carbon 2",
+   "description": "Carbon atom adjacent to nitrogen 1 in the ring.",
+   "group": "ring_a",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    0.20590253946465398,
+    0.7112216884008237,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "n3_ring",
+   "name": "Nitrogen 3",
+   "description": "Nitrogen atom opposite nitrogen 1 in the ring.",
+   "group": "ring_a",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    -1.048387096774193,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#3498db",
+   "material": "organic"
+  },
+  {
+   "id": "c4_ring",
+   "name": "Carbon 4",
+   "description": "Carbon atom bonded to nitrogen 3 and the methyl group.",
+   "group": "ring_a",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    -2.30267673301304,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "c5_ring",
+   "name": "Carbon 5",
+   "description": "Carbon atom bonded to nitrogen 1 and nitrogen 3.",
+   "group": "ring_a",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    -3.556966369251887,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "c6_ring",
+   "name": "Carbon 6",
+   "description": "Carbon atom completing the six-membered ring.",
+   "group": "ring_a",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    -4.811256005490733,
+    0.7112216884008237,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "n7_fused",
+   "name": "Nitrogen 7",
+   "description": "Nitrogen atom in the five-membered ring fused to ring A.",
+   "group": "ring_b",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    -2.30267673301304,
+    -0.9359986273164036,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#3498db",
+   "material": "organic"
+  },
+  {
+   "id": "c8_fused",
+   "name": "Carbon 8",
+   "description": "Carbon atom shared between the two rings.",
+   "group": "ring_b",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    0.20590253946465398,
+    -0.9359986273164036,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "c9_fused",
+   "name": "Carbon 9",
+   "description": "Carbon atom in the five-membered ring.",
+   "group": "ring_b",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    1.4601921757035012,
+    -0.9359986273164036,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "c10_fused",
+   "name": "Carbon 10",
+   "description": "Carbon atom in the five-membered ring bonded to nitrogen 7.",
+   "group": "ring_b",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    0.20590253946465398,
+    -3.0121825669183258,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "n11_fused",
+   "name": "Nitrogen 11",
+   "description": "Nitrogen atom at the bottom of the five-membered ring.",
+   "group": "ring_b",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    -2.30267673301304,
+    -3.0121825669183258,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#3498db",
+   "material": "organic"
+  },
+  {
+   "id": "c12_fused",
+   "name": "Carbon 12",
+   "description": "Carbon atom completing the five-membered ring.",
+   "group": "ring_b",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    -4.811256005490733,
+    -3.0121825669183258,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "o16_methyl",
+   "name": "Oxygen 16",
+   "description": "Oxygen atom in the methyl ester group.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    2.7161976664378864,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#e74c3c",
+   "material": "organic"
+  },
+  {
+   "id": "c17_methyl",
+   "name": "Carbon 17",
+   "description": "Carbon atom in the methyl ester group.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.18874399450926563
+   },
+   "position": [
+    3.970487302676734,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#f1c40f",
+   "material": "organic"
+  },
+  {
+   "id": "h18_methyl",
+   "name": "Hydrogen 18",
+   "description": "Hydrogen atom attached to carbon 17.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.17158544955387786
+   },
+   "position": [
+    4.828414550446123,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "h19_methyl",
+   "name": "Hydrogen 19",
+   "description": "Hydrogen atom attached to carbon 17.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.17158544955387786
+   },
+   "position": [
+    3.970487302676734,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "h20_methyl",
+   "name": "Hydrogen 20",
+   "description": "Hydrogen atom attached to carbon 17.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.17158544955387786
+   },
+   "position": [
+    3.970487302676734,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "h21_methyl",
+   "name": "Hydrogen 21",
+   "description": "Hydrogen atom attached to carbon 17.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.17158544955387786
+   },
+   "position": [
+    3.970487302676734,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "h22_methyl",
+   "name": "Hydrogen 22",
+   "description": "Hydrogen atom attached to carbon 17.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.17158544955387786
+   },
+   "position": [
+    3.970487302676734,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "h23_methyl",
+   "name": "Hydrogen 23",
+   "description": "Hydrogen atom attached to carbon 17.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.17158544955387786
+   },
+   "position": [
+    3.970487302676734,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "h24_methyl",
+   "name": "Hydrogen 24",
+   "description": "Hydrogen atom attached to carbon 17.",
+   "group": "ester",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.17158544955387786
+   },
+   "position": [
+    3.970487302676734,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_1_2",
+   "name": "Bond 1-2",
+   "description": "Single bond connecting nitrogen 1 and carbon 2.",
+   "group": "ring_a",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 2.508579272477694
+   },
+   "position": [
+    -1.048387096774193,
+    0.7112216884008237,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_2_3",
+   "name": "Bond 2-3",
+   "description": "Double bond connecting carbon 2 and nitrogen 3.",
+   "group": "ring_a",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 2.083047357584077
+   },
+   "position": [
+    -0.4221002059025387,
+    1.7527453671928623,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_3_4",
+   "name": "Bond 3-4",
+   "description": "Single bond connecting nitrogen 3 and carbon 4.",
+   "group": "ring_a",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 2.083047357584077
+   },
+   "position": [
+    -1.6763898421413859,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_4_5",
+   "name": "Bond 4-5",
+   "description": "Single bond connecting carbon 4 and carbon 5.",
+   "group": "ring_a",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.254289636238847
+   },
+   "position": [
+    -2.30267673301304,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_5_6",
+   "name": "Bond 5-6",
+   "description": "Double bond connecting carbon 5 and carbon 6.",
+   "group": "ring_a",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.254289636238847
+   },
+   "position": [
+    -2.928963623884694,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_6_1",
+   "name": "Bond 6-1",
+   "description": "Double bond connecting carbon 6 and nitrogen 1.",
+   "group": "ring_a",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 2.508579272477694
+   },
+   "position": [
+    -3.556966369251887,
+    0.7112216884008237,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_6_7",
+   "name": "Bond 6-7",
+   "description": "Single bond connecting carbon 6 and nitrogen 7.",
+   "group": "ring_b",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.6472203157172272
+   },
+   "position": [
+    -3.556966369251887,
+    -0.9359986273164036,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_7_8",
+   "name": "Bond 7-8",
+   "description": "Single bond connecting nitrogen 7 and carbon 8.",
+   "group": "ring_b",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.6472203157172272
+   },
+   "position": [
+    -1.048387096774193,
+    -0.9359986273164036,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_8_9",
+   "name": "Bond 8-9",
+   "description": "Double bond connecting carbon 8 and carbon 9.",
+   "group": "ring_b",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.6472203157172272
+   },
+   "position": [
+    0.8287577213452305,
+    -0.9359986273164036,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_9_10",
+   "name": "Bond 9-10",
+   "description": "Single bond connecting carbon 9 and carbon 10.",
+   "group": "ring_b",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.6472203157172272
+   },
+   "position": [
+    0.8287577213452305,
+    -1.9740905971173648,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_10_11",
+   "name": "Bond 10-11",
+   "description": "Single bond connecting carbon 10 and nitrogen 11.",
+   "group": "ring_b",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.6472203157172272
+   },
+   "position": [
+    -1.048387096774193,
+    -3.0121825669183258,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_11_12",
+   "name": "Bond 11-12",
+   "description": "Single bond connecting nitrogen 11 and carbon 12.",
+   "group": "ring_b",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.6472203157172272
+   },
+   "position": [
+    -3.556966369251887,
+    -3.0121825669183258,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_12_6",
+   "name": "Bond 12-6",
+   "description": "Single bond connecting carbon 12 and carbon 6.",
+   "group": "ring_b",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.6472203157172272
+   },
+   "position": [
+    -4.811256005490733,
+    -1.9740905971173648,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_4_16",
+   "name": "Bond 4-16",
+   "description": "Single bond connecting carbon 4 to the oxygen in the ester group.",
+   "group": "ester",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.254289636238847
+   },
+   "position": [
+    0.20590253946465398,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  },
+  {
+   "id": "bond_16_17",
+   "name": "Bond 16-17",
+   "description": "Single bond connecting oxygen 16 to carbon 17.",
+   "group": "ester",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.08579272477693893,
+    "radiusBottom": 0.08579272477693893,
+    "height": 1.254289636238847
+   },
+   "position": [
+    3.325326012354153,
+    2.7942690459849002,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#ffffff",
+   "material": "organic"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "n1_core",
+   "text": "Nitrogen in ring A"
+  },
+  {
+   "partId": "n7_fused",
+   "text": "Nitrogen in ring B"
+  },
+  {
+   "partId": "o16_methyl",
+   "text": "Ester oxygen"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -5.0,
+   -3.8357927247769394,
+   -0.18874399450926563
+  ],
+  "max": [
+   5.0,
+   3.8357927247769394,
+   0.18874399450926563
+  ]
+ }
+}

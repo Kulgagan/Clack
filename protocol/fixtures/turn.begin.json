@@ -1,0 +1,30 @@
+{
+  "type": "turn.begin",
+  "turn_id": "3f2c1a9e-5b7d-4c1e-9a2b-0d4e6f8a1b2c",
+  "mode": "talk",
+  "frontmost_app": {
+    "bundle_id": "com.apple.systempreferences",
+    "name": "System Settings",
+    "pid": 4242
+  },
+  "window_title": "Displays",
+  "display": {
+    "id": 1,
+    "size_pt": [
+      1440,
+      932
+    ],
+    "scale": 2.0
+  },
+  "focused_element": {
+    "role": "AXTextField",
+    "is_secure": false,
+    "app_bundle_id": "com.apple.systempreferences",
+    "caret_rect_pt": [
+      300,
+      200,
+      1,
+      16
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "capture.result",
+  "request_id": "cap_1",
+  "display": {
+    "id": 1,
+    "size_pt": [
+      1440,
+      932
+    ],
+    "scale": 2.0
+  },
+  "full": {
+    "jpeg_b64": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==",
+    "w_px": 1,
+    "h_px": 1
+  },
+  "elements": [],
+  "frontmost_app": {
+    "bundle_id": "com.apple.Safari",
+    "name": "Safari",
+    "pid": 99
+  },
+  "window_title": "Apple"
+}

@@ -1,0 +1,11 @@
+{
+  "type": "settings.update",
+  "values": {
+    "hotkeys.talk": "ctrl+option",
+    "hotkeys.dictate": "fn+ctrl",
+    "hotkeys.typed": "ctrl ctrl",
+    "hotkeys.home": "ctrl+cmd+a",
+    "voice.captions": true,
+    "debug.save_captures": false
+  }
+}

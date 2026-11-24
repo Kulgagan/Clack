@@ -1,0 +1,473 @@
+{
+ "title": "Eiffel Tower",
+ "up": "y",
+ "parts": [
+  {
+   "id": "leg_front",
+   "name": "Front Leg",
+   "description": "The front support leg that widens at the base for stability.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 0.7980845969672785
+   },
+   "position": [
+    0.0,
+    -4.600957701516361,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_back",
+   "name": "Back Leg",
+   "description": "The rear support leg mirroring the front leg.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 0.7980845969672785
+   },
+   "position": [
+    0.0,
+    -4.600957701516361,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_left",
+   "name": "Left Leg",
+   "description": "The left support leg connecting to the others at the base.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 0.7980845969672785
+   },
+   "position": [
+    0.0,
+    -4.600957701516361,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_right",
+   "name": "Right Leg",
+   "description": "The right support leg connecting to the others at the base.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 0.7980845969672785
+   },
+   "position": [
+    0.0,
+    -4.600957701516361,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -90.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "platform_1",
+   "name": "First Platform",
+   "description": "The lower observation deck located 57 meters up.",
+   "group": "platforms",
+   "shape": {
+    "type": "box",
+    "width": 0.1596169193934557,
+    "height": 0.023942537909018353,
+    "depth": 0.1596169193934557
+   },
+   "position": [
+    0.0,
+    -3.6831604150039903,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2d3748",
+   "material": "metal"
+  },
+  {
+   "id": "leg_1_front",
+   "name": "Front Leg Segment 1",
+   "description": "The upper section of the front leg tapering inward.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    -3.6831604150039903,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_1_back",
+   "name": "Back Leg Segment 1",
+   "description": "The upper section of the back leg tapering inward.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    -3.6831604150039903,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_1_left",
+   "name": "Left Leg Segment 1",
+   "description": "The upper section of the left leg tapering inward.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    -3.6831604150039903,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_1_right",
+   "name": "Right Leg Segment 1",
+   "description": "The upper section of the right leg tapering inward.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    -3.6831604150039903,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -90.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "platform_2",
+   "name": "Second Platform",
+   "description": "The middle observation deck located 276 meters up.",
+   "group": "platforms",
+   "shape": {
+    "type": "box",
+    "width": 0.09577015163607341,
+    "height": 0.023942537909018353,
+    "depth": 0.09577015163607341
+   },
+   "position": [
+    0.0,
+    -0.18754988028731046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#2d3748",
+   "material": "metal"
+  },
+  {
+   "id": "leg_2_front",
+   "name": "Front Leg Segment 2",
+   "description": "The highest section of the front leg tapering sharply.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    -0.18754988028731046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_2_back",
+   "name": "Back Leg Segment 2",
+   "description": "The highest section of the back leg tapering sharply.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    -0.18754988028731046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_2_left",
+   "name": "Left Leg Segment 2",
+   "description": "The highest section of the left leg tapering sharply.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    -0.18754988028731046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    90.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "leg_2_right",
+   "name": "Right Leg Segment 2",
+   "description": "The highest section of the right leg tapering sharply.",
+   "group": "legs",
+   "shape": {
+    "type": "cone",
+    "radius": 0.01596169193934557,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    -0.18754988028731046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    -90.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "spire_base",
+   "name": "Spire Base",
+   "description": "The junction where the four legs meet at the top.",
+   "group": "spire",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.023942537909018353
+   },
+   "position": [
+    0.0,
+    0.18754988028731046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "spire_1",
+   "name": "Spire Segment 1",
+   "description": "The lower section of the central spire tapering upward.",
+   "group": "spire",
+   "shape": {
+    "type": "cone",
+    "radius": 0.023942537909018353,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    0.18754988028731046,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "spire_2",
+   "name": "Spire Segment 2",
+   "description": "The middle section of the central spire tapering upward.",
+   "group": "spire",
+   "shape": {
+    "type": "cone",
+    "radius": 0.023942537909018353,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    1.7837190742218674,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "spire_3",
+   "name": "Spire Segment 3",
+   "description": "The upper section of the central spire tapering upward.",
+   "group": "spire",
+   "shape": {
+    "type": "cone",
+    "radius": 0.023942537909018353,
+    "height": 1.596169193934557
+   },
+   "position": [
+    0.0,
+    3.3798882681564244,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  },
+  {
+   "id": "spire_top",
+   "name": "Spire Tip",
+   "description": "The very top point of the tower.",
+   "group": "spire",
+   "shape": {
+    "type": "sphere",
+    "radius": 0.023942537909018353
+   },
+   "position": [
+    0.0,
+    4.976057462090981,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4a5568",
+   "material": "metal"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "platform_1",
+   "text": "First observation deck"
+  },
+  {
+   "partId": "platform_2",
+   "text": "Second observation deck"
+  },
+  {
+   "partId": "spire_top",
+   "text": "Highest point"
+  },
+  {
+   "partId": "leg_front",
+   "text": "Primary structural support"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -0.7980845969672785,
+   -5.0,
+   -0.07980845969672785
+  ],
+  "max": [
+   0.7980845969672785,
+   5.0,
+   0.07980845969672785
+  ]
+ }
+}

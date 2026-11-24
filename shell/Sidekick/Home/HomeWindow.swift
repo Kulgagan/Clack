@@ -1,0 +1,48 @@
+import AppKit
+import WebKit
+
+/// Home window (BUILD.md Phase 5). A normal window whose UI is served by the
+/// brain at http://127.0.0.1:<port>/home (history, settings, memory, routines,
+/// debug). Keeping the UI in the brain lets it read state directly.
+final class HomeWindow: NSObject, WKNavigationDelegate {
+    private var window: NSWindow?
+    private var web: WKWebView?
+    private var loadedURL: URL?
+
+    func show(url: URL) {
+        if window == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
+                             styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+            w.title = "Sidekick"
+            w.isReleasedWhenClosed = false
+            w.minSize = NSSize(width: 720, height: 480)
+            let cfg = WKWebViewConfiguration()
+            cfg.setURLSchemeHandler(WebAssets.shared, forURLScheme: WebAssets.scheme)
+            let v = WKWebView(frame: .zero, configuration: cfg)
+            v.navigationDelegate = self
+            w.contentView = v
+            w.center()
+            w.setFrameAutosaveName("SidekickHome")
+            window = w
+            web = v
+        }
+        if loadedURL != url {
+            loadedURL = url
+            web?.load(URLRequest(url: url))
+        } else {
+            web?.evaluateJavaScript("window.refresh && window.refresh()", completionHandler: nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        // keep navigation on the local Home server; open anything else in the browser
+        if let u = action.request.url, u.host != "127.0.0.1", u.scheme == "http" || u.scheme == "https" {
+            NSWorkspace.shared.open(u)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+}

@@ -1,0 +1,254 @@
+"""Engine interface shared by MLXEngine and OpenAICompatEngine (BUILD.md 7.3)."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+from dataclasses import dataclass, field
+from typing import Any, AsyncIterator, Protocol, runtime_checkable
+
+from PIL import Image
+
+
+@dataclass
+class TextPart:
+    text: str
+
+
+@dataclass
+class ImagePart:
+    """An image in a prompt. `jpeg` holds the encoded bytes sent to the model."""
+
+    jpeg: bytes
+    width: int
+    height: int
+    _pil: Image.Image | None = field(default=None, repr=False)
+    _key: str | None = field(default=None, repr=False)
+
+    @classmethod
+    def from_pil(cls, img: Image.Image, quality: int = 85) -> "ImagePart":
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, format="JPEG", quality=quality)
+        return cls(jpeg=buf.getvalue(), width=img.width, height=img.height, _pil=img.convert("RGB"))
+
+    @classmethod
+    def from_jpeg(cls, data: bytes) -> "ImagePart":
+        img = Image.open(io.BytesIO(data))
+        img.load()
+        return cls(jpeg=data, width=img.width, height=img.height, _pil=img.convert("RGB"))
+
+    @property
+    def pil(self) -> Image.Image:
+        if self._pil is None:
+            img = Image.open(io.BytesIO(self.jpeg))
+            img.load()
+            self._pil = img.convert("RGB")
+        return self._pil
+
+    @property
+    def key(self) -> str:
+        if self._key is None:
+            self._key = hashlib.sha1(self.jpeg).hexdigest()[:16]
+        return self._key
+
+    def data_url(self) -> str:
+        return "data:image/jpeg;base64," + base64.b64encode(self.jpeg).decode()
+
+
+Part = TextPart | ImagePart
+
+
+@dataclass
+class ToolCall:
+    name: str
+    arguments: dict
+    id: str = ""
+
+
+@dataclass
+class ChatMessage:
+    role: str  # "system" | "user" | "assistant" | "tool"
+    content: str | list[Part]
+    tool_calls: list[ToolCall] | None = None
+    tool_call_id: str | None = None
+
+    @property
+    def parts(self) -> list[Part]:
+        if isinstance(self.content, str):
+            return [TextPart(self.content)]
+        return list(self.content)
+
+    def text(self) -> str:
+        return "".join(p.text for p in self.parts if isinstance(p, TextPart))
+
+
+@dataclass
+class Fragment:
+    """Prompt content added to a conversation.
+
+    `messages` are complete messages appended after the current closed messages.
+    `open_parts` are appended to the trailing user message that is still open
+    (the current turn's L3). `generate()` closes that message.
+    """
+
+    messages: list[ChatMessage] = field(default_factory=list)
+    open_parts: list[Part] = field(default_factory=list)
+
+
+@dataclass
+class GenParams:
+    max_tokens: int = 800
+    temperature: float = 0.7
+    top_p: float = 0.8
+    top_k: int = 20
+    min_p: float = 0.0
+    presence_penalty: float = 0.0
+    stop: list[str] = field(default_factory=list)
+    timeout_s: float | None = None
+    reasoning_effort: str | None = None  # Qwen3.8 only, agent role
+    enable_thinking: bool = False
+
+    @classmethod
+    def from_sampling(cls, sampling: dict[str, Any], **overrides: Any) -> "GenParams":
+        kw = {k: v for k, v in sampling.items() if k in cls.__dataclass_fields__}
+        kw.update(overrides)
+        return cls(**kw)
+
+
+@dataclass
+class GenStats:
+    prefill_tokens_new: int = 0
+    prefill_tokens_cached: int = 0
+    image_tokens: int = 0
+    gen_tokens: int = 0
+    t_first_token_ms: float | None = None
+    decode_tps: float | None = None
+    vision_ms: float = 0.0
+    prefill_ms: float = 0.0
+
+
+@dataclass
+class ConvHandle:
+    """Engine-agnostic conversation state. Engines may attach private state."""
+
+    id: str
+    messages: list[ChatMessage]
+    open_parts: list[Part] = field(default_factory=list)
+    private: Any = None
+    last_stats: GenStats = field(default_factory=GenStats)
+
+
+@dataclass(frozen=True)
+class MarkId:
+    """Snapshot of the conversation's message state plus an engine token."""
+
+    messages: tuple
+    open_parts: tuple
+    token: Any = None
+
+
+@runtime_checkable
+class Engine(Protocol):
+    name: str
+    supports_staged_prefill: bool
+    supports_json_schema: bool
+
+    async def open_conversation(self, l1: list[ChatMessage]) -> ConvHandle: ...
+
+    async def extend(self, conv: ConvHandle, fragment: Fragment) -> None: ...
+
+    async def mark(self, conv: ConvHandle) -> MarkId: ...
+
+    async def rollback(self, conv: ConvHandle, mark: MarkId) -> None: ...
+
+    def generate(self, conv: ConvHandle, final: Fragment, params: GenParams) -> AsyncIterator[str]: ...
+
+    async def cancel(self, conv: ConvHandle) -> None: ...
+
+    async def complete(
+        self,
+        messages: list[ChatMessage],
+        params: GenParams,
+        json_schema: dict | None = None,
+    ) -> str: ...
+
+
+def tool_schema(name: str, description: str, params: dict, required: list[str] | None = None) -> dict:
+    """OpenAI-style function tool definition."""
+    return {"type": "function", "function": {"name": name, "description": description,
+            "parameters": {"type": "object", "properties": params, "required": required or []}}}
+
+
+def parse_xml_tool_calls(text: str) -> tuple[str, list[ToolCall]]:
+    """Parse Qwen3.5/3.8 template tool calls:
+    <tool_call><function=NAME><parameter=ARG>VALUE</parameter></function></tool_call>
+    Returns (text without the calls, calls). JSON-looking values are decoded.
+    """
+    import json as _json
+    import re as _re
+
+    calls: list[ToolCall] = []
+    for i, m in enumerate(_re.finditer(r"<tool_call>\s*<function=([^>\s]+)>(.*?)</function>\s*</tool_call>", text, _re.S)):
+        args: dict = {}
+        for pm in _re.finditer(r"<parameter=([^>\s]+)>\n?(.*?)\n?</parameter>", m.group(2), _re.S):
+            raw = pm.group(2)
+            try:
+                args[pm.group(1)] = _json.loads(raw)
+            except (ValueError, TypeError):
+                args[pm.group(1)] = raw
+        calls.append(ToolCall(name=m.group(1).strip(), arguments=args, id=f"call_{i}"))
+    clean = _re.sub(r"<tool_call>.*?</tool_call>", "", text, flags=_re.S)
+    # an unterminated call at the end (max tokens) is dropped
+    clean = clean.split("<tool_call>")[0]
+    return clean.strip(), calls
+
+
+def apply_fragment(conv: ConvHandle, fragment: Fragment) -> None:
+    """Shared buffering logic: append a fragment to the conversation state."""
+    if fragment.messages:
+        if conv.open_parts:
+            raise ValueError("cannot append closed messages while a user message is open")
+        conv.messages.extend(fragment.messages)
+    if fragment.open_parts:
+        conv.open_parts.extend(fragment.open_parts)
+
+
+def full_messages(conv: ConvHandle) -> list[ChatMessage]:
+    msgs = list(conv.messages)
+    if conv.open_parts:
+        msgs.append(ChatMessage("user", list(conv.open_parts)))
+    return msgs
+
+
+def to_openai_messages(messages: list[ChatMessage]) -> list[dict]:
+    import json as _json
+
+    out: list[dict] = []
+    for m in messages:
+        if m.role == "tool":
+            out.append({"role": "tool", "tool_call_id": m.tool_call_id or "call", "content": m.text()})
+            imgs = [p for p in m.parts if isinstance(p, ImagePart)]
+            if imgs:  # tool messages cannot carry images: attach them in a user message
+                out.append({"role": "user", "content": [{"type": "text", "text": "(screenshot from the last tool call)"}]
+                            + [{"type": "image_url", "image_url": {"url": p.data_url()}} for p in imgs]})
+            continue
+        if m.role == "assistant" and m.tool_calls:
+            out.append({"role": "assistant", "content": m.text() or None, "tool_calls": [
+                {"id": c.id or f"call_{i}", "type": "function", "function": {"name": c.name, "arguments": _json.dumps(c.arguments)}}
+                for i, c in enumerate(m.tool_calls)]})
+            continue
+        if isinstance(m.content, str):
+            out.append({"role": m.role, "content": m.content})
+            continue
+        if all(isinstance(p, TextPart) for p in m.content):
+            out.append({"role": m.role, "content": "".join(p.text for p in m.content)})
+            continue
+        parts = []
+        for p in m.content:
+            if isinstance(p, TextPart):
+                parts.append({"type": "text", "text": p.text})
+            else:
+                parts.append({"type": "image_url", "image_url": {"url": p.data_url()}})
+        out.append({"role": m.role, "content": parts})
+    return out

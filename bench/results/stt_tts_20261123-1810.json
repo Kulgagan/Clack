@@ -1,0 +1,38 @@
+{
+ "tts_load_s": 20.410075250001682,
+ "stt_load_s": 5.367240374995163,
+ "clips": {
+  "3s": {
+   "audio_s": 2.75,
+   "finalize_ms_median": 608.4512500019628,
+   "stream_compute_ms_total": 4623.026708999532,
+   "stream_text": "Where do I turn at night shift?",
+   "stream_wer": 0.14285714285714285,
+   "offline_ms": 264.97775000461843,
+   "offline_text": "Where do I turn on night shift?",
+   "offline_wer": 0.0
+  },
+  "10s": {
+   "audio_s": 9.375,
+   "finalize_ms_median": 830.0472910050303,
+   "stream_compute_ms_total": 18785.516874995665,
+   "stream_text": "Can you show me how to export this spreadsheet as a PDF? And then tell me where the file ends up so I can attach it to an email for my team.",
+   "stream_wer": 0.0,
+   "offline_ms": 220.73204100161092,
+   "offline_text": "Can you show me how to export this spreadsheet as a PDF, and then tell me where the file ends up, so I can attach it to an email for my team?",
+   "offline_wer": 0.0
+  }
+ },
+ "tts_first_chunk": [
+  {
+   "text": "Sure, open the Displays settings,",
+   "synth_ms_median": 166.6186249931343,
+   "audio_s": 2.525
+  },
+  {
+   "text": "It's the blue Export button at the top right.",
+   "synth_ms_median": 188.07604200264905,
+   "audio_s": 2.825
+  }
+ ]
+}

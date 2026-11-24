@@ -1,0 +1,7 @@
+{
+  "type": "permission.request",
+  "request_id": "perm_7",
+  "title": "Add a reminder?",
+  "detail": "Reminders: \"Call the dentist\" tomorrow at 10:00",
+  "allow_always": true
+}

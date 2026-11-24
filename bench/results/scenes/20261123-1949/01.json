@@ -1,0 +1,540 @@
+{
+ "title": "DNA Double Helix",
+ "up": "y",
+ "parts": [
+  {
+   "id": "left_backbone_1",
+   "name": "Left Backbone Segment 1",
+   "description": "Top sugar-phosphate chain segment on the left side of the helix.",
+   "group": "backbone_left",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    -4.20353982300885,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "right_backbone_1",
+   "name": "Right Backbone Segment 1",
+   "description": "Top sugar-phosphate chain segment on the right side of the helix.",
+   "group": "backbone_right",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    -4.20353982300885,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "base_pair_1",
+   "name": "First Base Pair",
+   "description": "Central pair of bases connecting the two backbones at the top.",
+   "group": "bases",
+   "shape": {
+    "type": "box",
+    "width": 1.0619469026548671,
+    "height": 0.17699115044247787,
+    "depth": 1.0619469026548671
+   },
+   "position": [
+    0.0,
+    -4.911504424778761,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4caf50",
+   "material": "organic"
+  },
+  {
+   "id": "left_backbone_2",
+   "name": "Left Backbone Segment 2",
+   "description": "Second sugar-phosphate chain segment on the left side.",
+   "group": "backbone_left",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    -2.7876106194690267,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "right_backbone_2",
+   "name": "Right Backbone Segment 2",
+   "description": "Second sugar-phosphate chain segment on the right side.",
+   "group": "backbone_right",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    -2.7876106194690267,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "base_pair_2",
+   "name": "Second Base Pair",
+   "description": "Second pair of bases connecting the two backbones.",
+   "group": "bases",
+   "shape": {
+    "type": "box",
+    "width": 1.0619469026548671,
+    "height": 0.17699115044247787,
+    "depth": 1.0619469026548671
+   },
+   "position": [
+    0.0,
+    -3.495575221238938,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4caf50",
+   "material": "organic"
+  },
+  {
+   "id": "left_backbone_3",
+   "name": "Left Backbone Segment 3",
+   "description": "Third sugar-phosphate chain segment on the left side.",
+   "group": "backbone_left",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    -1.3716814159292041,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "right_backbone_3",
+   "name": "Right Backbone Segment 3",
+   "description": "Third sugar-phosphate chain segment on the right side.",
+   "group": "backbone_right",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    -1.3716814159292041,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "base_pair_3",
+   "name": "Third Base Pair",
+   "description": "Third pair of bases connecting the two backbones.",
+   "group": "bases",
+   "shape": {
+    "type": "box",
+    "width": 1.0619469026548671,
+    "height": 0.17699115044247787,
+    "depth": 1.0619469026548671
+   },
+   "position": [
+    0.0,
+    -2.0796460176991154,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4caf50",
+   "material": "organic"
+  },
+  {
+   "id": "left_backbone_4",
+   "name": "Left Backbone Segment 4",
+   "description": "Fourth sugar-phosphate chain segment on the left side.",
+   "group": "backbone_left",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    0.04424778761061931,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "right_backbone_4",
+   "name": "Right Backbone Segment 4",
+   "description": "Fourth sugar-phosphate chain segment on the right side.",
+   "group": "backbone_right",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    0.04424778761061931,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "base_pair_4",
+   "name": "Fourth Base Pair",
+   "description": "Fourth pair of bases connecting the two backbones.",
+   "group": "bases",
+   "shape": {
+    "type": "box",
+    "width": 1.0619469026548671,
+    "height": 0.17699115044247787,
+    "depth": 1.0619469026548671
+   },
+   "position": [
+    0.0,
+    -0.663716814159292,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4caf50",
+   "material": "organic"
+  },
+  {
+   "id": "left_backbone_5",
+   "name": "Left Backbone Segment 5",
+   "description": "Fifth sugar-phosphate chain segment on the left side.",
+   "group": "backbone_left",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    1.4601769911504427,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "right_backbone_5",
+   "name": "Right Backbone Segment 5",
+   "description": "Fifth sugar-phosphate chain segment on the right side.",
+   "group": "backbone_right",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    1.4601769911504427,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "base_pair_5",
+   "name": "Fifth Base Pair",
+   "description": "Fifth pair of bases connecting the two backbones.",
+   "group": "bases",
+   "shape": {
+    "type": "box",
+    "width": 1.0619469026548671,
+    "height": 0.17699115044247787,
+    "depth": 1.0619469026548671
+   },
+   "position": [
+    0.0,
+    0.7522123893805306,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4caf50",
+   "material": "organic"
+  },
+  {
+   "id": "left_backbone_6",
+   "name": "Left Backbone Segment 6",
+   "description": "Sixth sugar-phosphate chain segment on the left side.",
+   "group": "backbone_left",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    2.8761061946902653,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "right_backbone_6",
+   "name": "Right Backbone Segment 6",
+   "description": "Sixth sugar-phosphate chain segment on the right side.",
+   "group": "backbone_right",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    2.8761061946902653,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "base_pair_6",
+   "name": "Sixth Base Pair",
+   "description": "Sixth pair of bases connecting the two backbones.",
+   "group": "bases",
+   "shape": {
+    "type": "box",
+    "width": 1.0619469026548671,
+    "height": 0.17699115044247787,
+    "depth": 1.0619469026548671
+   },
+   "position": [
+    0.0,
+    2.168141592920353,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4caf50",
+   "material": "organic"
+  },
+  {
+   "id": "left_backbone_7",
+   "name": "Left Backbone Segment 7",
+   "description": "Seventh sugar-phosphate chain segment on the left side.",
+   "group": "backbone_left",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    4.292035398230088,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "right_backbone_7",
+   "name": "Right Backbone Segment 7",
+   "description": "Seventh sugar-phosphate chain segment on the right side.",
+   "group": "backbone_right",
+   "shape": {
+    "type": "cylinder",
+    "radiusTop": 0.35398230088495575,
+    "radiusBottom": 0.35398230088495575,
+    "height": 1.415929203539823
+   },
+   "position": [
+    0.0,
+    4.292035398230088,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    180.0
+   ],
+   "color": "#5d4037",
+   "material": "organic"
+  },
+  {
+   "id": "base_pair_7",
+   "name": "Seventh Base Pair",
+   "description": "Seventh pair of bases connecting the two backbones.",
+   "group": "bases",
+   "shape": {
+    "type": "box",
+    "width": 1.0619469026548671,
+    "height": 0.17699115044247787,
+    "depth": 1.0619469026548671
+   },
+   "position": [
+    0.0,
+    3.5840707964601757,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "color": "#4caf50",
+   "material": "organic"
+  }
+ ],
+ "annotations": [
+  {
+   "partId": "base_pair_1",
+   "text": "Start of helix"
+  },
+  {
+   "partId": "base_pair_4",
+   "text": "Middle of helix"
+  },
+  {
+   "partId": "base_pair_7",
+   "text": "End of helix"
+  },
+  {
+   "partId": "left_backbone_1",
+   "text": "5 Carbon end"
+  }
+ ],
+ "bbox": {
+  "min": [
+   -0.5309734513274336,
+   -5.0,
+   -0.5309734513274336
+  ],
+  "max": [
+   0.5309734513274336,
+   5.0,
+   0.5309734513274336
+  ]
+ }
+}

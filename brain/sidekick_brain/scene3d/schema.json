@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sidekick 3D scene",
+  "type": "object",
+  "required": ["title", "parts"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {"type": "string", "minLength": 1, "maxLength": 80},
+    "up": {"type": "string", "enum": ["y"]},
+    "parts": {"type": "array", "minItems": 4, "maxItems": 60, "items": {"$ref": "#/$defs/part"}},
+    "annotations": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["partId", "text"],
+        "additionalProperties": false,
+        "properties": {"partId": {"type": "string"}, "text": {"type": "string", "maxLength": 60}}
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+    "vec2": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+    "part": {
+      "type": "object",
+      "required": ["id", "name", "description", "shape", "position"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 40},
+        "name": {"type": "string", "minLength": 1, "maxLength": 60},
+        "description": {"type": "string", "maxLength": 240},
+        "group": {"type": "string", "maxLength": 40},
+        "shape": {"$ref": "#/$defs/shape"},
+        "position": {"$ref": "#/$defs/vec3"},
+        "rotation": {"$ref": "#/$defs/vec3"},
+        "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+        "material": {"type": "string", "enum": ["metal", "plastic", "glass", "rubber", "organic", "stone", "wood", "emissive"]}
+      }
+    },
+    "shape": {
+      "anyOf": [
+        {"type": "object", "required": ["type", "width", "height", "depth"], "additionalProperties": false,
+         "properties": {"type": {"const": "box"}, "width": {"type": "number"}, "height": {"type": "number"}, "depth": {"type": "number"}}},
+        {"type": "object", "required": ["type", "radius"], "additionalProperties": false,
+         "properties": {"type": {"const": "sphere"}, "radius": {"type": "number"}}},
+        {"type": "object", "required": ["type", "radiusTop", "radiusBottom", "height"], "additionalProperties": false,
+         "properties": {"type": {"const": "cylinder"}, "radiusTop": {"type": "number"}, "radiusBottom": {"type": "number"}, "height": {"type": "number"}}},
+        {"type": "object", "required": ["type", "radius", "height"], "additionalProperties": false,
+         "properties": {"type": {"const": "cone"}, "radius": {"type": "number"}, "height": {"type": "number"}}},
+        {"type": "object", "required": ["type", "radius", "tube"], "additionalProperties": false,
+         "properties": {"type": {"const": "torus"}, "radius": {"type": "number"}, "tube": {"type": "number"}}},
+        {"type": "object", "required": ["type", "radius", "length"], "additionalProperties": false,
+         "properties": {"type": {"const": "capsule"}, "radius": {"type": "number"}, "length": {"type": "number"}}},
+        {"type": "object", "required": ["type", "points"], "additionalProperties": false,
+         "properties": {"type": {"const": "lathe"}, "points": {"type": "array", "items": {"$ref": "#/$defs/vec2"}, "minItems": 2, "maxItems": 64}}},
+        {"type": "object", "required": ["type", "points", "depth"], "additionalProperties": false,
+         "properties": {"type": {"const": "extrude"}, "points": {"type": "array", "items": {"$ref": "#/$defs/vec2"}, "minItems": 3, "maxItems": 64}, "depth": {"type": "number"}}},
+        {"type": "object", "required": ["type", "path", "radius"], "additionalProperties": false,
+         "properties": {"type": {"const": "tube"}, "path": {"type": "array", "items": {"$ref": "#/$defs/vec3"}, "minItems": 2, "maxItems": 64}, "radius": {"type": "number"}}}
+      ]
+    }
+  }
+}

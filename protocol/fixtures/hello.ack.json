@@ -1,0 +1,12 @@
+{
+  "type": "hello.ack",
+  "brain_version": "0.1.0",
+  "profile": "balanced",
+  "models_loaded": [
+    "qwen3_5_9b",
+    "qwen3_5_2b",
+    "parakeet",
+    "kokoro"
+  ],
+  "engine": "mlx"
+}
