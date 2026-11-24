@@ -300,15 +300,15 @@
     transition: --c 300ms var(--ease);
   }
   .tint-preview::before { /* the aura: Gaussian falloff, no rim */
-    content: ""; position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--core) 55%, transparent),
-      color-mix(in srgb, var(--core) 39%, transparent) 25%, color-mix(in srgb, var(--core) 14%, transparent) 50%,
-      color-mix(in srgb, var(--core) 2.5%, transparent) 75%, transparent);
+    content: ""; position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--core) 80%, transparent),
+      color-mix(in srgb, var(--core) 57%, transparent) 25%, color-mix(in srgb, var(--core) 20%, transparent) 50%,
+      color-mix(in srgb, var(--core) 3.5%, transparent) 75%, transparent);
     animation: tint-breathe 1.4s cubic-bezier(.45, 0, .55, 1) infinite alternate;
   }
-  .tint-preview svg { position: relative; overflow: visible; filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 11px color-mix(in srgb, var(--c) 75%, transparent)); }
+  .tint-preview svg { position: relative; overflow: visible; filter: drop-shadow(0 0 5px var(--c)) drop-shadow(0 0 12px var(--c)); }
   .tint-preview path { fill: var(--c); stroke: rgba(255, 255, 255, .9); stroke-width: 1.5; stroke-linejoin: round; }
-  @keyframes tint-breathe { from { transform: scale(.92); opacity: .72; } to { transform: scale(1.08); opacity: 1; } }
+  @keyframes tint-breathe { from { transform: scale(.92); opacity: .8; } to { transform: scale(1.08); opacity: 1; } }
 
   .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
   .swatch { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }

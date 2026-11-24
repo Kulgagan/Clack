@@ -96,11 +96,11 @@ final class BuddyCursorView: NSView {
         bloom.path = path
         bloom.frame = body.frame
         bloom.shadowOffset = .zero
-        bloom.shadowRadius = 13
-        bloom.shadowOpacity = 0.8
+        bloom.shadowRadius = 14
+        bloom.shadowOpacity = 1
 
         let c = Self.glowCentre
-        Self.softLight(aura, radius: 26, centre: c)
+        Self.softLight(aura, radius: 28, centre: c)
         Self.softLight(wave, radius: 48, centre: c, profile: Self.wavefront)
         wave.opacity = 0  // only the animation shows it
         waves.addSublayer(wave)
@@ -161,8 +161,8 @@ final class BuddyCursorView: NSView {
         bloom.fillColor = a
         bloom.shadowColor = a
         dot.backgroundColor = a
-        aura.colors = Self.glowColors(palette.core, peak: 0.55)
-        wave.colors = Self.glowColors(palette.wave, peak: 0.22, profile: Self.wavefront)
+        aura.colors = Self.glowColors(palette.core, peak: 0.8)
+        wave.colors = Self.glowColors(palette.wave, peak: 0.3, profile: Self.wavefront)
     }
 
     /// Switch the look and animation for a state (error blinks, then returns to idle). Calls: setGlow, paint, CABasicAnimation. Needs: nothing.
@@ -253,7 +253,7 @@ final class BuddyCursorView: NSView {
         if g != .off { waves.isHidden = g == .listening || reduceMotion }
         body.shadowColor = (g == .off ? NSColor.black : palette.accent).cgColor
         body.shadowOpacity = g == .off ? 0.3 : 1
-        body.shadowRadius = g == .off ? 2 : 5
+        body.shadowRadius = g == .off ? 2 : 6
         body.shadowOffset = g == .off ? CGSize(width: 0, height: -1) : .zero
         switch g {
         case .listening:
@@ -261,7 +261,7 @@ final class BuddyCursorView: NSView {
             applyVoice()
         case .speaking:
             aura.transform = CATransform3DIdentity; aura.opacity = 1
-            bloom.shadowRadius = 13; bloom.shadowOpacity = 0.8
+            bloom.shadowRadius = 14; bloom.shadowOpacity = 1
         case .off:
             break
         }
@@ -283,7 +283,7 @@ final class BuddyCursorView: NSView {
                 let swell = CABasicAnimation(keyPath: "transform.scale")
                 swell.fromValue = 0.92; swell.toValue = 1.08
                 let glow = CABasicAnimation(keyPath: "opacity")
-                glow.fromValue = 0.72; glow.toValue = 1
+                glow.fromValue = 0.8; glow.toValue = 1
                 let g = CAAnimationGroup()
                 g.animations = [swell, glow]
                 g.duration = 1.4; g.autoreverses = true; g.repeatCount = .infinity
@@ -302,7 +302,7 @@ final class BuddyCursorView: NSView {
                 wave.add(g, forKey: "radiate")
             }
             // the arrow's own glow breathes with the aura
-            for (l, from, to) in [(body, 4.0, 7.0), (bloom, 10.0, 16.0)] where l.animation(forKey: "glow") == nil {
+            for (l, from, to) in [(body, 5.0, 8.0), (bloom, 11.0, 17.0)] where l.animation(forKey: "glow") == nil {
                 let a = CABasicAnimation(keyPath: "shadowRadius")
                 a.fromValue = from; a.toValue = to
                 a.duration = 1.4; a.autoreverses = true; a.repeatCount = .infinity
@@ -316,12 +316,12 @@ final class BuddyCursorView: NSView {
     /// it and swells it outward (brightness only under Reduce Motion). Calls: nothing. Needs: voice.
     private func applyVoice() {
         let v = voice
-        aura.opacity = Float(0.55 + 0.45 * v)
+        aura.opacity = Float(0.7 + 0.3 * v)
         let k = reduceMotion ? 1 : 0.8 + 0.5 * v
         aura.transform = CATransform3DMakeScale(k, k, 1)
-        bloom.shadowRadius = 9 + 9 * v
-        bloom.shadowOpacity = Float(0.55 + 0.4 * v)
-        body.shadowRadius = 4 + 4 * v
+        bloom.shadowRadius = 10 + 9 * v
+        bloom.shadowOpacity = Float(0.75 + 0.25 * v)
+        body.shadowRadius = 5 + 4 * v
     }
 
     /// Mic level (RMS, about 47 times a second) drives the listening glow: quick to brighten,
