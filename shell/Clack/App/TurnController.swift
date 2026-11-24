@@ -23,6 +23,8 @@ final class TurnController {
     let drive: DriveSession
     var homeURL: URL?
     var onStatus: ((String, String?) -> Void)?
+    /// models.progress: the model download and load steps, for the first window (AppDelegate -> StartupStatus).
+    var onProgress: ((ModelsProgress) -> Void)?
     var onHelloAck: ((HelloAck) -> Void)?
     var onOpenHome: (() -> Void)?
 
@@ -371,6 +373,7 @@ final class TurnController {
         case .homeURL(let h): homeURL = URL(string: h.url)
         case .speak: break
         case .settingsUpdate(let s): applySettings(s.values)
+        case .modelsProgress(let p): onProgress?(p)
         case .unknown(let t): NSLog("Clack: unknown brain message \(t)")
         }
     }

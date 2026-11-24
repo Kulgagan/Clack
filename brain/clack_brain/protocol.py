@@ -563,12 +563,38 @@ class SettingsUpdate(Msg):
     values: dict[str, Any]
 
 
+class ModelStep(Msg):
+    """One thing Clack gets ready: a model (downloaded if missing, then loaded) or the warm-up.
+
+    Sent inside models.progress; built by startup.StartupProgress.
+    """
+
+    id: str
+    label: str
+    detail: str = ""
+    state: Literal["waiting", "downloading", "loading", "ready", "failed"] = "waiting"
+    done_bytes: int | None = None
+    total_bytes: int | None = None
+
+
+class ModelsProgress(Msg):
+    """Brain -> shell: how far Clack is with downloading and loading its models (startup and
+    profile switches). Shown in the shell's first window; Home reads the same from /api/state.
+    """
+
+    type: Literal["models.progress"] = "models.progress"
+    steps: list[ModelStep] = []
+    ready: bool = False
+    summary: str = ""
+    error: str | None = None
+
+
 BrainMessage = Annotated[
     Union[
         HelloAck, Status, SttPartial, SttFinal, AssistantSentence, SpeechSentenceStart, SpeechDone,
         OverlayPoint, OverlayDraw, OverlayClear, CardShow, SceneShow, SceneFocus, InsertText, ErrorMsg,
         PermissionRequest, PermissionDismiss, CaptureRequest, DriveAction, DriveSessionMsg, JobUpdate,
-        HomeURL, Speak, SettingsUpdate,
+        HomeURL, Speak, SettingsUpdate, ModelsProgress,
     ],
     Field(discriminator="type"),
 ]

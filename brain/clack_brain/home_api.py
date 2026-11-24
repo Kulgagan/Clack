@@ -65,10 +65,10 @@ def mount(app: FastAPI, brain: "Brain") -> None:
 
     @app.get("/api/state")
     async def state(request: Request) -> dict:
-        """Status, profiles, loaded models, memory status, settings and permissions for Home.
+        """Status, profiles, loaded models, startup progress, memory status, settings and permissions for Home.
 
-        Calls: check, ModelManager.loaded_names, sysinfo.snapshot / memsize_bytes /
-            per_request_routing_allowed. Needs: Brain state and settings.
+        Calls: check, ModelManager.loaded_names, StartupProgress.to_dict, sysinfo.snapshot /
+            memsize_bytes / per_request_routing_allowed. Needs: Brain state and settings.
         """
         check(request)
         mm = brain.models
@@ -82,6 +82,7 @@ def mount(app: FastAPI, brain: "Brain") -> None:
             "settings": brain.settings.data, "defaults": DEFAULTS,
             "permissions": brain.permissions.model_dump(),
             "agents_enabled": bool(brain.settings.get("agents.enabled")),
+            "startup": mm.progress.to_dict(),  # model download/load steps for the "Getting Clack ready" card
         }
 
     @app.post("/api/settings")
@@ -109,7 +110,7 @@ def mount(app: FastAPI, brain: "Brain") -> None:
         """Unload the talk model or reload all models.
 
         Calls: check, ModelManager._unload_model / load_all,
-            TurnOrchestrator.ensure_conversation, Brain.send(Status).
+            TurnOrchestrator.ensure_conversation, StartupProgress.finish / fail, Brain.send(Status).
         Needs: action "unload_talk" or "reload".
         """
         check(request)
@@ -120,8 +121,14 @@ def mount(app: FastAPI, brain: "Brain") -> None:
             mm.ready.clear()
             await brain.send(P.Status(state="idle", detail="Talk model unloaded"))
         elif action == "reload":
-            await mm.load_all()
-            await brain.turns.ensure_conversation(force_new=True)
+            try:
+                await mm.load_all()
+                await brain.turns.ensure_conversation(force_new=True)
+            except Exception as exc:  # noqa: BLE001  (a failed download or load: show it, keep serving)
+                await mm.progress.fail(str(exc)[:200])
+                await brain.send(P.Status(state="error", detail=f"Model load failed: {exc}"))
+                raise HTTPException(status_code=500, detail=str(exc)[:200]) from exc
+            await mm.progress.finish()
             await brain.send(P.Status(state="idle"))
         else:
             raise HTTPException(404)

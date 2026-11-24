@@ -410,6 +410,37 @@ public struct SpeakMsg: Codable, Sendable { public var text: String }
 /// Brain -> shell: shell-side settings (hotkeys, captions, debug dot). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
 public struct SettingsUpdate: Codable, Sendable { public var values: [String: JSONValue] }
 
+/// One thing Clack gets ready at start: a model (downloaded if missing, then loaded) or the warm-up.
+/// `state` is waiting, downloading, loading, ready or failed. Sent inside models.progress.
+public struct ModelStep: Codable, Sendable, Equatable, Identifiable {
+    public var id: String; public var label: String; public var detail: String; public var state: String
+    public var doneBytes: Int?; public var totalBytes: Int?
+    enum CodingKeys: String, CodingKey { case id, label, detail, state, doneBytes = "done_bytes", totalBytes = "total_bytes" }
+
+    /// Calls: nothing. Needs: nothing.
+    public init(id: String, label: String, detail: String = "", state: String = "waiting", doneBytes: Int? = nil, totalBytes: Int? = nil) {
+        self.id = id; self.label = label; self.detail = detail; self.state = state; self.doneBytes = doneBytes; self.totalBytes = totalBytes
+    }
+
+    /// How much of a download has landed, 0...1, or nil when the size is unknown or it is not downloading.
+    /// Calls: nothing. Needs: nothing.
+    public var fraction: Double? {
+        guard state == "downloading", let done = doneBytes, let total = totalBytes, total > 0 else { return nil }
+        return min(1, max(0, Double(done) / Double(total)))
+    }
+}
+
+/// Brain -> shell: model download/load progress while Clack gets ready (first window). Brain -> shell.
+/// Decoded by BrainMessage.decode; handled in App/TurnController.swift (StartupStatus).
+public struct ModelsProgress: Codable, Sendable, Equatable {
+    public var steps: [ModelStep]; public var ready: Bool; public var summary: String; public var error: String?
+
+    /// Calls: nothing. Needs: nothing.
+    public init(steps: [ModelStep] = [], ready: Bool = false, summary: String = "", error: String? = nil) {
+        self.steps = steps; self.ready = ready; self.summary = summary; self.error = error
+    }
+}
+
 /// Every brain -> shell message, one case per wire type (unknown types are kept, not fatal).
 public enum BrainMessage: Sendable {
     case helloAck(HelloAck), status(StatusMsg), sttPartial(SttText), sttFinal(SttText)
@@ -418,7 +449,7 @@ public enum BrainMessage: Sendable {
     case sceneShow(SceneShow), sceneFocus(SceneFocus), insertText(InsertText), error(ErrorMsg)
     case permissionRequest(PermissionRequest), permissionDismiss(RequestRef), captureRequest(CaptureRequest)
     case driveAction(DriveAction), driveSession(DriveSessionMsg), jobUpdate(JobUpdate), homeURL(HomeURL), speak(SpeakMsg)
-    case settingsUpdate(SettingsUpdate)
+    case settingsUpdate(SettingsUpdate), modelsProgress(ModelsProgress)
     case unknown(String)
 
     /// Wire types the shell understands. Calls: nothing. Needs: nothing.
@@ -426,7 +457,7 @@ public enum BrainMessage: Sendable {
         "hello.ack", "status", "stt.partial", "stt.final", "assistant.sentence", "speech.sentence_start", "speech.done",
         "overlay.point", "overlay.draw", "overlay.clear", "card.show", "scene.show", "scene.focus", "insert.text", "error",
         "permission.request", "permission.dismiss", "capture.request", "drive.action", "drive.session", "job.update",
-        "home.url", "speak", "settings.update",
+        "home.url", "speak", "settings.update", "models.progress",
     ]
 
     /// Decode a JSON frame by its `type` field into the matching case.
@@ -463,6 +494,7 @@ public enum BrainMessage: Sendable {
         case "home.url": return .homeURL(try dec(HomeURL.self))
         case "speak": return .speak(try dec(SpeakMsg.self))
         case "settings.update": return .settingsUpdate(try dec(SettingsUpdate.self))
+        case "models.progress": return .modelsProgress(try dec(ModelsProgress.self))
         default: return .unknown(t)
         }
     }

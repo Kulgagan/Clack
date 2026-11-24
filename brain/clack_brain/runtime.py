@@ -6,9 +6,11 @@ and switches profiles with exactly one big LLM resident at a time.
 
 Calls: llm.profiles (load_models_config, sampling_for_role), llm.factory.make_engine,
     stt.parakeet.ParakeetSTT, tts.kokoro.KokoroTTS, tts.player.AudioPlayer,
-    sysinfo.pressure_level, the shared MLXWorker.
-Needs: Settings (profile, voice, talk.presence_penalty), config/models.toml, and a
-    status callback from server.Brain that forwards status messages to the shell.
+    sysinfo.pressure_level, the shared MLXWorker, hub.ensure (downloads missing speech
+    models), startup.StartupProgress (the steps the first window and Home show).
+Needs: Settings (profile, voice, talk.presence_penalty), config/models.toml, a status
+    callback from server.Brain that forwards status messages to the shell, and an optional
+    progress callback (server.Brain sends models.progress).
 Used by: server.Brain (brain.models), and through it turn.py, dictation/flow.py,
     scene3d/manager.py, memory/summarize.py, agents/loop.py, home_api.py.
 """
@@ -17,13 +19,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from typing import Any, Awaitable, Callable
 
-from . import sysinfo
+from . import hub, sysinfo
 from .llm.factory import make_engine
 from .llm.profiles import ModelsConfig, ModelSpec, load_models_config, sampling_for_role
 from .mlx_worker import PRIO_AUDIO, MLXWorker
+from .startup import StartupProgress, Step
+from .stt import parakeet
 from .stt.parakeet import ParakeetSTT
+from .tts import kokoro
 from .tts.kokoro import KokoroTTS
 from .tts.player import AudioPlayer
 
@@ -48,11 +54,12 @@ class ModelManager:
         a status callback.
     """
 
-    def __init__(self, settings, worker: MLXWorker, status: StatusFn, models: ModelsConfig | None = None) -> None:
+    def __init__(self, settings, worker: MLXWorker, status: StatusFn, models: ModelsConfig | None = None,
+                 on_progress: Callable[[], Awaitable[None]] | None = None) -> None:
         """Read the profile (unknown names fall back to "balanced"); nothing is loaded yet.
 
-        Calls: load_models_config. Needs: Settings ("profile"), the MLX worker and the
-            status callback from server.Brain.
+        Calls: load_models_config, StartupProgress. Needs: Settings ("profile"), the MLX worker,
+            the status callback from server.Brain and, optionally, its progress callback.
         """
         self.settings = settings
         self.worker = worker
@@ -67,6 +74,7 @@ class ModelManager:
         self.player = AudioPlayer()
         self.ready = asyncio.Event()
         self.loading: str | None = None
+        self.progress = StartupProgress(on_progress)
         self._lock = asyncio.Lock()
         self.listeners: list[Callable[[], Awaitable[None]]] = []
 
@@ -114,6 +122,53 @@ class ModelManager:
         e = self.engine("talk")
         return getattr(e, "name", "") if e else ""
 
+    # ------------------------------------------------------------ progress
+    def _load_order(self) -> list[str]:
+        """The profile's LLM keys, cleanup model first (it is small and dictation needs it).
+
+        Calls: ModelsConfig.profile_models, spec. Needs: nothing.
+        """
+        return sorted(self.cfg.profile_models(self.profile), key=lambda k: k != self.spec("cleanup").key)
+
+    def _plan(self) -> list[Step]:
+        """Steps for the current profile: speech recognition, voice, each LLM, then the warm-up.
+
+        Whatever is already loaded starts out "ready". Calls: _load_order, spec. Needs: nothing.
+        """
+        stt_ok = self.stt is not None and self.stt.model is not None
+        tts_ok = self.tts is not None and self.tts.model is not None
+        steps = [Step("stt", "Speech recognition", parakeet.DEFAULT_MODEL.split("/")[-1], "ready" if stt_ok else "waiting"),
+                 Step("tts", "Voice", kokoro.DEFAULT_MODEL.split("/")[-1], "ready" if tts_ok else "waiting")]
+        for key in self._load_order():
+            spec = self.cfg.models[key]
+            label = "Small model" if key == self.spec("cleanup").key else "Main model" if key == self.spec("talk").key else key
+            detail = os.path.basename(os.path.expanduser(spec.path)) if spec.path else (spec.model_name or key)
+            steps.append(Step(key, label, detail, "ready" if key in self.engines else "waiting"))
+        steps.append(Step("warmup", "Warm-up", "First conversation"))
+        return steps
+
+    async def _step(self, step_id: str, state: str) -> None:
+        """Move a step on; while one is downloading or loading, the status line says which.
+
+        Calls: StartupProgress.set / summary, the status callback. Needs: a planned step.
+        """
+        await self.progress.set(step_id, state)
+        if state in ("downloading", "loading"):
+            await self.status("loading", self.progress.summary())
+
+    async def _fetch(self, step_id: str, repo_id: str, files: list[str]) -> None:
+        """Download a speech model if it is not cached yet, reporting the bytes as they land.
+
+        Calls: hub.ensure, StartupProgress.set / summary, the status callback.
+        Needs: network the first time; raises if the download fails.
+        """
+        async def bytes_so_far(done: int, total: int | None) -> None:
+            """Show one download tick. Calls: StartupProgress.set, the status callback. Needs: nothing."""
+            await self.progress.set(step_id, "downloading", done, total)
+            await self.status("loading", self.progress.summary())
+
+        await hub.ensure(repo_id, files, bytes_so_far)
+
     # ------------------------------------------------------------ loading
     async def _run_audio(self, fn):
         """Run a blocking speech job on the MLX worker at audio priority.
@@ -123,45 +178,53 @@ class ModelManager:
         return await self.worker.run(fn, PRIO_AUDIO)
 
     async def load_all(self) -> None:
-        """Load Parakeet, then Kokoro, then the cleanup model, then the other profile models.
+        """Load Parakeet, then Kokoro (downloading either if missing), then the cleanup model, then
+        the other profile models, moving the startup steps along. The warm-up step is left
+        "loading": the caller prepares the conversation and then calls progress.finish().
 
-        Calls: ParakeetSTT.load, KokoroTTS.load, _load_model, the status callback,
-            then every registered listener (server.py prepares the conversation).
-        Needs: model weights on disk (see README setup) and voice settings.
+        Calls: _plan, _fetch, _step, ParakeetSTT.load, KokoroTTS.load, _load_model,
+            then every registered listener. Needs: the LLM weights on disk (see README setup),
+            network the first time for the speech models, and voice settings.
         """
         async with self._lock:
-            await self.status("loading", "Loading speech models...")
-            if self.stt is None:
+            self.progress.plan(self._plan())
+            if self.stt is None or self.stt.model is None:  # also retries a failed load
                 self.stt = ParakeetSTT(runner=self._run_audio)
+                await self._fetch("stt", self.stt.model_id, ParakeetSTT.files())
+                await self._step("stt", "loading")
                 await self.stt.load()
-            if self.tts is None:
+            await self._step("stt", "ready")
+            if self.tts is None or self.tts.model is None:
                 self.tts = KokoroTTS(voice=self.settings.get("voice.voice", "af_heart"),
                                      speed=float(self.settings.get("voice.speed", 1.0)), runner=self._run_audio)
+                await self._fetch("tts", self.tts.model_id, KokoroTTS.files())
+                await self._step("tts", "loading")
                 await self.tts.load()
                 self.player.sample_rate = self.tts.sample_rate
-            for key in sorted(self.cfg.profile_models(self.profile), key=lambda k: k != self.spec("cleanup").key):
+            await self._step("tts", "ready")
+            for key in self._load_order():
                 await self._load_model(key)
             self.ready.set()
-            await self.status("loading", "Preparing conversation...")
+            await self._step("warmup", "loading")
         for fn in self.listeners:
             await fn()
 
     async def _load_model(self, key: str) -> None:
-        """Create and load one LLM engine (no-op if already loaded).
+        """Create and load one LLM engine (no-op if already loaded), moving its step along.
 
-        Calls: llm.factory.make_engine, engine.load, the status callback.
+        Calls: llm.factory.make_engine, engine.load, _step.
         Needs: the model's [models.<key>] entry in models.toml.
         """
         if key in self.engines:
             return
         spec = self.cfg.models[key]
         self.loading = key
-        label = "Loading quality model..." if self.profile == "quality" and spec.key == self.spec("talk").key else f"Loading {key}..."
-        await self.status("loading", label)
+        await self._step(key, "loading")
         eng = make_engine(spec, self.worker)
         await eng.load()
         self.engines[key] = eng
         self.loading = None
+        await self._step(key, "ready")
         log.info("model %s ready", key)
 
     async def _unload_model(self, key: str) -> None:
@@ -180,9 +243,9 @@ class ModelManager:
     async def switch_profile(self, new: str) -> None:
         """Switch profile: refuse under memory pressure, unload old models first, load new ones.
 
-        Calls: sysinfo.pressure_level, _unload_model, _load_model, Settings.set("profile"),
-            the status callback and listeners.
-        Needs: the new profile in models.toml. Raises ProfileSwitchRefused or ValueError.
+        Calls: sysinfo.pressure_level, _unload_model, _plan, _load_model, _step,
+            Settings.set("profile"), listeners. Needs: the new profile in models.toml; like
+            load_all it leaves the warm-up step for the caller. Raises ProfileSwitchRefused or ValueError.
         """
         if new == self.profile:
             return
@@ -199,10 +262,11 @@ class ModelManager:
                 await self._unload_model(key)
             self.profile = new
             self.settings.set("profile", new)
-            for key in new_keys:
+            self.progress.plan(self._plan())
+            for key in self._load_order():
                 await self._load_model(key)
             self.ready.set()
-            await self.status("loading", "Preparing conversation...")
+            await self._step("warmup", "loading")
         for fn in self.listeners:
             await fn()
 

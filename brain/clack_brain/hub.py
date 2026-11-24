@@ -1,0 +1,113 @@
+"""Make sure a Hugging Face model is on this Mac before its loader asks for it, with download progress.
+
+The speech loaders (parakeet_mlx.from_pretrained, mlx_audio's load_model) download from the
+Hugging Face Hub on first use, silently. Fetching the same files first, while watching the bytes
+land in the cache, lets the first window and Home show "Downloading speech recognition · 42%".
+Afterwards the loaders find everything cached.
+
+Progress is read from the repo's cache folder, not from huggingface_hub internals: both its plain
+and its Xet downloads write `blobs/<etag>…incomplete` files there until each file is complete.
+
+Calls: huggingface_hub (snapshot_download, HfApi.model_info, constants.HF_HUB_CACHE).
+Needs: network only when a model is missing.
+Used by: runtime.ModelManager.load_all (speech recognition and voice).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import fnmatch
+import logging
+import os
+from pathlib import Path
+from typing import Awaitable, Callable
+
+log = logging.getLogger(__name__)
+
+Progress = Callable[[int, "int | None"], Awaitable[None]]
+
+
+def _is_local(repo_id: str) -> bool:
+    """True when the model id is a folder on disk (nothing to download). Calls: nothing. Needs: nothing."""
+    return Path(os.path.expanduser(repo_id)).is_dir()
+
+
+def is_cached(repo_id: str) -> bool:
+    """True when the repo's snapshot is in the cache with a config.json and some *.safetensors.
+
+    Both speech models need those two; a snapshot without them was cut short.
+    Calls: huggingface_hub.snapshot_download(local_files_only=True). Needs: nothing.
+    """
+    from huggingface_hub import snapshot_download
+
+    try:
+        folder = Path(snapshot_download(repo_id, local_files_only=True))
+    except Exception:  # noqa: BLE001  (LocalEntryNotFoundError and friends: not cached)
+        return False
+    return (folder / "config.json").exists() and any(folder.rglob("*.safetensors"))
+
+
+def total_bytes(repo_id: str, patterns: list[str]) -> int | None:
+    """Size of the files the loader will fetch, from the Hub's file list (None if it can't say).
+
+    Calls: huggingface_hub.HfApi.model_info(files_metadata=True), fnmatch. Needs: network.
+    """
+    from huggingface_hub import HfApi
+
+    try:
+        info = HfApi().model_info(repo_id, files_metadata=True)
+    except Exception:  # noqa: BLE001  (offline or rate-limited: show bytes without a percentage)
+        log.info("no file sizes for %s", repo_id)
+        return None
+    sizes = [s.size or 0 for s in info.siblings or [] if any(fnmatch.fnmatch(s.rfilename, p) for p in patterns)]
+    return sum(sizes) or None
+
+
+def cache_folder(repo_id: str) -> Path:
+    """The repo's folder in the Hugging Face cache. Calls: huggingface_hub.constants. Needs: nothing."""
+    from huggingface_hub import constants
+
+    return Path(constants.HF_HUB_CACHE) / ("models--" + repo_id.replace("/", "--"))
+
+
+def bytes_on_disk(folder: Path) -> int:
+    """Bytes downloaded so far: every blob, finished or `.incomplete`.
+
+    Counts allocated blocks as well as sizes, so a file created at full size before its data
+    arrives does not read as done. Calls: os.stat. Needs: nothing; a missing folder is 0.
+    """
+    total = 0
+    blobs = folder / "blobs"
+    if not blobs.is_dir():
+        return 0
+    for f in blobs.iterdir():
+        try:
+            st = f.stat()
+        except OSError:  # renamed from .incomplete while we looked
+            continue
+        total += min(st.st_size, st.st_blocks * 512)
+    return total
+
+
+async def ensure(repo_id: str, patterns: list[str], on_progress: Progress, poll: float = 0.5) -> bool:
+    """Download the repo's matching files unless they are cached, reporting (done, total) bytes.
+
+    Returns True if it downloaded, False if there was nothing to do. Raises the download's error.
+    Calls: is_cached, total_bytes, huggingface_hub.snapshot_download (in a thread), bytes_on_disk,
+        on_progress about every `poll` seconds. Needs: network when the model is missing.
+    """
+    if _is_local(repo_id) or await asyncio.to_thread(is_cached, repo_id):
+        return False
+    from huggingface_hub import snapshot_download
+
+    folder = cache_folder(repo_id)
+    await on_progress(bytes_on_disk(folder), None)  # show "downloading" before the size lookup
+    total = await asyncio.to_thread(total_bytes, repo_id, patterns)
+    log.info("downloading %s (%s bytes)", repo_id, total)
+    task = asyncio.ensure_future(asyncio.to_thread(snapshot_download, repo_id, allow_patterns=patterns))
+    while not task.done():
+        await on_progress(bytes_on_disk(folder), total)
+        await asyncio.wait({task}, timeout=poll)
+    task.result()  # re-raise a failed download
+    await on_progress(total or bytes_on_disk(folder), total)
+    return True

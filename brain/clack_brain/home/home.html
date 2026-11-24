@@ -360,6 +360,29 @@
   .stat-value { margin: 14px 0 8px; font: 400 52px/1 var(--serif); letter-spacing: -.025em; font-variant-numeric: lining-nums tabular-nums; }
   .stat-value .unit { margin-left: 4px; font-size: 22px; letter-spacing: 0; color: var(--muted); }
 
+  /* ----------------------------------------------- getting ready (startup)
+     The buddy's arrow, grey, with a bright stroke running round its outline (as on screen). */
+  .startup { max-width: 760px; margin: 0 0 40px; padding: 18px 20px; border-radius: 14px; background: rgba(250, 247, 241, .85); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+  .startup-head { display: flex; align-items: center; gap: 14px; }
+  .startup-title { margin: 0; font: 500 18px/1.3 var(--serif); }
+  .startup .help { margin: 2px 0 0; }
+  .startup.failed #startupLine { color: var(--bad); }
+  .startup-steps { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+  .startup-steps li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .startup-steps .name { display: block; font: 14.5px/1.3 var(--serif); }
+  .startup-steps .mono { font-size: 11px; color: var(--muted); }
+  .sstate { display: flex; align-items: center; gap: 10px; font: 12px/1 var(--sans); color: var(--muted); white-space: nowrap; }
+  .sstate.on { color: var(--ink-2); } .sstate.ok { color: var(--ok); } .sstate.bad { color: var(--bad); }
+  .bar { width: 96px; height: 4px; border-radius: 2px; background: rgba(17, 17, 17, .10); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; background: var(--ink); transition: width .45s linear; }
+  .spin { flex: none; overflow: visible; filter: drop-shadow(0 .5px 1.5px rgba(0, 0, 0, .25)); }
+  .spin-body { fill: #8E8E93; stroke: rgba(255, 255, 255, .4); stroke-width: 1.5; stroke-linejoin: round; }
+  .spin-tail, .spin-head { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+  .spin-tail { stroke-width: 1.75; stroke-opacity: .5; stroke-dasharray: 42 58; animation: trace 1.1s linear infinite; }
+  .spin-head { stroke-width: 2; stroke-dasharray: 16 84; animation: trace-head 1.1s linear infinite; }
+  @keyframes trace { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+  @keyframes trace-head { from { stroke-dashoffset: 74; } to { stroke-dashoffset: -26; } }  /* head at the tail's front */
+
   /* ------------------------------------------------------------------ toast */
   .toast {
     position: fixed; left: 50%; bottom: 26px; z-index: 10; padding: 11px 20px; border-radius: 999px; pointer-events: none;
@@ -392,6 +415,7 @@
     .btn, .btn:hover, .btn:active, .btn:focus-visible, .nav-item, .nav-item:hover, .nav-item:focus-visible,
     .switch-track, .switch:hover .switch-track, select:hover, .swatch-chip, .swatch:hover .swatch-chip { transform: none !important; }
     .tint-preview::before { animation: none; }
+    .spin-tail, .spin-head { display: none; } .spin-body { stroke: rgba(255, 255, 255, .9); }
     .toast, .toast.show { transform: translate(-50%, 0) !important; }
   }
   @media (prefers-contrast: more) {
@@ -421,7 +445,7 @@
       <p>Nothing leaves this Mac.</p>
     </div>
   </aside>
-  <main id="main"></main>
+  <main><section id="startup" class="startup" hidden aria-live="polite"></section><div id="main"></div></main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -466,7 +490,33 @@ async function refreshState() {
     $("#stateText").textContent = STATE.detail || ({ idle: "Ready", loading: "Loading", thinking: "Thinking", speaking: "Speaking", listening: "Listening", error: "Error" }[STATE.state] || STATE.state);
     const talk = get("hotkeys.talk");
     if (talk) $("#talkKeys").innerHTML = keycaps(talk);
+    renderStartup(STATE.startup);
   } catch (e) { $("#stateText").textContent = "Brain not reachable"; $("#dot").className = "dot error"; }
+}
+// "Getting Clack ready": the model download/load steps while Clack starts or switches profile, above
+// every tab; hidden once ready. The arrow is built once so its spinner never restarts. Calls: esc. Needs: STATE.startup.
+function renderStartup(s) {
+  const box = $("#startup");
+  if (!s || (s.ready && !s.error)) { box.hidden = true; return; }
+  const arrow = `<path d="M0 0L18 7L9 9L7 18Z" pathLength="100"`;
+  if (!box.firstChild) box.innerHTML = `<div class="startup-head"><svg class="spin" viewBox="-2 -2 22 22" width="30" height="30" aria-hidden="true">${arrow} class="spin-body"/>${arrow} class="spin-tail"/>${arrow} class="spin-head"/></svg>
+    <div><p class="startup-title" id="startupTitle"></p><p class="help" id="startupLine"></p></div></div><ol class="startup-steps" id="startupSteps"></ol>`;
+  box.hidden = false;
+  box.classList.toggle("failed", !!s.error);
+  $("#startupTitle").textContent = s.error ? "Clack could not load its models" : "Getting Clack ready";
+  $("#startupLine").textContent = s.error ? `${s.error} Check your internet connection, then choose Reload models in Settings.` : `${s.summary || "Starting"}…`;
+  const mb = (n) => n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : Math.round(n / 1e6) + " MB";
+  $("#startupSteps").innerHTML = (s.steps || []).map((x) => {
+    let st = `<span class="sstate">Waiting</span>`, detail = esc(x.detail);
+    if (x.state === "downloading") {
+      const pct = x.total_bytes ? Math.min(99, Math.floor(100 * x.done_bytes / x.total_bytes)) : null;
+      if (x.done_bytes != null) detail += " · " + mb(x.done_bytes) + (x.total_bytes ? " of " + mb(x.total_bytes) : "");
+      st = pct == null ? `<span class="sstate on">Downloading</span>` : `<span class="sstate on"><span class="bar"><i style="width:${pct}%"></i></span><span class="mono">${pct}%</span></span>`;
+    } else if (x.state === "loading") st = `<span class="sstate on">Loading…</span>`;
+    else if (x.state === "ready") st = `<span class="sstate ok">Ready</span>`;
+    else if (x.state === "failed") st = `<span class="sstate bad">Failed</span>`;
+    return `<li><div><span class="name">${esc(x.label)}</span><span class="mono">${detail}</span></div>${st}</li>`;
+  }).join("");
 }
 // Change one setting (applies live in the brain). Calls: api("/api/settings"). Needs: nothing.
 async function setSetting(key, value) {
@@ -765,7 +815,8 @@ document.querySelectorAll(".nav-item").forEach((b) => b.onclick = () => {
 });
 window.refresh = () => { refreshState(); show(false); };
 refreshState().then(() => show(false));
-setInterval(refreshState, 3000);
+// Poll the brain: every second while models are getting ready (so download bars move), else every 3 s.
+(function poll() { setTimeout(async () => { await refreshState(); poll(); }, STATE && STATE.startup && !STATE.startup.ready ? 1000 : 3000); })();
 </script>
 </body>
 </html>

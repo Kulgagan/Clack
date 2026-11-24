@@ -33,6 +33,19 @@ class KokoroTTS:
 
     sample_rate = 24000
 
+    @staticmethod
+    def files() -> list[str]:
+        """The Hub file patterns mlx_audio downloads for a model (hub.ensure fetches them first).
+
+        Calls: mlx_audio.utils.DEFAULT_ALLOW_PATTERNS. Needs: nothing; falls back to the usual model files.
+        """
+        try:
+            from mlx_audio.utils import DEFAULT_ALLOW_PATTERNS
+
+            return list(DEFAULT_ALLOW_PATTERNS)
+        except Exception:  # noqa: BLE001
+            return ["*.json", "*.safetensors", "*.txt", "*.model"]
+
     def __init__(self, model_id: str = DEFAULT_MODEL, voice: str = "af_heart", speed: float = 1.0,
                  runner: Runner | None = None, lang_code: str = "a") -> None:
         """Store options; nothing is loaded until `load`.

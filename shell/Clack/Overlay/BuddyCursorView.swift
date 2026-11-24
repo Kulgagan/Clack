@@ -17,6 +17,8 @@ import QuartzCore
 /// Listening and speaking are a glow around the arrow, never a hard-edged shape: listening
 /// follows your voice, speaking breathes and radiates on its own. The glow is made from
 /// the same color, so changing the color changes the glow with it.
+/// Loading (models downloading or loading, and the app starting) is dull grey with grey dots,
+/// and the arrow's outline becomes the spinner: a bright stroke running round its own edge.
 /// Movement (follow spring, Bezier flights) lives in BuddyPanel. Drawn with Core
 /// Animation layers instead of SwiftUI for precise per-frame control.
 final class BuddyCursorView: NSView {
@@ -47,6 +49,9 @@ final class BuddyCursorView: NSView {
     private let aura = CAGradientLayer()       // ambient light around the arrow
     private let waves = CAReplicatorLayer()    // speaking only: soft light radiating outward
     private let wave = CAGradientLayer()
+    private let traceLayer = CALayer()         // loading: the outline as a spinner (holds the two strokes below)
+    private let traceTail = CAShapeLayer()     // a softer stroke trailing the head
+    private let traceHead = CAShapeLayer()     // the bright leading stroke
     private let labelLayer = CATextLayer()
     private let labelBg = CALayer()
     private let debugDot = CALayer()
@@ -73,11 +78,8 @@ final class BuddyCursorView: NSView {
     /// Colors come from paint (via apply). Calls: softLight, apply(.idle). Needs: nothing.
     private func setup() {
         guard let root = layer else { return }
-        let path = CGMutablePath()  // a rounded arrow pointing up-left
-        path.move(to: CGPoint(x: 0, y: 0))
-        path.addLine(to: CGPoint(x: 18, y: 7))
-        path.addLine(to: CGPoint(x: 9, y: 9))
-        path.addLine(to: CGPoint(x: 7, y: 18))
+        let path = CGMutablePath()  // a rounded arrow pointing up-left, drawn clockwise from the tip
+        path.addLines(between: Self.arrow)
         path.closeSubpath()
         body.path = path
         body.strokeColor = NSColor.white.withAlphaComponent(0.9).cgColor
@@ -111,6 +113,23 @@ final class BuddyCursorView: NSView {
         [waves, aura, bloom].forEach { glowLayer.addSublayer($0) }
         glowLayer.opacity = 0
 
+        // The spinner: two strokes on the arrow's own outline, each a single dash whose pattern is
+        // exactly one outline long, so moving the dash phase loops with no seam. The head sits at
+        // the front of the tail (its phase is offset by the difference in length).
+        for (l, length, width, alpha) in [(traceTail, Self.tailLength, 1.75, 0.45), (traceHead, Self.headLength, 2.0, 1.0)] {
+            l.path = path
+            l.frame = body.frame
+            l.fillColor = nil
+            l.strokeColor = NSColor.white.withAlphaComponent(alpha).cgColor
+            l.lineWidth = width
+            l.lineCap = .round
+            l.lineJoin = .round
+            l.lineDashPattern = [NSNumber(value: Double(length)), NSNumber(value: Double(Self.perimeter - length))]
+            traceLayer.addSublayer(l)
+        }
+        traceHead.lineDashPhase = Self.perimeter - (Self.tailLength - Self.headLength)
+        traceLayer.opacity = 0
+
         dot.frame = CGRect(x: 22, y: 20, width: 5, height: 5)
         dot.cornerRadius = 2.5
         dots.addSublayer(dot)
@@ -134,7 +153,7 @@ final class BuddyCursorView: NSView {
         debugDot.backgroundColor = NSColor.systemRed.cgColor
         debugDot.isHidden = true
 
-        [glowLayer, body, dots, labelBg, debugDot].forEach { root.addSublayer($0) }
+        [glowLayer, body, traceLayer, dots, labelBg, debugDot].forEach { root.addSublayer($0) }
         apply(.idle)
     }
 
@@ -152,28 +171,37 @@ final class BuddyCursorView: NSView {
         CATransaction.commit()
     }
 
-    /// Put the palette on every layer that uses it. The arrow keeps grey while offline and red on
-    /// error; its shadow is the color only while glowing. Calls: glowColors. Needs: state, glow.
+    /// Put the palette on every layer that uses it. The arrow is grey while offline or loading (the
+    /// dots too while loading, and the outline dims to a track for the spinner) and red on error;
+    /// its shadow is the color only while glowing. Calls: glowColors. Needs: state, glow, reduceMotion.
     private func paint() {
         let a = palette.accent.cgColor
-        body.fillColor = state == .offline ? NSColor.systemGray.cgColor : state == .error ? NSColor.systemRed.cgColor : a
+        let loading = state == .loading
+        let grey = NSColor.systemGray.cgColor
+        body.fillColor = state == .offline || loading ? grey : state == .error ? NSColor.systemRed.cgColor : a
+        body.strokeColor = NSColor.white.withAlphaComponent(loading && !reduceMotion ? 0.35 : 0.9).cgColor
         body.shadowColor = glow == .off ? NSColor.black.cgColor : a
         bloom.fillColor = a
         bloom.shadowColor = a
-        dot.backgroundColor = a
+        dot.backgroundColor = loading ? grey : a
         aura.colors = Self.glowColors(palette.core, peak: 0.8)
         wave.colors = Self.glowColors(palette.wave, peak: 0.3, profile: Self.wavefront)
     }
 
-    /// Switch the look and animation for a state (error blinks, then returns to idle). Calls: setGlow, paint, CABasicAnimation. Needs: nothing.
+    /// Switch the look and animation for a state (error blinks, then returns to idle). Applying the
+    /// state it is already in keeps running animations going (the brain repeats "loading" with each
+    /// progress update). Calls: paint, setGlow, setTracer, CABasicAnimation. Needs: nothing.
     func apply(_ s: State) {
         state = s
+        reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.2)
         body.removeAnimation(forKey: "blink")
-        dot.removeAnimation(forKey: "shimmer")
+        let busy = s == .thinking || s == .loading
+        if !busy { dot.removeAnimation(forKey: "shimmer") }
         paint()  // before setGlow, which fades the arrow's shadow color on its own timing
         setGlow(s == .speaking ? .speaking : s == .listening ? .listening : .off)
+        setTracer(s == .loading)
         switch s {
         case .idle:
             body.opacity = 0.55; dots.opacity = 0
@@ -182,10 +210,12 @@ final class BuddyCursorView: NSView {
         case .listening:
             body.opacity = 1; dots.opacity = 0
         case .thinking, .loading:
-            body.opacity = 1; dots.opacity = 1
-            let a = CABasicAnimation(keyPath: "opacity")
-            a.fromValue = 0.2; a.toValue = 1; a.duration = 0.45; a.autoreverses = true; a.repeatCount = .infinity
-            dot.add(a, forKey: "shimmer")
+            body.opacity = s == .loading ? 0.75 : 1; dots.opacity = 1  // loading is dull
+            if dot.animation(forKey: "shimmer") == nil {
+                let a = CABasicAnimation(keyPath: "opacity")
+                a.fromValue = 0.2; a.toValue = 1; a.duration = 0.45; a.autoreverses = true; a.repeatCount = .infinity
+                dot.add(a, forKey: "shimmer")
+            }
         case .speaking:
             body.opacity = 1; dots.opacity = 0
         case .error:
@@ -198,6 +228,42 @@ final class BuddyCursorView: NSView {
             }
         }
         CATransaction.commit()
+    }
+
+    // MARK: loading spinner
+
+    /// The arrow's corners, clockwise from the tip (top-left origin).
+    static let arrow = [CGPoint(x: 0, y: 0), CGPoint(x: 18, y: 7), CGPoint(x: 9, y: 9), CGPoint(x: 7, y: 18)]
+    /// Length of the arrow's outline in points (about 57).
+    static let perimeter: CGFloat = zip(arrow, arrow.dropFirst() + [arrow[0]]).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
+    static let tailLength = perimeter * 0.42   // the soft trail, about 24 pt
+    static let headLength = perimeter * 0.16   // the bright head, about 9 pt
+    static let lap: CFTimeInterval = 1.1       // seconds for one trip round the outline
+
+    /// Show or hide the outline spinner: the head and its tail run clockwise round the arrow, one lap
+    /// every 1.1 s. Reduce Motion leaves it off (the grey arrow and dots still say "loading"). When it
+    /// stops, it fades out before the strokes stop moving. Calls: CABasicAnimation. Needs: reduceMotion.
+    private func setTracer(_ on: Bool) {
+        let run = on && !reduceMotion
+        traceLayer.opacity = run ? 1 : 0
+        guard run else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, self.state != .loading else { return }
+                for l in [self.traceHead, self.traceTail] { l.removeAnimation(forKey: "trace") }
+            }
+            return
+        }
+        let L = Self.perimeter
+        for l in [traceTail, traceHead] where l.animation(forKey: "trace") == nil {
+            // the phase falls by one outline per lap, so the dash moves forward (clockwise)
+            let start = l.lineDashPhase + L
+            let a = CABasicAnimation(keyPath: "lineDashPhase")
+            a.fromValue = start; a.toValue = start - L
+            a.duration = Self.lap; a.repeatCount = .infinity
+            a.timingFunction = CAMediaTimingFunction(name: .linear)
+            a.beginTime = traceLayer.convertTime(CACurrentMediaTime(), from: nil)  // both strokes in step
+            l.add(a, forKey: "trace")
+        }
     }
 
     // MARK: glow
@@ -241,7 +307,6 @@ final class BuddyCursorView: NSView {
     private func setGlow(_ g: Glow) {
         let was = glow
         glow = g
-        reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // Speaking motion animates the same properties the voice drives, and an animation overrides
         // the value under it, so it goes as soon as we are not speaking (off keeps it for the fade).
         if g != .speaking { body.removeAnimation(forKey: "glow") }

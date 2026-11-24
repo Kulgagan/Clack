@@ -176,6 +176,26 @@ import Testing
     }
 }
 
+// MARK: - models.progress
+
+@Suite struct ModelsProgressTests {
+    @Test func decodesTheFixtureWithDownloadFraction() throws {
+        let data = try Data(contentsOf: FixtureTests.fixturesDir.appendingPathComponent("models.progress.json"))
+        guard case .modelsProgress(let p) = try BrainMessage.decode(data) else { Issue.record("not models.progress"); return }
+        #expect(!p.ready && p.error == nil && p.summary.hasPrefix("Downloading speech recognition"))
+        #expect(p.steps.map(\.id).first == "stt" && p.steps.last?.id == "warmup")
+        let f = try #require(p.steps[0].fraction)
+        #expect(abs(f - 520.0 / 1240.0) < 1e-9)
+        #expect(p.steps[1].fraction == nil)  // waiting: no bar
+    }
+
+    @Test func fractionNeedsAKnownSizeAndStaysInRange() {
+        #expect(ModelStep(id: "a", label: "A", state: "downloading", doneBytes: 10).fraction == nil)
+        #expect(ModelStep(id: "a", label: "A", state: "downloading", doneBytes: 20, totalBytes: 10).fraction == 1)
+        #expect(ModelStep(id: "a", label: "A", state: "loading", doneBytes: 5, totalBytes: 10).fraction == nil)
+    }
+}
+
 // MARK: - Protocol fixtures
 
 @Suite struct FixtureTests {

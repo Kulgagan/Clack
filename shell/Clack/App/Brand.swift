@@ -3,7 +3,7 @@
 // Calls: SwiftUI, AppKit, WebAssets.directory (the brand mark image).
 // Needs: Resources/web/clack-mark.png, the same file as brain/clack_brain/home/clack-mark.png
 //     (an ink-only cut of assets/Logo icon@2x.png).
-// Used by: App/Onboarding.swift, Home/HomeWindow.swift. Mirrors the tokens at the top of
+// Used by: App/Onboarding.swift, App/StartupCard.swift, Home/HomeWindow.swift. Mirrors the tokens at the top of
 //     brain/clack_brain/home/home.html; change both together.
 
 import AppKit
@@ -18,6 +18,7 @@ enum Brand {
     static let ink2 = rgb(61, 57, 52)
     static let muted = rgb(107, 101, 92)          // 4.7:1 on paper
     static let ok = rgb(76, 117, 80)
+    static let bad = rgb(163, 63, 44)             // #A33F2C, --bad in home.html
     static let rule = ink.opacity(0.09)
     static let ruleStrong = ink.opacity(0.16)
     static let dot = rgb(110, 106, 100).opacity(0.20)

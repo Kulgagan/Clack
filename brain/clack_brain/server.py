@@ -67,7 +67,7 @@ class Brain:
         self.memory = MemoryStore(self.root)
         self.dictionary = Dictionary(self.root / "dictionary.json")
         self.worker = default_worker()
-        self.models = ModelManager(self.settings, self.worker, self._status)
+        self.models = ModelManager(self.settings, self.worker, self._status, on_progress=self._send_progress)
         self.turns = TurnOrchestrator(self)
         self.dictation = DictationFlow(self)
         self.scenes = SceneManager(self)
@@ -83,6 +83,8 @@ class Brain:
         self._bg: list[asyncio.Task] = []
         self.state = "loading" if load_models else "idle"
         self.state_detail: str | None = None
+        if not load_models:
+            self.models.progress.ready = True  # nothing to get ready
         self.settings.on_change(self._on_setting)
 
     # ------------------------------------------------------------ lifecycle
@@ -100,15 +102,18 @@ class Brain:
     async def _load(self) -> None:
         """Load all models, open the first conversation, report idle (or the error).
 
-        Calls: ModelManager.load_all, TurnOrchestrator.ensure_conversation, _status.
-        Needs: model weights on disk.
+        Calls: ModelManager.load_all, TurnOrchestrator.ensure_conversation,
+            StartupProgress.finish / fail, _status.
+        Needs: model weights on disk (the speech models download on first start).
         """
         try:
             await self.models.load_all()
             await self.turns.ensure_conversation()
+            await self.models.progress.finish()
             await self._status("idle", None)
         except Exception as exc:  # noqa: BLE001
             log.exception("model load failed")
+            await self.models.progress.fail(str(exc)[:200])
             await self._status("error", f"Model load failed: {exc}")
 
     def _ensure_agents(self):
@@ -158,6 +163,13 @@ class Brain:
     async def _status(self, state: str, detail: str | None = None) -> None:
         """Send a status message (menu bar / buddy state). Calls: send. Needs: nothing."""
         await self.send(P.Status(state=state, detail=detail))
+
+    async def _send_progress(self) -> None:
+        """Send the startup steps (models.progress) for the shell's first window.
+
+        Calls: StartupProgress.to_dict, send. Needs: nothing; ModelManager calls it on every change.
+        """
+        await self.send(P.ModelsProgress(**self.models.progress.to_dict()))
 
     async def speak(self, text: str) -> None:
         """A short spoken line outside a turn (job results, drive stop).
@@ -209,6 +221,7 @@ class Brain:
             try:
                 await self.models.switch_profile(str(value))
                 await self.turns.ensure_conversation(force_new=True)
+                await self.models.progress.finish()
                 await self._status("idle", None)
                 await self.send(P.HelloAck(brain_version=__version__, profile=self.models.profile,
                                            models_loaded=self.models.loaded_names(), engine=self.models.engine_name()))
@@ -216,6 +229,7 @@ class Brain:
                 await self.send(P.ErrorMsg(code="profile_switch_refused", message=str(exc)))
             except Exception as exc:  # noqa: BLE001
                 log.exception("profile switch failed")
+                await self.models.progress.fail(str(exc)[:200])
                 await self.send(P.ErrorMsg(code="profile_switch_failed", message=str(exc)[:200]))
             return
         self.settings.set(key, value)
@@ -269,6 +283,7 @@ class Brain:
             await self.send(P.Status(state=self.state, detail=self.state_detail))
             await self.send(P.HomeURL(url=f"http://127.0.0.1:{self.port}/home?token={self.token}"))
             await self.send_shell_settings()
+            await self._send_progress()
         elif t == "turn.begin":
             await o.on_turn_begin(msg)
         elif t == "turn.screenshot":

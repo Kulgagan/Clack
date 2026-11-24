@@ -1,15 +1,16 @@
 // Onboarding.swift: first-launch window for permissions, the Fn key setting and tips.
 //
 // Calls: SwiftUI (NSHostingView), Permissions (status, requests, System Settings links),
-//     Brand (paper, dot grid, serif type, glass buttons), UserDefaults ("onboarded").
-// Needs: nothing else.
+//     Brand (paper, dot grid, serif type, glass buttons), StartupCard (model download/load
+//     progress), UserDefaults ("onboarded").
+// Needs: the AppDelegate's StartupStatus.
 // Used by: App/AppDelegate.swift (shown at launch when permissions are missing, and from the menu).
 
 import AppKit
 import SwiftUI
 
-/// First-launch guided setup (BUILD.md 19.1): permissions with deep links, the
-/// Fn key setting, then a few things to try.
+/// First-launch guided setup (BUILD.md 19.1): how far Clack is with getting its models
+/// ready, permissions with deep links, the Fn key setting, then a few things to try.
 final class OnboardingWindow: NSObject {
     private var window: NSWindow?
     private weak var app: AppDelegate?
@@ -19,13 +20,13 @@ final class OnboardingWindow: NSObject {
 
     /// Create (once) and show the window. Calls: Brand.dress, NSHostingView(OnboardingView), NSApp.activate. Needs: nothing.
     func show() {
-        if window == nil {
+        if window == nil, let startup = app?.startup {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 720), styleMask: [.titled, .closable],
                              backing: .buffered, defer: false)
             w.title = "Welcome to Clack"
             Brand.dress(w)
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: OnboardingView(done: { [weak self] in
+            w.contentView = NSHostingView(rootView: OnboardingView(startup: startup, done: { [weak self] in
                 UserDefaults.standard.set(true, forKey: "onboarded")
                 self?.window?.close()
             }))
@@ -37,9 +38,11 @@ final class OnboardingWindow: NSObject {
     }
 }
 
-/// SwiftUI content: four permission rows (refreshed every second), Fn key help, things to try.
-/// Calls: perm(...), step(...), Permissions.*. Needs: a `done` callback.
+/// SwiftUI content: the getting-ready card, four permission rows (refreshed every second), Fn key
+/// help, things to try. Calls: StartupCard, perm(...), step(...), Permissions.*. Needs: the
+/// StartupStatus and a `done` callback.
 struct OnboardingView: View {
+    @ObservedObject var startup: StartupStatus
     var done: () -> Void
     @State private var tick = 0
     @State private var practice = ""
@@ -62,6 +65,9 @@ struct OnboardingView: View {
                 Text("Clack lives next to your cursor. Everything runs on this Mac.")
                     .font(Brand.serif(16)).foregroundStyle(Brand.muted)
                     .padding(.top, 6)
+
+                // Models: downloading and loading in the background while you set up
+                StartupCard(status: startup).padding(.top, 24)
 
                 // 1. Permissions
                 step(1, "Permissions", trailing: "\(granted) of 4 granted")
@@ -123,7 +129,7 @@ struct OnboardingView: View {
 
                 // Done
                 HStack(alignment: .center, spacing: 20) {
-                    Text("Models load in the background on first start (about 30 s). The menu bar icon shows the status.")
+                    Text("You can close this while Clack gets ready. Its pointer is grey until then.")
                         .font(Brand.sans(12)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Button("Done") { done() }

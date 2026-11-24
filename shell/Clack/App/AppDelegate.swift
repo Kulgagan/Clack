@@ -2,7 +2,8 @@
 //
 // Calls: BrainProcess (starts the Python brain), BrainClient (WebSocket), EventTap (hotkeys),
 //     OverlayManager (buddy, drawings, panels), TurnController (turn logic), MenuBarController,
-//     OnboardingWindow, HomeWindow, Permissions, Displays.
+//     OnboardingWindow, HomeWindow, StartupStatus (model progress for the first window),
+//     Permissions, Displays.
 // Needs: macOS permissions (Microphone, Screen Recording, Accessibility, Input Monitoring);
 //     the brain at ../brain (or CLACK_BRAIN_URL / CLACK_BRAIN_TOKEN for a dev brain).
 // Used by: App/main.swift.
@@ -21,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var menu: MenuBarController!
     var onboarding: OnboardingWindow?
     var home: HomeWindow?
+    /// Model download and load progress for the first window (from models.progress).
+    let startup = StartupStatus()
     private var permTimer: Timer?
     private var helloSent = false
     static let version = "0.1.0"
@@ -42,6 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         client.onMessage = { [weak self] m in self?.turns.handle(m) }
         turns.onStatus = { [weak self] state, detail in self?.menu.setStatus(detail ?? state.capitalized) }
         turns.onHelloAck = { [weak self] a in self?.menu.setProfile(a.profile, models: a.modelsLoaded) }
+        turns.onProgress = { [weak self] p in
+            guard let self else { return }
+            self.startup.accent = self.overlay.accent  // the card's "ready" arrow takes Clack's color
+            self.startup.progress = p
+        }
         turns.onOpenHome = { [weak self] in self?.openHome() }
 
         brain.onEndpoint = { [weak self] ep in self?.client.connect(ep) }
@@ -49,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.menu.setStatus(msg)
             self?.overlay.buddy.view.apply(.error)
         }
-        overlay.buddy.view.apply(.offline)
+        overlay.buddy.view.apply(.loading)  // grey with the outline spinner until the models are ready
         brain.start()
 
         startTapWhenAllowed()

@@ -1,0 +1,39 @@
+{
+  "type": "models.progress",
+  "steps": [
+    {
+      "id": "stt",
+      "label": "Speech recognition",
+      "detail": "parakeet-tdt-0.6b-v2",
+      "state": "downloading",
+      "done_bytes": 520000000,
+      "total_bytes": 1240000000
+    },
+    {
+      "id": "tts",
+      "label": "Voice",
+      "detail": "Kokoro-82M-bf16",
+      "state": "waiting"
+    },
+    {
+      "id": "qwen3_5_2b",
+      "label": "Small model",
+      "detail": "Qwen3.5-2B-mlx-4bit",
+      "state": "waiting"
+    },
+    {
+      "id": "qwen3_5_9b",
+      "label": "Main model",
+      "detail": "Qwen3.5-9B-mlx-4bit",
+      "state": "waiting"
+    },
+    {
+      "id": "warmup",
+      "label": "Warm-up",
+      "detail": "First conversation",
+      "state": "waiting"
+    }
+  ],
+  "ready": false,
+  "summary": "Downloading speech recognition \u00b7 41%"
+}

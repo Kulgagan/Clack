@@ -45,6 +45,14 @@ class ParakeetSTT:
 
     sample_rate = 16000
 
+    @staticmethod
+    def files() -> list[str]:
+        """The Hub files parakeet_mlx.from_pretrained downloads (hub.ensure fetches them first).
+
+        Calls: nothing. Needs: nothing.
+        """
+        return ["config.json", "model.safetensors"]
+
     def __init__(self, model_id: str = DEFAULT_MODEL, runner: Runner | None = None) -> None:
         """Store the model id and runner; nothing is loaded yet.
 

@@ -64,6 +64,13 @@ EXAMPLES = {
     "home.url": {"url": "http://127.0.0.1:8765/home?token=dev"},
     "speak": {"text": "Okay, you've got it."},
     "settings.update": {"values": {"hotkeys.talk": "ctrl+option", "hotkeys.dictate": "fn+ctrl", "hotkeys.typed": "ctrl ctrl", "hotkeys.home": "ctrl+cmd+a", "voice.captions": True, "debug.save_captures": False, "buddy.color": "#FF5A36"}},
+    "models.progress": {"steps": [
+        {"id": "stt", "label": "Speech recognition", "detail": "parakeet-tdt-0.6b-v2", "state": "downloading", "done_bytes": 520000000, "total_bytes": 1240000000},
+        {"id": "tts", "label": "Voice", "detail": "Kokoro-82M-bf16", "state": "waiting"},
+        {"id": "qwen3_5_2b", "label": "Small model", "detail": "Qwen3.5-2B-mlx-4bit", "state": "waiting"},
+        {"id": "qwen3_5_9b", "label": "Main model", "detail": "Qwen3.5-9B-mlx-4bit", "state": "waiting"},
+        {"id": "warmup", "label": "Warm-up", "detail": "First conversation", "state": "waiting"}],
+        "ready": False, "summary": "Downloading speech recognition · 41%"},
 }
 
 
