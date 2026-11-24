@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from . import protocol as P
 from . import sysinfo
@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from .server import Brain
 
 PAGE = Path(__file__).parent / "home" / "home.html"
+# Brand images the Home page shows (ink-only, transparent versions of assets/Logo*.png).
+PAGE_ASSETS = {"clack-wordmark.png", "clack-mark.png"}
 
 
 def mount(app: FastAPI, brain: "Brain") -> None:
@@ -49,6 +51,17 @@ def mount(app: FastAPI, brain: "Brain") -> None:
         """Serve the Home page. Calls: check. Needs: home/home.html."""
         check(request)
         return HTMLResponse(PAGE.read_text(), headers={"Cache-Control": "no-store"})
+
+    @app.get("/home/assets/{name}")
+    async def home_asset(request: Request, name: str) -> FileResponse:
+        """Serve a brand image for the Home page (?token= in the URL).
+
+        Calls: check. Needs: the file in home/, listed in PAGE_ASSETS.
+        """
+        check(request)
+        if name not in PAGE_ASSETS:
+            raise HTTPException(status_code=404)
+        return FileResponse(PAGE.parent / name, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/state")
     async def state(request: Request) -> dict:

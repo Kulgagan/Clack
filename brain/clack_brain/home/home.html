@@ -1,83 +1,377 @@
 <!doctype html>
 <!-- home.html: the Home window UI (History, Settings, Memory, Dictation, Routines and jobs, Debug). -->
-<!-- Calls: the brain's /api/* routes in brain/clack_brain/home_api.py, with the token from the page URL. -->
+<!-- Calls: the brain's /api/* routes and /home/assets/* in brain/clack_brain/home_api.py, with the token from the page URL. -->
 <!-- Needs: to be served by the brain at /home?token=... and shown in shell/Clack/Home/HomeWindow.swift. -->
 <!-- Used by: HomeWindow.swift (also calls window.refresh() when the window is reopened). -->
-<html>
+<!-- Look: the brand's paper and ink (assets/Logo*.png), a faint dotted-notebook ground, a serif voice, and
+     liquid-glass controls that rest frosted and soft, then lift and come into focus on hover or keyboard focus. -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clack</title>
 <style>
+  /* ------------------------------------------------------------------ tokens */
   :root {
-    --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1f; --muted: #6e6e73; --line: #e3e3e0;
-    --accent: #e8502e; --accent-ink: #ffffff; --ok: #1f8a4c; --warn: #b26a00; --bad: #c2362b;
-    --code: #f0efec; color-scheme: light;
+    color-scheme: light;
+    /* brand: the paper and ink of assets/Logo*.png */
+    --paper: #F4EFE6;
+    --paper-hi: #FAF7F1;
+    --ink: #111111;
+    --ink-2: #3D3934;
+    --muted: #6B655C;               /* 4.7:1 on --paper */
+    --rule: rgba(17, 17, 17, .09);
+    --rule-strong: rgba(17, 17, 17, .16);
+    --ok: #4C7550; --warn: #9E6619; --bad: #A33F2C;
+
+    /* dotted notebook ground: grey dots, barely there */
+    --dot: rgba(110, 106, 100, .20);
+    --dot-gap: 20px;
+
+    --serif: ui-serif, "New York", "Iowan Old Style", Charter, Georgia, serif;
+    --sans: -apple-system, "SF Pro Text", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+    /* liquid glass */
+    --glass: linear-gradient(180deg, rgba(255, 255, 255, .60), rgba(255, 255, 255, .24));
+    --glass-hi: linear-gradient(180deg, rgba(255, 255, 255, .86), rgba(255, 255, 255, .46));
+    --frost: 10px;                  /* backdrop blur at rest */
+    --clear: 1px;                   /* backdrop blur in focus */
+    --soft: .55px;                  /* label blur at rest */
+    --spec: inset 0 1px 0 rgba(255, 255, 255, .92);
+    --shade: inset 0 -1px 0 rgba(17, 17, 17, .05);
+    --rim: inset 0 0 0 1px rgba(17, 17, 17, .08);
+    --rest-shadow: 0 1px 1px rgba(17, 17, 17, .04);
+    --lift-shadow: 0 12px 26px -12px rgba(17, 17, 17, .34), 0 3px 8px -3px rgba(17, 17, 17, .12);
+
+    /* motion: one ease-out, no overshoot */
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --m-in: 180ms; --m-out: 140ms; --m-press: 90ms;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #18191b; --panel: #222326; --ink: #ececec; --muted: #9a9aa0; --line: #34353a;
-            --accent: #ff6a45; --accent-ink: #1a0d08; --code: #2c2d31; color-scheme: dark; }
-  }
+
+  /* ------------------------------------------------------------------- page */
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
-  .app { display: grid; grid-template-columns: 200px 1fr; min-height: 100vh; }
-  nav { border-right: 1px solid var(--line); padding: 18px 10px; position: sticky; top: 0; height: 100vh; }
-  nav h1 { font-size: 17px; margin: 4px 10px 4px; letter-spacing: -0.01em; }
-  nav .st { margin: 0 10px 18px; color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; flex: none; }
-  .dot.idle { background: var(--ok); } .dot.loading, .dot.thinking { background: var(--warn); } .dot.error { background: var(--bad); }
-  .dot.speaking, .dot.listening { background: var(--accent); }
-  nav button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--ink); padding: 7px 10px;
-               border-radius: 7px; font: inherit; cursor: pointer; }
-  nav button.on { background: var(--panel); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
-  main { padding: 26px 32px 60px; max-width: 980px; }
-  h2 { font-size: 20px; margin: 0 0 16px; letter-spacing: -0.01em; }
-  h3 { font-size: 14px; margin: 22px 0 8px; text-transform: none; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
-  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
-  .row label { min-width: 170px; color: var(--muted); }
-  input[type=text], input[type=number], select, textarea { font: inherit; color: var(--ink); background: var(--bg);
-    border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
-  textarea { width: 100%; min-height: 220px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; }
-  button.b { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 12px;
-             border-radius: 7px; cursor: pointer; }
-  button.b.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  button.b:disabled { opacity: 0.5; cursor: default; }
-  .muted { color: var(--muted); } .small { font-size: 12px; }
-  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
-  .turn { border-top: 1px solid var(--line); padding: 10px 0; }
-  .turn:first-child { border-top: 0; }
-  .who { font-size: 12px; color: var(--muted); }
-  .seen { font-size: 12px; color: var(--muted); font-style: italic; }
-  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--code); color: var(--muted); margin-right: 4px; }
-  .days { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-  .days button { font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 500; }
-  .warnbox { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--code); border-radius: 6px; margin: 8px 0; }
-  .toast { position: fixed; bottom: 18px; right: 18px; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
-  .toast.show { opacity: 0.94; }
-  .big { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 760px) { .app { grid-template-columns: 1fr; } nav { position: static; height: auto; } .grid2 { grid-template-columns: 1fr; } }
+  html { background: var(--paper); }
+  body {
+    margin: 0; color: var(--ink);
+    font: 15px/1.55 var(--serif); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  /* The dots sit on their own fixed layer, so the page scrolls over still paper and glass frosts them. */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-image: radial-gradient(circle at center, var(--dot) .75px, transparent 1.25px);
+    background-size: var(--dot-gap) var(--dot-gap);
+  }
+  ::selection { background: rgba(17, 17, 17, .14); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  img { display: block; }
+
+  .app { display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh; }
+
+  /* ---------------------------------------------------------------- sidebar */
+  .side {
+    position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column;
+    padding: 18px 14px 20px; border-right: 1px solid var(--rule);
+  }
+  .brand { padding: 0 10px; }
+  .brand img { width: 112px; height: auto; }
+  .status { display: flex; align-items: center; gap: 8px; margin: 16px 10px 26px; font: 12px/1.3 var(--sans); color: var(--muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.idle { background: var(--ok); }
+  .dot.loading, .dot.thinking { background: var(--warn); }
+  .dot.error { background: var(--bad); }
+  .dot.speaking, .dot.listening { background: var(--ink); box-shadow: 0 0 0 3px rgba(17, 17, 17, .10); }
+  .nav { display: flex; flex-direction: column; gap: 3px; }
+  .side-foot { margin-top: auto; padding: 0 10px; font: 12px/1.5 var(--sans); color: var(--muted); }
+  .side-foot p { margin: 0 0 6px; }
+  .keys { display: inline-flex; gap: 4px; vertical-align: middle; margin: 0 2px; }
+  kbd {
+    display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px;
+    font: 500 12px/1 var(--sans); color: var(--ink-2); background: var(--paper-hi);
+    box-shadow: inset 0 0 0 1px var(--rule-strong), 0 1px 0 var(--rule-strong);
+  }
+
+  /* ------------------------------------------------------------------- main */
+  main { padding: 44px 56px 120px; min-width: 0; }
+  .page { max-width: 760px; }
+  .page-head h1 { margin: 0 0 10px; font: 500 40px/1.05 var(--serif); letter-spacing: -.02em; }
+  .lede { margin: 0 0 36px; max-width: 58ch; font: 16px/1.55 var(--serif); color: var(--muted); }
+  .eyebrow { font: 600 10.5px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .help { margin: 3px 0 0; font: 12.5px/1.45 var(--sans); color: var(--muted); }
+  .mono, code { font-family: var(--mono); font-size: 12.5px; }
+  code { padding: 1px 6px; border-radius: 5px; background: rgba(17, 17, 17, .06); }
+
+  .group { margin-top: 48px; }
+  .group:first-of-type { margin-top: 0; }
+  .group > h2 { margin: 0 0 14px; font: 500 21px/1.2 var(--serif); letter-spacing: -.01em; }
+  .rows { border-top: 1px solid var(--rule-strong); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .row--stack { display: block; }
+  .row--stack .row-ctl { margin-top: 12px; }
+  .row-text { min-width: 0; }
+  .row-text > label, .row-title { display: block; font: 15px/1.35 var(--serif); color: var(--ink); }
+  .row-ctl { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 10px; }
+  .row--stack .row-ctl { justify-content: flex-start; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+
+  /* ------------------------------------------------------ liquid glass button
+     Rest: frosted glass, label slightly out of focus.
+     Hover or keyboard focus: the glass clears, the label sharpens, it lifts toward you.
+     Press: it settles back under your finger. */
+  .btn {
+    --b-fill: var(--glass); --b-fill-hi: var(--glass-hi); --b-ink: var(--ink);
+    --b-spec: var(--spec); --b-rim: var(--rim);
+    position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 36px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer;
+    font: 500 14px/1 var(--serif); letter-spacing: .005em; white-space: nowrap; color: var(--b-ink);
+    background: var(--b-fill);
+    -webkit-backdrop-filter: blur(var(--frost)) saturate(1.5); backdrop-filter: blur(var(--frost)) saturate(1.5);
+    box-shadow: var(--b-spec), var(--shade), var(--b-rim), var(--rest-shadow);
+    transition-property: transform, box-shadow, color, background, -webkit-backdrop-filter, backdrop-filter;
+    transition-duration: var(--m-out); transition-timing-function: var(--ease);
+  }
+  /* the label: slightly out of focus at rest, sharp in focus */
+  .lbl { display: inline-block; filter: blur(var(--soft)); opacity: .8; transition: filter var(--m-out) var(--ease), opacity var(--m-out) var(--ease); }
+  .btn--sm { min-height: 30px; padding: 0 14px; font-size: 13px; }
+  .btn--ink {
+    --b-fill: linear-gradient(180deg, rgba(46, 44, 40, .86), rgba(17, 17, 17, .80));
+    --b-fill-hi: linear-gradient(180deg, rgba(56, 53, 49, .97), rgba(17, 17, 17, .95));
+    --b-ink: var(--paper-hi);
+    --b-spec: inset 0 1px 0 rgba(255, 255, 255, .20);
+    --b-rim: inset 0 0 0 1px rgba(0, 0, 0, .55);
+  }
+  .btn[aria-pressed="true"] { /* the selected chip: ink glass, already in focus */
+    --b-fill: linear-gradient(180deg, rgba(46, 44, 40, .92), rgba(17, 17, 17, .90));
+    --b-fill-hi: var(--b-fill); --b-ink: var(--paper-hi);
+    --b-spec: inset 0 1px 0 rgba(255, 255, 255, .20); --b-rim: inset 0 0 0 1px rgba(0, 0, 0, .55);
+  }
+  .btn[aria-pressed="true"] .lbl { filter: blur(0); opacity: 1; }
+  .btn:disabled { opacity: .42; cursor: default; }
+  .btn:focus-visible:not(:disabled),
+  .btn:active:not(:disabled) {
+    background: var(--b-fill-hi);
+    -webkit-backdrop-filter: blur(var(--clear)) saturate(1.8); backdrop-filter: blur(var(--clear)) saturate(1.8);
+    box-shadow: var(--b-spec), var(--shade), var(--b-rim), var(--lift-shadow);
+    transform: translateY(-2px) scale(1.03); transition-duration: var(--m-in);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled) {
+      background: var(--b-fill-hi);
+      -webkit-backdrop-filter: blur(var(--clear)) saturate(1.8); backdrop-filter: blur(var(--clear)) saturate(1.8);
+      box-shadow: var(--b-spec), var(--shade), var(--b-rim), var(--lift-shadow);
+      transform: translateY(-2px) scale(1.03); transition-duration: var(--m-in);
+    }
+    .btn--danger:hover:not(:disabled) { color: var(--bad); }
+    .btn:hover:not(:disabled) .lbl { filter: blur(0); opacity: 1; transition-duration: var(--m-in); }
+  }
+  .btn:focus-visible:not(:disabled) .lbl, .btn:active:not(:disabled) .lbl { filter: blur(0); opacity: 1; transition-duration: var(--m-in); }
+  .btn:active:not(:disabled) {
+    transform: translateY(0) scale(.985); transition-duration: var(--m-press);
+    box-shadow: var(--b-spec), var(--shade), var(--b-rim), 0 2px 6px -3px rgba(17, 17, 17, .25);
+  }
+
+  /* -------------------------------------------------- glass navigation items
+     At rest only the soft label shows; the glass pill forms under it on hover. */
+  .nav-item {
+    position: relative; isolation: isolate; display: flex; align-items: center; width: 100%;
+    min-height: 36px; padding: 0 12px; border: 0; border-radius: 11px; background: none; cursor: pointer;
+    font: 15px/1 var(--serif); text-align: left; color: var(--ink);
+    transition: transform var(--m-out) var(--ease);
+  }
+  .nav-item::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0;
+    background: var(--glass-hi);
+    -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6);
+    box-shadow: var(--spec), var(--shade), var(--rim), var(--lift-shadow);
+    transition: opacity var(--m-out) var(--ease), box-shadow var(--m-out) var(--ease);
+  }
+  .nav-item[aria-current="page"] .lbl, .nav-item:focus-visible .lbl { filter: blur(0); opacity: 1; }
+  .nav-item[aria-current="page"]::before { opacity: 1; box-shadow: var(--spec), var(--shade), var(--rim), var(--rest-shadow); }
+  .nav-item:focus-visible { transform: translateX(2px) scale(1.02); }
+  .nav-item:focus-visible::before { opacity: 1; }
+  @media (hover: hover) and (pointer: fine) {
+    .nav-item:hover { transform: translateX(2px) scale(1.02); transition-duration: var(--m-in); }
+    .nav-item:hover .lbl { filter: blur(0); opacity: 1; transition-duration: var(--m-in); }
+    .nav-item:hover::before { opacity: 1; box-shadow: var(--spec), var(--shade), var(--rim), var(--lift-shadow); transition-duration: var(--m-in); }
+  }
+  .nav-item:active { transform: scale(.985); transition-duration: var(--m-press); }
+
+  /* ------------------------------------------------------ glass switch */
+  .switch { position: relative; display: inline-block; width: 44px; height: 26px; flex: none; cursor: pointer; }
+  .switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .switch-track {
+    position: absolute; inset: 0; border-radius: 999px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(17, 17, 17, .07), rgba(255, 255, 255, .38));
+    -webkit-backdrop-filter: blur(var(--frost)) saturate(1.5); backdrop-filter: blur(var(--frost)) saturate(1.5);
+    box-shadow: inset 0 0 0 1px rgba(17, 17, 17, .24), inset 0 1px 3px rgba(17, 17, 17, .10);
+    transition: background var(--m-out) var(--ease), transform var(--m-out) var(--ease), box-shadow var(--m-out) var(--ease);
+  }
+  .switch-track::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: linear-gradient(180deg, #fff, #F3F0EA);
+    box-shadow: 0 1px 3px rgba(17, 17, 17, .28), inset 0 0 0 .5px rgba(17, 17, 17, .10);
+    transition: transform 200ms var(--ease);
+  }
+  .switch input:checked + .switch-track { background: linear-gradient(180deg, #2E2C28, var(--ink)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12); }
+  .switch input:checked + .switch-track::after { transform: translateX(18px); }
+  .switch input:focus-visible + .switch-track { outline: 2px solid var(--ink); outline-offset: 3px; }
+  @media (hover: hover) and (pointer: fine) {
+    .switch:hover .switch-track { transform: translateY(-1px) scale(1.04); box-shadow: inset 0 0 0 1px rgba(17, 17, 17, .28), var(--lift-shadow); transition-duration: var(--m-in); }
+    .switch:hover input:checked + .switch-track { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .5), var(--lift-shadow); }
+  }
+
+  /* ---------------------------------------------------- fields stay crisp */
+  .field, textarea, select {
+    font: 14px/1.4 var(--serif); color: var(--ink); border: 0; border-radius: 10px;
+    background: rgba(250, 247, 241, .78);
+    box-shadow: inset 0 0 0 1px var(--rule-strong), inset 0 1px 2px rgba(17, 17, 17, .04);
+    transition: box-shadow var(--m-in) var(--ease), background var(--m-in) var(--ease), transform var(--m-out) var(--ease);
+  }
+  .field { min-height: 34px; padding: 7px 12px; width: 240px; }
+  .field.mono { font: 13px/1.4 var(--mono); }
+  .field--num { width: 96px; }
+  .field--wide { width: min(460px, 100%); }
+  .field:focus, textarea:focus { outline: none; background: var(--paper-hi); box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 4px rgba(17, 17, 17, .06); }
+  .field--bare { width: 100%; min-height: 32px; padding: 5px 2px; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--rule-strong); }
+  .field--bare:focus { background: none; box-shadow: inset 0 -1.5px 0 var(--ink); }
+  textarea {
+    display: block; width: 100%; min-height: 240px; padding: 16px 18px; resize: vertical;
+    font: 12.5px/1.65 var(--mono); background: rgba(250, 247, 241, .86);
+  }
+  select {
+    -webkit-appearance: none; appearance: none; min-height: 34px; padding: 0 36px 0 16px; border-radius: 999px; cursor: pointer;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23111' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center / 10px 6px, var(--glass);
+    -webkit-backdrop-filter: blur(var(--frost)) saturate(1.5); backdrop-filter: blur(var(--frost)) saturate(1.5);
+    box-shadow: var(--spec), var(--shade), var(--rim), var(--rest-shadow);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    select:hover { transform: translateY(-1px); box-shadow: var(--spec), var(--shade), var(--rim), var(--lift-shadow); }
+  }
+
+  /* ---------------------------------------------------------------- history */
+  .days { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 40px; }
+  .summary { margin: 0 0 44px; padding: 2px 0 2px 22px; border-left: 2px solid var(--ink); }
+  .summary p { margin: 10px 0 0; font: italic 17px/1.6 var(--serif); color: var(--ink-2); white-space: pre-line; }
+  .conv { margin: 0 0 44px; }
+  .conv-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rule-strong); }
+  .conv-head .mono { color: var(--muted); }
+  .turns { list-style: none; margin: 0; padding: 0; }
+  .turn { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--rule); }
+  .turn-meta { font: 12px/1.5 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+  .turn-meta time { display: block; margin-bottom: 2px; font: 500 12.5px/1.5 var(--mono); color: var(--ink-2); }
+  .q, .a { margin: 0; overflow-wrap: anywhere; }
+  .q { margin-bottom: 10px; font: italic 15.5px/1.55 var(--serif); color: var(--ink-2); }
+  .a { font: 15.5px/1.6 var(--serif); color: var(--ink); }
+  .who { margin-right: 8px; font: 600 10px/1 var(--sans); font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); vertical-align: 2px; }
+  .seen { margin: 12px 0 0; font: 12.5px/1.5 var(--sans); color: var(--muted); }
+  .turn-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .turn-foot:empty { display: none; }
+  .tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 9px; border-radius: 999px; font: 500 11px/1 var(--sans); letter-spacing: .02em; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+
+  .empty { padding: 64px 0 40px; text-align: center; }
+  .empty img { width: 44px; height: auto; margin: 0 auto 20px; opacity: .9; }
+  .empty-title { margin: 0 0 6px; font: 500 20px/1.3 var(--serif); }
+  .empty .help { margin: 0; font-size: 13px; }
+
+  /* --------------------------------------------------------------- settings */
+  .profile { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 40px; padding: 4px 0 26px; }
+  .display { margin: 10px 0 4px; font: 500 32px/1.05 var(--serif); letter-spacing: -.015em; }
+  .stats { display: grid; grid-template-columns: repeat(3, auto); gap: 16px 32px; margin: 0; }
+  .stats dd { margin: 6px 0 0; font: 15px/1.2 var(--serif); }
+  .pressure-warn { color: var(--warn); } .pressure-critical { color: var(--bad); }
+  .note {
+    margin-top: 20px; padding: 20px 22px 22px; border-radius: 14px; background: rgba(250, 247, 241, .82);
+    box-shadow: inset 3px 0 0 var(--warn), inset 0 0 0 1px var(--rule-strong);
+  }
+  .note p { margin: 0 0 12px; font-size: 14.5px; }
+  .note .help { margin-bottom: 18px; }
+
+  /* ---------------------------------------------------------- memory sheets */
+  .sheet + .sheet { margin-top: 44px; }
+  .sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .sheet-head h2 { margin: 0; font: 500 21px/1.2 var(--serif); letter-spacing: -.01em; }
+  .sheet .actions { margin-top: 14px; justify-content: flex-end; }
+  .daily p { margin: 0; padding: 14px 0; border-bottom: 1px solid var(--rule); white-space: pre-line; }
+
+  /* ----------------------------------------------------------------- tables */
+  .table { width: 100%; border-collapse: collapse; }
+  .table th { padding: 0 14px 10px 0; text-align: left; vertical-align: bottom; border-bottom: 1px solid var(--rule-strong); }
+  .table td { padding: 13px 14px 13px 0; vertical-align: top; border-bottom: 1px solid var(--rule); font: 14.5px/1.45 var(--serif); }
+  .table td.num { font: 13px/1.6 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .table td.end { text-align: right; white-space: nowrap; padding-right: 0; }
+  .table td.end .btn + .btn { margin-left: 6px; }
+  .table .muted { color: var(--muted); }
+
+  /* ------------------------------------------------------------------ debug */
+  .stat-pair { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule); margin-bottom: 40px; }
+  .stat { padding: 22px 0 24px; }
+  .stat + .stat { padding-left: 32px; border-left: 1px solid var(--rule); }
+  .stat-value { margin: 14px 0 8px; font: 400 52px/1 var(--serif); letter-spacing: -.025em; font-variant-numeric: lining-nums tabular-nums; }
+  .stat-value .unit { margin-left: 4px; font-size: 22px; letter-spacing: 0; color: var(--muted); }
+
+  /* ------------------------------------------------------------------ toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 10; padding: 11px 20px; border-radius: 999px; pointer-events: none;
+    font: 14px/1.2 var(--serif); color: var(--paper-hi);
+    background: rgba(17, 17, 17, .84); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), var(--lift-shadow);
+    opacity: 0; transform: translate(-50%, 8px); transition: opacity 160ms var(--ease), transform 200ms var(--ease);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ------------------------------------------------- narrow windows, prefs */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 196px minmax(0, 1fr); }
+    main { padding: 36px 32px 96px; }
+    .page-head h1 { font-size: 34px; }
+    .stats { grid-template-columns: repeat(2, auto); }
+  }
+  @media (max-width: 620px) {
+    .app { grid-template-columns: 1fr; }
+    .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); }
+    .nav { flex-direction: row; flex-wrap: wrap; }
+    .nav-item { width: auto; }
+    .side-foot { display: none; }
+    .turn { grid-template-columns: 1fr; gap: 6px; }
+    .stat-pair { grid-template-columns: 1fr; }
+    .stat + .stat { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* colours and focus still change; nothing moves */
+    .btn, .btn:hover, .btn:active, .btn:focus-visible, .nav-item, .nav-item:hover, .nav-item:focus-visible,
+    .switch-track, .switch:hover .switch-track, select:hover { transform: none !important; }
+    .toast, .toast.show { transform: translate(-50%, 0) !important; }
+  }
+  @media (prefers-contrast: more) {
+    :root { --soft: 0px; --rim: inset 0 0 0 1px rgba(17, 17, 17, .4); --muted: #4F4A43; }
+    .lbl { filter: none !important; opacity: 1 !important; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    :root { --glass: var(--paper-hi); --glass-hi: #fff; --frost: 0px; --clear: 0px; }
+  }
 </style>
 </head>
 <body>
 <div class="app">
-  <nav>
-    <h1>Clack</h1>
-    <div class="st"><span class="dot" id="dot"></span><span id="stateText">Connecting...</span></div>
-    <button data-tab="history" class="on">History</button>
-    <button data-tab="settings">Settings</button>
-    <button data-tab="memory">Memory</button>
-    <button data-tab="dictation">Dictation</button>
-    <button data-tab="routines">Routines and jobs</button>
-    <button data-tab="debug">Debug</button>
-  </nav>
+  <aside class="side">
+    <div class="brand"><img id="wordmark" alt="Clack" width="112" height="36"></div>
+    <div class="status" role="status"><span class="dot" id="dot"></span><span id="stateText">Connecting...</span></div>
+    <nav class="nav" aria-label="Home sections">
+      <button class="nav-item" data-tab="history" aria-current="page"><span class="lbl">History</span></button>
+      <button class="nav-item" data-tab="settings"><span class="lbl">Settings</span></button>
+      <button class="nav-item" data-tab="memory"><span class="lbl">Memory</span></button>
+      <button class="nav-item" data-tab="dictation"><span class="lbl">Dictation</span></button>
+      <button class="nav-item" data-tab="routines"><span class="lbl">Routines and jobs</span></button>
+      <button class="nav-item" data-tab="debug"><span class="lbl">Debug</span></button>
+    </nav>
+    <div class="side-foot">
+      <p>Hold <span class="keys" id="talkKeys"><kbd>⌃</kbd><kbd>⌥</kbd></span> to talk.</p>
+      <p>Nothing leaves this Mac.</p>
+    </div>
+  </aside>
   <main id="main"></main>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
 // Fetch a brain API route with the token; throws on HTTP errors. Calls: fetch. Needs: TOKEN.
@@ -87,20 +381,39 @@ const api = async (path, opts = {}) => {
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 };
+// URL of a brand image served by home_api.py. Calls: nothing. Needs: TOKEN.
+const asset = (name) => `/home/assets/${name}?token=${encodeURIComponent(TOKEN)}`;
 // querySelector shorthand. Calls: nothing. Needs: nothing.
 const $ = (s, el = document) => el.querySelector(s);
 // HTML-escape a value. Calls: nothing. Needs: nothing.
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // Show a short message at the bottom. Calls: nothing. Needs: nothing.
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2200); }
+let toastTimer = 0;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
 let STATE = null, TAB = "history";
+$("#wordmark").src = asset("clack-wordmark.png");
 
-// Reload /api/state (status, profile, models, memory, settings) and update the header. Calls: api. Needs: nothing.
+// Page header shared by every tab. Calls: esc. Needs: nothing.
+const head = (title, lede) => `<header class="page-head"><h1>${esc(title)}</h1>${lede ? `<p class="lede">${lede}</p>` : ""}</header>`;
+// Empty state with the brand mark. Calls: asset. Needs: nothing.
+const empty = (title, help) => `<div class="empty"><img src="${asset("clack-mark.png")}" alt="" width="44" height="60"><p class="empty-title">${title}</p><p class="help">${help}</p></div>`;
+// Glass button markup. Calls: nothing. Needs: label already escaped.
+const btn = (label, attrs = "", cls = "") => `<button class="btn ${cls}" ${attrs}><span class="lbl">${label}</span></button>`;
+// "ctrl+option" -> keycaps. Calls: esc. Needs: nothing.
+const KEYS = { ctrl: "⌃", control: "⌃", option: "⌥", opt: "⌥", alt: "⌥", cmd: "⌘", command: "⌘", shift: "⇧", fn: "fn" };
+const keycaps = (chord) => String(chord || "").split("+").map((k) => `<kbd>${esc(KEYS[k.trim().toLowerCase()] || k.trim())}</kbd>`).join("");
+
+// Reload /api/state (status, profile, models, memory, settings) and update the sidebar. Calls: api. Needs: nothing.
 async function refreshState() {
   try {
     STATE = await api("/api/state");
     $("#dot").className = "dot " + STATE.state;
     $("#stateText").textContent = STATE.detail || ({ idle: "Ready", loading: "Loading", thinking: "Thinking", speaking: "Speaking", listening: "Listening", error: "Error" }[STATE.state] || STATE.state);
+    const talk = get("hotkeys.talk");
+    if (talk) $("#talkKeys").innerHTML = keycaps(talk);
   } catch (e) { $("#stateText").textContent = "Brain not reachable"; $("#dot").className = "dot error"; }
 }
 // Change one setting (applies live in the brain). Calls: api("/api/settings"). Needs: nothing.
@@ -112,27 +425,38 @@ async function setSetting(key, value) {
 const get = (k) => k.split(".").reduce((o, p) => (o || {})[p], STATE.settings);
 
 // ---------------------------------------------------------------- History
+// "2026-11-23" -> "Today", "Yesterday" or "Mon 23 Nov". Calls: nothing. Needs: nothing.
+function dayLabel(iso) {
+  const [y, m, d] = String(iso).split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  const day = new Date(y, m - 1, d), today = new Date(); today.setHours(0, 0, 0, 0);
+  const ago = Math.round((today - day) / 86400000);
+  if (ago === 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  return day.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
 // History tab: days, conversations, turns, daily summary; replay 3D scenes and cards. Calls: api(/api/conversations, /api/scenes/.../open, /api/cards/show).
 async function renderHistory(day) {
   const d = await api("/api/conversations" + (day ? "?day=" + day : ""));
-  let h = `<h2>History</h2><div class="days">` + d.days.slice(0, 14).map((x) =>
-    `<button class="b ${x === d.day ? "primary" : ""}" data-day="${x}">${x}</button>`).join("") + `</div>`;
-  if (d.daily_summary) h += `<div class="card"><div class="who">Summary of the day</div>${esc(d.daily_summary)}</div>`;
-  if (!d.conversations.length) h += `<div class="card muted">No conversations yet. Hold Control+Option and ask something.</div>`;
+  let h = head("History", "What you asked, and what Clack said back, one day at a time.");
+  if (d.days.length) h += `<div class="days" role="group" aria-label="Day">` + d.days.slice(0, 14).map((x) =>
+    btn(esc(dayLabel(x)), `data-day="${esc(x)}" title="${esc(x)}" aria-pressed="${x === d.day}"`, "btn--sm")).join("") + `</div>`;
+  if (d.daily_summary) h += `<section class="summary"><div class="eyebrow">The day in brief</div><p>${esc(d.daily_summary)}</p></section>`;
+  if (!d.conversations.length) h += empty("No conversations yet", `Hold <span class="keys">${keycaps((STATE && get("hotkeys.talk")) || "ctrl+option")}</span> and ask something.`);
   for (const c of d.conversations) {
-    h += `<div class="card"><div class="who">Conversation ${esc(c.conv_id)} · ${esc((c.start || "").slice(11, 16))}</div>`;
+    h += `<article class="conv"><header class="conv-head" title="Conversation ${esc(c.conv_id)}"><span class="eyebrow">Conversation</span><span class="mono">${esc((c.start || "").slice(11, 16))}</span></header><ol class="turns">`;
     for (const t of c.turns) {
-      const tags = (t.tags || []).filter((x) => !["SEEN"].includes(x.name)).map((x) => `<span class="pill">${esc(x.name)}${x.snapped ? " snapped" : ""}</span>`).join("");
-      h += `<div class="turn"><div class="who">${esc((t.ts || "").slice(11, 16))} · ${esc(t.app || "")} · ${esc(t.mode)}${t.interrupted ? " · interrupted" : ""}</div>
-        <div><b>You:</b> ${esc(t.user)}</div><div><b>Clack:</b> ${esc(t.spoken)}</div>
-        ${t.seen ? `<div class="seen">Saw: ${esc(t.seen)}</div>` : ""}<div>${tags}
-        ${t.scene_id ? `<button class="b" data-scene="${esc(t.scene_id)}">Open 3D model</button>` : ""}
-        ${(t.cards || []).filter((x) => x.title || x.body).map((x) => `<button class="b" data-card='${esc(JSON.stringify(x))}'>Show card: ${esc(x.title || "note")}</button>`).join(" ")}
-        </div></div>`;
+      const tags = (t.tags || []).filter((x) => !["SEEN"].includes(x.name)).map((x) => `<span class="tag">${esc(x.name)}${x.snapped ? " · snapped" : ""}</span>`).join("");
+      const meta = [t.app, t.mode, t.interrupted ? "interrupted" : ""].filter(Boolean).map(esc).join(" · ");
+      h += `<li class="turn"><div class="turn-meta"><time>${esc((t.ts || "").slice(11, 16))}</time>${meta}</div>
+        <div><p class="q"><span class="who">You</span>${esc(t.user)}</p><p class="a"><span class="who">Clack</span>${esc(t.spoken)}</p>
+        ${t.seen ? `<p class="seen">Saw: ${esc(t.seen)}</p>` : ""}
+        <div class="turn-foot">${tags}${t.scene_id ? btn("Open 3D model", `data-scene="${esc(t.scene_id)}"`, "btn--sm") : ""}${(t.cards || []).filter((x) => x.title || x.body).map((x) =>
+          btn("Show card: " + esc(x.title || "note"), `data-card="${esc(JSON.stringify(x))}"`, "btn--sm")).join("")}</div></div></li>`;
     }
-    h += `</div>`;
+    h += `</ol></article>`;
   }
-  $("#main").innerHTML = h;
+  $("#main").innerHTML = `<div class="page">${h}</div>`;
   $("#main").querySelectorAll("[data-day]").forEach((b) => b.onclick = () => renderHistory(b.dataset.day));
   $("#main").querySelectorAll("[data-scene]").forEach((b) => b.onclick = async () => {
     try { await api(`/api/scenes/${b.dataset.scene}/open`, { method: "POST" }); toast("Opened in the 3D panel"); } catch (e) { toast(e.message); }
@@ -144,76 +468,102 @@ async function renderHistory(day) {
 
 // --------------------------------------------------------------- Settings
 const VOICES = ["af_heart", "af_bella", "af_nicole", "af_sarah", "af_sky", "am_adam", "am_michael", "bf_emma", "bf_isabella", "bm_george", "bm_lewis"];
-// Settings form helpers: a checkbox, a text field and a number field bound to a setting key. Calls: get.
+// Settings form helpers: a labelled row, then a switch, a text field, a number field and a menu bound to a setting key. Calls: get.
+const fid = (key) => "f-" + key.replace(/\./g, "-");
+function row(label, help, ctl, id = "") {
+  return `<div class="row"><div class="row-text">${id ? `<label for="${id}">${label}</label>` : `<span class="row-title">${label}</span>`}${help ? `<p class="help">${help}</p>` : ""}</div><div class="row-ctl">${ctl}</div></div>`;
+}
 function toggle(key, label, help = "") {
-  return `<div class="row"><label>${label}</label><input type="checkbox" data-key="${key}" ${get(key) ? "checked" : ""}> <span class="muted small">${help}</span></div>`;
+  const id = fid(key);
+  return row(label, help, `<label class="switch"><input type="checkbox" role="switch" id="${id}" data-key="${key}" ${get(key) ? "checked" : ""}><span class="switch-track" aria-hidden="true"></span></label>`, id);
 }
 function text(key, label, help = "") {
-  return `<div class="row"><label>${label}</label><input type="text" data-key="${key}" value="${esc(get(key))}"> <span class="muted small">${help}</span></div>`;
+  return row(label, help, `<input type="text" class="field mono" id="${fid(key)}" data-key="${key}" value="${esc(get(key))}" spellcheck="false">`, fid(key));
 }
 function num(key, label, step = 1) {
-  return `<div class="row"><label>${label}</label><input type="number" step="${step}" data-key="${key}" value="${esc(get(key))}"></div>`;
+  return row(label, "", `<input type="number" class="field field--num mono" step="${step}" id="${fid(key)}" data-key="${key}" value="${esc(get(key))}">`, fid(key));
+}
+function choice(key, label, options) {
+  return row(label, "", `<select id="${fid(key)}" data-key="${key}">${options.map((v) => `<option ${v === get(key) ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`, fid(key));
 }
 // Settings tab: profile and memory status (Quality switch with the sysctl guidance), models, hotkeys,
-// voice, dictation, pointing, conversation, agents (MCP JSON), debug. Calls: api, setSetting, toggle / text / num.
+// voice, dictation, pointing, conversation, agents (MCP JSON), debug. Calls: api, setSetting, toggle / text / num / choice.
 async function renderSettings() {
   await refreshState();
   const m = STATE.memory, prof = STATE.profile;
   const pressureOk = m.pressure === "normal";
-  let h = `<h2>Settings</h2>
-  <div class="card"><h3 style="margin-top:0">Profile</h3>
-    <div class="row"><label>Active profile</label><b>${prof === "quality" ? "Quality (Qwen3.8-27B)" : "Balanced (Qwen3.5-9B)"}</b></div>
-    <div class="row"><label>Memory</label><span>${STATE.memsize_gb} GB total · pressure <b>${esc(m.pressure)}</b> · ${m.free_percent ?? "?"}% free · swap ${m.swap_used_gb} GB · wired limit ${m.wired_limit_mb ? m.wired_limit_mb + " MB" : "default"}</span></div>
-    <div class="row"><label>Loaded</label><span>${STATE.models_loaded.map((x) => `<span class="pill">${esc(x)}</span>`).join("") || "nothing yet"}${STATE.loading ? ` · loading ${esc(STATE.loading)}` : ""}</span></div>
-    <div class="row"><button class="b" id="toBalanced" ${prof === "balanced" ? "disabled" : ""}>Use Balanced</button>
-      <button class="b" id="toQuality" ${prof === "quality" || !pressureOk ? "disabled" : ""}>Switch to Quality...</button>
-      <button class="b" id="unload">Unload talk model</button><button class="b" id="reload">Reload models</button></div>
-    <div id="qualityBox" style="display:none" class="warnbox">
+  const loaded = STATE.models_loaded.map((x) => `<span class="tag">${esc(x)}</span>`).join(" ") || `<span class="help">Nothing loaded yet</span>`;
+  let h = head("Settings", "Changes apply as soon as you make them. No restart needed.") + `
+  <section class="group"><h2>Profile</h2>
+    <div class="profile">
+        <div><div class="eyebrow">Active profile</div>
+          <p class="display">${prof === "quality" ? "Quality" : "Balanced"}</p>
+          <p class="help mono">${prof === "quality" ? "Qwen3.8-27B" : "Qwen3.5-9B"}</p></div>
+        <dl class="stats">
+          <div><dt class="eyebrow">Memory</dt><dd>${esc(STATE.memsize_gb)} GB</dd></div>
+          <div><dt class="eyebrow">Pressure</dt><dd class="pressure-${esc(m.pressure)}">${esc(m.pressure)}</dd></div>
+          <div><dt class="eyebrow">Free</dt><dd>${m.free_percent ?? "?"}%</dd></div>
+          <div><dt class="eyebrow">Swap</dt><dd>${esc(m.swap_used_gb)} GB</dd></div>
+          <div><dt class="eyebrow">Wired limit</dt><dd>${m.wired_limit_mb ? esc(m.wired_limit_mb) + " MB" : "default"}</dd></div>
+        </dl>
+    </div>
+    <div class="rows">${row("Loaded models", STATE.loading ? `Loading ${esc(STATE.loading)}` : "", loaded)}</div>
+    <div class="actions">
+      ${btn("Use Balanced", `id="toBalanced" ${prof === "balanced" ? "disabled" : ""}`)}
+      ${btn("Switch to Quality…", `id="toQuality" ${prof === "quality" || !pressureOk ? "disabled" : ""}`)}
+      ${btn("Unload talk model", `id="unload"`)}
+      ${btn("Reload models", `id="reload"`)}
+    </div>
+    ${!pressureOk ? `<p class="help">Quality is disabled while memory pressure is ${esc(m.pressure)}.</p>` : ""}
+    <div id="qualityBox" class="note" hidden>
       <p><b>Quality loads Qwen3.8-27B</b> (about 15 to 18 GB) after unloading the 9B. On a 24 GB Mac that leaves about 5 GB for everything else, so close heavy apps first. Clack refuses to switch when macOS reports memory pressure.</p>
       <p>Optional, at your own risk: macOS lets the GPU wire about 75% of RAM. You can raise it until the next reboot with</p>
       <p><code>sudo sysctl iogpu.wired_limit_mb=19456</code></p>
       <p>Never go above 19456 on this machine: wired memory cannot be paged out and macOS can freeze. <code>sudo sysctl iogpu.wired_limit_mb=0</code> restores the default. Clack never runs sudo itself.</p>
-      <p class="muted small">Measured in Phase 0: the Ollama Q4_K_M build pushed this Mac to warn pressure on its own and prefilled at about 27 tokens per second, too slow for voice. A 3-bit GGUF may fit better.</p>
-      <button class="b primary" id="confirmQuality">I understand, switch now</button></div>
-    ${!pressureOk ? `<p class="muted small">Quality is disabled while memory pressure is ${esc(m.pressure)}.</p>` : ""}
-  </div>
-  <div class="card"><h3 style="margin-top:0">Hotkeys</h3>
-    ${text("hotkeys.talk", "Talk (hold)", "for example ctrl+option")}
+      <p class="help">Measured in Phase 0: the Ollama Q4_K_M build pushed this Mac to warn pressure on its own and prefilled at about 27 tokens per second, too slow for voice. A 3-bit GGUF may fit better.</p>
+      ${btn("I understand, switch now", `id="confirmQuality"`, "btn--ink")}
+    </div>
+  </section>
+  <section class="group"><h2>Hotkeys</h2><div class="rows">
+    ${text("hotkeys.talk", "Talk (hold)", "For example ctrl+option")}
     ${text("hotkeys.dictate", "Dictate (hold, double-tap for hands-free)", "fn+ctrl; pick another chord if your keyboard has no Fn key")}
     ${text("hotkeys.typed", "Typed question (double-tap)", "ctrl ctrl")}
     ${text("hotkeys.home", "Open Home", "ctrl+cmd+a")}
-  </div>
-  <div class="card"><h3 style="margin-top:0">Voice</h3>
-    ${toggle("voice.tts_enabled", "Speak answers", "off means captions only")}
-    <div class="row"><label>Voice</label><select data-key="voice.voice">${VOICES.map((v) => `<option ${v === get("voice.voice") ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+  </div></section>
+  <section class="group"><h2>Voice</h2><div class="rows">
+    ${toggle("voice.tts_enabled", "Speak answers", "Off means captions only")}
+    ${choice("voice.voice", "Voice", VOICES)}
     ${num("voice.speed", "Speed", 0.05)}
     ${toggle("voice.captions", "Captions")}
-  </div>
-  <div class="card"><h3 style="margin-top:0">Dictation and pointing</h3>
-    ${toggle("dictation.cleanup", "Clean up dictation", "fix punctuation and remove fillers with the small model")}
-    ${toggle("pointing.snap", "Snap to on-screen controls", "uses Accessibility")}
-    ${toggle("pointing.zoom_refine", "Zoom refine", "one extra small vision call when a point is not snapped")}
-    ${toggle("pointing.ax_in_prompt", "Element list in the prompt", "experimental, about 800 extra tokens")}
-  </div>
-  <div class="card"><h3 style="margin-top:0">Conversation</h3>
+  </div></section>
+  <section class="group"><h2>Dictation and pointing</h2><div class="rows">
+    ${toggle("dictation.cleanup", "Clean up dictation", "Fix punctuation and remove fillers with the small model")}
+    ${toggle("pointing.snap", "Snap to on-screen controls", "Uses Accessibility")}
+    ${toggle("pointing.zoom_refine", "Zoom refine", "One extra small vision call when a point is not snapped")}
+    ${toggle("pointing.ax_in_prompt", "Element list in the prompt", "Experimental, about 800 extra tokens")}
+  </div></section>
+  <section class="group"><h2>Conversation</h2><div class="rows">
     ${num("conversation.idle_reset_min", "New conversation after (min idle)")}
     ${num("conversation.history_turns", "Turns kept")}
-    <div class="row"><button class="b" id="newChat">Start a new conversation now</button></div>
   </div>
-  <div class="card"><h3 style="margin-top:0">Agents</h3>
-    ${toggle("agents.enabled", "Enable agents", "multi-step tasks, routines and drive mode, always with permission prompts")}
-    ${toggle("agents.quality_when_idle", "Use Quality for jobs when idle", "swaps models after 2 minutes idle")}
-    ${toggle("agents.web_fetch", "Allow web fetch tool", "network access for agents, asks each time")}
-    <div class="row"><label>Allowed folders</label><input type="text" style="width:420px" id="folders" value="${esc((get("agents.allowed_folders") || []).join(", "))}"><button class="b" id="saveFolders">Save</button></div>
-    <div class="row"><label>MCP servers (JSON)</label></div>
-    <textarea id="mcp" style="min-height:90px">${esc(JSON.stringify(get("agents.mcp_servers") || [], null, 2))}</textarea>
-    <div class="row"><button class="b" id="saveMcp">Save MCP servers</button><span class="muted small">[{"name": "files", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Clack"]}]</span></div>
-  </div>
-  <div class="card"><h3 style="margin-top:0">Debug</h3>
-    ${toggle("debug.save_captures", "Save screenshots and audio to debug/", "shows a red dot on the buddy while on")}
-    <div class="row"><label>Log level</label><select data-key="debug.log_level">${["debug", "info", "warning"].map((v) => `<option ${v === get("debug.log_level") ? "selected" : ""}>${v}</option>`).join("")}</select></div>
-  </div>`;
-  $("#main").innerHTML = h;
+    <div class="actions">${btn("Start a new conversation now", `id="newChat"`)}</div>
+  </section>
+  <section class="group"><h2>Agents</h2><div class="rows">
+    ${toggle("agents.enabled", "Enable agents", "Multi-step tasks, routines and drive mode, always with permission prompts")}
+    ${toggle("agents.quality_when_idle", "Use Quality for jobs when idle", "Swaps models after 2 minutes idle")}
+    ${toggle("agents.web_fetch", "Allow web fetch tool", "Network access for agents, asks each time")}
+    <div class="row row--stack"><div class="row-text"><label for="folders">Allowed folders</label><p class="help">Comma separated</p></div>
+      <div class="row-ctl"><input type="text" class="field field--wide mono" id="folders" spellcheck="false" value="${esc((get("agents.allowed_folders") || []).join(", "))}">${btn("Save folders", `id="saveFolders"`, "btn--sm")}</div></div>
+    <div class="row row--stack"><div class="row-text"><label for="mcp">MCP servers (JSON)</label>
+      <p class="help mono">[{"name": "files", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Clack"]}]</p></div>
+      <div class="row-ctl" style="display:block"><textarea id="mcp" style="min-height:110px" spellcheck="false">${esc(JSON.stringify(get("agents.mcp_servers") || [], null, 2))}</textarea>
+      <div class="actions" style="margin-top:12px">${btn("Save MCP servers", `id="saveMcp"`, "btn--sm")}</div></div></div>
+  </div></section>
+  <section class="group"><h2>Debug</h2><div class="rows">
+    ${toggle("debug.save_captures", "Save screenshots and audio to debug/", "Shows a red dot on the buddy while on")}
+    ${choice("debug.log_level", "Log level", ["debug", "info", "warning"])}
+  </div></section>`;
+  $("#main").innerHTML = `<div class="page">${h}</div>`;
   $("#main").querySelectorAll("[data-key]").forEach((el) => {
     el.onchange = () => {
       let v = el.type === "checkbox" ? el.checked : el.value;
@@ -222,7 +572,7 @@ async function renderSettings() {
     };
   });
   $("#toBalanced").onclick = async () => { toast("Switching..."); await setSetting("profile", "balanced"); renderSettings(); };
-  $("#toQuality").onclick = () => { $("#qualityBox").style.display = "block"; };
+  $("#toQuality").onclick = () => { $("#qualityBox").hidden = false; $("#confirmQuality").focus(); };
   $("#confirmQuality").onclick = async () => { toast("Loading quality model..."); await setSetting("profile", "quality"); renderSettings(); };
   $("#unload").onclick = async () => { await api("/api/models/unload_talk", { method: "POST" }); toast("Unloaded"); renderSettings(); };
   $("#reload").onclick = async () => { toast("Reloading..."); await api("/api/models/reload", { method: "POST" }); renderSettings(); };
@@ -235,13 +585,15 @@ async function renderSettings() {
 // Memory tab: edit PROFILE.md / VOLATILE.md, list daily summaries. Calls: api("/api/memory").
 async function renderMemory() {
   const m = await api("/api/memory");
-  $("#main").innerHTML = `<h2>Memory</h2>
-    <p class="muted">Plain markdown files. Edits take effect in the next conversation. Say "remember that..." or "forget that..." to change them by voice.</p>
-    <div class="card"><h3 style="margin-top:0">PROFILE.md</h3><textarea id="profile">${esc(m.profile)}</textarea>
-      <div class="row"><button class="b primary" data-save="profile">Save profile</button></div></div>
-    <div class="card"><h3 style="margin-top:0">VOLATILE.md</h3><textarea id="volatile">${esc(m.volatile)}</textarea>
-      <div class="row"><button class="b primary" data-save="volatile">Save working notes</button></div></div>
-    <div class="card"><h3 style="margin-top:0">Recent days</h3>${m.daily.map((d) => `<p>${esc(d)}</p>`).join("") || '<p class="muted">No daily summaries yet.</p>'}</div>`;
+  $("#main").innerHTML = `<div class="page">${head("Memory", "Plain markdown files. Edits take effect in the next conversation. Say “remember that…” or “forget that…” to change them by voice.")}
+    <section class="sheet"><div class="sheet-head"><h2>Profile</h2><span class="eyebrow">PROFILE.md</span></div>
+      <textarea id="profile" aria-label="PROFILE.md" spellcheck="false">${esc(m.profile)}</textarea>
+      <div class="actions">${btn("Save profile", `data-save="profile"`, "btn--ink")}</div></section>
+    <section class="sheet"><div class="sheet-head"><h2>Working notes</h2><span class="eyebrow">VOLATILE.md</span></div>
+      <textarea id="volatile" aria-label="VOLATILE.md" spellcheck="false">${esc(m.volatile)}</textarea>
+      <div class="actions">${btn("Save working notes", `data-save="volatile"`, "btn--ink")}</div></section>
+    <section class="sheet"><div class="sheet-head"><h2>Recent days</h2></div>
+      <div class="daily rows">${m.daily.map((d) => `<p>${esc(d)}</p>`).join("") || '<p class="help">No daily summaries yet.</p>'}</div></section></div>`;
   $("#main").querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => {
     await api("/api/memory", { method: "PUT", body: JSON.stringify({ kind: b.dataset.save, text: $("#" + b.dataset.save).value }) });
     toast("Saved");
@@ -257,20 +609,20 @@ async function renderDictation() {
 }
 // Render the dictionary editor (add, edit, delete, save). Calls: api("/api/dictionary", PUT).
 function drawDictation() {
-  const rows = DICT.map((e, i) => `<tr><td><input type="text" data-i="${i}" data-f="word" value="${esc(e.word)}"></td>
-    <td><input type="text" style="width:100%" data-i="${i}" data-f="heard_as" value="${esc((e.heard_as || []).join(", "))}"></td>
-    <td><button class="b" data-del="${i}">Remove</button></td></tr>`).join("");
-  $("#main").innerHTML = `<h2>Dictation dictionary</h2>
-    <p class="muted">Learned from your corrections within 20 seconds of a dictation. "Heard as" spellings are replaced before cleanup, and the words are passed to the cleanup model as preferred spellings.</p>
-    <div class="card"><table><thead><tr><th>Word</th><th>Heard as (comma separated)</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">Nothing learned yet.</td></tr>'}</tbody></table>
-    <div class="row"><button class="b" id="add">Add word</button><button class="b primary" id="saveDict">Save</button></div></div>`;
+  const rows = DICT.map((e, i) => `<tr><td><input type="text" class="field field--bare" aria-label="Word" data-i="${i}" data-f="word" value="${esc(e.word)}"></td>
+    <td><input type="text" class="field field--bare" aria-label="Heard as" data-i="${i}" data-f="heard_as" value="${esc((e.heard_as || []).join(", "))}"></td>
+    <td class="end">${btn("Remove", `data-del="${i}"`, "btn--sm btn--danger")}</td></tr>`).join("");
+  $("#main").innerHTML = `<div class="page">${head("Dictation", "Words learned from your corrections within 20 seconds of a dictation. “Heard as” spellings are replaced before cleanup, and the words are passed to the cleanup model as preferred spellings.")}
+    <table class="table"><thead><tr><th class="eyebrow" style="width:34%">Word</th><th class="eyebrow">Heard as, comma separated</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="3" class="muted">Nothing learned yet.</td></tr>'}</tbody></table>
+    <div class="actions">${btn("Add word", `id="add"`)}${btn("Save dictionary", `id="saveDict"`, "btn--ink")}</div></div>`;
   const collect = () => $("#main").querySelectorAll("[data-i]").forEach((el) => {
     const e = DICT[+el.dataset.i]; if (!e) return;
     if (el.dataset.f === "word") e.word = el.value.trim();
     else e.heard_as = el.value.split(",").map((s) => s.trim()).filter(Boolean);
   });
   const save = async () => { await api("/api/dictionary", { method: "PUT", body: JSON.stringify({ entries: DICT.filter((e) => e.word) }) }); toast("Saved"); renderDictation(); };
-  $("#add").onclick = () => { collect(); DICT.push({ word: "", heard_as: [] }); drawDictation(); };
+  $("#add").onclick = () => { collect(); DICT.push({ word: "", heard_as: [] }); drawDictation(); const n = $("#main").querySelectorAll('[data-f="word"]'); n[n.length - 1]?.focus(); };
   $("#saveDict").onclick = () => { collect(); save(); };
   $("#main").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { collect(); DICT.splice(+b.dataset.del, 1); save(); });
 }
@@ -279,17 +631,18 @@ function drawDictation() {
 // Routines tab: routines with next run and actions, recent agent jobs. Calls: api(/api/routines, /api/routines/{id}/{action}).
 async function renderRoutines() {
   const r = await api("/api/routines");
+  const intro = head("Routines and jobs", "Tasks Clack runs for you on a schedule, and what agents did recently.");
   if (!r.enabled) {
-    $("#main").innerHTML = `<h2>Routines and jobs</h2><div class="card">Agents are off. Turn them on in Settings, then say something like "every Tuesday and Thursday at 5, summarize my reminders".</div>`;
+    $("#main").innerHTML = `<div class="page">${intro}${empty("Agents are off", "Turn them on in Settings, then say something like “every Tuesday and Thursday at 5, summarize my reminders”.")}</div>`;
     return;
   }
-  const rows = r.routines.map((x) => `<tr><td><b>${esc(x.title)}</b><div class="muted small">${esc(x.task)}</div></td><td><code>${esc(x.cron)}</code></td>
-    <td>${x.paused ? '<span class="pill">paused</span>' : '<span class="pill">active</span>'} ${x.failures ? `${x.failures} failures` : ""}</td><td class="small">${esc(x.next_run || "")}</td>
-    <td><button class="b" data-a="run" data-id="${x.id}">Run now</button> <button class="b" data-a="${x.paused ? "resume" : "pause"}" data-id="${x.id}">${x.paused ? "Resume" : "Pause"}</button> <button class="b" data-a="delete" data-id="${x.id}">Delete</button></td></tr>`).join("");
-  const jobs = r.jobs.map((j) => `<tr><td>${esc(j.title)}</td><td><span class="pill">${esc(j.state)}</span></td><td class="small">${esc(j.started || "")}</td><td class="small">${esc(j.result || "")}</td></tr>`).join("");
-  $("#main").innerHTML = `<h2>Routines and jobs</h2>
-    <div class="card"><h3 style="margin-top:0">Routines</h3><table><thead><tr><th>Routine</th><th>Schedule</th><th>Status</th><th>Next run</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No routines yet.</td></tr>'}</tbody></table></div>
-    <div class="card"><h3 style="margin-top:0">Recent jobs</h3><table><thead><tr><th>Task</th><th>State</th><th>Started</th><th>Result</th></tr></thead><tbody>${jobs || '<tr><td colspan="4" class="muted">No jobs yet.</td></tr>'}</tbody></table></div>`;
+  const rows = r.routines.map((x) => `<tr><td>${esc(x.title)}<p class="help">${esc(x.task)}</p></td><td class="num">${esc(x.cron)}</td>
+    <td><span class="tag">${x.paused ? "paused" : "active"}</span>${x.failures ? `<p class="help">${esc(x.failures)} failures</p>` : ""}</td><td class="num">${esc(x.next_run || "")}</td>
+    <td class="end">${btn("Run now", `data-a="run" data-id="${esc(x.id)}"`, "btn--sm")}${btn(x.paused ? "Resume" : "Pause", `data-a="${x.paused ? "resume" : "pause"}" data-id="${esc(x.id)}"`, "btn--sm")}${btn("Delete", `data-a="delete" data-id="${esc(x.id)}"`, "btn--sm btn--danger")}</td></tr>`).join("");
+  const jobs = r.jobs.map((j) => `<tr><td>${esc(j.title)}</td><td><span class="tag">${esc(j.state)}</span></td><td class="num">${esc(j.started || "")}</td><td><span class="help">${esc(j.result || "")}</span></td></tr>`).join("");
+  $("#main").innerHTML = `<div class="page">${intro}
+    <section class="group"><h2>Routines</h2><table class="table"><thead><tr><th class="eyebrow">Routine</th><th class="eyebrow">Schedule</th><th class="eyebrow">Status</th><th class="eyebrow">Next run</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No routines yet.</td></tr>'}</tbody></table></section>
+    <section class="group"><h2>Recent jobs</h2><table class="table"><thead><tr><th class="eyebrow">Task</th><th class="eyebrow">State</th><th class="eyebrow">Started</th><th class="eyebrow">Result</th></tr></thead><tbody>${jobs || '<tr><td colspan="4" class="muted">No jobs yet.</td></tr>'}</tbody></table></section></div>`;
   $("#main").querySelectorAll("[data-a]").forEach((b) => b.onclick = async () => {
     await api(`/api/routines/${b.dataset.id}/${b.dataset.a}`, { method: "POST" }); renderRoutines();
   });
@@ -300,23 +653,34 @@ async function renderRoutines() {
 async function renderDebug() {
   const m = await api("/api/metrics");
   const ms = (v) => v == null ? "n/a" : (v / 1000).toFixed(2) + " s";
-  const rows = m.recent.slice().reverse().map((r) => `<tr><td>${esc(r.mode)}</td><td>${r.t_chord_up != null && r.t_first_audio != null ? ms(r.t_first_audio - r.t_chord_up) : (r.finalize_to_insert_ms != null ? ms(r.finalize_to_insert_ms) : "")}</td>
-    <td>${r.t_stt_final != null && r.t_chord_up != null ? ms(r.t_stt_final - r.t_chord_up) : ""}</td><td>${r.prefill_tokens_cached ?? ""}/${r.prefill_tokens_new ?? ""}</td>
-    <td>${r.decode_tps ? r.decode_tps.toFixed(1) : ""}</td><td>${r.points_total != null ? `${r.points_snapped}/${r.points_total}` : ""}</td><td>${r.interrupted ? "yes" : ""}</td></tr>`).join("");
-  $("#main").innerHTML = `<h2>Debug</h2>
-    <div class="grid2"><div class="card"><div class="muted">Talk: release to first audio (median of last 20)</div><div class="big">${ms(m.talk_first_audio_median_ms)}</div><div class="muted small">${m.talk_turns} talk turns logged</div></div>
-    <div class="card"><div class="muted">Dictation: release to insert (median)</div><div class="big">${ms(m.dictation_median_ms)}</div></div></div>
-    <div class="card"><table><thead><tr><th>Mode</th><th>To first audio / insert</th><th>STT final</th><th>Cached/new tokens</th><th>Decode tok/s</th><th>Points snapped</th><th>Interrupted</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="muted">No turns yet.</td></tr>'}</tbody></table></div>`;
+  const big = (v) => v == null ? `—` : `${(v / 1000).toFixed(2)}<span class="unit">s</span>`;
+  const rows = m.recent.slice().reverse().map((r) => `<tr><td>${esc(r.mode)}</td><td class="num">${r.t_chord_up != null && r.t_first_audio != null ? ms(r.t_first_audio - r.t_chord_up) : (r.finalize_to_insert_ms != null ? ms(r.finalize_to_insert_ms) : "")}</td>
+    <td class="num">${r.t_stt_final != null && r.t_chord_up != null ? ms(r.t_stt_final - r.t_chord_up) : ""}</td><td class="num">${r.prefill_tokens_cached != null || r.prefill_tokens_new != null ? `${r.prefill_tokens_cached ?? ""}/${r.prefill_tokens_new ?? ""}` : ""}</td>
+    <td class="num">${r.decode_tps ? r.decode_tps.toFixed(1) : ""}</td><td class="num">${r.points_total != null ? `${r.points_snapped}/${r.points_total}` : ""}</td><td>${r.interrupted ? "yes" : ""}</td></tr>`).join("");
+  $("#main").innerHTML = `<div class="page">${head("Debug", "How quickly Clack answers, measured on this Mac.")}
+    <div class="stat-pair">
+      <div class="stat"><div class="eyebrow">Talk · release to first audio</div><div class="stat-value">${big(m.talk_first_audio_median_ms)}</div><p class="help">Median of the last 20 · ${esc(m.talk_turns)} talk turns logged</p></div>
+      <div class="stat"><div class="eyebrow">Dictation · release to insert</div><div class="stat-value">${big(m.dictation_median_ms)}</div><p class="help">Median of the last 20</p></div>
+    </div>
+    <table class="table"><thead><tr><th class="eyebrow">Mode</th><th class="eyebrow">To first audio / insert</th><th class="eyebrow">STT final</th><th class="eyebrow">Cached / new tokens</th><th class="eyebrow">Decode tok/s</th><th class="eyebrow">Points snapped</th><th class="eyebrow">Interrupted</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="7" class="muted">No turns yet.</td></tr>'}</tbody></table></div>`;
 }
 
 // Tab switching; window.refresh is called by HomeWindow.swift; state refreshes every 3 s.
 const RENDER = { history: renderHistory, settings: renderSettings, memory: renderMemory, dictation: renderDictation, routines: renderRoutines, debug: renderDebug };
-document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
-  TAB = b.dataset.tab; RENDER[TAB]().catch((e) => { $("#main").innerHTML = `<div class="card">Could not load: ${esc(e.message)}</div>`; });
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+// Render the current tab; a click on the nav also eases the new page in. Calls: RENDER[TAB], esc. Needs: TAB.
+async function show(enter) {
+  try { await RENDER[TAB](); }
+  catch (e) { $("#main").innerHTML = `<div class="page">${head("Could not load", "")}<p class="help">${esc(e.message)}</p></div>`; }
+  if (enter && !calm.matches) $("#main").animate([{ opacity: .35, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+}
+document.querySelectorAll(".nav-item").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".nav-item").forEach((x) => x === b ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"));
+  TAB = b.dataset.tab; window.scrollTo(0, 0); show(true);
 });
-window.refresh = () => { refreshState(); RENDER[TAB](); };
-refreshState().then(() => RENDER[TAB]());
+window.refresh = () => { refreshState(); show(false); };
+refreshState().then(() => show(false));
 setInterval(refreshState, 3000);
 </script>
 </body>

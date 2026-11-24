@@ -1,7 +1,7 @@
 // Onboarding.swift: first-launch window for permissions, the Fn key setting and tips.
 //
 // Calls: SwiftUI (NSHostingView), Permissions (status, requests, System Settings links),
-//     UserDefaults ("onboarded").
+//     Brand (paper, dot grid, serif type, glass buttons), UserDefaults ("onboarded").
 // Needs: nothing else.
 // Used by: App/AppDelegate.swift (shown at launch when permissions are missing, and from the menu).
 
@@ -17,12 +17,13 @@ final class OnboardingWindow: NSObject {
     /// Calls: nothing. Needs: the AppDelegate.
     init(app: AppDelegate) { self.app = app }
 
-    /// Create (once) and show the window. Calls: NSHostingView(OnboardingView), NSApp.activate. Needs: nothing.
+    /// Create (once) and show the window. Calls: Brand.dress, NSHostingView(OnboardingView), NSApp.activate. Needs: nothing.
     func show() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 620), styleMask: [.titled, .closable],
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 720), styleMask: [.titled, .closable],
                              backing: .buffered, defer: false)
             w.title = "Welcome to Clack"
+            Brand.dress(w)
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: OnboardingView(done: { [weak self] in
                 UserDefaults.standard.set(true, forKey: "onboarded")
@@ -37,19 +38,33 @@ final class OnboardingWindow: NSObject {
 }
 
 /// SwiftUI content: four permission rows (refreshed every second), Fn key help, things to try.
-/// Calls: Permissions.*. Needs: a `done` callback.
+/// Calls: perm(...), step(...), Permissions.*. Needs: a `done` callback.
 struct OnboardingView: View {
     var done: () -> Void
     @State private var tick = 0
+    @State private var practice = ""
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    /// Calls: perm(...), Permissions.open / request*. Needs: nothing.
+    /// Calls: perm(...), step(...), Permissions.open / request*. Needs: nothing.
     var body: some View {
+        let _ = tick
+        let granted = [Permissions.mic, Permissions.screen, Permissions.ax, Permissions.inputMonitoring].filter { $0 }.count
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                // Welcome
+                if let mark = Brand.mark {
+                    Image(nsImage: mark).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                        .frame(height: 46).accessibilityHidden(true)
+                }
+                Text("Welcome to Clack")
+                    .font(Brand.serif(34, .medium)).tracking(-0.6).foregroundStyle(Brand.ink)
+                    .padding(.top, 18)
                 Text("Clack lives next to your cursor. Everything runs on this Mac.")
-                    .font(.headline)
-                Text("1. Permissions").font(.title3).bold()
+                    .font(Brand.serif(16)).foregroundStyle(Brand.muted)
+                    .padding(.top, 6)
+
+                // 1. Permissions
+                step(1, "Permissions", trailing: "\(granted) of 4 granted")
                 perm("Microphone", "Hear you while you hold the hotkey.", Permissions.mic) {
                     Permissions.requestMic { _ in }
                     Permissions.open(.microphone)
@@ -64,51 +79,113 @@ struct OnboardingView: View {
                     Permissions.requestInputMonitoring(); Permissions.open(.inputMonitoring)
                 }
                 Text("If a switch is on but still shows as missing, quit and reopen Clack.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(Brand.sans(12)).foregroundStyle(Brand.muted).padding(.top, 12)
 
-                Text("2. The Fn / Globe key").font(.title3).bold()
-                HStack {
-                    Text("Dictation uses Fn+Control. In Keyboard settings, set \"Press 🌐 key to\" to \"Do Nothing\".")
-                    Spacer()
+                // 2. Fn / Globe key
+                step(2, "The Fn / Globe key")
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Dictation uses Fn+Control. In Keyboard settings, set \u{201C}Press \u{1F310} key to\u{201D} to \u{201C}Do Nothing\u{201D}.")
+                        .font(Brand.serif(15)).foregroundStyle(Brand.ink2).fixedSize(horizontal: false, vertical: true)
                     Button("Open Keyboard settings") { Permissions.open(.keyboard) }
+                        .buttonStyle(GlassButtonStyle(small: true))
                 }
+                .padding(.top, 14)
 
-                Text("3. Try it").font(.title3).bold()
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("• Hold Control+Option and say hello out loud. Release to hear the answer.")
-                    Text("• Hold Control+Option and ask \"where is the search field?\" to watch the buddy point.")
-                    Text("• While holding, circle something with the mouse and ask \"what is this?\".")
-                    Text("• Click in the box below, hold Fn+Control and talk. Double-tap Fn+Control for hands-free.")
-                    Text("• Double-tap Control to type a question instead.")
+                // 3. Try it
+                step(3, "Try it")
+                ForEach(Array(Self.tips.enumerated()), id: \.offset) { i, tip in
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        Text(String(format: "%02d", i + 1)).font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Brand.muted)
+                        Text(tip).font(Brand.serif(15)).foregroundStyle(Brand.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .bottom) { Hairline() }
                 }
-                TextEditor(text: .constant(""))
-                    .frame(height: 70)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.4)))
-                Text("Models load in the background on first start (about 30 s). The menu bar icon shows the status.")
-                    .font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Spacer()
-                    Button("Done") { done() }.keyboardShortcut(.defaultAction)
+                Eyebrow("Practice here").padding(.top, 22)
+                TextEditor(text: $practice)
+                    .font(Brand.serif(15)).foregroundStyle(Brand.ink)
+                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .frame(height: 84)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Brand.paperHi.opacity(0.85)))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Brand.ruleStrong))
+                    .overlay(alignment: .topLeading) {
+                        if practice.isEmpty {
+                            Text("Click here, hold Fn+Control and talk.")
+                                .font(Brand.serif(15)).foregroundStyle(Brand.muted)
+                                .padding(.horizontal, 15).padding(.vertical, 8).allowsHitTesting(false)
+                        }
+                    }
+                    .padding(.top, 10)
+                    .accessibilityLabel("Practice box")
+
+                // Done
+                HStack(alignment: .center, spacing: 20) {
+                    Text("Models load in the background on first start (about 30 s). The menu bar icon shows the status.")
+                        .font(Brand.sans(12)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Done") { done() }
+                        .buttonStyle(GlassButtonStyle(prominent: true))
+                        .keyboardShortcut(.defaultAction)
                 }
+                .padding(.top, 30)
             }
-            .padding(22)
+            .padding(.horizontal, 44)
+            .padding(.top, 24)
+            .padding(.bottom, 36)
         }
+        .scrollContentBackground(.hidden)
+        .background(DotPaper())
         .onReceive(timer) { _ in tick += 1 }
     }
 
-    /// One permission row with a Grant button when missing. Calls: nothing. Needs: the granted flag and an action.
+    static let tips = [
+        "Hold Control+Option and say hello out loud. Release to hear the answer.",
+        "Hold Control+Option and ask \u{201C}where is the search field?\u{201D} to watch the buddy point.",
+        "While holding, circle something with the mouse and ask \u{201C}what is this?\u{201D}.",
+        "Click in the box below, hold Fn+Control and talk. Double-tap Fn+Control for hands-free.",
+        "Double-tap Control to type a question instead.",
+    ]
+
+    /// A numbered step heading over a strong rule. Calls: Eyebrow, Hairline. Needs: nothing.
+    func step(_ n: Int, _ title: String, trailing: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Eyebrow("Step \(n)")
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(Brand.serif(21, .medium)).tracking(-0.2).foregroundStyle(Brand.ink)
+                Spacer()
+                if let trailing { Eyebrow(trailing) }
+            }
+            Hairline(strong: true).padding(.top, 8)
+        }
+        .padding(.top, 40)
+    }
+
+    /// One permission row with a Grant button when missing. Calls: GlassButtonStyle, Hairline. Needs: the granted flag and an action.
     @ViewBuilder
     func perm(_ name: String, _ why: String, _ granted: Bool, _ action: @escaping () -> Void) -> some View {
         let _ = tick
-        HStack(alignment: .top) {
+        HStack(alignment: .center, spacing: 14) {
             Image(systemName: granted ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(granted ? .green : .secondary)
-            VStack(alignment: .leading) {
-                Text(name).bold()
-                Text(why).font(.caption).foregroundStyle(.secondary)
+                .font(.system(size: 17))
+                .foregroundStyle(granted ? Brand.ok : Brand.muted.opacity(0.65))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(Brand.serif(15)).foregroundStyle(Brand.ink)
+                Text(why).font(Brand.sans(12)).foregroundStyle(Brand.muted)
             }
-            Spacer()
-            if !granted { Button("Grant...", action: action) }
+            Spacer(minLength: 16)
+            if granted {
+                Text("Granted").font(Brand.sans(12)).foregroundStyle(Brand.muted)
+            } else {
+                Button("Grant\u{2026}", action: action)
+                    .buttonStyle(GlassButtonStyle(small: true))
+                    .accessibilityLabel("Grant \(name)")
+            }
         }
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { Hairline() }
     }
 }

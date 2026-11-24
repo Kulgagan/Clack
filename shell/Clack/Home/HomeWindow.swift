@@ -17,18 +17,21 @@ final class HomeWindow: NSObject, WKNavigationDelegate {
     private var loadedURL: URL?
 
     /// Create the window on first use, load (or refresh) the Home page and bring it to front.
-    /// Calls: WKWebView.load / evaluateJavaScript("window.refresh()"), NSApp.activate.
+    /// Brand.dress makes the titlebar transparent over the paper colour so the page runs edge to edge.
+    /// Calls: Brand.dress, WKWebView.load / evaluateJavaScript("window.refresh()"), NSApp.activate.
     /// Needs: the home.url from the brain.
     func show(url: URL) {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 720),
                              styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
             w.title = "Clack"
+            Brand.dress(w)
             w.isReleasedWhenClosed = false
             w.minSize = NSSize(width: 720, height: 480)
             let cfg = WKWebViewConfiguration()
             cfg.setURLSchemeHandler(WebAssets.shared, forURLScheme: WebAssets.scheme)
             let v = WKWebView(frame: .zero, configuration: cfg)
+            v.underPageBackgroundColor = Brand.paperNS  // rubber-band overscroll shows paper, not white
             v.navigationDelegate = self
             w.contentView = v
             w.center()
