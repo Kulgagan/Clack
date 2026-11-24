@@ -1,4 +1,6 @@
-# Clack
+<p align="center">
+  <img src="assets/Logo%20with%20wordmark%401x.png" alt="Clack" width="600">
+</p>
 
 A local, screen-aware voice buddy for macOS that lives next to your cursor. Hold
 Control+Option and talk: Clack looks at the display under your cursor, answers out
