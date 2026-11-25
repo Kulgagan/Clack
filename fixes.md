@@ -363,7 +363,7 @@ The first sentence is still ready in about 1 s. Renders of the real diagrams are
 
 ## 7. Process maps for bigger explanations
 
-*2026-11-25, not committed yet*
+*2026-11-25, committed as `9947a03`*
 
 **Problem.** Diagrams were simple flowcharts (a chain, a ring, layered boxes with arrows). That works
 for most explanations, but not for bigger processes with several people or parts, decisions or loops.
@@ -434,3 +434,49 @@ Renders of the maps the model drew: `bench/results/diagrams/20261125-0457/maps_s
   drawn as written.
 - Busy maps can still have connectors crossing each other (never crossing a step).
 - Not yet seen in the running app.
+
+---
+
+## 8. A Liquid Glass dictation bubble
+
+*2026-11-25, not committed yet*
+
+**Problem.** The bubble by the cursor during dictation ("Listening...", the live words,
+"Transcribing...") was an 80% black box, and a long transcript was cut to one line.
+
+**What changed**
+- **Real Liquid Glass.** The bubble uses macOS 26's own `NSGlassEffectView`, the system material that
+  refracts what is behind it. The build machine only has the macOS 15 SDK, so the class is created by
+  name at run time (its public settings: content view, corner radius, style). On older macOS it falls
+  back to a frosted HUD material (`Overlay/LiquidGlass.swift`).
+- **The lens look.** None of the public styles are see-through (regular is near-white over light
+  content; clear is still frosted), so the bubble uses an undocumented glass variant that bends and
+  mirrors what is behind it like a lens. It is guarded: if the setting ever disappears, the bubble
+  falls back to the public clear glass.
+- **Not too transparent.** On its own the lens was too clear: the warped content behind fought with the
+  words. The bubble now keeps a clear rim, about 8 pt, that does the bending, and frosts the middle at
+  85%, feathered into the rim. Over busy code the words read cleanly while the edges still warp it.
+  With the frost, the text follows the system's light or dark mode, so it always matches the frost
+  under it.
+- **Shape and motion.** A capsule for one line, a rounded card when the words wrap. It glides to each
+  new size as live words arrive, without blocking the main thread, and fades in and out. Under
+  Reduce Motion it changes instantly.
+- **The live transcript wraps to three lines.** It used to be cut to one, because any truncation mode
+  forces a text field onto a single line. The bubble now keeps the newest words and drops the oldest
+  behind a leading "…".
+- Still click-through and hidden from screen capture, so it never shows up in Clack's own screenshots.
+
+**Files:** `shell/Clack/Overlay/LiquidGlass.swift` (new: `LiquidGlassView`, `GlassContent`),
+`shell/Clack/Overlay/Panels.swift` (`BubblePanel`).
+
+**Checked:** the shell builds and 32 Swift tests pass. The real bubble class was shown on screen and
+captured over a dark code editor and a light diagram: one-line capsules and a three-line transcript,
+then the style options side by side (regular, clear, lens variants, washes, frost at 70 and 90%) to
+choose the final mix.
+
+**Known limits**
+- The lens look relies on an undocumented glass setting found on macOS 26.6. A future macOS could
+  change or remove it; the bubble then falls back to the public clear glass (more frosted, still glass).
+- In dark mode it is a smoky glass even over light content. It follows the system, so the words always
+  read.
+- Not yet watched during real dictation.

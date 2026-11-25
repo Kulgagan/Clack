@@ -300,60 +300,112 @@ final class TextBoxPanel: NonActivatingPanel, NSTextFieldDelegate {
 
 // MARK: - Bubble (live transcript, short notices)
 
-/// Bubble for live dictation text and short notices ("Not in password fields", errors).
-/// Calls: NSTextField. Needs: nothing.
+/// The bubble by the caret (dictation's live words, "Listening...", "Transcribing...", short notices):
+/// Liquid Glass with a clear rim that bends and mirrors what is behind it, and a frosted middle so the
+/// words read over anything. A capsule for one line, a rounded card when the words wrap (up to three
+/// lines, keeping the newest); it glides to its new size as the words come in.
+/// Click-through, never takes focus, hidden from screen capture.
+/// Calls: LiquidGlassView (Overlay/LiquidGlass.swift), NSAnimationContext. Needs: nothing.
 final class BubblePanel: NSPanel {
+    private let glass = LiquidGlassView(style: .lens, cornerRadius: 20)
     private let label = NSTextField(wrappingLabelWithString: "")
     private var hideWork: DispatchWorkItem?
+    static let font = NSFont.systemFont(ofSize: 14, weight: .medium)
+    static let padX: CGFloat = 16, padY: CGFloat = 10, maxWidth: CGFloat = 380
+    static let frost: CGFloat = 0.85  // the middle frosted enough to read over busy text; the rim stays a clear lens
 
-    /// Build the click-through bubble. Calls: NSPanel. Needs: nothing.
+    /// Build the click-through glass bubble. Calls: NSPanel, LiquidGlassView. Needs: nothing.
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 300, height: 40), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
+        hasShadow = false  // the glass draws its own edge and depth
         level = .screenSaver
         ignoresMouseEvents = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         sharingType = .none
-        let bg = NSView()
-        bg.wantsLayer = true
-        bg.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.8).cgColor
-        bg.layer?.cornerRadius = 10
-        contentView = bg
-        label.font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        label.textColor = .white
-        label.maximumNumberOfLines = 3
-        label.lineBreakMode = .byTruncatingHead
-        bg.addSubview(label)
+        glass.frostStrength = Self.frost
+        contentView = glass
+        label.font = Self.font
+        label.textColor = .labelColor  // follows the glass: light over dark content, dark over light
+        label.maximumNumberOfLines = 0
+        label.lineBreakMode = .byWordWrapping  // wraps; newest() keeps it to three lines
+        glass.contentView.addSubview(label)
     }
 
     /// Never takes focus. Calls: nothing. Needs: nothing.
     override var canBecomeKey: Bool { false }
 
-    /// Show near a global point (caret or mouse), above it when possible.
-    /// Calls: setFrameOrigin, DispatchQueue (auto-hide). Needs: a global point.
+    /// Show near a global point (caret or mouse), above it when possible; grow or shrink smoothly while
+    /// shown. Calls: NSAnimationContext, DispatchQueue (auto-hide). Needs: a global point.
     func show(_ text: String, nearGlobal p: CGPoint, autoHide: TimeInterval? = nil) {
-        label.stringValue = text
-        let size = label.sizeThatFits(NSSize(width: 360, height: 80))
-        let w = min(380, size.width + 24), h = size.height + 16
-        setContentSize(NSSize(width: w, height: h))
-        label.frame = NSRect(x: 12, y: 8, width: w - 24, height: size.height)
+        // wrapped at the bubble's width, three lines at most: live words keep the newest
+        let room = Self.maxWidth - 2 * Self.padX
+        label.stringValue = Self.newest(text, width: room, lines: 3)
+        label.preferredMaxLayoutWidth = room
+        let size = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: room, height: 400)) ?? label.intrinsicContentSize
+        let textW = min(room, ceil(size.width)), textH = ceil(size.height)
+        let w = min(Self.maxWidth, textW + 2 * Self.padX), h = textH + 2 * Self.padY
+        glass.cornerRadius = min(h / 2, 20)  // a capsule for one line
+        label.frame = NSRect(x: Self.padX, y: Self.padY, width: w - 2 * Self.padX, height: textH)
         let primaryH = CGDisplayBounds(CGMainDisplayID()).height
         var gy = p.y - h - 10
         if gy < 30 { gy = p.y + 28 }
-        setFrameOrigin(NSPoint(x: p.x, y: primaryH - gy - h))
-        orderFrontRegardless()
+        let target = NSRect(x: p.x, y: primaryH - gy - h, width: w, height: h)
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if isVisible && alphaValue > 0 {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = reduce ? 0 : 0.16
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+                animator().setFrame(target, display: true)
+                animator().alphaValue = 1
+            }
+        } else {
+            setFrame(target, display: true)
+            alphaValue = reduce ? 1 : 0
+            orderFrontRegardless()
+            if !reduce {
+                NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.18; animator().alphaValue = 1 }
+            }
+        }
         hideWork?.cancel()
         if let s = autoHide {
-            let w = DispatchWorkItem { [weak self] in self?.orderOut(nil) }
+            let w = DispatchWorkItem { [weak self] in self?.hide() }
             hideWork = w
             DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: w)
         }
     }
 
-    /// Hide now. Calls: orderOut. Needs: nothing.
-    func hide() { hideWork?.cancel(); orderOut(nil) }
+    /// The end of `text` that fits in `lines` wrapped lines, with "…" where older words were dropped
+    /// (dictation's live words grow at the end). Calls: NSAttributedString.boundingRect. Needs: nothing.
+    static func newest(_ text: String, width: CGFloat, lines: Int) -> String {
+        let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        let lineH = ceil(font.ascender - font.descender + font.leading)
+        let fits = { (s: String) -> Bool in
+            NSAttributedString(string: s, attributes: attrs)
+                .boundingRect(with: NSSize(width: width, height: 1000), options: [.usesLineFragmentOrigin]).height <= lineH * CGFloat(lines) + 1
+        }
+        if fits(text) { return text }
+        let words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        var lo = 1, hi = words.count - 1  // how many leading words to drop
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if fits("…" + words[mid...].joined(separator: " ")) { hi = mid } else { lo = mid + 1 }
+        }
+        return "…" + words[lo...].joined(separator: " ")
+    }
+
+    /// Fade out and hide. Calls: NSAnimationContext, orderOut. Needs: nothing.
+    func hide() {
+        hideWork?.cancel()
+        guard isVisible else { return }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { orderOut(nil); return }
+        NSAnimationContext.runAnimationGroup({ ctx in ctx.duration = 0.16; animator().alphaValue = 0 }) { [weak self] in
+            guard let self, self.alphaValue == 0 else { return }
+            self.orderOut(nil)
+        }
+    }
 }
 
 // MARK: - Permission prompt (Phase 6, BUILD.md 17.3)
