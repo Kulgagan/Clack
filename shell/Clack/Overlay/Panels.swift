@@ -301,8 +301,8 @@ final class TextBoxPanel: NonActivatingPanel, NSTextFieldDelegate {
 // MARK: - Bubble (live transcript, short notices)
 
 /// The bubble by the caret (dictation's live words, "Listening...", "Transcribing...", short notices):
-/// Liquid Glass with a clear rim that bends and mirrors what is behind it, and a frosted middle so the
-/// words read over anything. A capsule for one line, a rounded card when the words wrap (up to three
+/// Liquid Glass whose clear edge bends and mirrors what is behind it, melting into a frosted middle so
+/// the words read over anything. A capsule for one line, a rounded card when the words wrap (up to three
 /// lines, keeping the newest); it glides to its new size as the words come in.
 /// Click-through, never takes focus, hidden from screen capture.
 /// Calls: LiquidGlassView (Overlay/LiquidGlass.swift), NSAnimationContext. Needs: nothing.
@@ -325,6 +325,8 @@ final class BubblePanel: NSPanel {
         ignoresMouseEvents = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         sharingType = .none
+        glass.rim = 1
+        glass.feather = 9  // a thin clear edge that fades into full frost 10 pt in
         glass.frostStrength = Self.frost
         contentView = glass
         label.font = Self.font

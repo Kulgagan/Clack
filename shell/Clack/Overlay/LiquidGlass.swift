@@ -83,19 +83,23 @@ final class LiquidGlassView: NSView {
         set { contentView.wash = newValue }
     }
 
-    /// Frost in the middle, 0...1: the glass keeps a clear rim that bends what is behind it, while the
-    /// middle (where the words are) blurs it so they read over anything. With frost, the content
+    /// Frost in the middle, 0...1: the edge of the glass stays clear and bends what is behind it, and
+    /// the frost fades in from it towards the middle (where the words are), so the lens and the frost
+    /// melt into each other instead of reading as a frame around a grey card. With frost, the content
     /// follows the system's light / dark mode instead of flipping with what is behind, so the text
     /// always matches the frost under it. Calls: GlassContent.setFrost.
     var frostStrength: CGFloat = 0 {
         didSet {
-            contentView.setFrost(frostStrength, rim: rim)
+            contentView.setFrost(frostStrength, rim: rim, feather: feather)
             contentView.appearance = frostStrength > 0 ? effectiveAppearance : nil
         }
     }
 
-    /// Width of the clear rim around the frost, in points. Calls: GlassContent.setFrost.
-    var rim: CGFloat = 8 { didSet { contentView.setFrost(frostStrength, rim: rim) } }
+    /// Where the frost starts, in points from the edge (fully clear outside it). Calls: GlassContent.setFrost.
+    var rim: CGFloat = 2 { didSet { contentView.setFrost(frostStrength, rim: rim, feather: feather) } }
+
+    /// Over how many points the frost fades in from `rim` to full strength. Calls: GlassContent.setFrost.
+    var feather: CGFloat = 16 { didSet { contentView.setFrost(frostStrength, rim: rim, feather: feather) } }
 
     /// Lay the glass and its content over the whole view. Calls: nothing.
     override func layout() {
@@ -117,13 +121,15 @@ final class GlassContent: NSView {
     var wash: CGFloat = 0 { didSet { paint() } }
     var radius: CGFloat = 18 { didSet { layer?.cornerRadius = radius; needsLayout = true } }
     private var frost: NSVisualEffectView?
-    private var frostRim: CGFloat = 8
+    private var frostRim: CGFloat = 2
+    private var frostFeather: CGFloat = 16
 
-    /// Show (or remove, at 0) the frosted middle: the desktop behind the window, blurred, faded in
-    /// softly from the rim so the lens edge and the frost meet without a line.
-    /// Calls: NSVisualEffectView. Needs: the strength and the rim width.
-    func setFrost(_ strength: CGFloat, rim: CGFloat) {
+    /// Show (or remove, at 0) the frosted middle: the desktop behind the window, blurred, fading in
+    /// from `rim` over `feather` points so the lens edge dissolves into it with no line between.
+    /// Calls: NSVisualEffectView. Needs: the strength, where the frost starts and how long it fades.
+    func setFrost(_ strength: CGFloat, rim: CGFloat, feather: CGFloat) {
         frostRim = rim
+        frostFeather = feather
         if strength <= 0 { frost?.removeFromSuperview(); frost = nil; return }
         let f = frost ?? {
             let v = NSVisualEffectView()
@@ -138,27 +144,37 @@ final class GlassContent: NSView {
         needsLayout = true
     }
 
-    /// Keep the frost inside the rim with a feathered edge. Calls: featheredMask.
+    /// Fade the frost in from the edge. Calls: featheredMask.
     override func layout() {
         super.layout()
         guard let f = frost else { return }
         f.frame = bounds
-        f.maskImage = Self.featheredMask(size: bounds.size, inset: frostRim, radius: max(0, radius - frostRim * 0.6))
+        f.maskImage = Self.featheredMask(size: bounds.size, start: frostRim, feather: frostFeather, radius: radius)
     }
 
-    /// A mask image: opaque inside a rounded rect `inset` from the edges, fading out over the inset.
-    /// Calls: NSImage drawing with a shadow (the soft edge). Needs: the size.
-    static func featheredMask(size: NSSize, inset: CGFloat, radius: CGFloat) -> NSImage {
+    /// A mask whose strength rises smoothly with the distance from the edge: nothing up to `start`, full
+    /// at `start + feather`, eased (smoothstep) in between. Drawn as rounded rects stepping inward that
+    /// all keep the glass's corner radius (capped so a capsule stays a capsule): the full frost in the
+    /// middle is itself a rounded card, never square-cornered, and the fade spreads a little wider round
+    /// each corner. A short glass whose middle is closer than that just reaches nearly full strength there.
+    /// Calls: Core Graphics. Needs: the size, the fade's start and length, the glass's corner radius.
+    static func featheredMask(size: NSSize, start: CGFloat, feather: CGFloat, radius: CGFloat) -> NSImage {
         NSImage(size: size, flipped: false) { r in
-            let core = r.insetBy(dx: inset, dy: inset)
-            guard core.width > 0, core.height > 0 else { return true }
-            let sh = NSShadow()
-            sh.shadowBlurRadius = inset * 0.9
-            sh.shadowColor = .black
-            sh.shadowOffset = .zero
-            sh.set()
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: core, xRadius: min(radius, core.height / 2), yRadius: min(radius, core.height / 2)).fill()
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return true }
+            ctx.setBlendMode(.copy)  // each ring replaces the one under it
+            let deepest = min(r.width, r.height) / 2 - 0.25
+            let steps = max(2, Int((feather * 2).rounded()))  // half-point rings: no visible banding
+            for k in 0...steps {
+                let t = CGFloat(k) / CGFloat(steps)
+                let inset = start + feather * t
+                if inset > deepest { break }
+                let a = t * t * (3 - 2 * t)
+                let ring = r.insetBy(dx: inset, dy: inset)
+                let rad = max(0, min(radius, ring.height / 2, ring.width / 2))
+                ctx.setFillColor(NSColor(white: 0, alpha: a).cgColor)
+                ctx.addPath(CGPath(roundedRect: ring, cornerWidth: rad, cornerHeight: rad, transform: nil))
+                ctx.fillPath()
+            }
             return true
         }
     }

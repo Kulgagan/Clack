@@ -439,7 +439,7 @@ Renders of the maps the model drew: `bench/results/diagrams/20261125-0457/maps_s
 
 ## 8. A Liquid Glass dictation bubble
 
-*2026-11-25, not committed yet*
+*2026-11-25, committed as `0060447`*
 
 **Problem.** The bubble by the cursor during dictation ("Listening...", the live words,
 "Transcribing...") was an 80% black box, and a long transcript was cut to one line.
@@ -480,3 +480,59 @@ choose the final mix.
 - In dark mode it is a smoky glass even over light content. It follows the system, so the words always
   read.
 - Not yet watched during real dictation.
+
+---
+
+## 9. Liquid Glass captions
+
+*2026-11-25, not committed yet*
+
+**What changed.** Clack's spoken captions now use the same Liquid Glass as the dictation bubble
+(`LiquidGlassView`). A clear rim, 10 pt wide on the larger caption, bends and mirrors what is behind
+it, and the middle is frosted at 85% so the serif words read over anything. Everything else stays as
+in entry 6: pages that turn with the voice, words that brighten as they're said, the breathing dot in
+your cursor color, a place above the Dock, and Reduce Motion.
+
+- The old frosted panel's hand-drawn tint, hairline rim and drop shadow are gone; the system glass
+  draws its own edge and depth. They're kept only for the frosted fallback on macOS before 26.
+- The dot is now a small view inside the glass, so it always sits above the frost.
+- Words not yet spoken are a little stronger (52% in dark mode, 42% in light, from 42% and 34%), so
+  they stay readable on the frost over light content while still clearly waiting.
+
+**Files:** `shell/Clack/Overlay/CaptionView.swift`.
+
+**Checked:** the shell builds and 32 Swift tests pass. The real caption view was shown on screen
+mid-sentence (some words said, some waiting) and captured over a dark code editor and a light diagram:
+the rim refracts the code and the diagram's lines, and the words stay legible on both.
+
+**Known limits:** the same as entry 8 (it relies on the undocumented lens variant, with a fallback
+to the public clear glass). Not yet watched during real speech.
+
+---
+
+## 10. The glass edge and the frost melt together
+
+*2026-11-25, not committed yet*
+
+**Problem.** On the dictation bubble and the captions, the clear lens rim and the grey frost in the
+middle read as two separate things: a glass frame around a grey card. The frost was a rounded rectangle
+set 8 to 10 pt inside the glass, with only about 9 pt of softening, so its edge was a visible line.
+
+**What changed.** The frost now fades in from the edge instead of starting at an inset. It begins 1 pt
+from the outer edge at zero strength and rises on an eased curve (smoothstep) to full strength 10 pt in
+on the bubble and 15 pt in on the larger caption. A first version faded in over 17 and 26 pt, which
+blended well but left the clear border too thick. The mask is drawn as half-point rings stepping
+inward, smooth with no banding, and every ring keeps the glass's own corner radius (capped so a
+one-line pill stays a pill). The fully frosted middle is therefore a rounded card, and the fade spreads
+a little wider round each corner. A first version shrank each ring's radius by its inset, which left
+the full-strength grey with square inside corners. The outer few points stay nearly clear, so the warp still shows there, and the refraction
+dissolves into the frost with no boundary. The grey and its strength (85%) are unchanged, so the text
+stays white.
+
+**Files:** `shell/Clack/Overlay/LiquidGlass.swift` (`featheredMask`, `frostStrength` / `rim` / `feather`),
+`shell/Clack/Overlay/CaptionView.swift`, `shell/Clack/Overlay/Panels.swift` (`BubblePanel`).
+
+**Checked:** the shell builds and 32 Swift tests pass. The real caption and bubble were captured before
+and after over a dark code editor and a light diagram, and the corners compared at full resolution: the
+frost's edge line is gone, the fade is smooth, and the inside corners of the grey are rounded on the
+caption, the wrapped bubble and the one-line pills.

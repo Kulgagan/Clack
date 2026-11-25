@@ -1,7 +1,7 @@
 // CaptionView.swift: the live caption of what Clack is saying, bottom centre of the display.
 //
-// Calls: NSVisualEffectView (frost of whatever is behind it), CaptionPager (ClackCore: pages and
-//     where the voice is), NSWorkspace (Reduce Motion), Core Animation.
+// Calls: LiquidGlassView (Overlay/LiquidGlass.swift: Liquid Glass with a lens rim and a frosted middle),
+//     CaptionPager (ClackCore: pages and where the voice is), NSWorkspace (Reduce Motion), Core Animation.
 // Needs: the sentence text (assistant.sentence) and its timing (speech.sentence_start word_ms /
 //     duration_ms, from Kokoro); without timing it paces itself.
 // Used by: Overlay/OverlayPanel.swift (showCaption / hideCaption / setAccent).
@@ -10,16 +10,17 @@ import AppKit
 import ClackCore
 import QuartzCore
 
-/// Frosted glass with Clack's serif voice. A long sentence is shown in pages of up to two lines that
+/// Liquid Glass with Clack's serif voice, like the dictation bubble: a clear rim that bends and mirrors
+/// what is behind it, and a frosted middle so the words read over anything. A long sentence is shown
+/// in pages of up to two lines that
 /// turn when the voice reaches them (never cut off with "..."), and the words of the page brighten as
 /// they are said. A small dot in Clack's colour breathes while it speaks. Light or dark with the
 /// system. Reduce Motion: pages swap without sliding, the dot holds still and every word is at full
 /// strength from the start.
 final class CaptionView: NSView {
-    private let glass = NSVisualEffectView()
-    private let tint = CALayer()       // the brand's paper (light) or warm ink (dark) over the frost
-    private let rim = CALayer()        // hairline edge
-    private let dot = CALayer()        // Clack's colour
+    private let glass = LiquidGlassView(style: .lens, cornerRadius: CaptionView.radius)
+    private let dotView = NSView(frame: NSRect(x: 0, y: 0, width: 7, height: 7))  // Clack's colour
+    private var dot: CALayer { dotView.layer! }
     private let label = NSTextField(wrappingLabelWithString: "")
 
     private var words: [String] = []
@@ -40,33 +41,33 @@ final class CaptionView: NSView {
     static let maxTextWidth: CGFloat = 640  // about 60 characters: an easy line to read at a glance
     static let radius: CGFloat = 18
     static let padLeft: CGFloat = 42, padRight: CGFloat = 24, padV: CGFloat = 14
+    static let frost: CGFloat = 0.85  // as the dictation bubble: readable words, a rim that still bends
+    static let lensFade: CGFloat = 14  // the frost fades in over this many points from the edge (bubble: 9)
 
-    /// Build the glass, tint, rim, dot and label. Calls: NSVisualEffectView. Needs: nothing.
+    /// Build the glass, dot and label. Calls: LiquidGlassView. Needs: nothing.
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.masksToBounds = false
-        layer?.shadowColor = NSColor.black.cgColor
-        layer?.shadowOpacity = 0.16
-        layer?.shadowRadius = 22
-        layer?.shadowOffset = CGSize(width: 0, height: -8)
+        if !LiquidGlassView.nativeAvailable {  // the system glass draws its own depth; the fallback needs one
+            layer?.shadowColor = NSColor.black.cgColor
+            layer?.shadowOpacity = 0.16
+            layer?.shadowRadius = 22
+            layer?.shadowOffset = CGSize(width: 0, height: -8)
+        }
 
-        glass.blendingMode = .behindWindow
-        glass.material = .popover
-        glass.state = .active
-        glass.wantsLayer = true
-        glass.maskImage = Self.roundedMask(radius: Self.radius)
+        glass.rim = 1
+        glass.feather = Self.lensFade
+        glass.frostStrength = Self.frost
         addSubview(glass)
-        for l in [tint, rim] { l.cornerRadius = Self.radius; l.cornerCurve = .continuous; glass.layer?.addSublayer(l) }
-        rim.borderWidth = 0.75
-        rim.backgroundColor = NSColor.clear.cgColor
 
-        dot.bounds = CGRect(x: 0, y: 0, width: 7, height: 7)
+        dotView.wantsLayer = true
         dot.cornerRadius = 3.5
         dot.shadowOpacity = 0.7
         dot.shadowRadius = 4
         dot.shadowOffset = .zero
-        glass.layer?.addSublayer(dot)
+        dot.masksToBounds = false
+        glass.contentView.addSubview(dotView)
 
         label.font = Self.font
         label.alignment = .left
@@ -74,7 +75,7 @@ final class CaptionView: NSView {
         label.lineBreakMode = .byWordWrapping
         label.isSelectable = false
         label.wantsLayer = true
-        glass.addSubview(label)
+        glass.contentView.addSubview(label)
         paint()
     }
 
@@ -142,12 +143,9 @@ final class CaptionView: NSView {
     private var ink: NSColor { dark ? NSColor(srgbRed: 250 / 255, green: 247 / 255, blue: 241 / 255, alpha: 1)
                                     : NSColor(srgbRed: 17 / 255, green: 17 / 255, blue: 17 / 255, alpha: 1) }
 
-    /// Tint and rim for light or dark. Calls: nothing. Needs: nothing.
+    /// The dot in Clack's colour (the glass handles light and dark itself). Calls: nothing.
     private func paint() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        tint.backgroundColor = dark ? NSColor(srgbRed: 24 / 255, green: 22 / 255, blue: 20 / 255, alpha: 0.42).cgColor
-                                    : NSColor(srgbRed: 244 / 255, green: 239 / 255, blue: 230 / 255, alpha: 0.55).cgColor
-        rim.borderColor = (dark ? NSColor.white.withAlphaComponent(0.12) : NSColor.black.withAlphaComponent(0.07)).cgColor
         dot.backgroundColor = accent.cgColor
         dot.shadowColor = accent.cgColor
         CATransaction.commit()
@@ -161,7 +159,7 @@ final class CaptionView: NSView {
         let out = NSMutableAttributedString()
         for i in page {
             let said = reduceMotion || i < spoken
-            let color = said ? ink : ink.withAlphaComponent(dark ? 0.42 : 0.34)
+            let color = said ? ink : ink.withAlphaComponent(dark ? 0.52 : 0.42)  // waiting words: dimmer, still readable on frost
             out.append(NSAttributedString(string: (i > page.lowerBound ? " " : "") + words[i],
                                           attributes: [.font: Self.font, .foregroundColor: color, .paragraphStyle: para]))
         }
@@ -180,10 +178,12 @@ final class CaptionView: NSView {
             frame = reduceMotion ? target : target.offsetBy(dx: 0, dy: 8)
             alphaValue = 0
         }
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        let inner = CGRect(origin: .zero, size: target.size)
-        layer?.shadowPath = CGPath(roundedRect: inner, cornerWidth: Self.radius, cornerHeight: Self.radius, transform: nil)
-        CATransaction.commit()
+        if !LiquidGlassView.nativeAvailable {
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            let inner = CGRect(origin: .zero, size: target.size)
+            layer?.shadowPath = CGPath(roundedRect: inner, cornerWidth: Self.radius, cornerHeight: Self.radius, transform: nil)
+            CATransaction.commit()
+        }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = appearing ? 0.22 : (reduceMotion ? 0 : 0.18)
             ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
@@ -191,10 +191,7 @@ final class CaptionView: NSView {
             animator().alphaValue = 1
         }
         glass.frame = NSRect(origin: .zero, size: target.size)
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        tint.frame = glass.bounds
-        rim.frame = glass.bounds
-        CATransaction.commit()
+        glass.autoresizingMask = [.width, .height]
         textWidth = textSize.width
     }
 
@@ -205,10 +202,9 @@ final class CaptionView: NSView {
         let size = label.sizeThatFits(NSSize(width: textWidth + 4, height: 400))
         let textH = min(ceil(size.height), h - 2 * Self.padV)
         label.frame = NSRect(x: Self.padLeft, y: ((h - textH) / 2).rounded(), width: textWidth + 4, height: textH)
-        CATransaction.begin(); CATransaction.setDisableActions(true)
         let lineH = Self.font.ascender - Self.font.descender
-        dot.position = CGPoint(x: 23, y: label.frame.maxY - lineH * 0.56)  // on the x-height of the first line
-        CATransaction.commit()
+        // on the x-height of the first line
+        dotView.frame = NSRect(x: 23 - 3.5, y: (label.frame.maxY - lineH * 0.56 - 3.5).rounded(), width: 7, height: 7)
     }
 
     /// Follow the voice: turn the page or light the next word when the time comes. Calls:
@@ -254,18 +250,5 @@ final class CaptionView: NSView {
         g.duration = 0.9; g.autoreverses = true; g.repeatCount = .infinity
         g.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         dot.add(g, forKey: "breathe")
-    }
-
-    /// A stretchable rounded-rect mask, the way behind-window glass wants its corners. Calls: NSImage.
-    static func roundedMask(radius: CGFloat) -> NSImage {
-        let edge = radius * 2 + 1
-        let img = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { r in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).fill()
-            return true
-        }
-        img.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        img.resizingMode = .stretch
-        return img
     }
 }
