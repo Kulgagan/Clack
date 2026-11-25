@@ -1,0 +1,232 @@
+[
+ {
+  "question": "what's fifteen percent of eighty?",
+  "control": true,
+  "t_first_sentence": 1.0185606660088524,
+  "t_diagram": 2.716437458002474,
+  "focus": 3,
+  "focus_ok": 2,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.0185606660088524,
+    6
+   ],
+   [
+    1.4441424160031602,
+    4
+   ],
+   [
+    4.043521291008801,
+    12
+   ],
+   [
+    5.297323457998573,
+    12
+   ],
+   [
+    6.016803375008749,
+    10
+   ],
+   [
+    7.010377208003774,
+    7
+   ],
+   [
+    7.607577665999997,
+    8
+   ]
+  ],
+  "tag_chars": 34,
+  "tag_tokens": 18,
+  "layout_ms": 0.33045798772946,
+  "valid": true,
+  "boxes": 2,
+  "arrows": 1,
+  "shape": "rows",
+  "title": "Percent math",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 7.607580791009241,
+  "max_stall": 0.0,
+  "reply": "Fifteen percent of eighty is twelve.\n\nHere's a quick diagram.\n[DIAGRAM:Percent math; Start: 80; Rate: 15%]\n[FOCUS:Start] Start with the number you want the percentage of, which is eighty.\n[FOCUS:Rate] Next, convert the percentage to a decimal by dividing by one hundred. Fifteen divided by one hundred is zero point one five.\n[FOCUS:Calculation] Multiply the starting number by the decimal. Eighty times zero point one five equals twelve."
+ },
+ {
+  "question": "what's the capital of Japan?",
+  "control": true,
+  "t_first_sentence": 0.8301266670023324,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.8301266670023324,
+    6
+   ]
+  ],
+  "t_total": 2.0866592499951366,
+  "max_stall": 0.0,
+  "reply": "The capital of Japan is Tokyo.\n\n[SEEN:Notes app open with a simple shopping list containing milk, eggs, and coffee]"
+ },
+ {
+  "question": "who wrote Hamlet?",
+  "control": true,
+  "t_first_sentence": 1.468480791998445,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    1.468480791998445,
+    13
+   ]
+  ],
+  "t_total": 2.3272405419993447,
+  "max_stall": 0.0,
+  "reply": "Shakespeare wrote Hamlet. That is the classic answer for the play you mentioned.\n\n[SEEN:Notes app open to a blank shopping list]"
+ },
+ {
+  "question": "how many ounces are in a pound?",
+  "control": true,
+  "t_first_sentence": 1.0395196250028675,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    1.0395196250028675,
+    7
+   ],
+   [
+    3.45966458300245,
+    9
+   ],
+   [
+    4.176427208003588,
+    11
+   ]
+  ],
+  "t_total": 5.159956832998432,
+  "max_stall": 0.0,
+  "reply": "There are 16 ounces in a pound.\n\n[REMEMBER:volatile:user asked about weight conversion]\nYou have milk, eggs, and coffee on your [POINT:207,135:Shopping list] list. I can help you convert any weights there if you need.\n\n[SEEN:A simple shopping list with three items is open in Notes.]"
+ },
+ {
+  "question": "what does RAM stand for?",
+  "control": true,
+  "t_first_sentence": 0.869173041995964,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.869173041995964,
+    6
+   ],
+   [
+    2.925758625002345,
+    15
+   ],
+   [
+    3.1692167080036597,
+    18
+   ]
+  ],
+  "t_total": 3.1692223330028355,
+  "max_stall": 0.0,
+  "reply": "RAM stands for Random Access Memory. It's the part of your computer that holds data and instructions while you're using it, so things like this shopping list stay open quickly without having to be reloaded from storage every time."
+ },
+ {
+  "question": "thanks, that helps",
+  "control": true,
+  "t_first_sentence": 0.8518665830051759,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.8518665830051759,
+    5
+   ],
+   [
+    2.0549501670029713,
+    16
+   ],
+   [
+    2.661790458005271,
+    9
+   ]
+  ],
+  "t_total": 4.157089542000904,
+  "max_stall": 0.0,
+  "reply": "Great, glad it was useful. I see you've got a simple shopping list with milk, eggs, and coffee already written down. Is there anything else you need help with today?\n\n[SEEN:A simple notes window showing a \"Shopping list\" with three items: milk, eggs, and coffee.]"
+ },
+ {
+  "question": "what time zone is Chicago in?",
+  "control": true,
+  "t_first_sentence": 0.9045349579973845,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.9045349579973845,
+    7
+   ],
+   [
+    2.661005500005558,
+    19
+   ]
+  ],
+  "t_total": 3.9314277079975,
+  "max_stall": 0.0,
+  "reply": "Chicago is in the Central Time Zone. It's either Central Standard Time, which is UTC-6, or Central Daylight Time, which is UTC-5 during daylight saving time.\n\n[SEEN: A simple shopping list with milk, eggs, and coffee in a Notes app.]"
+ },
+ {
+  "question": "is a tomato a fruit?",
+  "control": true,
+  "t_first_sentence": 0.7934416250063805,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.7934416250063805,
+    4
+   ],
+   [
+    2.01750595800695,
+    19
+   ],
+   [
+    2.981013750002603,
+    13
+   ],
+   [
+    3.709066958006588,
+    10
+   ],
+   [
+    5.689670040999772,
+    10
+   ]
+  ],
+  "t_total": 5.6896724160033045,
+  "max_stall": 0.0,
+  "reply": "That's a fun question! A tomato is technically a fruit because it grows from the flower of a plant and has seeds inside. Botanically, anything that develops from a flower and contains seeds is a fruit. But in everyday cooking, we usually treat tomatoes as vegetables.\n\nHere's a quick note to remember that for next time:\n[REMEMBER:profile:tomatoes are botanically fruits but culinarily vegetables]"
+ }
+]

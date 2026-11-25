@@ -1,0 +1,226 @@
+{
+  "type": "diagram.show",
+  "turn_id": "3f2c1a9e-5b7d-4c1e-9a2b-0d4e6f8a1b2c",
+  "idx": 1,
+  "diagram_id": "dg_map01",
+  "title": "Ordering online",
+  "width": 1035.0,
+  "height": 373.0,
+  "shape": "lanes",
+  "boxes": [
+    {
+      "id": "pick_item",
+      "label": "Pick item",
+      "note": "",
+      "x": 188.5,
+      "y": 46.0,
+      "w": 104.0,
+      "h": 40.0,
+      "name_lines": [
+        "Pick item"
+      ],
+      "note_lines": [],
+      "kind": "process"
+    },
+    {
+      "id": "pay",
+      "label": "Pay",
+      "note": "",
+      "x": 376.0,
+      "y": 46.0,
+      "w": 104.0,
+      "h": 40.0,
+      "name_lines": [
+        "Pay"
+      ],
+      "note_lines": [],
+      "kind": "process"
+    },
+    {
+      "id": "get_parcel",
+      "label": "Get parcel",
+      "note": "",
+      "x": 701.0,
+      "y": 47.0,
+      "w": 120.0,
+      "h": 38.0,
+      "name_lines": [
+        "Get parcel"
+      ],
+      "note_lines": [],
+      "kind": "terminal"
+    },
+    {
+      "id": "check_stock",
+      "label": "Check stock?",
+      "note": "",
+      "x": 151.0,
+      "y": 130.0,
+      "w": 179.0,
+      "h": 70.0,
+      "name_lines": [
+        "Check stock?"
+      ],
+      "note_lines": [],
+      "kind": "decision"
+    },
+    {
+      "id": "charge_card",
+      "label": "Charge card",
+      "note": "",
+      "x": 532.5,
+      "y": 145.0,
+      "w": 116.0,
+      "h": 40.0,
+      "name_lines": [
+        "Charge card"
+      ],
+      "note_lines": [],
+      "kind": "process"
+    },
+    {
+      "id": "ship_order",
+      "label": "Ship order",
+      "note": "",
+      "x": 707.0,
+      "y": 145.0,
+      "w": 108.0,
+      "h": 40.0,
+      "name_lines": [
+        "Ship order"
+      ],
+      "note_lines": [],
+      "kind": "process"
+    },
+    {
+      "id": "approve_payment",
+      "label": "Approve payment?",
+      "note": "",
+      "x": 526.0,
+      "y": 244.0,
+      "w": 129.0,
+      "h": 83.0,
+      "name_lines": [
+        "Approve",
+        "payment?"
+      ],
+      "note_lines": [],
+      "kind": "decision"
+    },
+    {
+      "id": "order_database",
+      "label": "Order database",
+      "note": "",
+      "x": 867.0,
+      "y": 138.0,
+      "w": 144.0,
+      "h": 54.0,
+      "name_lines": [
+        "Order database"
+      ],
+      "note_lines": [],
+      "kind": "data"
+    }
+  ],
+  "routes": [
+    {
+      "src": "pick_item",
+      "dst": "check_stock",
+      "label": "",
+      "kind": "arrow",
+      "path": "M240.5,86.0 L240.5,127.0",
+      "lx": 240.5,
+      "ly": 127.0
+    },
+    {
+      "src": "check_stock",
+      "dst": "pay",
+      "label": "in stock",
+      "kind": "arrow",
+      "path": "M330.0,165.0 L345.0,165.0 Q353.0,165.0 353.0,157.0 L353.0,70.0 Q353.0,62.0 361.0,62.0 L373.0,62.0",
+      "lx": 388.6,
+      "ly": 113.5
+    },
+    {
+      "src": "check_stock",
+      "dst": "pick_item",
+      "label": "sold out",
+      "kind": "arrow",
+      "path": "M240.5,200.0 L240.5,206.1 Q240.5,212.1 234.4,212.1 L136.0,212.1 Q128.0,212.1 128.0,204.1 L128.0,74.0 Q128.0,66.0 136.0,66.0 L185.5,66.0",
+      "lx": 184.2,
+      "ly": 222.1
+    },
+    {
+      "src": "pay",
+      "dst": "approve_payment",
+      "label": "",
+      "kind": "arrow",
+      "path": "M480.0,66.0 L495.0,66.0 Q503.0,66.0 503.0,74.0 L503.0,277.5 Q503.0,285.5 511.0,285.5 L523.0,285.5",
+      "lx": 503.0,
+      "ly": 285.5
+    },
+    {
+      "src": "approve_payment",
+      "dst": "charge_card",
+      "label": "yes",
+      "kind": "arrow",
+      "path": "M590.5,244.0 L590.5,188.0",
+      "lx": 610.1,
+      "ly": 216.0
+    },
+    {
+      "src": "approve_payment",
+      "dst": "pay",
+      "label": "declined",
+      "kind": "arrow",
+      "path": "M590.5,327.0 L590.5,333.1 Q590.5,339.1 584.5,339.1 L369.0,339.1 Q361.0,339.1 361.0,331.1 L361.0,76.0 Q361.0,70.0 367.0,70.0 L373.0,70.0",
+      "lx": 475.8,
+      "ly": 329.1
+    },
+    {
+      "src": "charge_card",
+      "dst": "ship_order",
+      "label": "",
+      "kind": "arrow",
+      "path": "M648.5,165.0 L704.0,165.0",
+      "lx": 704.0,
+      "ly": 165.0
+    },
+    {
+      "src": "ship_order",
+      "dst": "order_database",
+      "label": "",
+      "kind": "arrow",
+      "path": "M815.0,165.0 L864.0,165.0",
+      "lx": 864.0,
+      "ly": 165.0
+    },
+    {
+      "src": "ship_order",
+      "dst": "get_parcel",
+      "label": "",
+      "kind": "arrow",
+      "path": "M761.0,145.0 L761.0,88.0",
+      "lx": 761.0,
+      "ly": 88.0
+    }
+  ],
+  "lanes": [
+    {
+      "label": "You",
+      "y": 24.0,
+      "h": 84.0
+    },
+    {
+      "label": "Shop",
+      "y": 108.0,
+      "h": 114.0
+    },
+    {
+      "label": "Bank",
+      "y": 222.0,
+      "h": 127.0
+    }
+  ],
+  "header": 104.0
+}

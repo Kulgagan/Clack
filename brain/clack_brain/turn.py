@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -57,6 +58,7 @@ OCR_ID_BASE = 1_000_000  # ids for on-screen text elements, clear of the shell's
 ZOOM_CROP_F = 640    # full-capture pixels around the point (about 320 pt on a Retina display)
 ZOOM_IMAGE = 384     # pixels the crop is shrunk to before the model reads it
 ZOOM_ACCEPT_F = 288  # a zoomed answer further than this from the point it started from is ignored
+ANNOUNCES_DIAGRAM = re.compile(r"\b(diagram|map|chart|flowchart|sketch|picture)\b", re.IGNORECASE)
 REFINE_MIN_PT = 8.0  # a late zoom moves the buddy only if it lands at least this far from the first point
 SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
@@ -871,9 +873,13 @@ class TurnOrchestrator:
                     msg = self.b.scenes.focus_msg(p.text)
                     if msg is not None:
                         pending.append((idx, msg))
-                elif p.name == "DIAGRAM":
-                    # laid out right here, no model call: shown when its sentence starts
-                    d = self.b.diagrams.build(p.text)
+                elif p.name in ("DIAGRAM", "MAP"):
+                    # laid out right here, no model call. It belongs to the sentence that announces it
+                    # ("Here's a quick diagram."), which is spoken while the tag is still being written,
+                    # so it appears as that is said; else to the next sentence.
+                    if last_chunk[0] is not None and not chunker.buf.strip() and ANNOUNCES_DIAGRAM.search(last_chunk[0][1]):
+                        idx = last_chunk[0][0]
+                    d = self.b.diagrams.build(p.text, detailed=p.name == "MAP")
                     if d is not None:
                         t.diagram_id = d.id
                         pending.append((idx, self.b.diagrams.show_msg(d, t.id, idx)))

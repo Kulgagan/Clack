@@ -493,6 +493,15 @@ class DiagramBox(Msg):
     h: float
     name_lines: list[str] = []
     note_lines: list[str] = []
+    kind: Literal["process", "decision", "terminal", "data"] = "process"  # the shape ([MAP] only)
+
+
+class DiagramLane(Msg):
+    """A process map's lane: its name and the band it fills (top y and height, the full width)."""
+
+    label: str
+    y: float
+    h: float
 
 
 class DiagramRoute(Msg):
@@ -518,9 +527,11 @@ class DiagramShow(Msg):
     title: str = ""
     width: float
     height: float
-    shape: str = "rows"
+    shape: str = "rows"  # ring | snake | rows | columns ([DIAGRAM]); lanes | flow ([MAP], diagram/map_layout.py)
     boxes: list[DiagramBox]
     routes: list[DiagramRoute] = []
+    lanes: list[DiagramLane] = []
+    header: float = 0  # width of the lane names' column on the left
 
 
 class DiagramFocus(Msg):

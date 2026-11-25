@@ -1,11 +1,13 @@
 """Diagrams drawn this session and which one is open (the fast 2D stand-in for 3D models).
 
-A [DIAGRAM:...] tag in the talk reply is parsed and laid out at once (no model call), and shown
+A [DIAGRAM:...] tag (a simple flowchart) or a [MAP:...] tag (a detailed process map with lanes,
+decisions and loops) in the talk reply is parsed and laid out at once (no model call), and shown
 when its sentence starts. [FOCUS:box] highlights a box of the open diagram and moves the buddy to
 it. While a diagram is open, L3 lists its boxes so follow-up questions can focus them, and a click
 on a box asks about it.
 
-Calls: diagram.spec.parse, diagram.layout.layout, protocol (DiagramShow, DiagramFocus),
+Calls: diagram.spec.parse / parse_map, diagram.layout.layout, diagram.map_layout.layout_map,
+    protocol (DiagramShow, DiagramFocus),
     rapidfuzz (box names in [FOCUS]).
 Needs: nothing else.
 Used by: server.Brain (brain.diagrams), turn.py ([DIAGRAM] / [FOCUS] tags, box clicks, L3 line).
@@ -20,7 +22,8 @@ from rapidfuzz import fuzz
 
 from .. import protocol as P
 from .layout import Layout, layout
-from .spec import Spec, node_id, parse
+from .map_layout import layout_map
+from .spec import Spec, node_id, parse, parse_map, wants_map
 
 PREFIX = "dg_"  # diagram ids; 3D scenes use "sc_" (both arrive as ui.part_clicked / ui.scene_closed)
 FOCUS_MATCH = 72  # WRatio a [FOCUS] name needs to pick a box
@@ -51,13 +54,15 @@ class DiagramManager:
         """Is this a diagram id (not a 3D scene)? Calls: nothing. Needs: nothing."""
         return some_id.startswith(PREFIX)
 
-    def build(self, text: str) -> Diagram | None:
-        """Parse and lay out a [DIAGRAM] tag's text; it becomes the open diagram. None if it has
-        fewer than two boxes. Calls: parse, layout. Needs: the tag text."""
-        spec = parse(text)
+    def build(self, text: str, detailed: bool = False) -> Diagram | None:
+        """Parse and lay out a [DIAGRAM] tag's text (or with detailed, a [MAP] process map's); it becomes
+        the open diagram. None if it is too small to draw. Calls: parse / parse_map, layout / layout_map.
+        Needs: the tag text."""
+        detailed = detailed or wants_map(text)  # lanes or decisions written in a [DIAGRAM] make it a map
+        spec = parse_map(text) if detailed else parse(text)
         if spec is None:
             return None
-        d = Diagram(PREFIX + uuid.uuid4().hex[:8], spec, layout(spec))
+        d = Diagram(PREFIX + uuid.uuid4().hex[:8], spec, layout_map(spec) if detailed else layout(spec))
         self.diagrams[d.id] = d
         self.open_id = d.id
         return d
@@ -67,10 +72,11 @@ class DiagramManager:
         L = d.layout
         return P.DiagramShow(
             turn_id=turn_id, idx=idx, diagram_id=d.id, title=d.spec.title, width=L.width, height=L.height, shape=L.shape,
-            boxes=[P.DiagramBox(id=b.id, label=b.label, note=b.note, x=b.x, y=b.y, w=b.w, h=b.h,
-                                name_lines=b.name_lines, note_lines=b.note_lines) for b in L.boxes],
+            boxes=[P.DiagramBox(id=b.id, label=b.label, note=b.note, x=b.x, y=b.y, w=b.w, h=b.h,  # type: ignore[arg-type]
+                                name_lines=b.name_lines, note_lines=b.note_lines, kind=b.kind) for b in L.boxes],
             routes=[P.DiagramRoute(src=r.src, dst=r.dst, label=r.label, kind=r.kind, path=r.path, lx=r.lx, ly=r.ly)  # type: ignore[arg-type]
-                    for r in L.routes])
+                    for r in L.routes],
+            lanes=[P.DiagramLane(label=ln.label, y=ln.y, h=ln.h) for ln in L.lanes], header=L.header)
 
     def find_box(self, name: str) -> str | None:
         """The id of the open diagram's box that `name` means (exact id, else the best fuzzy match).
@@ -83,7 +89,11 @@ class DiagramManager:
         if d.spec.node(nid):
             return nid
         score, best = max(((fuzz.WRatio(name.lower(), n.label.lower()), n.id) for n in d.spec.nodes), default=(0, None))
-        return best if score >= FOCUS_MATCH else None
+        if score >= FOCUS_MATCH:
+            return best
+        # the model sometimes names a box by its note: "[FOCUS:Assess severity]" for "Triage (assess severity)"
+        score, best = max(((fuzz.WRatio(name.lower(), n.note.lower()), n.id) for n in d.spec.nodes if n.note), default=(0, None))
+        return best if score >= FOCUS_MATCH + 8 else None
 
     def focus_msg(self, name: str, turn_id: str, idx: int) -> P.DiagramFocus | None:
         """diagram.focus for a [FOCUS:box] tag, if the open diagram has that box. Calls: find_box."""

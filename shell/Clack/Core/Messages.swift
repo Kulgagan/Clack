@@ -393,8 +393,8 @@ public struct SceneFocus: Codable, Sendable { public var sceneId: String; public
 /// (brain/clack_brain/diagram/layout.py). Decoded by BrainMessage.decode; handled in App/TurnController.swift.
 public struct DiagramShow: Decodable, Sendable {
     public var turnId: String; public var idx: Int; public var diagramId: String; public var title: String
-    public var width: Double; public var height: Double; public var payload: JSONValue
-    enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, diagramId = "diagram_id", title, width, height }
+    public var width: Double; public var height: Double; public var shape: String; public var payload: JSONValue
+    enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, diagramId = "diagram_id", title, width, height, shape }
     /// The fields Swift needs, plus the whole object for the page. Calls: Decoder, JSONValue. Needs: nothing.
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -402,6 +402,7 @@ public struct DiagramShow: Decodable, Sendable {
         diagramId = try c.decode(String.self, forKey: .diagramId)
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
         width = try c.decode(Double.self, forKey: .width); height = try c.decode(Double.self, forKey: .height)
+        shape = try c.decodeIfPresent(String.self, forKey: .shape) ?? ""  // lanes / flow: a [MAP] process map
         payload = try JSONValue(from: d)
     }
 }

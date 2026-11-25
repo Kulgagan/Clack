@@ -46,6 +46,7 @@ class Box:
     h: float
     name_lines: list[str] = field(default_factory=list)
     note_lines: list[str] = field(default_factory=list)
+    kind: str = "process"  # process | decision | terminal | data (process maps; flowcharts are all process)
 
     @property
     def cx(self) -> float:
@@ -70,14 +71,26 @@ class Route:
 
 
 @dataclass
+class Lane:
+    """A process map's lane: its name, and the band it fills (top y and height, full width)."""
+
+    label: str
+    y: float
+    h: float
+
+
+@dataclass
 class Layout:
-    """A placed diagram: its size, boxes, routes, and which shape was used."""
+    """A placed diagram: its size, boxes, routes, which shape was used, and for a process map its
+    lanes and the width of the lane names' column."""
 
     width: float
     height: float
     boxes: list[Box]
     routes: list[Route]
     shape: str
+    lanes: list[Lane] = field(default_factory=list)
+    header: float = 0.0
 
 
 def wrap(text: str, width: int, max_lines: int) -> list[str]:

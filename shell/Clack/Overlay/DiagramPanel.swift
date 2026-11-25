@@ -24,6 +24,7 @@ final class DiagramPanel: NonActivatingPanel, WKScriptMessageHandler {
 
     static let header: CGFloat = 44           // diagram.html's title strip
     static let maxSize = CGSize(width: 760, height: 560)
+    static let maxMapSize = CGSize(width: 1040, height: 680)  // process maps hold more: more room before shrinking
     static let minSize = CGSize(width: 380, height: 280)
 
     /// Create the web view and load diagram.html. Calls: WebAssets.configuration / url, WeakHandler. Needs: nothing.
@@ -47,7 +48,7 @@ final class DiagramPanel: NonActivatingPanel, WKScriptMessageHandler {
         diagramId = m.diagramId
         call("window.diagram.setAccent(\(Self.quote(accent.hex)))")
         call("window.diagram.load(\(m.payload.jsonString()))")
-        let size = Self.fit(width: m.width, height: m.height)
+        let size = Self.fit(width: m.width, height: m.height, map: m.shape == "lanes" || m.shape == "flow")
         if !isVisible {
             let f = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             setFrame(NSRect(x: f.maxX - size.width - 24, y: f.maxY - size.height - 24, width: size.width, height: size.height), display: true)
@@ -60,9 +61,10 @@ final class DiagramPanel: NonActivatingPanel, WKScriptMessageHandler {
     }
 
     /// Panel size for a diagram: its own size plus the header, scaled down to fit maxSize. Calls: nothing.
-    static func fit(width: Double, height: Double) -> CGSize {
+    static func fit(width: Double, height: Double, map: Bool = false) -> CGSize {
         let w = CGFloat(width) + 16, h = CGFloat(height) + header + 8
-        let k = min(1, maxSize.width / w, maxSize.height / h)
+        let most = map ? maxMapSize : maxSize
+        let k = min(1, most.width / w, most.height / h)
         return CGSize(width: max(minSize.width, (w * k).rounded()), height: max(minSize.height, (h * k).rounded()))
     }
 
@@ -76,9 +78,11 @@ final class DiagramPanel: NonActivatingPanel, WKScriptMessageHandler {
                   let x = r["x"] as? Double, let y = r["y"] as? Double, let w = r["w"] as? Double, let h = r["h"] as? Double else {
                 done(nil); return
             }
-            // page points are top-left in the content view; the content view fills the window (full-size content)
+            // page points are top-left in the content view; the content view fills the window (full-size content).
+            // The page says where the tip goes for the box's shape; else the lower right corner.
             let content = self.contentRect(forFrameRect: self.frame)
-            let tip = NSPoint(x: content.minX + x + w - 16, y: content.maxY - (y + h - 10))
+            let tx = r["tx"] as? Double ?? (x + w - 16), ty = r["ty"] as? Double ?? (y + h - 10)
+            let tip = NSPoint(x: content.minX + tx, y: content.maxY - ty)
             let primaryH = CGDisplayBounds(CGMainDisplayID()).height
             done(CGPoint(x: tip.x, y: primaryH - tip.y))
         }

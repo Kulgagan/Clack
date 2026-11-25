@@ -80,6 +80,12 @@ EXAMPLES = {
 }
 
 
+MAP_EXAMPLE = ("Ordering online; You: Pick item, Pay, Get parcel; Shop: Check stock?, Charge card, Ship order; "
+               "Bank: Approve payment?; Pick item -> Check stock? -> Pay: in stock; Check stock? -> Pick item: sold out; "
+               "Pay -> Approve payment? -> Charge card: yes; Approve payment? -> Pay: declined; "
+               "Charge card -> Ship order -> Order database; Ship order -> Get parcel")
+
+
 def main():
     """Validate each example against its pydantic model and write protocol/fixtures/<type>.json.
 
@@ -92,7 +98,17 @@ def main():
         adapter = P.shell_adapter if t in P.SHELL_TYPES else P.brain_adapter
         adapter.validate_python(data)
         (out / f"{t}.json").write_text(json.dumps(data, indent=2) + "\n")
-    print(f"wrote {len(P.SHELL_TYPES) + len(P.BRAIN_TYPES)} fixtures")
+    # a second diagram.show: a real process map (lanes, decisions, data store, loops), so both sides
+    # also decode the richer payload
+    from clack_brain.diagram.manager import DiagramManager
+
+    dm = DiagramManager()
+    d = dm.build(MAP_EXAMPLE, detailed=True)
+    data = json.loads(dm.show_msg(d, T, 1).model_dump_json())
+    data["diagram_id"] = "dg_map01"
+    P.brain_adapter.validate_python(data)
+    (out / "diagram.show.map.json").write_text(json.dumps(data, indent=2) + "\n")
+    print(f"wrote {len(P.SHELL_TYPES) + len(P.BRAIN_TYPES) + 1} fixtures")
 
 
 if __name__ == "__main__":

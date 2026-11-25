@@ -32,9 +32,9 @@ final class Assets: NSObject, WKURLSchemeHandler {
 }
 
 /// The panel size DiagramPanel.fit picks (keep in step with shell/Clack/Overlay/DiagramPanel.swift).
-func fit(_ w: Double, _ h: Double) -> CGSize {
+func fit(_ w: Double, _ h: Double, map: Bool) -> CGSize {
     let W = w + 16, H = h + 44 + 8
-    let k = min(1, 760 / W, 560 / H)
+    let k = map ? min(1, 1040 / W, 680 / H) : min(1, 760 / W, 560 / H)
     return CGSize(width: max(380, (W * k).rounded()), height: max(280, (H * k).rounded()))
 }
 
@@ -50,8 +50,8 @@ final class Renderer: NSObject, WKScriptMessageHandler {
         cfg.setURLSchemeHandler(Assets(), forURLScheme: "clack")
         let ucc = WKUserContentController()
         cfg.userContentController = ucc
-        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 760, height: 560), configuration: cfg)
-        window = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 760, height: 560), styleMask: [.borderless], backing: .buffered, defer: false)
+        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1040, height: 680), configuration: cfg)
+        window = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 1040, height: 680), styleMask: [.borderless], backing: .buffered, defer: false)
         super.init()
         ucc.add(self, name: "clack")
         window.contentView = web
@@ -72,7 +72,8 @@ final class Renderer: NSObject, WKScriptMessageHandler {
         guard let data = try? Data(contentsOf: f), let json = String(data: data, encoding: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let w = obj["width"] as? Double, let h = obj["height"] as? Double else { next(); return }
-        let size = fit(w, h)
+        let shape = obj["shape"] as? String ?? ""
+        let size = fit(w, h, map: shape == "lanes" || shape == "flow")
         window.setContentSize(size)
         web.frame = NSRect(origin: .zero, size: size)
         let second = ((obj["boxes"] as? [[String: Any]])?.dropFirst().first?["id"] as? String) ?? ""

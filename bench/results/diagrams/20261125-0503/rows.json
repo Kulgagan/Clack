@@ -1,0 +1,518 @@
+[
+ {
+  "question": "how does ordering something online work, from checkout to delivery?",
+  "control": false,
+  "t_first_sentence": 0.835793417005334,
+  "t_diagram": 7.641876499998034,
+  "focus": 6,
+  "focus_ok": 6,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.835793417005334,
+    4
+   ],
+   [
+    1.8767481250106357,
+    14
+   ],
+   [
+    2.294941416999791,
+    6
+   ],
+   [
+    8.783221459001652,
+    9
+   ],
+   [
+    9.853769916997408,
+    9
+   ],
+   [
+    11.105572917003883,
+    10
+   ],
+   [
+    12.413843084010296,
+    12
+   ],
+   [
+    13.50897716700274,
+    8
+   ],
+   [
+    14.594725584000116,
+    8
+   ],
+   [
+    15.495685959002003,
+    13
+   ]
+  ],
+  "tag_chars": 326,
+  "tag_tokens": 86,
+  "layout_ms": 11.13608299056068,
+  "valid": true,
+  "boxes": 9,
+  "arrows": 8,
+  "shape": "lanes",
+  "title": "Online ordering",
+  "lanes": 3,
+  "decisions": 2,
+  "t_total": 15.495688875002088,
+  "max_stall": 0.0,
+  "reply": "That's a great question. Ordering online involves you, the shop, and your bank working together in a loop. Here is how it typically happens.\n\n[DIAGRAM:Online ordering; You: Pick item, Pay for item, Wait for delivery; Shop: Check stock?, Ship item; Bank: Approve payment?; Pick item -> Check stock? -> Pay for item: yes; Check stock? -> Cancel order: no; Pay for item -> Approve payment? -> Ship item: yes; Approve payment? -> Decline payment: no; Ship item -> Delivery complete]\n\n[FOCUS:Pick item] You start by choosing what you want to buy.\n[FOCUS:Check stock?] The shop checks if they have it in stock.\n[FOCUS:Pay for item] If it is in stock, you enter your payment details.\n[FOCUS:Approve payment?] The bank checks if your card is valid and has enough funds.\n[FOCUS:Ship item] Once approved, the shop sends your package out.\n[FOCUS:Delivery complete] Finally, the courier delivers it to your door.\n\nTell me if you need more details on any part of that process."
+ },
+ {
+  "question": "walk me through how a hospital emergency room handles a new patient",
+  "control": false,
+  "t_first_sentence": 1.317371708995779,
+  "t_diagram": 3.6370974169985857,
+  "focus": 5,
+  "focus_ok": 5,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.317371708995779,
+    14
+   ],
+   [
+    5.079809541988652,
+    13
+   ],
+   [
+    6.2242157089931425,
+    11
+   ],
+   [
+    7.7032460419868585,
+    13
+   ],
+   [
+    9.077362416996039,
+    14
+   ],
+   [
+    10.422653791989433,
+    12
+   ]
+  ],
+  "tag_chars": 154,
+  "tag_tokens": 36,
+  "layout_ms": 0.22241599799599499,
+  "valid": true,
+  "boxes": 6,
+  "arrows": 4,
+  "shape": "rows",
+  "title": "Triage",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 11.701716291994671,
+  "max_stall": 0.0,
+  "reply": "Here is a quick diagram of how an emergency room handles a new patient.\n\n[DIAGRAM:Triage; Registration -> Triage: check severity; Triage -> Waiting area: wait for doctor; Doctor -> Treatment: examine and treat; Treatment -> Billing: pay]\n\n[FOCUS:Triage] First, the triage nurse checks you to see how serious your problem is.\n[FOCUS:Registration] Then they get your name and insurance info into the computer.\n[FOCUS:Waiting area] If it's not life-threatening, you wait in a lounge until a doctor calls.\n[FOCUS:Treatment] When a doctor sees you, they do exams and tests to find the cause.\n[FOCUS:Billing] Finally, when you leave, the office takes payment or sends a bill.\n\n[SEEN:A simple notes app showing a basic shopping list with milk, eggs, and coffee.]"
+ },
+ {
+  "question": "how does code get from a developer's laptop to production with CI and CD?",
+  "control": false,
+  "t_first_sentence": 1.1206778329942608,
+  "t_diagram": 4.7610870829958,
+  "focus": 5,
+  "focus_ok": 5,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.1206778329942608,
+    9
+   ],
+   [
+    5.496422416996211,
+    25
+   ],
+   [
+    6.5104762080009095,
+    12
+   ],
+   [
+    7.447508041994297,
+    14
+   ],
+   [
+    8.806616457994096,
+    14
+   ],
+   [
+    10.218273791993852,
+    13
+   ],
+   [
+    11.518918332993053,
+    17
+   ],
+   [
+    13.790001417000894,
+    25
+   ],
+   [
+    15.967786291992525,
+    24
+   ],
+   [
+    17.452042832999723,
+    15
+   ]
+  ],
+  "tag_chars": 162,
+  "tag_tokens": 38,
+  "layout_ms": 0.405916987801902,
+  "valid": true,
+  "boxes": 5,
+  "arrows": 4,
+  "shape": "snake",
+  "title": "Software Delivery",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 17.452051416999893,
+  "max_stall": 0.6142061224634885,
+  "reply": "That's a great question about the software delivery pipeline!\n\nHere is how the code moves from a developer's laptop to production using CI and CD:\n\n[DIAGRAM:Software Delivery; Developer -> CI Pipeline: commits code; CI Pipeline -> Staging: builds & tests; Staging -> Production: deploys; Production -> Users: serves app]\n\nThe developer first writes code on their own machine. When they commit that change, it triggers the Continuous Integration (CI) process. The CI system then automatically builds the application and runs all the necessary tests.\n\n[FOCUS:Developer] The developer starts by writing the code in their local development environment or IDE.\n\n[FOCUS:CI Pipeline] Once the code is committed to the repository, the CI service takes over. It pulls the new code, compiles it, and runs automated tests to make sure nothing is broken.\n\n[FOCUS:Staging] If the tests pass, the CI pipeline then builds a new version of the software and deploys it to a staging server for final checks.\n\n[FOCUS:Production] If everything looks good in staging, the Continuous Deployment (CD) part of the system automatically pushes the updated software to the live production server.\n\n[FOCUS:Users] Finally, your users see the new features or bug fixes when they use the application."
+ },
+ {
+  "question": "how does a bank decide whether to approve a loan?",
+  "control": false,
+  "t_first_sentence": 0.7929666249983711,
+  "t_diagram": 8.177952291007387,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.7929666249983711,
+    4
+   ],
+   [
+    1.7209155000018654,
+    13
+   ],
+   [
+    3.0079799160012044,
+    17
+   ],
+   [
+    3.6301569580100477,
+    8
+   ],
+   [
+    9.309563791000983,
+    9
+   ],
+   [
+    10.527347583003575,
+    11
+   ],
+   [
+    11.768448041009833,
+    10
+   ],
+   [
+    13.465695874998346,
+    16
+   ]
+  ],
+  "tag_chars": 242,
+  "tag_tokens": 71,
+  "layout_ms": 0.7893750007497147,
+  "valid": true,
+  "boxes": 9,
+  "arrows": 7,
+  "shape": "lanes",
+  "title": "Loan approval",
+  "lanes": 2,
+  "decisions": 1,
+  "t_total": 14.433495332996245,
+  "max_stall": 0.0,
+  "reply": "That's a great question, but it happens behind the scenes at the bank, not on this screen.\n\nA bank looks at your credit history, how much you owe now, and your job to decide. Here's a quick diagram of their main steps.\n[DIAGRAM:Loan approval; Bank: Check score, Review debt, Verify income, Approve?; You: Build score, Pay bills, Stable job; Check score -> Approve?; Review debt -> Approve?; Verify income -> Approve?; Approve? -> Yes: Lend money; Approve? -> No: Decline]\n[FOCUS:Check score] The bank checks your credit report for past payments.\n[FOCUS:Review debt] They see what you owe right now compared to your income.\n[FOCUS:Verify income] They confirm your earnings with pay stubs or tax forms.\n[FOCUS:Approve?] If your score is good, debt is low, and income is steady, they usually say yes.\n\n[SEEN:A simple shopping list showing milk, eggs, and coffee]"
+ },
+ {
+  "question": "explain how git handles a merge, including conflicts",
+  "control": false,
+  "t_first_sentence": 1.2348145419964567,
+  "t_diagram": 6.891588083002716,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.2348145419964567,
+    12
+   ],
+   [
+    2.6661755829991307,
+    17
+   ],
+   [
+    8.378846332998364,
+    18
+   ],
+   [
+    9.720784542005276,
+    10
+   ],
+   [
+    11.366402707993984,
+    18
+   ],
+   [
+    12.71022316699964,
+    12
+   ]
+  ],
+  "tag_chars": 245,
+  "tag_tokens": 59,
+  "layout_ms": 1.6786670021247119,
+  "valid": true,
+  "boxes": 6,
+  "arrows": 6,
+  "shape": "flow",
+  "title": "Merge",
+  "lanes": 0,
+  "decisions": 1,
+  "t_total": 13.616521999996621,
+  "max_stall": 0.0,
+  "reply": "Git merges by taking the changes from each branch and combining them. If both branches changed the same part of a file, Git can't decide who's right\u2014that's a conflict.\n\nHere's how it works:\n[DIAGRAM:Merge; Branch A -> Merge Base: common history; Branch B -> Merge Base: common history; Merge Base -> Combined Result: merge; Branch A -> Conflict?: yes if same file; Branch B -> Conflict?: yes if same file; Conflict? -> Manual Fix: user resolves]\n[FOCUS:Merge Base] This is where the two branches last agreed on what the code looked like.\n[FOCUS:Branch A and Branch B] Each branch has added or changed stuff since that point.\n[FOCUS:Conflict?] If both branches changed the exact same lines in the same file, Git flags it as a conflict.\n[FOCUS:Manual Fix] You open the conflicted files and tell Git which changes to keep.\n[SEEN:A simple Notes window with a shopping list visible.]"
+ },
+ {
+  "question": "how does a package get from a warehouse to my door?",
+  "control": false,
+  "t_first_sentence": 0.812978749992908,
+  "t_diagram": 5.292339332998381,
+  "focus": 3,
+  "focus_ok": 3,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.812978749992908,
+    4
+   ],
+   [
+    1.2481848749885103,
+    6
+   ],
+   [
+    1.985702374993707,
+    10
+   ],
+   [
+    2.760565624994342,
+    11
+   ],
+   [
+    3.685185124995769,
+    13
+   ],
+   [
+    4.111422999994829,
+    4
+   ],
+   [
+    6.359126291994471,
+    8
+   ],
+   [
+    7.263091874992824,
+    7
+   ],
+   [
+    8.264822666998953,
+    8
+   ]
+  ],
+  "tag_chars": 59,
+  "tag_tokens": 16,
+  "layout_ms": 0.5793750024167821,
+  "valid": true,
+  "boxes": 3,
+  "arrows": 2,
+  "shape": "rows",
+  "title": "Delivery",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 9.262466832995415,
+  "max_stall": 0.0,
+  "reply": "That's a great question! A package travels through several steps. First, the warehouse ships it to a local distribution center. From there, it goes to a delivery hub near your home. Finally, a courier picks it up and brings it directly to your door.\n\nHere's a quick diagram.\n[DIAGRAM:Delivery; Warehouse -> Hub: shipped; Hub -> Door: delivered]\n[FOCUS:Warehouse] The warehouse packs and sends out the order.\n[FOCUS:Hub] The hub sorts packages for nearby neighborhoods.\n[FOCUS:Door] A driver drops it off at your address.\n\n[SEEN: A simple notes app with a shopping list on screen.]"
+ },
+ {
+  "question": "explain the water cycle",
+  "control": false,
+  "t_first_sentence": 1.4398897079954622,
+  "t_diagram": 5.5467744170018705,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.4398897079954622,
+    14
+   ],
+   [
+    1.6293877919961233,
+    3
+   ],
+   [
+    2.914383374998579,
+    15
+   ],
+   [
+    3.3502371670037974,
+    4
+   ],
+   [
+    7.443763292001677,
+    18
+   ],
+   [
+    9.305361708000419,
+    17
+   ],
+   [
+    11.063080541993259,
+    16
+   ],
+   [
+    13.263291957991896,
+    25
+   ]
+  ],
+  "tag_chars": 135,
+  "tag_tokens": 32,
+  "layout_ms": 0.7189589960034937,
+  "valid": true,
+  "boxes": 4,
+  "arrows": 4,
+  "shape": "ring",
+  "title": "Water cycle",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 13.263294207994477,
+  "max_stall": 0.0,
+  "reply": "The water cycle is a continuous loop where water moves between the Earth's surface and the atmosphere. It starts with evaporation, then condensation, followed by precipitation, and finally collection before starting again.\n\nHere's a quick diagram.\n[DIAGRAM:Water cycle; Evaporation -> Condensation: rises; Condensation -> Rain: clouds; Rain -> Collection; Collection -> Evaporation: sun heats]\n\n[FOCUS:Evaporation] The sun heats water in oceans, lakes, and rivers, turning it into vapor that rises into the air.\n\n[FOCUS:Condensation] As the warm vapor rises, it cools down and turns back into tiny liquid droplets, forming clouds.\n\n[FOCUS:Rain] When these droplets become too heavy, they fall from the clouds as rain, snow, or hail.\n\n[FOCUS:Collection] The water gathers on the ground in streams, rivers, and oceans, where it can be heated by the sun to start the cycle over again."
+ },
+ {
+  "question": "can you explain photosynthesis?",
+  "control": false,
+  "t_first_sentence": 1.2288629169925116,
+  "t_diagram": 2.8100547499925597,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.2288629169925116,
+    10
+   ],
+   [
+    1.6472587499883957,
+    4
+   ],
+   [
+    4.422593124996638,
+    21
+   ]
+  ],
+  "tag_chars": 50,
+  "tag_tokens": 16,
+  "layout_ms": 0.25962499785237014,
+  "valid": true,
+  "boxes": 2,
+  "arrows": 1,
+  "shape": "rows",
+  "title": "Photosynthesis",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 4.422595374999219,
+  "max_stall": 0.0,
+  "reply": "Photosynthesis is how plants make their own food using sunlight.\nHere's a quick diagram.\n[DIAGRAM:Photosynthesis; Sunlight + CO2 -> Glucose + Oxygen]\nSunlight, carbon dioxide from the air and water combine in a plant to create sugar for energy and oxygen we breathe."
+ },
+ {
+  "question": "how does a heat pump actually heat a house?",
+  "control": false,
+  "t_first_sentence": 0.9409608340065461,
+  "t_diagram": 7.000171624997165,
+  "focus": 3,
+  "focus_ok": 2,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.9409608340065461,
+    6
+   ],
+   [
+    1.7344927920057671,
+    12
+   ],
+   [
+    3.1633309589960845,
+    19
+   ],
+   [
+    3.7138750839949353,
+    8
+   ],
+   [
+    4.1546807090053335,
+    4
+   ],
+   [
+    8.050021083996398,
+    8
+   ],
+   [
+    9.35145683400333,
+    10
+   ],
+   [
+    10.471549334004521,
+    10
+   ]
+  ],
+  "tag_chars": 165,
+  "tag_tokens": 44,
+  "layout_ms": 0.46916700375732034,
+  "valid": true,
+  "boxes": 6,
+  "arrows": 4,
+  "shape": "rows",
+  "title": "Heat pump",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 11.779395292003755,
+  "max_stall": 0.0,
+  "reply": "That's a great question about heating! It has nothing to do with this shopping list you have open.\n\nA heat pump works by moving heat from the outside air into your home, even when it's cold outside. Think of it like a reversible air conditioner.\n\nHere's a quick diagram.\n[DIAGRAM:Heat pump; Outside: Air (cold); Inside: House (warm); Heat source -> Compressor: increases temp; Compressor -> Condenser: releases heat; Condenser -> Fan: warms room]\n[FOCUS:Air] The unit pulls in cool air from outside.\n[FOCUS:Compressor] Inside, it squeezes the air so it gets very hot.\n[FOCUS:Fan] Then it blows that warm air into your living space.\n[SEEN: A notes app showing a simple shopping list for milk, eggs, and coffee.]"
+ },
+ {
+  "question": "what's the capital of Japan?",
+  "control": true,
+  "t_first_sentence": 0.862521499991999,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.862521499991999,
+    6
+   ]
+  ],
+  "t_total": 2.17374841599667,
+  "max_stall": 0.0,
+  "reply": "The capital of Japan is Tokyo.\n\n[SEEN: A notes app open to a shopping list with milk, eggs, and coffee]"
+ }
+]

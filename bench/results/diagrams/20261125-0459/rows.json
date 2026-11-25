@@ -1,0 +1,506 @@
+[
+ {
+  "question": "how does a heat pump actually heat a house?",
+  "control": false,
+  "t_first_sentence": 1.300493667004048,
+  "t_diagram": 6.236338417002116,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.300493667004048,
+    12
+   ],
+   [
+    1.707939833009732,
+    5
+   ],
+   [
+    2.5078602919966215,
+    11
+   ],
+   [
+    7.657334292001906,
+    16
+   ],
+   [
+    9.20032404200174,
+    12
+   ],
+   [
+    10.943738333007786,
+    17
+   ],
+   [
+    12.560124791998533,
+    16
+   ],
+   [
+    13.622629542005598,
+    13
+   ]
+  ],
+  "tag_chars": 210,
+  "tag_tokens": 49,
+  "layout_ms": 1.907208003103733,
+  "valid": true,
+  "boxes": 5,
+  "arrows": 4,
+  "shape": "snake",
+  "title": "Heat pump heating",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 14.864940542000113,
+  "max_stall": 0.0,
+  "reply": "A heat pump moves heat from the outside air into your house, even when it's cold out. It works like a reversible air conditioner, just running in reverse.\n\nHere's how it does that:\n[DIAGRAM:Heat pump heating; Outside air -> Compressor: extracts & compresses; Compressor -> Condenser: releases as heat inside; Condenser -> Expansion valve: cools down; Expansion valve -> Evaporator: absorbs heat again]\n[FOCUS:Outside air] The system starts by pulling low-grade heat from the outdoor air.\n[FOCUS:Compressor] A compressor squeezes the refrigerant gas to make it hot and pressurized.\n[FOCUS:Condenser] Inside your house, this hot gas runs through coils and gives its heat to the room's air.\n[FOCUS:Expansion valve] Then the gas expands and gets cool again, ready to absorb more heat from the outside.\n\nThis cycle keeps repeating, so you get warm air without burning fuel on-site.\n[SEEN:Notes app open with a shopping list showing milk, eggs, and coffee.]"
+ },
+ {
+  "question": "how does a web page load when I type in an address?",
+  "control": false,
+  "t_first_sentence": 0.8058164999965811,
+  "t_diagram": 8.471134291001363,
+  "focus": 5,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.8058164999965811,
+    4
+   ],
+   [
+    2.455671332994825,
+    24
+   ],
+   [
+    3.9075849579967326,
+    20
+   ],
+   [
+    5.034408915991662,
+    17
+   ],
+   [
+    6.2298964579968015,
+    18
+   ],
+   [
+    9.749831166001968,
+    18
+   ],
+   [
+    11.154877458000556,
+    12
+   ],
+   [
+    12.408653249993222,
+    11
+   ],
+   [
+    14.096325457998319,
+    15
+   ],
+   [
+    15.407329749999917,
+    11
+   ]
+  ],
+  "tag_chars": 88,
+  "tag_tokens": 23,
+  "layout_ms": 0.7419169996865094,
+  "valid": true,
+  "boxes": 4,
+  "arrows": 3,
+  "shape": "lanes",
+  "title": "Web page loading",
+  "lanes": 2,
+  "decisions": 1,
+  "t_total": 17.03570383299666,
+  "max_stall": 0.0,
+  "reply": "That's a great question! While you are looking at your shopping list in the Notes app, let me explain how a web page loads from what I know.\n\nWhen you type an address into a browser, your computer sends a request to the server that holds the website. The server finds the file for that address and sends it back over the internet as data. Your computer then takes that raw data and displays it as the web page you see on screen.\n\nHere is a quick diagram of the process:\n[DIAGRAM:Web page loading; You: Type address, Browser requests page; Server: Has file?, Send data]\n[FOCUS:Type address] You start by typing the URL into the address bar.\n[FOCUS:Browser requests page] Next, your browser sends a request to the server with that address.\n[FOCUS:Has file?] The server checks if the requested page exists on its system.\n[FOCUS:Send data] If the file exists, the server sends the HTML, images, and scripts back to you.\n[FOCUS:Displays it] Finally, your browser renders all that data into the visible page.\n\n[SEEN: The user is viewing a simple text note titled 'Shopping list' containing milk, eggs, and coffee.]"
+ },
+ {
+  "question": "can you explain photosynthesis?",
+  "control": false,
+  "t_first_sentence": 1.1802122090011835,
+  "t_diagram": 5.856734959001187,
+  "focus": 3,
+  "focus_ok": 3,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.1802122090011835,
+    10
+   ],
+   [
+    3.168504750006832,
+    19
+   ],
+   [
+    3.2936945840046974,
+    12
+   ],
+   [
+    3.854427124999347,
+    7
+   ],
+   [
+    7.475675916997716,
+    17
+   ],
+   [
+    8.103130959003465,
+    9
+   ],
+   [
+    10.099210708998726,
+    17
+   ],
+   [
+    12.100134000007529,
+    21
+   ]
+  ],
+  "tag_chars": 93,
+  "tag_tokens": 29,
+  "layout_ms": 0.599917009822093,
+  "valid": true,
+  "boxes": 3,
+  "arrows": 2,
+  "shape": "rows",
+  "title": "Photosynthesis",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 12.100143500007107,
+  "max_stall": 0.0,
+  "reply": "Photosynthesis is how plants make their own food using sunlight. They take in carbon dioxide from the air and water from the ground, and with energy from the sun, they turn those into sugar and release oxygen as a waste product. Here's a quick diagram of the process.\n\n[DIAGRAM:Photosynthesis; Inputs -> Plant (chloroplasts): CO2 + H2O + Sunlight; Outputs: Sugar + Oxygen]\n\n[FOCUS:Inputs] Plants get carbon dioxide through tiny holes in their leaves and pull up water through their roots. The sun provides the energy for the whole reaction.\n[FOCUS:Plant (chloroplasts)] Inside plant cells, special structures called chloroplasts catch the sunlight and use it to power the conversion.\n[FOCUS:Outputs] As a result, the plant makes glucose, which it uses for energy and growth, and gives off oxygen that we breathe."
+ },
+ {
+  "question": "how does a bill become a law in the US?",
+  "control": false,
+  "t_first_sentence": 0.7889438749989495,
+  "t_diagram": 5.792748207997647,
+  "focus": 3,
+  "focus_ok": 3,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.7889438749989495,
+    4
+   ],
+   [
+    1.9052645420015324,
+    16
+   ],
+   [
+    3.03152108300128,
+    15
+   ],
+   [
+    7.355785166990245,
+    22
+   ],
+   [
+    9.045230624993565,
+    13
+   ],
+   [
+    10.349386582995066,
+    6
+   ],
+   [
+    11.026609458000166,
+    8
+   ],
+   [
+    11.773087082998245,
+    10
+   ]
+  ],
+  "tag_chars": 89,
+  "tag_tokens": 31,
+  "layout_ms": 0.5241670005489141,
+  "valid": true,
+  "boxes": 3,
+  "arrows": 2,
+  "shape": "rows",
+  "title": "Bill to Law",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 13.105473124989658,
+  "max_stall": 0.0,
+  "reply": "That's a great question, but it doesn't have anything to do with your shopping list on the screen right now.\n\nWhen a bill becomes a law in the US, it starts when Congress passes it. Here is a quick diagram of the main steps:\n[DIAGRAM:Bill to Law; Congress: Passes bill?; President: Signs/Vetoes?; Law: Becomes law or Vetoed]\n[FOCUS:Passes bill?] First, either the House of Representatives or the Senate votes for the bill.\n[FOCUS:Signs/Vetoes?] Then the President signs it into law, or vetoes it if they disagree.\n[FOCUS:Becomes law or Vetoed] If signed, it becomes law immediately. If vetoed, Congress can try to override it.\n\nTell me when you are ready for the next step.\n\n[SEEN: A simple notes app showing a shopping list with milk, eggs, and coffee]"
+ },
+ {
+  "question": "how does the TCP three way handshake work?",
+  "control": false,
+  "t_first_sentence": 1.3023647499940125,
+  "t_diagram": 5.843598249994102,
+  "focus": 3,
+  "focus_ok": 3,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.3023647499940125,
+    13
+   ],
+   [
+    1.9261448750039563,
+    8
+   ],
+   [
+    2.3637016249995213,
+    4
+   ],
+   [
+    7.10157695900125,
+    8
+   ],
+   [
+    8.640768666999065,
+    10
+   ],
+   [
+    9.951980541998637,
+    8
+   ],
+   [
+    10.825352959000156,
+    11
+   ]
+  ],
+  "tag_chars": 152,
+  "tag_tokens": 53,
+  "layout_ms": 1.5026250039227307,
+  "valid": true,
+  "boxes": 7,
+  "arrows": 5,
+  "shape": "flow",
+  "title": "TCP Handshake",
+  "lanes": 0,
+  "decisions": 3,
+  "t_total": 10.825359875001595,
+  "max_stall": 0.0,
+  "reply": "The TCP three way handshake is how two computers agree to start talking. It happens in steps, not on this screen.\n\nHere's a quick diagram.\n[DIAGRAM:TCP Handshake; A: Send SYN?; B: Send SYN-ACK?; C: Send ACK?; Send SYN? -> Send SYN-ACK?; Send SYN-ACK? -> Send ACK?; Send ACK? -> Connection established]\n[FOCUS:Send SYN?] First, one computer says \"I'm ready to talk.\"\n[FOCUS:Send SYN-ACK?] The other replies, \"I heard you, and I'm ready too.\"\n[FOCUS:Send ACK?] Then the first one confirms, \"Okay, we're connected.\"\n\nYou can add coffee if you want it on your list."
+ },
+ {
+  "question": "what happens when I compile a program?",
+  "control": false,
+  "t_first_sentence": 1.1734670419973554,
+  "t_diagram": 3.2844727500050794,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.1734670419973554,
+    9
+   ],
+   [
+    4.59093008300988,
+    15
+   ],
+   [
+    6.258671250005136,
+    18
+   ],
+   [
+    8.04715287500585,
+    21
+   ],
+   [
+    9.915057833000901,
+    20
+   ]
+  ],
+  "tag_chars": 106,
+  "tag_tokens": 25,
+  "layout_ms": 0.7048750121612102,
+  "valid": true,
+  "boxes": 4,
+  "arrows": 3,
+  "shape": "rows",
+  "title": "Compilation",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 9.91506433300674,
+  "max_stall": 0.0,
+  "reply": "Compiling a program translates human-readable code into machine instructions. Here's how it works:\n\n[DIAGRAM:Compilation; Source code -> Compiler: translation; Compiler -> Executable: binary; Executable -> CPU: runs]\n[FOCUS:Source code] You write the logic in a language like Python or C++.\n[FOCUS:Compiler] It checks for errors and converts your code into an intermediate format, often called bytecode or object code.\n[FOCUS:Executable] The system then takes that intermediate code and turns it into a native executable file that the computer can run directly.\n[FOCUS:CPU] When you double-click the executable, the CPU reads and executes the instructions line by line to perform the desired task."
+ },
+ {
+  "question": "explain the water cycle",
+  "control": false,
+  "t_first_sentence": 1.1630659170041326,
+  "t_diagram": 6.267326917004539,
+  "focus": 5,
+  "focus_ok": 5,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.1630659170041326,
+    11
+   ],
+   [
+    1.92360891700082,
+    10
+   ],
+   [
+    2.5461909170116996,
+    8
+   ],
+   [
+    7.532313042000169,
+    11
+   ],
+   [
+    8.870956584010855,
+    14
+   ],
+   [
+    10.500000084008207,
+    15
+   ],
+   [
+    12.250818375003291,
+    17
+   ],
+   [
+    14.69360041701293,
+    25
+   ]
+  ],
+  "tag_chars": 200,
+  "tag_tokens": 57,
+  "layout_ms": 1.760167011525482,
+  "valid": true,
+  "boxes": 10,
+  "arrows": 5,
+  "shape": "flow",
+  "title": "Water cycle",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 14.693607542008976,
+  "max_stall": 0.0,
+  "reply": "The water cycle is how water keeps moving around our planet. It's a continuous loop where water changes state and location. Here's a quick diagram of the main parts.\n[DIAGRAM:Water cycle; Sun: Heat; Water body (oceans, lakes): Source; Evaporation -> Clouds: rises; Condensation -> Rain/Snow: clouds form; Precipitation -> Ground: falls; Runoff/Infiltration -> Oceans: returns]\n[FOCUS:Sun] The sun heats up the oceans and other bodies of water. [FOCUS:Evaporation] This heat turns liquid water into invisible vapor that rises up into the air. [FOCUS:Condensation] High up in the cooler atmosphere, this vapor cools down and condenses to form clouds. [FOCUS:Precipitation] When the clouds get heavy with water droplets, gravity pulls them back down as rain or snow. [FOCUS:Runoff/Infiltration] This water then flows over the ground into rivers and lakes, eventually finding its way back to the oceans, and the whole cycle starts again."
+ },
+ {
+  "question": "how does a vaccine train the immune system?",
+  "control": false,
+  "t_first_sentence": 1.0517925000021933,
+  "t_diagram": 4.205505250007263,
+  "focus": 5,
+  "focus_ok": 5,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.0517925000021933,
+    8
+   ],
+   [
+    6.007353749999311,
+    30
+   ],
+   [
+    7.752963167004054,
+    18
+   ],
+   [
+    9.867477667008643,
+    21
+   ],
+   [
+    11.817789916996844,
+    22
+   ],
+   [
+    14.108191749997786,
+    27
+   ],
+   [
+    15.74604520900175,
+    23
+   ]
+  ],
+  "tag_chars": 137,
+  "tag_tokens": 34,
+  "layout_ms": 0.4852499987464398,
+  "valid": true,
+  "boxes": 6,
+  "arrows": 4,
+  "shape": "flow",
+  "title": "Vaccine training",
+  "lanes": 0,
+  "decisions": 1,
+  "t_total": 15.74605179199716,
+  "max_stall": 1.578638173074041,
+  "reply": "That's a great question about how vaccines work.\n\nHere is a quick diagram showing the main steps in your body:\n[DIAGRAM:Vaccine training; Vaccine shot -> Immune response: starts; Immune cells learn, Memory made; You get sick?; Memory fires -> Quick recovery]\n\n[FOCUS:Vaccine shot] The vaccine introduces a safe piece of the germ, like a harmless part of a virus or bacteria.\n\n[FOCUS:Immune response] Your immune system sees this and gets to work, making special proteins called antibodies that match the germ.\n\n[FOCUS:Immune cells learn] While fighting it, your immune system also makes copies of special \"memory\" cells that remember exactly what the germ looks like.\n\n[FOCUS:Memory made] These memory cells stay in your body for a long time, ready to fight if you ever meet the real germ again.\n\n[FOCUS:You get sick?] If you get exposed to the real disease later, those memory cells recognize it instantly and make enough antibodies fast to stop you from getting really sick.\n\nThis whole process happens safely and quickly, giving your body the protection it needs without you having to go through the illness first."
+ },
+ {
+  "question": "what's fifteen percent of eighty?",
+  "control": true,
+  "t_first_sentence": 0.9834763329999987,
+  "t_diagram": 3.9069869999948423,
+  "focus": 2,
+  "focus_ok": 1,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.9834763329999987,
+    6
+   ],
+   [
+    1.4244400000025053,
+    4
+   ],
+   [
+    5.942365249997238,
+    11
+   ],
+   [
+    7.939561916995444,
+    12
+   ]
+  ],
+  "tag_chars": 56,
+  "tag_tokens": 37,
+  "layout_ms": 0.5510000046342611,
+  "valid": true,
+  "boxes": 3,
+  "arrows": 2,
+  "shape": "rows",
+  "title": "Percent math",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 7.939566166998702,
+  "max_stall": 0.8127350708433934,
+  "reply": "Fifteen percent of eighty is twelve.\n\nHere's a quick diagram.\n[DIAGRAM:Percent math; 15% -> 0.15: divide by 100; 80 x 0.15 = 12]\n[FOCUS:divide by 100] Turn the percentage into a decimal, like turning 15% into 0.15.\n[FOCUS:80 x 0.15 = 12] Then multiply that decimal by the number, which gives you the answer."
+ },
+ {
+  "question": "what's the capital of Japan?",
+  "control": true,
+  "t_first_sentence": 0.8592946249991655,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.8592946249991655,
+    6
+   ]
+  ],
+  "t_total": 2.104442707990529,
+  "max_stall": 0.0,
+  "reply": "The capital of Japan is Tokyo.\n\n[SEEN:Notes app open with a Shopping list showing milk, eggs, and coffee]"
+ }
+]

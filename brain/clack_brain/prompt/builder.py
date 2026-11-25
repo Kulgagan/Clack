@@ -33,25 +33,36 @@ AX_RULE = (
     "To point at one of them, you can write [POINT:#12] instead of coordinates.\n"
 )
 
-# Explaining things that are not on screen: a quick 2D flowchart by default (inline, no extra model
-# call, about 60 to 120 tokens), or the old 3D model (a separate generation of about 2 minutes on
+# Explaining things that are not on screen: a quick 2D flowchart, or for a bigger process a [MAP]
+# process map with lanes and decisions (both inline, no extra model call), or the old 3D model (a separate generation of about 2 minutes on
 # the 9B) when visuals.models_3d is on.
 DIAGRAM_RULE = (
     "Explaining things that are not on screen:\n"
     "- When they ask how something works, or about a process, cycle, flow or structure that is not on\n"
-    "  screen, answer with a quick diagram: one sentence, then the [DIAGRAM] tag, then walk through it\n"
-    "  with a [FOCUS] right before the words about each box.\n"
+    "  screen, answer with a quick diagram: one sentence that answers, then \"Here's a quick diagram.\",\n"
+    "  then the [DIAGRAM] tag, then walk through it with a [FOCUS] right before the words about each box.\n"
     "- [DIAGRAM:title; A -> B: label; B -> C]  draws a simple flowchart in a panel. 3 to 8 boxes named\n"
     "  in 1 to 3 words; arrow labels are optional. A box may have a short note in parentheses:\n"
     "  Compressor (squeezes the gas). Write the whole tag on one line.\n"
+    "- Only for how something works or happens. A fact, a number, a name, a definition or a quick answer\n"
+    "  gets no diagram and no \"Here's a quick diagram.\"\n"
     "- [FOCUS:box name]  highlights that box of your diagram and moves the cursor to it.\n"
     "- Never use [POINT] for something that is not in image 1.\n"
     "- For example, for \"how does the water cycle work?\":\n"
-    "  Water keeps moving between the sea, the sky and the land.\n"
+    "  Water keeps moving between the sea, the sky and the land. Here's a quick diagram.\n"
     "  [DIAGRAM:Water cycle; Evaporation -> Condensation: rises; Condensation -> Rain: clouds; Rain -> Collection; Collection -> Evaporation: sun heats]\n"
-    "  Here's a quick diagram. [FOCUS:Evaporation] The sun heats water until it rises as vapor.\n"
+    "  [FOCUS:Evaporation] The sun heats water until it rises as vapor.\n"
     "  [FOCUS:Condensation] High up, the vapor cools into clouds. [FOCUS:Rain] When the drops get\n"
     "  heavy they fall as rain. [FOCUS:Collection] It gathers in rivers and seas, and starts again.\n"
+    "- For a bigger process with several people or parts, a yes or no decision, or a loop (6 to 14 steps),\n"
+    "  make the same tag a process map: \"Lane: step, step\" puts steps in a lane (2 to 4 lanes, for who or\n"
+    "  what does them), a step ending in \"?\" is a decision, and every step still needs its arrows, with\n"
+    "  the decision's arrows labelled. For example, for \"how does ordering online work?\":\n"
+    "  You pick something, and the shop and your bank do the rest. Here's a map of the whole process.\n"
+    "  [DIAGRAM:Ordering online; You: Pick item, Pay, Get parcel; Shop: In stock?, Ship order; Bank: Approve payment?; Pick item -> In stock? -> Pay: yes; In stock? -> Pick item: no; Pay -> Approve payment? -> Ship order: yes; Approve payment? -> Pay: declined; Ship order -> Get parcel]\n"
+    "  [FOCUS:In stock?] First the shop checks it has your item.\n"
+    "  [FOCUS:Approve payment?] When you pay, your bank approves the charge or sends you back.\n"
+    "  [FOCUS:Ship order] Then the shop ships it, [FOCUS:Get parcel] and the parcel comes to you.\n"
 )
 SCENE3D_RULE = (
     "3D models:\n"

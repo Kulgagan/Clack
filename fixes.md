@@ -295,7 +295,7 @@ The first sentence is still ready in about 1 s. Renders of the real diagrams are
 
 ## 6. Speech that flows, and captions that keep up
 
-*2026-11-25, not committed yet*
+*2026-11-25, committed as `8dde9b1`*
 
 **Problems**
 1. Long sentences were cut off in the caption with "...".
@@ -358,3 +358,79 @@ The first sentence is still ready in about 1 s. Renders of the real diagrams are
 - Word timings come from Kokoro's own predictions, so a caption word can lead or trail the voice by
   a few tens of milliseconds.
 - Not yet watched and heard in the running app.
+
+---
+
+## 7. Process maps for bigger explanations
+
+*2026-11-25, not committed yet*
+
+**Problem.** Diagrams were simple flowcharts (a chain, a ring, layered boxes with arrows). That works
+for most explanations, but not for bigger processes with several people or parts, decisions or loops.
+
+**What changed**
+- **A second kind of diagram, the process map** (a swimlane or cross-functional flowchart). Lanes are
+  rows for who or what does each step, the flow runs left to right, and the shapes come from the
+  standard flowchart set: rounded steps, start and end pills, decision diamonds with labelled
+  branches, and data cylinders. Connectors are right angles with rounded corners.
+- **The model spends no extra words on it.** The shapes are worked out from the text: a step ending
+  in "?" is a decision, one ending in "database", "cache", "queue" and so on is data, a first or last
+  step is a start or end. "Lane: step, step" puts steps in a lane.
+- **One tag does both.** The 9B kept writing map syntax inside `[DIAGRAM]` tags, so any `[DIAGRAM]`
+  with lanes, a decision or more than 8 steps is drawn as a map. `[MAP]` also works.
+- **Layout built to stay readable** (`diagram/map_layout.py`, about 1 ms):
+  - Columns advance only within a lane; a hand-off to the neighbouring lane drops straight down in the
+    same column, which keeps maps from getting very wide.
+  - Loops run along the empty bottom of their lane and up the gap between columns, never through a step.
+  - Connectors sharing a gap get their own tracks.
+  - A decision's right-hand corner goes to its most level target, and other branches step out of the
+    bottom or top corner.
+  - Labels sit on a connector's first leg, clear of steps and other labels.
+- **A forgiving parser for what the 9B actually writes:**
+  - steps listed in a lane are joined in order when nothing connects them, and with no arrows at all
+    every step follows the one written before it;
+  - a loose step follows the statement before it;
+  - "Send the request" and "Send request" are the same step (filler words are ignored, typos match
+    at 93%);
+  - `A -> B, C -> D` means B then C, and `<-` is a backwards arrow.
+- **No more pause before the diagram.** The model used to say one short sentence and then spend 3–5 s
+  writing the tag, so the voice waited. The prompt now says "Here's a quick diagram." before the tag,
+  and the diagram belongs to that sentence, so it appears as it is said.
+- **No diagrams for quick answers.** A fact, a number, a name or a definition gets a plain answer.
+- `[FOCUS]` also finds a box by its note ("Assess severity" for "Triage (assess severity)").
+- The panel draws lanes as alternating bands with their names in a column on the left, and gets
+  more room for maps (up to 1040 × 680 before shrinking).
+
+**Files**
+- `brain/clack_brain/diagram/map_layout.py` (new); `diagram/spec.py` (`parse_map`, `wants_map`, list
+  steps, backwards arrows); `diagram/layout.py` (shapes, lanes); `diagram/manager.py`.
+- `brain/clack_brain/protocol.py` (box shape, lanes, header); `parse/tags.py` (`[MAP]`, longer tags);
+  `turn.py` (the diagram goes with the sentence that announces it); `prompt/builder.py`.
+- `protocol/gen_fixtures.py`, `protocol/fixtures/diagram.show.map.json` (a real map, decoded on both sides).
+- `shell/Clack/Resources/web/diagram.html` (lanes, shapes), `Overlay/DiagramPanel.swift` (map size,
+  the cursor tip per shape), `Core/Messages.swift`.
+- `brain/tests/test_diagram.py` (12 new tests, among them: on five maps, no connector crosses a step,
+  every connector is right-angled, steps stay in their lanes, and no two branches share a corner).
+- `bench/diagram_speed.py` (`--set maps`, `--set controls`, speech-stall estimate), `bench/render_diagrams.swift`.
+
+**Checked:** 271 brain tests and 32 Swift tests pass; the shell builds. On the real 9B:
+
+| | Result |
+|---|---|
+| Complex questions drawn as a process map | 3 to 4 of 6 across runs; the rest as simple step chains |
+| Simple questions that stayed a simple diagram | 3 of 3 |
+| Explain questions that drew any diagram | 8 of 8 (was 6 of 8) |
+| Quick answers that drew one (controls) | 0 of 3, and 1 of 8 on a larger set (it showed how to work out a percent) |
+| `[FOCUS]` that found its box | 63 of 64 |
+| Map ready after the reply starts | median 7.6 s; tag about 70 tokens; layout under 2 ms |
+| Longest speech stall (modelled) | 0.6 s (was 3.1 s before the lead-in change) |
+
+Renders of the maps the model drew: `bench/results/diagrams/20261125-0457/maps_sheet.png`.
+
+**Known limits**
+- The 9B decides between a map and a simple chart, and sometimes picks the simple one for a process
+  with real decisions.
+- It sometimes writes muddled maps (people as step names with notes, two unconnected pieces). They are
+  drawn as written.
+- Busy maps can still have connectors crossing each other (never crossing a step).
+- Not yet seen in the running app.

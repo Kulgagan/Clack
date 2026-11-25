@@ -1,0 +1,504 @@
+[
+ {
+  "question": "how does a heat pump actually heat a house?",
+  "control": false,
+  "t_first_sentence": 1.2784737089968985,
+  "t_diagram": 5.090932374994736,
+  "focus": 3,
+  "focus_ok": 3,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.2784737089968985,
+    11
+   ],
+   [
+    1.6473217089951504,
+    5
+   ],
+   [
+    3.2806244589883136,
+    23
+   ],
+   [
+    3.709214999995311,
+    4
+   ],
+   [
+    6.621889666988864,
+    13
+   ],
+   [
+    7.848906208993867,
+    9
+   ],
+   [
+    9.260995583987096,
+    13
+   ]
+  ],
+  "tag_chars": 77,
+  "tag_tokens": 20,
+  "layout_ms": 0.4829579993383959,
+  "valid": true,
+  "boxes": 3,
+  "arrows": 2,
+  "shape": "rows",
+  "title": "Heat pump",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 9.261002374987584,
+  "max_stall": 0.0,
+  "reply": "A heat pump moves heat from outside to inside your house, rather than making heat itself. It works like a refrigerator in reverse, pulling warm air from the outdoor unit and pushing it through your indoor vents or radiators.\n\nHere's a quick diagram.\n[DIAGRAM:Heat pump; Outside unit -> Compressor: pumps heat; Indoor unit: releases heat]\n[FOCUS:Outside unit] This sucks up heat from the cold outside air, even when it's chilly.\n[FOCUS:Compressor] The refrigerant gets compressed, which makes it very hot.\n[FOCUS:Indoor unit] Then this hot heat is blown into your home to warm it up."
+ },
+ {
+  "question": "how does a web page load when I type in an address?",
+  "control": false,
+  "t_first_sentence": 0.7305556250066729,
+  "t_diagram": 5.46642566700757,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.7305556250066729,
+    4
+   ],
+   [
+    1.4809032500052126,
+    11
+   ],
+   [
+    2.914859584008809,
+    19
+   ],
+   [
+    3.35713725000096,
+    4
+   ],
+   [
+    6.719949292004458,
+    9
+   ],
+   [
+    7.940238125011092,
+    11
+   ],
+   [
+    9.067716750010732,
+    9
+   ],
+   [
+    10.350858667006833,
+    11
+   ]
+  ],
+  "tag_chars": 113,
+  "tag_tokens": 30,
+  "layout_ms": 0.5188750074012205,
+  "valid": true,
+  "boxes": 6,
+  "arrows": 5,
+  "shape": "lanes",
+  "title": "Page loading",
+  "lanes": 3,
+  "decisions": 1,
+  "t_total": 10.350862542007235,
+  "max_stall": 0.0,
+  "reply": "You type an address, and your browser connects to a server that holds the page. It asks for the page, gets the code, downloads any pictures or styles, and then shows everything on screen.\n\nHere's a quick diagram.\n[DIAGRAM:Page loading; You: Type URL, Click Enter; Browser: Send request, Wait for response; Server: Find page?, Send data]\n[FOCUS:Type URL] You type the address into the browser's address bar.\n[FOCUS:Send request] The browser sends a message asking the server for the page.\n[FOCUS:Find page?] The server checks if it has that page stored.\n[FOCUS:Send data] If found, the server sends the page back to your browser."
+ },
+ {
+  "question": "can you explain photosynthesis?",
+  "control": false,
+  "t_first_sentence": 1.044810375009547,
+  "t_diagram": 4.975551292009186,
+  "focus": 3,
+  "focus_ok": 3,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.044810375009547,
+    8
+   ],
+   [
+    2.154688624999835,
+    15
+   ],
+   [
+    3.514406583009986,
+    19
+   ],
+   [
+    6.226581667011487,
+    10
+   ],
+   [
+    7.685063249999075,
+    11
+   ],
+   [
+    9.161104583006818,
+    10
+   ]
+  ],
+  "tag_chars": 52,
+  "tag_tokens": 21,
+  "layout_ms": 0.4624169960152358,
+  "valid": true,
+  "boxes": 2,
+  "arrows": 1,
+  "shape": "rows",
+  "title": "Photosynthesis",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 9.161108708009124,
+  "max_stall": 0.0,
+  "reply": "Photosynthesis is how plants make their own food. They take in light energy, water from the soil, and carbon dioxide from the air. Using sunlight as power, they combine these ingredients to create sugar for energy and release oxygen as a byproduct.\n\n[DIAGRAM:Photosynthesis; Sunlight + CO\u2082 + H\u2082O -> Glucose + O\u2082]\n[FOCUS:Sunlight] Plants use energy from the sun to start the process.\n[FOCUS:CO\u2082 + H\u2082O] They take in carbon dioxide through leaves and water through roots.\n[FOCUS:Glucose + O\u2082] This creates glucose (food) and releases oxygen into the air."
+ },
+ {
+  "question": "how does a bill become a law in the US?",
+  "control": false,
+  "t_first_sentence": 0.8047031250025611,
+  "t_diagram": 6.241597375003039,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.8047031250025611,
+    4
+   ],
+   [
+    2.2852687910053646,
+    20
+   ],
+   [
+    2.9723770410055295,
+    8
+   ],
+   [
+    7.378846666004392,
+    8
+   ],
+   [
+    8.400132915994618,
+    10
+   ],
+   [
+    9.088891874998808,
+    4
+   ],
+   [
+    9.822212874991237,
+    10
+   ],
+   [
+    11.565826040998218,
+    18
+   ]
+  ],
+  "tag_chars": 152,
+  "tag_tokens": 50,
+  "layout_ms": 0.6853749946458265,
+  "valid": true,
+  "boxes": 7,
+  "arrows": 5,
+  "shape": "rows",
+  "title": "US Lawmaking",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 11.565831957996124,
+  "max_stall": 0.0,
+  "reply": "That's a great question! It involves the Congress passing it, the President signing it (or Congress overriding a veto), and then it becomes law.\n\nHere's a quick diagram of the main steps.\n[DIAGRAM:US Lawmaking; Congress -> President: vote & sign; President: Veto?; Vote -> Sign: yes; Vote -> Veto: no; Sign -> Law: passed; Veto -> Override: 2/3 vote]\n\n[FOCUS:Congress] Members propose and debate bills in both houses. [FOCUS:Vote] Both chambers must pass the bill with a majority vote. [FOCUS:President] The President reviews it. If they sign it within ten days, it becomes law. [FOCUS:Override] If the President vetoes it, Congress can override the veto if two-thirds of both houses approve the bill."
+ },
+ {
+  "question": "how does the TCP three way handshake work?",
+  "control": false,
+  "t_first_sentence": 1.2403462500078604,
+  "t_diagram": 5.916364917007741,
+  "focus": 3,
+  "focus_ok": 3,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.2403462500078604,
+    11
+   ],
+   [
+    2.1729011249990435,
+    13
+   ],
+   [
+    3.1134932920103893,
+    14
+   ],
+   [
+    3.5591874170058873,
+    4
+   ],
+   [
+    7.719927666999865,
+    15
+   ],
+   [
+    8.412371833008365,
+    6
+   ],
+   [
+    10.212617541998043,
+    16
+   ],
+   [
+    11.20409150001069,
+    13
+   ],
+   [
+    12.3851084580092,
+    7
+   ],
+   [
+    13.62539062500582,
+    17
+   ]
+  ],
+  "tag_chars": 120,
+  "tag_tokens": 35,
+  "layout_ms": 0.9757090010680258,
+  "valid": true,
+  "boxes": 5,
+  "arrows": 4,
+  "shape": "lanes",
+  "title": "TCP Handshake",
+  "lanes": 2,
+  "decisions": 0,
+  "t_total": 13.62539666700468,
+  "max_stall": 0.0,
+  "reply": "That's a great question about how computers talk to each other. The TCP three-way handshake is like shaking hands before you start a conversation. It ensures both sides are ready and agree on the rules for sending data.\n\nHere's a quick diagram.\n[DIAGRAM:TCP Handshake; Client: Sends SYN, Waits for ACK; Server: Receives SYN, Sends SYN-ACK, Waits for ACK; Connect established]\n[FOCUS:Sends SYN] First, the client sends a \"synchronize\" message with an initial number called the sequence number. This says, \"I'm here, let's talk.\"\n[FOCUS:Sends SYN-ACK] Then, the server receives that message and replies with its own sequence number and an acknowledgment. This means, \"I got your message, and I have my own number too.\"\n[FOCUS:Connect established] Finally, the client acknowledges the server's message. Once this happens, the connection is set up, and they can start sending data back and forth."
+ },
+ {
+  "question": "what happens when I compile a program?",
+  "control": false,
+  "t_first_sentence": 1.4871665419923374,
+  "t_diagram": 4.767712082990329,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.4871665419923374,
+    15
+   ],
+   [
+    1.737002374997246,
+    4
+   ],
+   [
+    2.351605749994633,
+    8
+   ],
+   [
+    6.131170291992021,
+    11
+   ],
+   [
+    7.419705249994877,
+    11
+   ],
+   [
+    8.912756749996333,
+    14
+   ],
+   [
+    10.466276749997633,
+    15
+   ],
+   [
+    11.33824020800239,
+    11
+   ]
+  ],
+  "tag_chars": 166,
+  "tag_tokens": 36,
+  "layout_ms": 0.7992500031832606,
+  "valid": true,
+  "boxes": 5,
+  "arrows": 4,
+  "shape": "snake",
+  "title": "Compilation",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 11.338244541999302,
+  "max_stall": 0.0,
+  "reply": "Compiling a program is how the computer turns your written code into an executable file that can actually run. Here's a quick diagram showing the main steps.\n\n[DIAGRAM:Compilation; Source code -> Preprocessor: expands macros and includes; Compiler: translates to machine code; Linker: combines with libraries; Executable: ready to run]\n\n[FOCUS:Source code] You write instructions in a programming language like C or Python.\n[FOCUS:Preprocessor] It processes your code, expanding shortcuts and adding files you included.\n[FOCUS:Compiler] The compiler translates those high-level instructions into low-level machine code that the processor understands.\n[FOCUS:Linker] Finally, it connects your compiled code with system libraries to create a single executable file.\n\nYou're currently working on a shopping list in the Notes app."
+ },
+ {
+  "question": "explain the water cycle",
+  "control": false,
+  "t_first_sentence": 1.410735208002734,
+  "t_diagram": 6.671018916007597,
+  "focus": 5,
+  "focus_ok": 5,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.410735208002734,
+    14
+   ],
+   [
+    1.6027422500046669,
+    3
+   ],
+   [
+    2.4431484160013497,
+    7
+   ],
+   [
+    2.8804243330087047,
+    4
+   ],
+   [
+    7.958256708006957,
+    10
+   ],
+   [
+    9.304113040998345,
+    15
+   ],
+   [
+    11.065718500001822,
+    17
+   ],
+   [
+    12.691642416000832,
+    14
+   ],
+   [
+    14.640071000001626,
+    18
+   ]
+  ],
+  "tag_chars": 195,
+  "tag_tokens": 58,
+  "layout_ms": 0.38920799852348864,
+  "valid": true,
+  "boxes": 7,
+  "arrows": 6,
+  "shape": "snake",
+  "title": "Water cycle",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 14.640076916010003,
+  "max_stall": 0.0,
+  "reply": "The water cycle is a continuous process where water moves between the Earth's surface and the atmosphere. It involves evaporation, condensation, precipitation, and collection.\n\nHere's a quick diagram.\n[DIAGRAM:Water cycle; Sun: Heats water; Water: Evaporates into vapor; Vapor: Rises to sky; Sky: Cools and forms clouds; Clouds: Release rain/snow; Rain/Snow: Falls to ground; Ground: Returns to rivers/sea]\n\n[FOCUS:Sun] The sun heats up water from oceans, lakes, or rivers.\n[FOCUS:Water] This heat turns the liquid water into invisible water vapor that rises into the air.\n[FOCUS:Vapor] As this vapor goes higher, it gets cooler and changes back into tiny liquid droplets, forming clouds.\n[FOCUS:Clouds] When these droplets get too heavy, they fall down as rain, snow, or hail.\n[FOCUS:Rain/Snow] The water lands on the ground, filling up rivers, lakes, and oceans, ready to start the cycle again."
+ },
+ {
+  "question": "how does a vaccine train the immune system?",
+  "control": false,
+  "t_first_sentence": 1.0512161249935161,
+  "t_diagram": 6.606350957998075,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.0512161249935161,
+    8
+   ],
+   [
+    1.667838291003136,
+    8
+   ],
+   [
+    2.8733256249979604,
+    16
+   ],
+   [
+    4.011988290993031,
+    16
+   ],
+   [
+    4.443637832999229,
+    4
+   ],
+   [
+    8.307679541001562,
+    16
+   ],
+   [
+    9.626639458001591,
+    12
+   ],
+   [
+    11.234562625002582,
+    14
+   ],
+   [
+    12.789007832994685,
+    12
+   ]
+  ],
+  "tag_chars": 127,
+  "tag_tokens": 32,
+  "layout_ms": 0.6204999954206869,
+  "valid": true,
+  "boxes": 4,
+  "arrows": 3,
+  "shape": "rows",
+  "title": "Immune response",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 14.111439790998702,
+  "max_stall": 0.0,
+  "reply": "That's a great question about how vaccines work! It doesn't involve this shopping list at all.\n\nWhen you get a vaccine, it introduces a harmless version of a germ into your body. Your immune system sees the germ and learns to fight it, building defenses for next time.\n\nHere's a quick diagram.\n[DIAGRAM:Immune response; Vaccine: Germ fragment; Immune system: Makes antibodies; Infection: Germs enter; Fight back: Antibodies attack]\n[FOCUS:Germ fragment] The vaccine shows your immune system what the real germ looks like without making you sick.\n[FOCUS:Makes antibodies] Your white blood cells make special proteins called antibodies against that germ.\n[FOCUS:Germs enter] Later, if you meet the real germ, your body already has those antibodies ready.\n[FOCUS:Antibodies attack] They find and destroy the germ quickly, so you don't get sick.\n\n[SEEN: A simple notes app showing a shopping list with milk, eggs, and coffee.]"
+ },
+ {
+  "question": "what's fifteen percent of eighty?",
+  "control": true,
+  "t_first_sentence": 0.9895381660026032,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.9895381660026032,
+    6
+   ]
+  ],
+  "t_total": 2.2292231659957906,
+  "max_stall": 0.0,
+  "reply": "Fifteen percent of eighty is twelve.\n\n[SEEN:Notes app open with a shopping list for milk, eggs, and coffee]"
+ },
+ {
+  "question": "what's the capital of Japan?",
+  "control": true,
+  "t_first_sentence": 0.8577361249917885,
+  "t_diagram": null,
+  "focus": 0,
+  "focus_ok": 0,
+  "want": "diagram",
+  "kind": null,
+  "sentences": [
+   [
+    0.8577361249917885,
+    6
+   ],
+   [
+    2.237362749991007,
+    16
+   ]
+  ],
+  "t_total": 2.2373655419942224,
+  "max_stall": 0.0,
+  "reply": "The capital of Japan is Tokyo.\n\nIt's also the largest city in the country, with a huge population and lots of skyscrapers."
+ }
+]

@@ -2,8 +2,9 @@
 <!-- diagram.html: the 2D flowchart panel (the fast stand-in for 3D models). -->
 <!-- Calls: SVG only (no libraries); window.webkit.messageHandlers.clack to talk back to Swift -->
 <!-- (ready, box_clicked). -->
-<!-- Needs: a diagram.show message from the brain, already laid out (brain/clack_brain/diagram/layout.py): -->
-<!-- boxes with x, y, w, h and wrapped lines, routes with SVG paths and label positions. -->
+<!-- Needs: a diagram.show message from the brain, already laid out (brain/clack_brain/diagram/layout.py, -->
+<!-- or map_layout.py for a [MAP]): boxes with x, y, w, h, wrapped lines and a shape, routes with SVG paths -->
+<!-- and label positions, and a process map's lanes. -->
 <!-- Used by: shell/Clack/Overlay/DiagramPanel.swift (window.diagram.load / focus / clearFocus / setAccent); -->
 <!-- bench/render_diagrams.swift renders it offscreen for a look. -->
 <!-- Look: Home's paper and ink, the faint dotted-notebook ground, a serif title; the focused box takes -->
@@ -40,15 +41,27 @@
   svg { width: 100%; height: 100%; display: block; }
 
   .box { cursor: pointer; transition: opacity var(--m-in) var(--ease); }
-  .box rect.card { fill: url(#glass); stroke: rgba(17, 17, 17, .42); stroke-width: 1.4;
-                   transition: stroke var(--m-in) var(--ease), stroke-width var(--m-in) var(--ease), fill var(--m-in) var(--ease); }
-  .box rect.lift { fill: rgba(17, 17, 17, .10); filter: blur(6px); opacity: 0; transition: opacity var(--m-in) var(--ease), transform var(--m-in) var(--ease); }
+  .box .card { fill: url(#glass); stroke: rgba(17, 17, 17, .42); stroke-width: 1.4;
+               transition: stroke var(--m-in) var(--ease), stroke-width var(--m-in) var(--ease), fill var(--m-in) var(--ease); }
+  .box .rim { fill: none; stroke: rgba(17, 17, 17, .30); stroke-width: 1.2; }
+  .box .lift { fill: rgba(17, 17, 17, .10); stroke: none; filter: blur(6px); opacity: 0;
+               transition: opacity var(--m-in) var(--ease), transform var(--m-in) var(--ease); }
   .box .name { font: 600 15px/1 var(--sans); fill: var(--ink); }
   .box .note { font: 400 12px/1 var(--sans); fill: var(--muted); }
-  .box:hover rect.card, .box:focus-visible rect.card { stroke: var(--ink); }
-  .box:hover rect.lift { opacity: 1; transform: translateY(3px); }
+  .map .box .name { font-size: 14px; }
+  .box.decision .card { fill: url(#glass-warm); }
+  .box.terminal .name { font-weight: 650; }
+  .box:hover .card, .box:focus-visible .card { stroke: var(--ink); }
+  .box:hover .lift { opacity: 1; transform: translateY(3px); }
   .box:focus { outline: none; }
-  .box:focus-visible rect.card { stroke-width: 2.2; }
+  .box:focus-visible .card { stroke-width: 2.2; }
+
+  /* process maps: lanes as bands with their names in a column on the left */
+  .lane rect { fill: transparent; }
+  .lane.alt rect { fill: rgba(255, 255, 255, .38); }
+  .lane line { stroke: var(--rule-strong); stroke-width: 1; }
+  .lane text { font: 650 12px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; fill: var(--ink-2); }
+  .lanes-rule { stroke: var(--rule-strong); stroke-width: 1; }
 
   .route path { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linecap: round;
                 transition: opacity var(--m-in) var(--ease), stroke var(--m-in) var(--ease); }
@@ -58,10 +71,11 @@
 
   /* a box in focus: Clack's colour; everything not touching it steps back */
   svg.focusing .box:not(.on), svg.focusing .route:not(.on) { opacity: .42; }
-  .box.on rect.card { stroke: var(--accent); stroke-width: 2.4; fill: url(#glass-on); }
+  .box.on .card { stroke: var(--accent); stroke-width: 2.4; fill: url(#glass-on); }
+  .box.on .rim { stroke: var(--accent); }
   .box.on .name { fill: var(--ink); }
   .route.on path { stroke: var(--accent); }
-  .box.on rect.lift { fill: var(--accent); opacity: .22; transform: translateY(2px); }
+  .box.on .lift { fill: var(--accent); opacity: .22; transform: translateY(2px); }
 
   /* draw-in: boxes rise in turn, then each arrow traces itself */
   .enter .box { opacity: 0; transform: translateY(5px); }
@@ -100,6 +114,7 @@ function el(tag, attrs = {}, parent = null) {
 function defs(root) {
   const d = el("defs", {}, root);
   for (const [id, top, bottom] of [["glass", "rgba(255,255,255,.92)", "rgba(250,247,241,.70)"],
+                                   ["glass-warm", "rgba(255,252,246,.95)", "rgba(240,232,216,.80)"],
                                    ["glass-on", "rgba(255,255,255,.96)", "var(--accent-tint)"]]) {
     const g = el("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, d);
     el("stop", { offset: "0", "stop-color": top }, g);
@@ -123,6 +138,9 @@ function load(d, opts = {}) {
                     role: "img", "aria-label": d.title || "Diagram" }, stage);
   defs(svg);
   if (!still) svg.classList.add("enter");
+  const map = (d.lanes && d.lanes.length) || d.shape === "flow";
+  svg.classList.toggle("map", !!map);
+  if (d.lanes && d.lanes.length) lanes(d);
   const routes = el("g", {}, svg), boxes = el("g", {}, svg);
   const routeEls = [];
   for (const r of d.routes) {
@@ -135,15 +153,16 @@ function load(d, opts = {}) {
   }
   const boxEls = {};
   for (const b of d.boxes) {
-    const g = el("g", { class: "box", "data-id": b.id, tabindex: 0, role: "button",
+    const kind = b.kind || "process";
+    const g = el("g", { class: `box ${kind}`, "data-id": b.id, tabindex: 0, role: "button",
                         "aria-label": b.note ? `${b.label}: ${b.note}` : b.label }, boxes);
-    el("rect", { class: "lift", x: b.x + 4, y: b.y + 4, width: b.w - 8, height: b.h - 4, rx: 12 }, g);
-    el("rect", { class: "card", x: b.x, y: b.y, width: b.w, height: b.h, rx: 12 }, g);
+    shape(g, b, kind, map);
     const lines = b.name_lines.length ? b.name_lines : [b.label];
     const notes = b.note_lines || [];
-    const block = lines.length * 19 + (notes.length ? 4 + notes.length * 15 : 0);
-    let y = b.y + (b.h - block) / 2 + 14;
-    for (const line of lines) { el("text", { class: "name", x: b.x + b.w / 2, y, "text-anchor": "middle" }, g).textContent = line; y += 19; }
+    const lh = map ? 18 : 19;
+    const block = lines.length * lh + (notes.length ? 4 + notes.length * 15 : 0);
+    let y = b.y + (b.h - block) / 2 + (map ? 13 : 14) + (kind === "data" ? 5 : 0);
+    for (const line of lines) { el("text", { class: "name", x: b.x + b.w / 2, y, "text-anchor": "middle" }, g).textContent = line; y += lh; }
     if (notes.length) y += 2;
     for (const line of notes) { el("text", { class: "note", x: b.x + b.w / 2, y, "text-anchor": "middle" }, g).textContent = line; y += 15; }
     g.addEventListener("click", () => post({ type: "box_clicked", boxId: b.id }));
@@ -155,10 +174,40 @@ function load(d, opts = {}) {
   if (!still) reveal(d, boxEls, routeEls);
 }
 
+// A step's outline in its shape: a rounded card, a start / end pill, a decision diamond or a data
+// cylinder, with a soft copy underneath that lifts on hover. Calls: el.
+function shape(g, b, kind, map) {
+  const { x, y, w, h } = b, cx = x + w / 2, cy = y + h / 2, ry = 7;
+  let d;
+  if (kind === "decision") d = `M${cx},${y} L${x + w},${cy} L${cx},${y + h} L${x},${cy} Z`;
+  else if (kind === "data") d = `M${x},${y + ry} A${w / 2},${ry} 0 0 1 ${x + w},${y + ry} L${x + w},${y + h - ry} A${w / 2},${ry} 0 0 1 ${x},${y + h - ry} Z`;
+  else {
+    const r = kind === "terminal" ? h / 2 : (map ? 10 : 12);
+    d = `M${x + r},${y} H${x + w - r} A${r},${r} 0 0 1 ${x + w},${y + r} V${y + h - r} A${r},${r} 0 0 1 ${x + w - r},${y + h} H${x + r} A${r},${r} 0 0 1 ${x},${y + h - r} V${y + r} A${r},${r} 0 0 1 ${x + r},${y} Z`;
+  }
+  el("path", { class: "lift", d, transform: "translate(0 3)" }, g);
+  el("path", { class: "card", d }, g);
+  if (kind === "data") el("path", { class: "rim", d: `M${x},${y + ry} A${w / 2},${ry} 0 0 0 ${x + w},${y + ry}` }, g);
+}
+
+// A process map's lanes: alternate bands across the full width, their names in the left column.
+// Calls: el. Needs: d.lanes (label, y, h) and d.header from brain/clack_brain/diagram/map_layout.py.
+function lanes(d) {
+  const g = el("g", {}, svg);
+  d.lanes.forEach((ln, i) => {
+    const lg = el("g", { class: `lane${i % 2 ? " alt" : ""}` }, g);
+    el("rect", { x: 0, y: ln.y, width: d.width, height: ln.h }, lg);
+    if (i) el("line", { x1: 8, x2: d.width - 8, y1: ln.y, y2: ln.y }, lg);
+    el("text", { x: 18, y: ln.y + ln.h / 2 + 4 }, lg).textContent = ln.label;
+  });
+  const last = d.lanes[d.lanes.length - 1];
+  el("line", { class: "lanes-rule", x1: d.header, x2: d.header, y1: d.lanes[0].y + 8, y2: last.y + last.h - 8 }, g);
+}
+
 // Shrink a box's text if the real font is wider than the layout guessed. Calls: getComputedTextLength.
 function fit(g, b) {
   for (const t of g.querySelectorAll("text")) {
-    const w = t.getComputedTextLength(), room = b.w - 20;
+    const w = t.getComputedTextLength(), room = b.kind === "decision" ? b.w * 0.6 : b.w - 20;  // a diamond is narrow at its middle
     if (w > room) t.setAttribute("transform", `translate(${b.x + b.w / 2} 0) scale(${room / w} 1) translate(${-(b.x + b.w / 2)} 0)`);
   }
 }
@@ -181,10 +230,16 @@ function focus(id) {
   svg.classList.add("focusing");
   for (const g of svg.querySelectorAll(".box")) g.classList.toggle("on", g.dataset.id === id);
   for (const g of svg.querySelectorAll(".route")) g.classList.toggle("on", g.dataset.src === id || g.dataset.dst === id);
-  const g = svg.querySelector(`.box[data-id="${CSS.escape(id)}"] rect.card`);
-  if (!g) return null;
+  const box = current && current.boxes.find((b) => b.id === id);
+  const g = svg.querySelector(`.box[data-id="${CSS.escape(id)}"] .card`);
+  if (!g || !box) return null;
   const r = g.getBoundingClientRect();
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
+  // where the cursor's tip goes: the lower right of the shape, on its edge for a diamond
+  const tip = box.kind === "decision" ? [box.x + box.w * 0.72, box.y + box.h * 0.70] : [box.x + box.w - 14, box.y + box.h - 8];
+  const pt = svg.createSVGPoint();
+  [pt.x, pt.y] = tip;
+  const p = pt.matrixTransform(svg.getScreenCTM());
+  return { x: r.left, y: r.top, w: r.width, h: r.height, tx: p.x, ty: p.y };
 }
 
 // Back to the plain diagram (after the reply). Calls: nothing.

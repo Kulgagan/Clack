@@ -1,0 +1,572 @@
+[
+ {
+  "question": "how does ordering something online work, from checkout to delivery?",
+  "control": false,
+  "t_first_sentence": 1.3933865839935606,
+  "t_diagram": 7.252926834000391,
+  "focus": 7,
+  "focus_ok": 7,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.3933865839935606,
+    14
+   ],
+   [
+    1.8040899999905378,
+    5
+   ],
+   [
+    2.1821638340043137,
+    4
+   ],
+   [
+    8.460156874993118,
+    10
+   ],
+   [
+    9.488503208995098,
+    8
+   ],
+   [
+    10.489270749996649,
+    7
+   ],
+   [
+    11.3861052919965,
+    6
+   ],
+   [
+    12.515505125003983,
+    8
+   ],
+   [
+    13.4245804999955,
+    6
+   ],
+   [
+    14.41884279200167,
+    7
+   ],
+   [
+    15.157363083999371,
+    9
+   ]
+  ],
+  "tag_chars": 273,
+  "tag_tokens": 79,
+  "layout_ms": 19.79254100297112,
+  "valid": true,
+  "boxes": 7,
+  "arrows": 8,
+  "shape": "lanes",
+  "title": "Online order",
+  "lanes": 3,
+  "decisions": 2,
+  "t_total": 15.157365249993745,
+  "max_stall": 0.0,
+  "reply": "Online ordering is a bit like sending a message back and forth between you, the shop, and your bank. Here's a quick diagram.\n[DIAGRAM:Online order; You: Browse, Add to cart, Pay; Shop: In stock?, Ship order; Bank: Approve payment?; Browse -> Add to cart -> Pay: yes; Add to cart -> In stock? -> Pay: yes; Pay -> Approve payment? -> Ship order: yes; Approve payment? -> Pay: declined; Ship order -> Delivered]\n[FOCUS:Browse] First you look at items on the website or app.\n[FOCUS:Add to cart] Then you pick what you want to buy.\n[FOCUS:In stock?] The shop checks if they have it.\n[FOCUS:Pay] You send money for the item.\n[FOCUS:Approve payment?] Your bank decides if the charge is okay.\n[FOCUS:Ship order] The shop sends your package out.\n[FOCUS:Delivered] Finally the parcel arrives at your door.\n\nTell me when you're ready for the next step."
+ },
+ {
+  "question": "walk me through how a hospital emergency room handles a new patient",
+  "control": false,
+  "t_first_sentence": 1.3191510420001578,
+  "t_diagram": 7.383591999998316,
+  "focus": 6,
+  "focus_ok": 6,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.3191510420001578,
+    12
+   ],
+   [
+    1.5539741670072544,
+    3
+   ],
+   [
+    2.555444792000344,
+    15
+   ],
+   [
+    8.984765417000744,
+    20
+   ],
+   [
+    10.29796479200013,
+    12
+   ],
+   [
+    11.675859082999523,
+    9
+   ],
+   [
+    13.108038292004494,
+    13
+   ],
+   [
+    14.477951958004269,
+    13
+   ],
+   [
+    16.172692583000753,
+    16
+   ],
+   [
+    16.91698679199908,
+    10
+   ]
+  ],
+  "tag_chars": 317,
+  "tag_tokens": 67,
+  "layout_ms": 1.4466670108959079,
+  "valid": true,
+  "boxes": 7,
+  "arrows": 6,
+  "shape": "snake",
+  "title": "Triage",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 16.91699250000238,
+  "max_stall": 0.0,
+  "reply": "You\u2019re in the Notes app right now looking at a shopping list, not a hospital. I can still walk you through how an emergency room handles a new patient though.\n\nA typical process looks like this:\n[DIAGRAM:Triage; Patient -> Triage nurse: checked for severity; Triage nurse -> Provider: initial assessment; Provider -> Stabilization: life-saving care if needed; Stabilization -> Waiting area: wait for specialist or bed; Waiting area -> Specialist: consult with doctor; Specialist -> Disposition: discharge, admit, or refer]\n[FOCUS:Triage nurse] The triage nurse greets the patient and quickly checks how serious their problem is.\n[FOCUS:Provider] A provider does a quick initial exam to understand what\u2019s going on.\n[FOCUS:Stabilization] If it\u2019s urgent, they start life-saving care right away.\n[FOCUS:Waiting area] While waiting, they stay in a monitored area until a specialist is available.\n[FOCUS:Specialist] A specialist takes over once the patient is stabilized or needs advanced care.\n[FOCUS:Disposition] Finally, they either send the patient home, admit them to the hospital, or refer them elsewhere.\n\nTell me if you want more detail on any step."
+ },
+ {
+  "question": "how does code get from a developer's laptop to production with CI and CD?",
+  "control": false,
+  "t_first_sentence": 0.99135495799419,
+  "t_diagram": 5.857843167003011,
+  "focus": 6,
+  "focus_ok": 6,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.99135495799419,
+    7
+   ],
+   [
+    2.2955010419973405,
+    18
+   ],
+   [
+    2.744224875001237,
+    4
+   ],
+   [
+    7.1231726669939235,
+    10
+   ],
+   [
+    8.351244582998333,
+    11
+   ],
+   [
+    9.657184541996685,
+    11
+   ],
+   [
+    10.530517833001795,
+    6
+   ],
+   [
+    11.474986957997316,
+    14
+   ],
+   [
+    12.720074917000602,
+    10
+   ],
+   [
+    14.226992625001003,
+    13
+   ]
+  ],
+  "tag_chars": 173,
+  "tag_tokens": 46,
+  "layout_ms": 0.5810000002384186,
+  "valid": true,
+  "boxes": 6,
+  "arrows": 4,
+  "shape": "flow",
+  "title": "CI/CD Pipeline",
+  "lanes": 0,
+  "decisions": 1,
+  "t_total": 14.226998250000179,
+  "max_stall": 0.0,
+  "reply": "That's a great question about software delivery. Since that flow isn't on the screen, I can give you a quick overview of how it works.\n\nHere's a quick diagram.\n[DIAGRAM:CI/CD Pipeline; Developer: Write code; Machine: Run tests; CI Server: Build app; Production Server: Deploy app; Deploy? -> Production Server: Yes; Deploy? -> Notify Devs: No]\n\n[FOCUS:Write code] The developer writes and commits their code to a repository.\n[FOCUS:Run tests] A machine automatically runs your existing tests to catch broken code.\n[FOCUS:Build app] If the tests pass, the system builds the application for release.\n[FOCUS:Deploy?] Then it decides whether to deploy. It might check for new approvals or just go ahead if everything is green.\n[FOCUS:Production Server] When approved, the app gets deployed to the live server.\n[FOCUS:Notify Devs] If deployment fails, the team is notified so they can fix issues quickly."
+ },
+ {
+  "question": "how does a bank decide whether to approve a loan?",
+  "control": false,
+  "t_first_sentence": 0.8063404580025235,
+  "t_diagram": 7.229067292006221,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.8063404580025235,
+    4
+   ],
+   [
+    2.487217125002644,
+    23
+   ],
+   [
+    2.873120292002568,
+    4
+   ],
+   [
+    8.622254708010587,
+    13
+   ],
+   [
+    10.10498145800375,
+    14
+   ],
+   [
+    11.537172333002673,
+    14
+   ],
+   [
+    13.102147500001593,
+    14
+   ],
+   [
+    14.191363083009492,
+    14
+   ],
+   [
+    14.943054250004934,
+    11
+   ]
+  ],
+  "tag_chars": 234,
+  "tag_tokens": 67,
+  "layout_ms": 1.5690000000176951,
+  "valid": true,
+  "boxes": 7,
+  "arrows": 7,
+  "shape": "lanes",
+  "title": "Loan approval",
+  "lanes": 3,
+  "decisions": 3,
+  "t_total": 14.943058667005971,
+  "max_stall": 0.0,
+  "reply": "That's a big question! The bank looks at your credit history, income, and how much you owe now to see if you're likely to pay it back. Here's a quick diagram.\n\n[DIAGRAM:Loan approval; You: Apply, Provide info; Bank: Check score?, Verify income?; Lender: Approve?; Apply -> Check score? -> Verify income? -> Approve?; Check score? -> Deny: low; Verify income? -> Deny: insufficient; Approve? -> Fund loan]\n\n[FOCUS:Apply] You fill out the application with details like what you need and why.\n\n[FOCUS:Check score?] The bank pulls your credit report to see how well you've managed money before.\n\n[FOCUS:Verify income?] They confirm that you earn enough to cover the monthly payments plus other bills.\n\n[FOCUS:Approve?] If both your score is good and your income is solid, they'll say yes.\n\nIf either check fails, they might turn it down or ask for more information. Tell me if you want to know about interest rates too."
+ },
+ {
+  "question": "explain how git handles a merge, including conflicts",
+  "control": false,
+  "t_first_sentence": 0.9274913339904742,
+  "t_diagram": 6.8040320000000065,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.9274913339904742,
+    6
+   ],
+   [
+    1.8636249589908402,
+    11
+   ],
+   [
+    2.9232114999904297,
+    14
+   ],
+   [
+    4.624160624996875,
+    22
+   ],
+   [
+    7.939325416999054,
+    13
+   ],
+   [
+    8.788617792000878,
+    7
+   ],
+   [
+    10.225817749989801,
+    14
+   ],
+   [
+    11.40785999999207,
+    9
+   ]
+  ],
+  "tag_chars": 74,
+  "tag_tokens": 25,
+  "layout_ms": 0.7587090076413006,
+  "valid": true,
+  "boxes": 4,
+  "arrows": 3,
+  "shape": "flow",
+  "title": "Git merge",
+  "lanes": 0,
+  "decisions": 1,
+  "t_total": 11.407864124994376,
+  "max_stall": 0.0,
+  "reply": "That's a great question about Git! Since it's not shown on your screen, I'll explain it here.\n\nWhen you merge two branches in Git, it tries to automatically combine the changes. If both branches modified the same part of a file in different ways, Git can't decide which change to keep\u2014that's a conflict.\n\nHere's a quick diagram:\n[DIAGRAM:Git merge; A: Branch 1 change; B: Branch 2 change; Conflict?; Merge result]\n[FOCUS:A] First, Git looks at the changes in each branch.\n[FOCUS:B] Then it compares them side by side.\n[FOCUS:Conflict?] If they overlap without one containing the other, Git stops and marks a conflict.\n[FOCUS:Merge result] You fix the conflict manually, then finish the merge."
+ },
+ {
+  "question": "how does a package get from a warehouse to my door?",
+  "control": false,
+  "t_first_sentence": 1.120244958990952,
+  "t_diagram": 5.09642466699006,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "map",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.120244958990952,
+    9
+   ],
+   [
+    2.483631583992974,
+    20
+   ],
+   [
+    2.9201496669993503,
+    4
+   ],
+   [
+    6.153790999989724,
+    8
+   ],
+   [
+    7.320957709001959,
+    9
+   ],
+   [
+    8.318289999995613,
+    7
+   ],
+   [
+    9.499396541999886,
+    10
+   ]
+  ],
+  "tag_chars": 136,
+  "tag_tokens": 32,
+  "layout_ms": 0.7618749950779602,
+  "valid": true,
+  "boxes": 4,
+  "arrows": 3,
+  "shape": "rows",
+  "title": "Delivery",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 9.499400458997115,
+  "max_stall": 0.0,
+  "reply": "That's a great question about how things get delivered! The package usually starts at the warehouse, then gets handed to a delivery driver who takes it to your address.\n\nHere's a quick diagram.\n[DIAGRAM:Delivery; Warehouse -> Sort center: grouped by zip code; Sort center -> Driver hub: closest location; Driver hub -> Your door: last mile]\n[FOCUS:Warehouse] Packages are packed and ready to ship here.\n[FOCUS:Sort center] They're sorted by where they need to go next.\n[FOCUS:Driver hub] Drivers pick up packages for their route.\n[FOCUS:Your door] The driver drops them off right in front of you."
+ },
+ {
+  "question": "explain the water cycle",
+  "control": false,
+  "t_first_sentence": 1.1011148749967106,
+  "t_diagram": 4.479548041999806,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.1011148749967106,
+    9
+   ],
+   [
+    1.9171014169987757,
+    11
+   ],
+   [
+    2.293151499994565,
+    4
+   ],
+   [
+    5.660633958003018,
+    9
+   ],
+   [
+    6.759146625001449,
+    7
+   ],
+   [
+    7.756271167003433,
+    9
+   ],
+   [
+    8.816454250001698,
+    9
+   ]
+  ],
+  "tag_chars": 135,
+  "tag_tokens": 32,
+  "layout_ms": 0.6865409959573299,
+  "valid": true,
+  "boxes": 4,
+  "arrows": 4,
+  "shape": "ring",
+  "title": "Water cycle",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 9.935714999999618,
+  "max_stall": 0.0,
+  "reply": "The water cycle is nature's way of recycling water. It keeps moving between the sea, the sky and the land. Here's a quick diagram.\n[DIAGRAM:Water cycle; Evaporation -> Condensation: rises; Condensation -> Rain: clouds; Rain -> Collection; Collection -> Evaporation: sun heats]\n[FOCUS:Evaporation] The sun heats water until it rises as vapor.\n[FOCUS:Condensation] High up, the vapor cools into clouds. [FOCUS:Rain] When the drops get heavy they fall as rain. [FOCUS:Collection] It gathers in rivers and seas, and starts again.\n[SEEN:Notes app showing a shopping list with milk, eggs and coffee]"
+ },
+ {
+  "question": "can you explain photosynthesis?",
+  "control": false,
+  "t_first_sentence": 1.0490799580002204,
+  "t_diagram": 4.095955040989793,
+  "focus": 3,
+  "focus_ok": 3,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.0490799580002204,
+    8
+   ],
+   [
+    2.418954540989944,
+    19
+   ],
+   [
+    3.045594707989949,
+    7
+   ],
+   [
+    5.690703999993275,
+    16
+   ],
+   [
+    6.6823854579997715,
+    6
+   ],
+   [
+    8.255753624995123,
+    16
+   ]
+  ],
+  "tag_chars": 55,
+  "tag_tokens": 14,
+  "layout_ms": 0.5052089982200414,
+  "valid": true,
+  "boxes": 3,
+  "arrows": 2,
+  "shape": "rows",
+  "title": "Photosynthesis",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 8.25575995798863,
+  "max_stall": 0.0,
+  "reply": "Photosynthesis is how plants make their own food. They take in sunlight, water from the soil, and carbon dioxide from the air to create sugar for energy.\n\nHere's a quick diagram of the process.\n[DIAGRAM:Photosynthesis; Inputs -> Plant -> Outputs: needs light]\n[FOCUS:Inputs] The plant gets water through its roots and takes in air with a tiny leaf opening.\n[FOCUS:Plant] Inside the leaves, pigments capture sunlight.\n[FOCUS:Outputs] This energy lets the plant turn water and air into sugar, which it uses to grow."
+ },
+ {
+  "question": "how does a heat pump actually heat a house?",
+  "control": false,
+  "t_first_sentence": 1.1906425830093212,
+  "t_diagram": 6.757053708002786,
+  "focus": 4,
+  "focus_ok": 4,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    1.1906425830093212,
+    10
+   ],
+   [
+    2.8862097910023294,
+    24
+   ],
+   [
+    3.3238659580092644,
+    5
+   ],
+   [
+    7.896533999999519,
+    9
+   ],
+   [
+    9.242783791007241,
+    12
+   ],
+   [
+    11.001189291011542,
+    18
+   ],
+   [
+    12.486140250010067,
+    13
+   ],
+   [
+    13.246629708010005,
+    11
+   ]
+  ],
+  "tag_chars": 172,
+  "tag_tokens": 52,
+  "layout_ms": 0.7130830053938553,
+  "valid": true,
+  "boxes": 6,
+  "arrows": 3,
+  "shape": "columns",
+  "title": "Heat Pump Cycle",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 14.452801166000427,
+  "max_stall": 0.0,
+  "reply": "That's a great question about how a heat pump works. It's actually an electric compressor that moves existing heat from outside to inside your house, instead of making new heat like a regular heater.\n\nHere is a quick diagram.\n[DIAGRAM:Heat Pump Cycle; Outside Air (cold) -> Compressor (squeezes gas); Compressed Gas (hot) -> Indoor Coil (releases heat); Outdoor Coil (absorbs cold) -> Evaporator (cools air)]\n\n[FOCUS:Outside Air] The unit takes in the cold air from outside.\n\n[FOCUS:Compressor] It compresses the refrigerant gas until it gets hot and high pressure.\n\n[FOCUS:Indoor Coil] Then it sends the hot gas through coils inside your home, where the heat transfers into your room.\n\n[FOCUS:Outdoor Coil] Finally, the now-cooled gas goes back outside to pick up more cold heat. This cycle keeps going as long as the pump is running.\n\n[SEEN: Notes app with a shopping list for milk, eggs, and coffee]"
+ },
+ {
+  "question": "what's the capital of Japan?",
+  "control": true,
+  "t_first_sentence": 0.8537335830042139,
+  "t_diagram": 2.0040058750018943,
+  "focus": 2,
+  "focus_ok": 2,
+  "want": "diagram",
+  "kind": "diagram",
+  "sentences": [
+   [
+    0.8537335830042139,
+    6
+   ],
+   [
+    1.2907135830027983,
+    4
+   ],
+   [
+    3.30558887499501,
+    12
+   ],
+   [
+    4.404199333002907,
+    11
+   ]
+  ],
+  "tag_chars": 29,
+  "tag_tokens": 9,
+  "layout_ms": 0.2076250093523413,
+  "valid": true,
+  "boxes": 2,
+  "arrows": 1,
+  "shape": "rows",
+  "title": "Country info",
+  "lanes": 0,
+  "decisions": 0,
+  "t_total": 5.631774875000701,
+  "max_stall": 0.0,
+  "reply": "The capital of Japan is Tokyo.\n\nHere's a quick diagram.\n[DIAGRAM:Country info; Capital -> City]\n[FOCUS:Capital] The capital city is the main seat of government for the country. [FOCUS:City] That city is where the prime minister and parliament are based.\n\n[SEEN:Notes app open with a shopping list showing milk, eggs, and coffee.]"
+ }
+]

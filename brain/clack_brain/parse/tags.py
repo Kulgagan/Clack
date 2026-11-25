@@ -1,7 +1,7 @@
 """Streaming tag parser (BUILD.md 8.4, 9.1). Pure, no I/O.
 
 The model's reply mixes spoken text with tags such as [POINT:x,y:label],
-[CIRCLE:...], [CARD:title|body], [REMEMBER:profile:...], [DIAGRAM:...], [FOCUS:box],
+[CIRCLE:...], [CARD:title|body], [REMEMBER:profile:...], [DIAGRAM:...], [MAP:...], [FOCUS:box],
 [SCENE3D:...] and [TYPE]...[/TYPE] draft blocks. This parser splits the token stream into Text,
 Tag and TypeBlock events as it arrives, parses tag arguments, speaks a tag's label
 where the tag stands in for the words (InlineLabels), and cleans text for speech.
@@ -21,11 +21,11 @@ from dataclasses import dataclass, field
 log = logging.getLogger(__name__)
 
 TAG_NAMES = (
-    "POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE", "CARD", "SCENE3D", "FOCUS3D", "DIAGRAM", "FOCUS",
+    "POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE", "CARD", "SCENE3D", "FOCUS3D", "DIAGRAM", "MAP", "FOCUS",
     "REMEMBER", "FORGET", "SEEN", "AGENT",
 )
 VISUAL_TAGS = {"POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE"}
-MAX_BRACKET = 900  # a [DIAGRAM] with 8 boxes, notes and arrow labels is about 400 characters
+MAX_BRACKET = 1400  # a [DIAGRAM] with 8 boxes is about 400 characters, a [MAP] with 16 steps about 900
 
 # ":" separates the name from the arguments; ";" and "|" are accepted too, because the model sometimes
 # writes [DIAGRAM; A -> B], and a tag it fails to recognise would be read out loud.
