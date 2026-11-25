@@ -5,8 +5,7 @@ minutes idle, never during an active turn.
 
 Calls: llm.engine.ChatMessage / GenParams, the summary engine's complete,
     MemoryStore (turns_for_day, days_needing_summary, write_daily).
-Needs: server.Brain (models, memory, and turns: the TurnOrchestrator's current
-    turn, reply and last_activity).
+Needs: server.Brain (models, memory, and turns: TurnOrchestrator.busy and last_activity).
 Used by: server.Brain (creates it and runs run_forever as a background task).
     The last two summaries are read back into L1 by memory/store.py and prompt/builder.py.
 """
@@ -62,14 +61,6 @@ class DailySummarizer:
         self._day = date.today()
         self._running = False
 
-    def _busy(self) -> bool:
-        """True while a talk turn or reply is in progress (summaries must wait).
-
-        Calls: nothing. Needs: Brain.turns (turn.TurnOrchestrator).
-        """
-        o = self.b.turns
-        return (o.turn is not None and not o.turn.finished) or o.replying is not None
-
     async def summarize_day(self, day: date) -> str | None:
         """Summarize one day in at most 120 words and write daily/<date>.md.
 
@@ -100,10 +91,10 @@ class DailySummarizer:
     async def maybe_run(self, force: bool = False) -> None:
         """Summarize every past day lacking a summary if it is a new day or 30 min idle.
 
-        Calls: _busy, MemoryStore.days_needing_summary, summarize_day.
+        Calls: TurnOrchestrator.busy, MemoryStore.days_needing_summary, summarize_day.
         Needs: models ready (ModelManager.ready) and TurnOrchestrator.last_activity.
         """
-        if self._running or self._busy() or not self.b.models.ready.is_set():
+        if self._running or self.b.turns.busy or not self.b.models.ready.is_set():
             return
         idle = time.monotonic() - self.b.turns.last_activity
         new_day = date.today() != self._day
@@ -112,7 +103,7 @@ class DailySummarizer:
         self._running = True
         try:
             for d in self.b.memory.days_needing_summary():
-                if self._busy():
+                if self.b.turns.busy:
                     break
                 try:
                     await self.summarize_day(d)

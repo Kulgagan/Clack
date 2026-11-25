@@ -3,7 +3,7 @@
 <!-- Calls: rough.js (rough.min.js, hand-drawn SVG shapes), the bundled Caveat font for labels. -->
 <!-- Needs: to be loaded by shell/Clack/Overlay/OverlayPanel.swift via clack://local/ (WebAssets.swift). -->
 <!-- Used by: Overlay/OverlayManager.swift, which calls window.overlay.circle / arrow / highlight / -->
-<!-- underline / box / badge / trail / clearTrail / clear with display-local point coordinates. -->
+<!-- underline / trail / clearTrail / clear with display-local point coordinates. -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -15,7 +15,6 @@
   .label { font-family: "ClackHand", "Bradley Hand", cursive; font-size: 24px; font-weight: 600;
            paint-order: stroke; stroke: rgba(255,255,255,0.92); stroke-width: 5px; stroke-linejoin: round; }
   .fade { transition: opacity 600ms ease; }
-  .badge-text { font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 15px; font-weight: 700; fill: white; }
 </style>
 </head>
 <body>
@@ -122,22 +121,6 @@
     underline(x1, y1, x2, y2) {
       const y = y2 + 4;
       place(rc.line(x1, y, x2, y + 1, Object.assign(opts(), { roughness: 1.6 })));
-    },
-    // Rough rectangle around a box with an optional label. Calls: rc.rectangle, place, labelPos, addLabel.
-    box(x1, y1, x2, y2, label) {
-      place(rc.rectangle(x1 - 6, y1 - 6, (x2 - x1) + 12, (y2 - y1) + 12, opts()));
-      const [lx, ly] = labelPos(x1 - 6, y1 - 6, x2, y2, label);
-      addLabel(lx, ly, label);
-    },
-    // Numbered circle badge (walkthrough steps). Calls: rc.circle, place. Needs: nothing.
-    badge(x, y, n) {
-      const g = document.createElementNS(SVGNS, "g");
-      g.appendChild(rc.circle(x, y, 28, { stroke: accent, fill: accent, fillStyle: "solid", roughness: 0.8 }));
-      const t = document.createElementNS(SVGNS, "text");
-      t.setAttribute("x", x); t.setAttribute("y", y + 5); t.setAttribute("text-anchor", "middle");
-      t.setAttribute("class", "badge-text"); t.textContent = String(n);
-      g.appendChild(t);
-      place(g);
     },
     // Redraw the live mouse trail. Calls: SVG DOM. Needs: points from TurnController via OverlayManager.trail.
     trail(points) {

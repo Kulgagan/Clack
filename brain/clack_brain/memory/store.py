@@ -3,16 +3,15 @@
 Layout under the app support dir:
   memory/PROFILE.md, memory/VOLATILE.md
   conversations/YYYY-MM-DD/<conv_id>.jsonl
-  screen_log.jsonl, daily/YYYY-MM-DD.md, scenes/<scene_id>.json
-  dictionary.json, metrics/turns.jsonl
+  screen_log.jsonl, daily/YYYY-MM-DD.md, metrics/turns.jsonl
+(scenes/ belongs to scene3d/manager.py, dictionary.json to dictation/vocab.py.)
 No screenshots or audio are ever written here.
 
 Calls: rapidfuzz (deduping and forgetting facts), json.
 Needs: the data folder from settings.app_support_dir (passed in by server.py).
 Used by: server.Brain (owns it as brain.memory), turn.py (REMEMBER / FORGET / SEEN,
     turn records, L1 memory), dictation/flow.py (metrics), memory/summarize.py
-    (daily summaries), scene3d/manager.py (scenes), home_api.py (History, Memory,
-    Debug tabs).
+    (daily summaries), home_api.py (History, Memory, Debug tabs).
 """
 
 from __future__ import annotations
@@ -64,7 +63,7 @@ class MemoryStore:
         self.root = root
         self.mem_dir = root / "memory"
         self.mem_dir.mkdir(parents=True, exist_ok=True)
-        for sub in ("conversations", "daily", "scenes", "metrics"):
+        for sub in ("conversations", "daily", "metrics"):
             (root / sub).mkdir(parents=True, exist_ok=True)
         self.profile_path = self.mem_dir / "PROFILE.md"
         self.volatile_path = self.mem_dir / "VOLATILE.md"
@@ -274,15 +273,3 @@ class MemoryStore:
             if (self.root / "conversations" / d.isoformat()).exists() and not self.daily_path(d).exists():
                 out.append(d)
         return out
-
-    # ------------------------------------------------------------- scenes
-    def save_scene(self, scene_id: str, scene: dict[str, Any]) -> Path:
-        """Write scenes/<id>.json. Calls: json.dumps. Needs: a validated scene (scene3d/manager.py)."""
-        p = self.root / "scenes" / f"{scene_id}.json"
-        p.write_text(json.dumps(scene, indent=1))
-        return p
-
-    def load_scene(self, scene_id: str) -> dict[str, Any] | None:
-        """Read scenes/<id>.json, or None if missing. Calls: json.loads. Needs: nothing."""
-        p = self.root / "scenes" / f"{scene_id}.json"
-        return json.loads(p.read_text()) if p.exists() else None

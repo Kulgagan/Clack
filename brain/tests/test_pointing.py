@@ -1,4 +1,4 @@
-"""Where the buddy points: grounding, snapping to on-screen words, and the zoom race (turn._visual).
+"""Where the buddy points: grounding, snapping to on-screen words, and the zoom race (pointing.Pointing.overlays).
 
 The model calls (grounding, zoom) are stubbed; everything else is the real TurnOrchestrator.
 """
@@ -55,8 +55,8 @@ def setup(grounded=(500, 500), zoom=None, zoom_wait: asyncio.Event | None = None
             await zoom_wait.wait()
         return zoom
 
-    o._ground = ground
-    o.zoom_refine = zoom_refine
+    o.pointing.ground = ground
+    o.pointing.zoom_refine = zoom_refine
     return o, t, b, calls
 
 
@@ -75,7 +75,7 @@ def test_point_snaps_to_words_on_screen_and_keeps_the_screen_line():
             P.ScreenTextItem(text="Compressor", frame=[690, 440, 100, 22]),
             P.ScreenTextItem(text="Outside air", frame=[90, 600, 90, 16])]))
         t.tags_log.append({})
-        out = await o._visual(t, point(), idx=1)
+        out = await o.pointing.overlays(t, point(), idx=1)
         return t, out, calls
 
     t, out, calls = run(go())
@@ -89,7 +89,7 @@ def test_zoom_aims_a_point_with_nothing_to_snap_to():
     async def go():
         o, t, b, calls = setup(grounded=(500, 500), zoom=(733.0, 480.0))
         t.tags_log.append({})
-        return await o._visual(t, point("the low-pressure gas arrow"), idx=1), calls
+        return await o.pointing.overlays(t, point("the low-pressure gas arrow"), idx=1), calls
 
     out, calls = run(go())
     assert calls["zoom"] == 1
@@ -101,7 +101,7 @@ def test_sentence_starting_first_shows_grounded_point_then_the_zoomed_one():
         gate = asyncio.Event()
         o, t, b, calls = setup(grounded=(500, 500), zoom=(760.0, 500.0), zoom_wait=gate)
         t.tags_log.append({})
-        task = asyncio.create_task(o._visual(t, point("the warm liquid arrow"), idx=2))
+        task = asyncio.create_task(o.pointing.overlays(t, point("the warm liquid arrow"), idx=2))
         await asyncio.sleep(0.01)
         t.sentence_started(2)  # its sentence begins while the zoom is still working
         out = await asyncio.wait_for(task, 1)
@@ -120,7 +120,7 @@ def test_late_zoom_is_dropped_once_the_speech_has_moved_on():
         gate = asyncio.Event()
         o, t, b, calls = setup(grounded=(500, 500), zoom=(760.0, 500.0), zoom_wait=gate)
         t.tags_log.append({})
-        task = asyncio.create_task(o._visual(t, point("the warm liquid arrow"), idx=2))
+        task = asyncio.create_task(o.pointing.overlays(t, point("the warm liquid arrow"), idx=2))
         await asyncio.sleep(0.01)
         t.sentence_started(2)
         await asyncio.wait_for(task, 1)
@@ -147,9 +147,9 @@ def test_late_zoom_stops_working_when_the_next_sentence_starts():
                 raise
             return (760.0, 500.0)
 
-        o.zoom_refine = zoom_refine
+        o.pointing.zoom_refine = zoom_refine
         t.tags_log.append({})
-        task = asyncio.create_task(o._visual(t, point("the warm liquid arrow"), idx=2))
+        task = asyncio.create_task(o.pointing.overlays(t, point("the warm liquid arrow"), idx=2))
         await asyncio.sleep(0.01)
         t.sentence_started(2)
         await asyncio.wait_for(task, 1)
@@ -172,7 +172,7 @@ def test_interrupt_stops_grounding_still_in_progress():
                 stopped.set()
                 raise
 
-        o._ground = ground
+        o.pointing.ground = ground
 
         class MM:
             player = type("P", (), {"clear": lambda self: None})()
@@ -180,7 +180,7 @@ def test_interrupt_stops_grounding_still_in_progress():
         o.b.models = MM()
         o.replying = t
         t.tags_log.append({})
-        task = asyncio.create_task(o._visual(t, point(), idx=0))
+        task = asyncio.create_task(o.pointing.overlays(t, point(), idx=0))
         t.model_work.append(task)
         await asyncio.sleep(0.01)
         await o.interrupt("escape", quiet=True)
@@ -195,7 +195,7 @@ def test_no_zoom_for_a_sentence_already_spoken_or_when_turned_off():
         o, t, b, calls = setup(grounded=(500, 500), zoom=(760.0, 500.0), **settings)
         t.tags_log.append({})
         t.sentence_started(spoken)
-        await o._visual(t, point("the warm liquid arrow"), idx=2)
+        await o.pointing.overlays(t, point("the warm liquid arrow"), idx=2)
         return calls["zoom"]
 
     assert run(go(3)) == 0
@@ -207,7 +207,7 @@ def test_grounding_is_trusted_far_from_the_replys_guess():
     async def go():
         o, t, b, calls = setup(grounded=(900, 100), **{"pointing.zoom": False})
         t.tags_log.append({})
-        return await o._visual(t, point("crossover point", x=100, y=900), idx=0)
+        return await o.pointing.overlays(t, point("crossover point", x=100, y=900), idx=0)
 
     out = run(go())
     assert (out[0].x, out[0].y) == (1296, 93.2)  # the grounded spot, not the reply's own guess

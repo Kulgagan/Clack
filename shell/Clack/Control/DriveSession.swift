@@ -77,9 +77,9 @@ final class DriveSession {
         }
     }
 
-    /// Do the action: AX press / set value / insert text when possible, otherwise CGEvents.
+    /// Do the action: AX press / insert text when possible, otherwise CGEvents.
     /// Calls: AXUIElementPerformAction, AXUIElementSetAttributeValue, AX.isSettable,
-    ///     InputSynth.click / type / key / scroll / move. Needs: nothing else.
+    ///     InputSynth.click / type / key / scroll. Needs: nothing else.
     private func execute(_ a: DriveAction, element: AXUIElement?, at p: CGPoint?) -> DriveResult {
         /// Success result. Calls: nothing. Needs: nothing.
         func ok(_ m: String) -> DriveResult { DriveResult(requestId: a.requestId, ok: true, method: m) }
@@ -91,9 +91,6 @@ final class DriveSession {
             guard let p else { return fail("no target") }
             InputSynth.click(at: p)
             return ok("event")
-        case "set_value":
-            guard let el = element, let text = a.text else { return fail("no element or text") }
-            return AXUIElementSetAttributeValue(el, kAXValueAttribute as CFString, text as CFTypeRef) == .success ? ok("ax") : fail("set value failed")
         case "type_text":
             guard let text = a.text else { return fail("no text") }
             if let el = element, AX.isSettable(el, kAXSelectedTextAttribute as String),
@@ -105,10 +102,6 @@ final class DriveSession {
             return ok("event")
         case "scroll":
             InputSynth.scroll(dx: a.dx ?? 0, dy: a.dy ?? 0, at: p)
-            return ok("event")
-        case "move":
-            guard let p else { return fail("no target") }
-            InputSynth.move(to: p)
             return ok("event")
         default:
             return fail("unknown action \(a.action)")

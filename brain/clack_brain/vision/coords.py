@@ -4,7 +4,7 @@ and display-local points (D). Pure functions (BUILD.md 10.1).
 M->I  norm1000: xi = xm/1000*Wi       norm1: xi = xm*Wi      image_px: xi = xm
 I->D  xd = xi * Wd/Wi
 F->D  xd = xf * Wd/Wf
-D->G  xg = frame_global.x + xd   (done in the shell, mirrored here for tests)
+D->G  xg = frame_global.x + xd   (done in the shell, Core/DisplayMap.swift)
 
 Calls: nothing outside the standard library.
 Needs: the model's coord_format (config/models.toml via llm/profiles.py) and the
@@ -130,14 +130,6 @@ def full_to_display(xf: float, yf: float, full: Size, display: Size) -> tuple[fl
 def display_to_full(xd: float, yd: float, full: Size, display: Size) -> tuple[float, float]:
     """Display points -> full-capture pixels. Calls: scale_point. Needs: nothing else."""
     return scale_point(xd, yd, display, full)
-
-
-def display_to_global(xd: float, yd: float, frame_global: tuple[float, float, float, float]) -> tuple[float, float]:
-    """Display-local -> global screen points (mirrors the shell's DisplayMap.swift, for tests).
-
-    Calls: nothing. Needs: the display's global frame.
-    """
-    return frame_global[0] + xd, frame_global[1] + yd
 
 
 def model_point_to_display(xm: float, ym: float, g: TurnGeometry) -> tuple[float, float]:

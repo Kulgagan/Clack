@@ -1,6 +1,6 @@
 // BuddyPanel.swift: the floating panel that carries the buddy cursor.
 //
-// Calls: BuddyCursorView (drawing and states), FlippedView (Overlay/Panels.swift),
+// Calls: BuddyCursorView (drawing and states), FlippedView (Overlay/OverlayPanel.swift),
 //     Displays.mouseGlobal, CGDisplayBounds, a 60 Hz Timer.
 // Needs: nothing else; the panel is click-through, on all Spaces, and hidden from screenshots
 //     (sharingType = .none).
@@ -148,7 +148,7 @@ final class BuddyPanel: NSPanel {
     /// Move the window so the tip sits at `pos` (Quartz -> AppKit coordinates). Calls: CGDisplayBounds, setFrameOrigin. Needs: nothing.
     private func place() {
         // global Quartz (top-left) -> AppKit window origin (bottom-left)
-        let primaryH = CGDisplayBounds(CGMainDisplayID()).height
+        let primaryH = Displays.primaryHeight
         let topLeft = CGPoint(x: pos.x - Self.tipInset.x, y: pos.y - Self.tipInset.y)
         setFrameOrigin(NSPoint(x: topLeft.x, y: primaryH - topLeft.y - Self.size.height))
     }

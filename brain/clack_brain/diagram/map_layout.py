@@ -14,14 +14,14 @@ step's left side, turning in the gap between columns; hand-offs in one column ru
 the step they return to. A long forward connector that would cross a step takes the same detour.
 Labels ("yes", "no") sit on a connector's first leg, clear of steps and other labels.
 
-Calls: math, diagram.layout (Box, Route, Layout, Lane, wrap, at-style helpers), diagram.spec (Spec).
+Calls: diagram.layout (Box, Route, Layout, Lane, wrap, back_edges), diagram.spec (Spec).
 Needs: a Spec from spec.parse_map.
 Used by: diagram/manager.py; brain/tests/test_diagram.py.
 """
 
 from __future__ import annotations
 
-from .layout import Box, Lane, Layout, Route, wrap
+from .layout import Box, Lane, Layout, Route, back_edges, wrap
 from .spec import Spec
 
 CHAR = 8.0       # rough glyph width of the 14 px step names diagram.html uses for maps
@@ -61,31 +61,13 @@ def ranks(spec: Spec) -> tuple[dict[str, int], set[tuple[str, str]]]:
     A forward edge moves the next step one column right if it is in the same lane or a lane further
     than next door, and keeps it in the column for a hand-off to the lane next door; a step always
     sits right of any earlier step of its own lane that leads to it.
-    Calls: nothing. Needs: lanes on the steps (one implicit lane when the map has none).
+    Calls: layout.back_edges. Needs: lanes on the steps (one implicit lane when the map has none).
     """
     ids = [n.id for n in spec.nodes]
     lane_of = {n.id: n.lane for n in spec.nodes}
     lane_ix = {ln: i for i, ln in enumerate(spec.lanes)}
-    out = {i: [e.dst for e in spec.edges if e.src == i] for i in ids}
     # loops: edges that close a cycle, found depth first in the order the steps were written
-    state: dict[str, int] = {}
-    back: set[tuple[str, str]] = set()
-    topo: list[str] = []
-
-    def visit(v: str) -> None:
-        state[v] = 1
-        for w in out[v]:
-            if state.get(w) == 1:
-                back.add((v, w))
-            elif w not in state:
-                visit(w)
-        state[v] = 2
-        topo.append(v)
-
-    for v in ids:
-        if v not in state:
-            visit(v)
-    topo.reverse()
+    back, topo = back_edges(ids, [(e.src, e.dst) for e in spec.edges])
     fwd = [(e.src, e.dst) for e in spec.edges if (e.src, e.dst) not in back]
 
     def weight(a: str, b: str) -> int:

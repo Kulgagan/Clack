@@ -9,8 +9,8 @@ the user is not mid-turn.
 Calls: the agent engine's chat_tools / complete (MLXEngine or OpenAICompatEngine),
     agents.tools.builtin (tools), agents.tools.mcp_client.MCPHub (MCP tools),
     agents.permissions (PermissionPolicy, parse_voice_answer), agents.scheduler
-    (Routines), vision.coords / vision.images (screenshots, zoom refine),
-    parse.tags (zoom-refine reply), protocol messages, Brain.send / speak,
+    (Routines), vision.coords / vision.images / vision.zoom (screenshots, zoom refine),
+    protocol messages, Brain.send / speak,
     ModelManager.switch_profile (quality_when_idle).
 Needs: server.Brain (settings agents.*, models, turns for talk priority), and the
     shell for capture.request / drive.action / permission.request round trips
@@ -35,6 +35,7 @@ from .. import protocol as P
 from ..llm.engine import ChatMessage, GenParams, ImagePart, TextPart
 from ..vision import coords as C
 from ..vision.images import centered_crop, decode_jpeg_b64, make_model_image
+from ..vision.zoom import zoomed_point
 from .permissions import PermissionPolicy, parse_voice_answer
 from .scheduler import Routines, looks_like_routine
 from .tools.builtin import Tool, ToolError, builtin_tools
@@ -232,33 +233,18 @@ class Job:
 
         Accepts the refined point only within 200 F pixels of the original.
 
-        Calls: vision.coords display_to_full / crop_model_point_to_display,
-            vision.images.centered_crop, the agent engine's complete, parse.tags.
-        Needs: a recent capture (full image and geometry).
+        Calls: vision.coords.display_to_full, vision.images.centered_crop,
+            vision.zoom.zoomed_point on the agent engine.
+        Needs: a recent capture (full image and geometry, on the 0-1000 grid).
         """
         cap = self.capture
         g, full = cap["geom"], cap["full"]
         xf, yf = C.display_to_full(xd, yd, g.full, g.display)
         crop, tf = centered_crop(full, xf, yf, 512)
-        eng = self.m.b.models.engine("agent")
         q = (f"This is a zoomed part of the screen. Point at '{label}'. x and y are integers from 0 to 1000 relative "
              "to this image. Reply only with [POINT:x,y:label].")
-        try:
-            out = await eng.complete([ChatMessage("user", [ImagePart.from_pil(crop), TextPart(q)])],
-                                     GenParams(temperature=0.0, top_p=1.0, top_k=0, max_tokens=30, timeout_s=15))
-        except Exception:  # noqa: BLE001
-            return None
-        from ..parse.tags import Tag, parse_all, parse_tag
-
-        for ev in parse_all(out):
-            if isinstance(ev, Tag) and ev.name == "POINT":
-                p = parse_tag(ev)
-                if p and len(p.numbers) == 2:
-                    nx, ny = C.crop_model_point_to_display(p.numbers[0], p.numbers[1], "norm1000", tf, g.full, g.display)
-                    nxf, nyf = C.display_to_full(nx, ny, g.full, g.display)
-                    if ((nxf - xf) ** 2 + (nyf - yf) ** 2) ** 0.5 <= 200:
-                        return nx, ny
-        return None
+        params = GenParams(temperature=0.0, top_p=1.0, top_k=0, max_tokens=30, timeout_s=15)
+        return await zoomed_point(self.m.b.models.engine("agent"), crop, tf, q, g, (xf, yf), 200, params)
 
 
 class AgentManager:
@@ -332,10 +318,6 @@ class AgentManager:
             await self._killed(msg.reason)
         elif msg.type == "job.control":
             await self._control(msg)
-
-    async def on_interrupt(self) -> None:
-        """Interrupts need no action here. Calls: nothing. Needs: nothing."""
-        pass  # the shell's kill switch reports drive.killed itself
 
     async def _killed(self, reason: str) -> None:
         """The user took over: stop every driving job and say "Okay, you've got it."
@@ -480,10 +462,9 @@ class AgentManager:
     async def _wait_for_talk(self) -> None:
         """Pause while a talk turn or reply is active (talk has priority).
 
-        Calls: nothing. Needs: Brain.turns (TurnOrchestrator).
+        Calls: TurnOrchestrator.busy. Needs: Brain.turns.
         """
-        o = self.b.turns
-        while (o.turn is not None and not o.turn.finished) or o.replying is not None:
+        while self.b.turns.busy:
             await asyncio.sleep(0.3)
 
     def _params(self) -> GenParams:
@@ -639,12 +620,10 @@ class AgentManager:
     async def _deliver(self, job: Job) -> None:
         """Show the result card, and speak the first sentence if the user is not mid-turn.
 
-        Calls: Brain.send(CardShow), Brain.speak. Needs: Brain.turns for the mid-turn check.
+        Calls: Brain.send(CardShow), Brain.speak, TurnOrchestrator.busy. Needs: Brain.turns.
         """
         card_id = "card_" + uuid.uuid4().hex[:8]
         await self.b.send(P.CardShow(turn_id=job.id, idx=0, card_id=card_id, title=job.title[:60],
                                      body=" ".join((job.result or "").split()[:60]), kind="result"))
-        o = self.b.turns
-        mid_turn = (o.turn is not None and not o.turn.finished) or o.replying is not None
-        if not mid_turn and job.result:
+        if not self.b.turns.busy and job.result:
             await self.b.speak(job.result.split(". ")[0].rstrip(".") + ".")

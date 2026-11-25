@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-ROLES = ("talk", "scene3d", "cleanup", "summary", "agent")
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -34,7 +33,7 @@ def default_models_path() -> Path:
 
 @dataclass
 class ModelSpec:
-    """One [models.<key>] table: engine, location, vision/coordinate facts, sampling.
+    """One [models.<key>] table: engine, location, image/coordinate facts, sampling.
 
     Calls: nothing. Needs: values from config/models.toml (unknown keys stay in `raw`).
     """
@@ -46,12 +45,10 @@ class ModelSpec:
     model_name: str | None = None
     runtime: str = "external"
     managed_cmd: str | None = None
-    vision: bool = False
     coord_format: str = "norm1000"
     image_multiple: int = 32
     max_image_side: int = 1280
     context: int = 16384
-    disable_thinking: dict[str, Any] = field(default_factory=dict)
     sampling: dict[str, Any] = field(default_factory=dict)
     supports_json_schema: bool = False
     raw: dict[str, Any] = field(default_factory=dict)

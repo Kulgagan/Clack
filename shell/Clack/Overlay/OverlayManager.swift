@@ -1,7 +1,7 @@
 // OverlayManager.swift: everything the user sees besides menus, synced to speech.
 //
 // Calls: OverlayPanel (per display; overlay.html JavaScript for drawings and the stroke trail),
-//     BuddyPanel, BubblePanel / CardPanel / JobPanel / Scene3DPanel (Overlay/Panels.swift), DiagramPanel,
+//     BuddyPanel, BubblePanel, CardPanel, JobPanel, Scene3DPanel, DiagramPanel, WebAssets.jsString,
 //     Displays (coordinates), JSONValue.jsonString (scene JSON for the 3D web view).
 // Needs: brain messages decoded in Core/Messages.swift (overlay.point / draw / clear,
 //     assistant.sentence, speech.sentence_start / done, card.show, scene.*, diagram.*, job.update),
@@ -82,7 +82,7 @@ final class OverlayManager {
 
     /// Tell one overlay.html the accent (queued until the page has loaded). Calls: OverlayPanel.js. Needs: nothing.
     private func paintAccent(_ p: OverlayPanel) {
-        p.js("overlay.setAccent(\(Self.jsString(accent.hex)))")
+        p.js("overlay.setAccent(\(WebAssets.jsString(accent.hex)))")
         p.caption.setAccent(NSColor(srgbRed: accent.red, green: accent.green, blue: accent.blue, alpha: 1))
     }
 
@@ -179,19 +179,17 @@ final class OverlayManager {
         }
     }
 
-    /// overlay.draw: call overlay.circle / arrow / highlight / underline / box / badge in overlay.html. Calls: enqueue, OverlayPanel.js. Needs: nothing.
+    /// overlay.draw: call overlay.circle / arrow / highlight / underline in overlay.html. Calls: enqueue, OverlayPanel.js. Needs: nothing.
     func draw(_ m: OverlayDraw) {
         enqueue(turn: m.turnId, idx: m.idx) { [weak self] in
             guard let self, let p = self.panel(m.displayId) else { return }
             let s = m.shape
-            let label = Self.jsString(m.label ?? "")
+            let label = WebAssets.jsString(m.label ?? "")
             switch s.kind {
             case "circle": p.js("overlay.circle(\(s.x1 ?? 0),\(s.y1 ?? 0),\(s.x2 ?? 0),\(s.y2 ?? 0),\(label))")
             case "arrow": p.js("overlay.arrow(\(s.x ?? 0),\(s.y ?? 0),\(label))")
             case "highlight": p.js("overlay.highlight(\(s.x1 ?? 0),\(s.y1 ?? 0),\(s.x2 ?? 0),\(s.y2 ?? 0))")
             case "underline": p.js("overlay.underline(\(s.x1 ?? 0),\(s.y1 ?? 0),\(s.x2 ?? 0),\(s.y2 ?? 0))")
-            case "box": p.js("overlay.box(\(s.x1 ?? 0),\(s.y1 ?? 0),\(s.x2 ?? 0),\(s.y2 ?? 0),\(label))")
-            case "badge": p.js("overlay.badge(\(s.x ?? 0),\(s.y ?? 0),\(s.n ?? 1))")
             default: break
             }
         }
@@ -304,7 +302,4 @@ final class OverlayManager {
             }
         }
     }
-
-    /// Quote a string as a JavaScript literal. Calls: Scene3DPanel.quote. Needs: nothing.
-    static func jsString(_ s: String) -> String { Scene3DPanel.quote(s) }
 }

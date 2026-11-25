@@ -169,7 +169,6 @@ def test_first_tag_and_unlabelled_tag_use_pending_sentence():
 
 
 # ------------------------------------------------------ labels standing in for words
-import re  # noqa: E402
 
 import pytest  # noqa: E402
 

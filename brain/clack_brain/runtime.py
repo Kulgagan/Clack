@@ -76,7 +76,6 @@ class ModelManager:
         self.loading: str | None = None
         self.progress = StartupProgress(on_progress)
         self._lock = asyncio.Lock()
-        self.listeners: list[Callable[[], Awaitable[None]]] = []
         self.prefix_dir = None  # server.Brain sets <app support>/cache: MLX engines keep the prompt's start there
 
     # ------------------------------------------------------------ queries
@@ -183,8 +182,8 @@ class ModelManager:
         the other profile models, moving the startup steps along. The warm-up step is left
         "loading": the caller prepares the conversation and then calls progress.finish().
 
-        Calls: _plan, _fetch, _step, ParakeetSTT.load, KokoroTTS.load, _load_model,
-            then every registered listener. Needs: the LLM weights on disk (see README setup),
+        Calls: _plan, _fetch, _step, ParakeetSTT.load, KokoroTTS.load, _load_cached, _load_model.
+            Needs: the LLM weights on disk (see README setup),
             network the first time for the speech models, and voice settings.
         """
         async with self._lock:
@@ -207,8 +206,6 @@ class ModelManager:
                 await self._load_model(key)
             self.ready.set()
             await self._step("warmup", "loading")
-        for fn in self.listeners:
-            await fn()
 
     @staticmethod
     async def _load_cached(model) -> None:
@@ -260,7 +257,7 @@ class ModelManager:
         """Switch profile: refuse under memory pressure, unload old models first, load new ones.
 
         Calls: sysinfo.pressure_level, _unload_model, _plan, _load_model, _step,
-            Settings.set("profile"), listeners. Needs: the new profile in models.toml; like
+            Settings.set("profile"). Needs: the new profile in models.toml; like
             load_all it leaves the warm-up step for the caller. Raises ProfileSwitchRefused or ValueError.
         """
         if new == self.profile:
@@ -283,8 +280,6 @@ class ModelManager:
                 await self._load_model(key)
             self.ready.set()
             await self._step("warmup", "loading")
-        for fn in self.listeners:
-            await fn()
 
     async def set_voice(self, voice: str | None = None, speed: float | None = None) -> None:
         """Change the Kokoro voice and/or speed; applies from the next sentence.

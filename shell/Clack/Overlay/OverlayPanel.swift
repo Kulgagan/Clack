@@ -4,7 +4,7 @@
 //     in Resources/web/overlay.html), CaptionView, NSAnimationContext.
 // Needs: the screen it covers; drawings are driven by JavaScript calls (`overlay.*`).
 // Used by: Overlay/OverlayManager.swift (one panel per display; js(...) for drawings,
-//     showCaption / hideCaption). FlippedView is also used by BuddyPanel and Panels.swift.
+//     showCaption / hideCaption). FlippedView is also used by BuddyPanel.
 
 import AppKit
 import WebKit

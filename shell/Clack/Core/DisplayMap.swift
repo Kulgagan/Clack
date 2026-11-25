@@ -1,16 +1,14 @@
-// DisplayMap.swift (ClackCore): converts between display-local, global Quartz and
-// AppKit coordinates.
+// DisplayMap.swift (ClackCore): converts display-local points to global Quartz points.
 //
 // Calls: Foundation only.
 // Needs: display frames from NSScreen / CGDisplay (wrapped by the app).
 // Used by: Capture/ScreenCapture.swift (builds the map), Overlay/*, App/TurnController.swift,
-//     Control/DriveSession.swift, ClackTests/CoreTests.swift. The brain mirrors D->G in
-//     brain/clack_brain/vision/coords.py.
+//     Control/DriveSession.swift, ClackTests/CoreTests.swift. AppKit's flipped y uses
+//     Displays.primaryHeight (Capture/Displays.swift).
 
 import Foundation
 
-/// Display-local (D, top-left, points) <-> global Quartz (G, top-left of the
-/// primary display) <-> AppKit (A, bottom-left of the primary display).
+/// Display-local (D, top-left, points) -> global Quartz (G, top-left of the primary display).
 /// BUILD.md 10.1. Pure; the app wraps NSScreen into `DisplayGeometry`.
 public struct DisplayGeometry: Equatable, Sendable {
     public var id: UInt32
@@ -29,18 +27,12 @@ public struct DisplayGeometry: Equatable, Sendable {
     }
 }
 
-/// All displays plus the primary display's height (for AppKit's flipped y). Calls: nothing. Needs: nothing.
+/// All displays, to find one by id or by a global point. Calls: nothing. Needs: nothing.
 public struct DisplayMap: Sendable {
     public var displays: [DisplayGeometry]
-    /// Height of the primary display (the one at global origin) in points.
-    public var primaryHeight: Double
 
-    /// Calls: nothing. Needs: the display list (the primary display sits at global 0,0).
-    public init(displays: [DisplayGeometry]) {
-        self.displays = displays
-        let primary = displays.first(where: { $0.x == 0 && $0.y == 0 }) ?? displays.first
-        self.primaryHeight = primary?.height ?? 0
-    }
+    /// Calls: nothing. Needs: the display list.
+    public init(displays: [DisplayGeometry]) { self.displays = displays }
 
     /// Display by id. Calls: nothing. Needs: nothing.
     public func display(id: UInt32) -> DisplayGeometry? { displays.first { $0.id == id } }
@@ -58,26 +50,4 @@ public struct DisplayMap: Sendable {
         return (d.x + cx, d.y + cy)
     }
 
-    // G -> D
-    /// Global Quartz point -> display-local point. Calls: display(id:). Needs: nothing.
-    public func toDisplay(displayId: UInt32, globalX gx: Double, globalY gy: Double) -> (x: Double, y: Double)? {
-        guard let d = display(id: displayId) else { return nil }
-        return (gx - d.x, gy - d.y)
-    }
-
-    // G -> A
-    /// Global Quartz (top-left origin) -> AppKit (bottom-left origin). Calls: nothing. Needs: nothing.
-    public func globalToAppKit(x gx: Double, y gy: Double) -> (x: Double, y: Double) { (gx, primaryHeight - gy) }
-
-    // A -> G
-    /// AppKit -> global Quartz. Calls: nothing. Needs: nothing.
-    public func appKitToGlobal(x ax: Double, y ay: Double) -> (x: Double, y: Double) { (ax, primaryHeight - ay) }
-
-    /// D rect (top-left origin) -> AppKit rect origin (bottom-left) for windows.
-    /// Calls: toGlobal, globalToAppKit. Needs: nothing.
-    public func displayRectToAppKit(displayId: UInt32, x: Double, y: Double, width: Double, height: Double) -> (x: Double, y: Double, width: Double, height: Double)? {
-        guard let g = toGlobal(displayId: displayId, x: x, y: y) else { return nil }
-        let a = globalToAppKit(x: g.x, y: g.y + height)
-        return (a.x, a.y, width, height)
-    }
 }

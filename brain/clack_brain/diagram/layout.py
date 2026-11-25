@@ -22,8 +22,7 @@ from dataclasses import dataclass, field
 
 from .spec import Spec
 
-NAME_PX, NOTE_PX = 15, 12  # font sizes the shell's diagram.html uses
-NAME_CHAR, NOTE_CHAR = 8.6, 6.4  # rough average glyph widths at those sizes
+NAME_CHAR, NOTE_CHAR = 8.6, 6.4  # rough average glyph widths of diagram.html's 15 px names and 12 px notes
 NAME_WRAP, NOTE_WRAP = 18, 26  # characters per line before wrapping
 PAD_X, PAD_Y = 16, 12
 MIN_W, MAX_W = 116, 232
@@ -145,11 +144,10 @@ def longest_cycle(ids: list[str], edges: list[tuple[str, str]]) -> list[str]:
     return best if len(best) >= 3 else []
 
 
-def layers(ids: list[str], edges: list[tuple[str, str]]) -> tuple[dict[str, int], set[tuple[str, str]]]:
-    """Longest-path layer of every box after reversing back edges; also the reversed edges.
-
-    Calls: nothing. Needs: ids in first-seen order (that order picks which edges count as back edges).
-    """
+def back_edges(ids: list[str], edges: list[tuple[str, str]]) -> tuple[set[tuple[str, str]], list[str]]:
+    """Depth first in the order the boxes were written: the edges that close a cycle (loops back), and
+    the boxes in topological order once those are ignored. Calls: nothing.
+    Needs: ids in first-seen order (that order picks which edges count as back edges)."""
     out = {i: [b for a, b in edges if a == i] for i in ids}
     state: dict[str, int] = {}
     back: set[tuple[str, str]] = set()
@@ -169,6 +167,15 @@ def layers(ids: list[str], edges: list[tuple[str, str]]) -> tuple[dict[str, int]
         if v not in state:
             visit(v)
     topo.reverse()
+    return back, topo
+
+
+def layers(ids: list[str], edges: list[tuple[str, str]]) -> tuple[dict[str, int], set[tuple[str, str]]]:
+    """Longest-path layer of every box after reversing back edges; also the reversed edges.
+
+    Calls: back_edges. Needs: ids in first-seen order.
+    """
+    back, topo = back_edges(ids, edges)
     dag = [(a, b) for a, b in edges if (a, b) not in back] + [(b, a) for a, b in back]
     rank = {v: 0 for v in ids}
     for v in topo:

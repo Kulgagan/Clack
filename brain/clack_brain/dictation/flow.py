@@ -10,8 +10,7 @@ Calls: Parakeet session (start_session / feed / finalize), dictation.cleanup.cle
     MemoryStore.log_metrics, Brain.send with protocol messages.
 Needs: server.Brain (models, settings, dictionary, memory, send) and the Turn
     created by turn.TurnOrchestrator (focused element, frontmost app, metrics).
-Used by: server.Brain (routes dictate-mode turns, dictation.inserted and
-    dictation.edit_observed messages here).
+Used by: server.Brain (routes dictate-mode turns and dictation.edit_observed messages here).
 """
 
 from __future__ import annotations
@@ -34,7 +33,7 @@ log = logging.getLogger(__name__)
 
 
 class DictationFlow:
-    """State for dictation turns plus the last 20 results (for insert reports).
+    """Runs dictation turns and learns from corrections.
 
     Calls: see the module docstring. Needs: server.Brain.
     """
@@ -42,7 +41,6 @@ class DictationFlow:
     def __init__(self, brain: "Brain") -> None:
         """Keep a reference to the Brain. Calls: nothing. Needs: the Brain."""
         self.b = brain
-        self.recent: dict[str, dict] = {}
         self._warming: set[asyncio.Task] = set()  # cleanup prompt warm-ups in flight
 
     async def begin(self, t: "Turn") -> None:
@@ -149,24 +147,11 @@ class DictationFlow:
         t.mark("t_insert_sent")
         await self.b.send(P.InsertText(turn_id=t.id, text=text, purpose="dictation"))
         await self.b.send(P.Status(state="idle"))
-        self.recent[t.id] = {"raw": raw, "cleaned": cleaned, "text": text, "used_cleanup": used, "reason": reason_used}
-        while len(self.recent) > 20:
-            self.recent.pop(next(iter(self.recent)))
         self.b.memory.log_metrics({
             "turn_id": t.id, "mode": "dictate", "profile": self.b.models.profile, **t.metrics,
             "finalize_to_insert_ms": round((time.monotonic() - t0) * 1000, 1), "used_cleanup": used,
             "guard": reason_used, "words": len(words(text)),
         })
-
-    async def inserted(self, m: P.DictationInserted) -> None:
-        """Record how the shell inserted the text (AX or paste).
-
-        Calls: nothing. Needs: dictation.inserted from the shell's TextInserter.swift.
-        """
-        rec = self.recent.get(m.turn_id)
-        if rec is not None:
-            rec["method"] = m.method
-
 
     async def edit_observed(self, m: P.DictationEditObserved) -> None:
         """Learn vocabulary from a correction the user made to inserted text.

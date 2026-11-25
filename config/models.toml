@@ -18,12 +18,10 @@ agent = "qwen3_8_27b"
 [models.qwen3_5_9b]
 engine = "mlx"                       # Phase 0: MLX staged prefill works (warm image TTFT 0.29 s)
 path = "~/models/Qwen3.5-9B-mlx-4bit"
-vision = true
 coord_format = "norm1000"            # Phase 0 calibration: median error 4.5 pt at 1024 (synthetic)
 image_multiple = 32
 max_image_side = 1024                # Phase 0: 1280 warms in 9.4 s (too slow); 768 hits 57% on dense UIs
 context = 16384
-disable_thinking = { chat_template_kwargs = { enable_thinking = false } }
 sampling = { temperature = 0.7, top_p = 0.8, top_k = 20, min_p = 0.0, presence_penalty = 1.5 }
 talk_presence_penalty = 0.5          # Phase 2 eval: 0.5 beats 1.5 (78% vs 72% grounded+snapped hits, fewer tag leaks)
 supports_json_schema = false
@@ -31,9 +29,7 @@ supports_json_schema = false
 [models.qwen3_5_2b]
 engine = "mlx"
 path = "~/models/Qwen3.5-2B-mlx-4bit"
-vision = false                       # text use only for cleanup
 context = 4096
-disable_thinking = { chat_template_kwargs = { enable_thinking = false } }
 sampling = { temperature = 0.2, top_p = 0.8, top_k = 20, presence_penalty = 0.0 }
 
 [models.qwen3_8_27b]
@@ -44,12 +40,10 @@ base_url = "http://127.0.0.1:11434/v1"
 model_name = "qwen3.8:27b"
 runtime = "external"                 # "external" | "managed"
 # managed_cmd = "llama-server -m ~/models/Qwen3.8-27B-IQ3_M.gguf --mmproj ~/models/mmproj-Qwen3.8-27B-F16.gguf -ngl 99 -c 16384 -fa on --jinja --cache-type-k q8_0 --port 8080"
-vision = true
 coord_format = "auto"
 image_multiple = 32
 max_image_side = 1280
 context = 16384
-disable_thinking = { chat_template_kwargs = { enable_thinking = false } }
 sampling = { temperature = 0.7, top_p = 0.8, top_k = 20, presence_penalty = 1.5 }
 talk_presence_penalty = 0.5
 supports_json_schema = true

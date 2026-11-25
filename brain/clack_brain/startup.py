@@ -15,9 +15,6 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Awaitable, Callable
 
-# A step's states, in the order it moves through them ("failed" can replace any of the last three).
-STATES = ("waiting", "downloading", "loading", "ready", "failed")
-
 
 @dataclass
 class Step:
@@ -26,7 +23,7 @@ class Step:
     id: str                      # "stt", "tts", a model key from models.toml, or "warmup"
     label: str                   # "Speech recognition", "Main model", ...
     detail: str = ""             # what it is, e.g. "Qwen3.5-9B-mlx-4bit"
-    state: str = "waiting"
+    state: str = "waiting"      # then downloading, loading, ready ("failed" can replace any of those)
     done_bytes: int | None = None
     total_bytes: int | None = None
 

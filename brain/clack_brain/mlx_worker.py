@@ -80,15 +80,6 @@ class MLXWorker:
         """
         return await asyncio.wrap_future(self.submit(fn, prio))
 
-    def run_sync(self, fn: Callable[[], Any], prio: int = PRIO_BACKGROUND) -> Any:
-        """Run a job and block for its result (runs inline if already on the worker thread).
-
-        Calls: submit. Needs: nothing from other files.
-        """
-        if threading.current_thread() is self._thread:
-            return fn()
-        return self.submit(fn, prio).result()
-
     def stop(self) -> None:
         """Ask the thread to exit once the queue is empty. Calls: nothing. Needs: nothing."""
         with self._cv:

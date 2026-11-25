@@ -1,13 +1,13 @@
 """Open 3D scenes: background generation, part lists for L3, focus (BUILD.md 14).
 
 Starts scene generation in the background when a reply contains [SCENE3D:...],
-keeps track of which scene is open, and answers the questions turn.py asks
-about it (part list for the prompt, part names, FOCUS3D messages).
+keeps track of which scene is open, saves scenes to <app support>/scenes/<id>.json,
+and answers the questions turn.py asks about it (part list for the prompt, part
+names, FOCUS3D messages).
 
 Calls: scene3d.generate.generate_scene, protocol (CardShow, SceneShow, SceneFocus),
-    Brain.send / Brain.speak, memory store save_scene / load_scene,
-    prompt.builder.scene_line.
-Needs: the Brain from server.py (models, memory, send/speak) and the current Turn.
+    Brain.send / Brain.speak, json (scene files), prompt.builder.scene_line.
+Needs: the Brain from server.py (models, data folder, send/speak) and the current Turn.
 Used by: server.Brain (creates it as brain.scenes), turn.py (start, focus,
     part clicks, open-scene line), home_api.py (reopen from History).
 """
@@ -15,6 +15,7 @@ Used by: server.Brain (creates it as brain.scenes), turn.py (start, focus,
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import uuid
 from typing import TYPE_CHECKING, Any
@@ -33,12 +34,14 @@ log = logging.getLogger(__name__)
 class SceneManager:
     """Scenes built or loaded this session, and which one is open in the shell.
 
-    Calls: generate_scene, Brain.send/speak, MemoryStore. Needs: server.Brain.
+    Calls: generate_scene, Brain.send/speak. Needs: server.Brain.
     """
 
     def __init__(self, brain: "Brain") -> None:
-        """Start with no scenes. Calls: nothing. Needs: the Brain."""
+        """Start with no scenes open; saved scenes live in <app support>/scenes. Calls: nothing. Needs: the Brain."""
         self.b = brain
+        self.dir = brain.root / "scenes"
+        self.dir.mkdir(parents=True, exist_ok=True)
         self.scenes: dict[str, dict[str, Any]] = {}
         self.open_id: str | None = None
         self.tasks: dict[str, asyncio.Task] = {}
@@ -56,7 +59,7 @@ class SceneManager:
         """Generate, save and show the scene; on failure show a card and say so.
 
         Calls: Brain.models.engine/sampling("scene3d"), generate_scene,
-            MemoryStore.save_scene, Brain.send(SceneShow / CardShow), Brain.speak.
+            json (scenes/<id>.json), Brain.send(SceneShow / CardShow), Brain.speak.
         Needs: a loaded scene3d engine (runtime.ModelManager).
         """
         eng = self.b.models.engine("scene3d")
@@ -76,19 +79,20 @@ class SceneManager:
         scene["description"] = description
         self.scenes[scene_id] = scene
         self.open_id = scene_id
-        self.b.memory.save_scene(scene_id, scene)
+        (self.dir / f"{scene_id}.json").write_text(json.dumps(scene, indent=1))
         await self.b.send(P.SceneShow(scene_id=scene_id, scene=scene))
 
     def open_scene(self, scene_id: str | None = None) -> dict | None:
         """Return a scene by id (default: the open one), loading it from disk if needed.
 
-        Calls: MemoryStore.load_scene. Needs: scenes saved under scenes/<id>.json.
+        Calls: json. Needs: scenes saved under scenes/<id>.json.
         """
         sid = scene_id or self.open_id
         if sid is None:
             return None
         if sid not in self.scenes:
-            s = self.b.memory.load_scene(sid)
+            p = self.dir / f"{sid}.json"
+            s = json.loads(p.read_text()) if p.exists() else None
             if s:
                 self.scenes[sid] = s
         return self.scenes.get(sid)

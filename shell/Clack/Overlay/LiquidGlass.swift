@@ -4,7 +4,7 @@
 //     run time; its contentView / cornerRadius / tintColor / style are public in macOS 26), else
 //     NSVisualEffectView.
 // Needs: nothing.
-// Used by: Overlay/Panels.swift (BubblePanel, the dictation bubble by the caret).
+// Used by: Overlay/BubblePanel.swift (the dictation bubble by the caret).
 
 import AppKit
 
@@ -74,13 +74,6 @@ final class LiquidGlassView: NSView {
             if native { glass.setValue(cornerRadius, forKey: "cornerRadius") } else { glass.layer?.cornerRadius = cornerRadius }
             contentView.radius = cornerRadius
         }
-    }
-
-    /// How much the middle of the glass is dimmed (dark text) or lightened (light text) for reading,
-    /// 0...1; the edges keep their lensing either way. Calls: GlassContent.paint.
-    var washStrength: CGFloat {
-        get { contentView.wash }
-        set { contentView.wash = newValue }
     }
 
     /// Frost in the middle, 0...1: the edge of the glass stays clear and bends what is behind it, and

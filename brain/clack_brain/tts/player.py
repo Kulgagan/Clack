@@ -38,21 +38,18 @@ class AudioPlayer:
     Calls: sounddevice.OutputStream. Needs: the sample rate of the TTS engine (24 kHz).
     """
 
-    def __init__(self, sample_rate: int = 24000, on_segment_start: Callable[[Any], None] | None = None,
-                 on_drained: Callable[[], None] | None = None, device: Any = None) -> None:
+    def __init__(self, sample_rate: int = 24000) -> None:
         """Set up the queue; the output stream opens on the first enqueue.
 
-        Calls: nothing. Needs: optional callbacks (SpeechPipeline installs its own).
+        Calls: nothing. Needs: nothing; SpeechPipeline installs the segment-start and drained callbacks.
         """
         self.sample_rate = sample_rate
-        self.on_segment_start = on_segment_start
-        self.on_drained = on_drained
-        self.device = device
+        self.on_segment_start: Callable[[Any], None] | None = None
+        self.on_drained: Callable[[], None] | None = None
         self._q: collections.deque[list] = collections.deque()  # [tag, audio, pos]
         self._lock = threading.Lock()
         self._stream = None
         self._playing = False
-        self._idle_since = time.monotonic()
         self.callbacks = 0  # incremented by the audio thread; a stalled device stops counting
 
     def _ensure_stream(self) -> None:
@@ -66,7 +63,7 @@ class AudioPlayer:
 
         self._stream = sd.OutputStream(
             samplerate=self.sample_rate, channels=1, dtype="float32", callback=self._callback,
-            blocksize=480, latency="low", device=self.device,
+            blocksize=480, latency="low",
         )
         self._stream.start()
 
@@ -96,7 +93,6 @@ class AudioPlayer:
                 out[filled:] = 0
             if self._playing and not self._q:
                 self._playing = False
-                self._idle_since = time.monotonic()
                 drained = True
         for tag in started:
             if self.on_segment_start:
@@ -197,7 +193,6 @@ class SpeechPipeline:
         self.synth_times: dict[int, tuple[float, float]] = {}  # idx -> (synthesis asked, done), monotonic s (metrics)
         self._task = asyncio.create_task(self._worker())
         self._watch = asyncio.create_task(self._watchdog()) if player is not None else None
-        self.t_first_audio: float | None = None
 
     def say(self, idx: int, text: str) -> None:
         """Queue sentence idx for speaking. Calls: nothing. Needs: chunks from tts/chunker.py."""
@@ -259,8 +254,6 @@ class SpeechPipeline:
         if self._cancelled or self.player is None:
             return
         self._started.add(tag)
-        if self.t_first_audio is None:
-            self.t_first_audio = time.monotonic()
         self.loop.call_soon_threadsafe(self.on_start, tag)
 
     def _drained(self) -> None:
@@ -299,8 +292,6 @@ class SpeechPipeline:
                 self._outstanding += 1
                 if self.tts is None:
                     self._outstanding -= 1
-                    if self.t_first_audio is None:
-                        self.t_first_audio = time.monotonic()
                     self.on_start(idx)
                     await asyncio.sleep(len(text.split()) * self.ms_per_word / 1000)
                     continue

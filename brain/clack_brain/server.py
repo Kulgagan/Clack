@@ -12,7 +12,7 @@ Calls: settings.Settings / app_support_dir, memory.store.MemoryStore,
     memory.summarize.DailySummarizer, dictation.vocab.Dictionary,
     dictation.flow.DictationFlow, runtime.ModelManager, turn.TurnOrchestrator,
     scene3d.manager.SceneManager, agents.loop.AgentManager (lazily),
-    mlx_worker.default_worker, protocol (parse and build messages), home.mount_home.
+    mlx_worker.default_worker, protocol (parse and build messages), home_api.mount (Home page).
 Needs: the token and port from __main__.py; the shell (shell/Clack/Bridge/
     BrainClient.swift) connecting to /ws with that token.
 Used by: __main__.py (creates Brain and the app); every subsystem holds a
@@ -22,11 +22,8 @@ Used by: __main__.py (creates Brain and the app); every subsystem holds a
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
-import time
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -37,6 +34,7 @@ from . import protocol as P
 from .diagram.manager import DiagramManager
 from .dictation.flow import DictationFlow
 from .dictation.vocab import Dictionary
+from .home_api import mount as mount_home
 from .memory.store import MemoryStore
 from .memory.summarize import DailySummarizer
 from .mlx_worker import default_worker
@@ -79,7 +77,6 @@ class Brain:
         self.cards: dict[str, dict] = {}
         self.ws: WebSocket | None = None
         self._send_lock = asyncio.Lock()
-        self.last_metrics: dict | None = None
         self.displays: list[P.DisplayInfo] = []
         self.permissions = P.Permissions()
         self.load_models = load_models
@@ -271,9 +268,9 @@ class Brain:
     async def handle(self, msg: P.Msg) -> None:
         """Route one parsed shell message to the subsystem that handles it.
 
-        Calls: TurnOrchestrator (turn.* / ui.part_clicked / interrupt), SceneManager.closed,
-            DictationFlow (dictation.*), change_setting, AgentManager (interrupts,
-            permission / capture / drive / job messages), send (hello replies).
+        Calls: TurnOrchestrator (turn.* / ui.part_clicked / interrupt), SceneManager / DiagramManager.closed,
+            DictationFlow.edit_observed, change_setting, AgentManager (permission / capture / drive /
+            job messages), send (hello replies).
         Needs: messages parsed by protocol.parse_shell_message.
         """
         t = msg.type
@@ -312,10 +309,6 @@ class Brain:
             self.cards.pop(msg.card_id, None)
         elif t == "interrupt":
             await o.interrupt(msg.reason)
-            if self.agents:
-                await self.agents.on_interrupt()
-        elif t == "dictation.inserted":
-            await self.dictation.inserted(msg)
         elif t == "dictation.edit_observed":
             await self.dictation.edit_observed(msg)
         elif t == "insert.result":
@@ -329,10 +322,10 @@ class Brain:
 
 
 def create_app(brain: Brain) -> FastAPI:
-    """Build the FastAPI app: /ws for the shell, /health, and the Home routes.
+    """Build the FastAPI app: /ws for the shell, and the Home routes.
 
     Calls: Brain.start / stop (startup / shutdown), protocol.parse_shell_message,
-        Brain.handle, TurnOrchestrator.on_audio, home.mount_home.
+        Brain.handle, TurnOrchestrator.on_audio, home_api.mount.
     Needs: the Brain from __main__.py.
     """
     app = FastAPI(title="Clack brain", docs_url=None, redoc_url=None, openapi_url=None)
@@ -397,13 +390,6 @@ def create_app(brain: Brain) -> FastAPI:
             if brain.ws is ws:
                 brain.ws = None
             log.info("shell disconnected")
-
-    @app.get("/health")
-    async def health() -> dict:
-        """Liveness check with state, profile and loaded models. Calls: ModelManager.loaded_names. Needs: nothing."""
-        return {"ok": True, "state": brain.state, "profile": brain.models.profile, "models": brain.models.loaded_names()}
-
-    from .home import mount_home
 
     mount_home(app, brain)
     return app

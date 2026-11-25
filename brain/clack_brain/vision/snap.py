@@ -8,7 +8,7 @@ Boxes for CIRCLE snap to an element covering more than 60% of the box.
 Calls: rapidfuzz (label similarity), math.
 Needs: the AX elements the shell sends in turn.ax_snapshot (AXSnapshot.swift),
     in display-local points.
-Used by: turn.py (snap_point, snap_box, Element.from_dict).
+Used by: pointing.py (snap_point, snap_box), turn.py (Element.from_dict).
 """
 
 from __future__ import annotations
@@ -34,13 +34,6 @@ _CODEISH = re.compile(r"[()_=\[\]{}<>:;\"'/\\]|\d")
 CONTAINER_FRACTION = 0.15
 THRESHOLD = 0.55
 W_LABEL, W_DIST, INSIDE_BONUS = 0.65, 0.35, 0.10
-
-INTERACTIVE_ROLES = {
-    "AXButton", "AXMenuItem", "AXMenuBarItem", "AXCheckBox", "AXRadioButton", "AXPopUpButton",
-    "AXTextField", "AXTextArea", "AXTab", "AXTabGroup", "AXLink", "AXRow", "AXCell", "AXImage",
-    "AXStaticText", "AXComboBox", "AXSlider", "AXSwitch", "AXToggle", "AXDisclosureTriangle",
-    "AXSegmentedControl", "AXMenuButton", "AXSearchField", "AXIncrementor", "AXColorWell",
-}
 
 
 @dataclass
@@ -158,7 +151,7 @@ def snap_point(p: tuple[float, float], label: str, elements: list[Element], disp
     """Snap a POINT (display points) to the best-scoring element, or keep it if none scores >= 0.55.
 
     Calls: candidates, score_element. Needs: the point after coordinate conversion
-        (vision/coords.py), the tag label and the AX elements from turn.py.
+        (vision/coords.py), the tag label and the AX elements (pointing.py).
     """
     elements = list(elements)
     cands = candidates(p, elements, display_size[0] * display_size[1])

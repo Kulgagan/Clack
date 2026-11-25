@@ -5,7 +5,6 @@ from clack_brain.vision.coords import (
     Size,
     TurnGeometry,
     display_point_to_model,
-    display_to_global,
     image_to_display,
     display_to_image,
     model_box_to_display,
@@ -15,7 +14,6 @@ from clack_brain.vision.coords import (
 )
 from clack_brain.vision.images import crop_image, model_image_size
 from clack_brain.vision.snap import Element, snap_box, snap_point
-from clack_brain.vision.strokes import classify, split_on_pauses
 
 GEOM = TurnGeometry(image=Size(1280, 832), full=Size(3024, 1964), display=Size(1512, 982), coord_format="norm1000")
 
@@ -60,10 +58,6 @@ def test_crop_mapping():
     assert tf.from_full(1256, 756) == (128, 128)
     x, y = crop_model_point_to_display(500, 500, "norm1000", tf, GEOM.full, GEOM.display)
     assert (x, y) == pytest.approx((1256 / 2, 756 / 2))
-
-
-def test_multi_display_offsets():
-    assert display_to_global(10, 20, (1512, -200, 1920, 1080)) == (1522, -180)
 
 
 def test_crop_image_sizes():
@@ -113,34 +107,6 @@ def test_empty_ax_list():
 def test_snap_box():
     box, ok = snap_box((95, 95, 185, 128), els(), (1512, 982))
     assert ok and box == (94, 94, 186, 130)
-
-
-# ---------------------------------------------------------------- strokes
-def test_point():
-    assert classify([(10, 10), (15, 12), (20, 15)]).kind == "point"
-
-
-def test_circle():
-    import math
-
-    pts = [(200 + 60 * math.cos(a / 20 * 2 * math.pi), 200 + 40 * math.sin(a / 20 * 2 * math.pi)) for a in range(21)]
-    s = classify(pts)
-    assert s.kind == "circle"
-    assert s.bbox == pytest.approx((140, 160, 260, 240), abs=1)
-
-
-def test_scribble():
-    s = classify([(0, 0), (100, 0), (0, 10), (100, 10)])
-    assert s.kind == "scribble" and s.bbox == (-12, -12, 112, 22)
-
-
-def test_ignore():
-    assert classify([(0, 0), (30, 0), (45, 0)]).kind == "ignore"
-
-
-def test_split_on_pauses():
-    pts = [(0, 0, 0), (1, 1, 100), (2, 2, 500), (3, 3, 520)]
-    assert [len(s) for s in split_on_pauses(pts)] == [2, 2]
 
 
 def test_point_near_screen_text_snaps_to_the_words():

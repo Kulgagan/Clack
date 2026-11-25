@@ -47,30 +47,14 @@ public enum JSONValue: Codable, Equatable, Sendable {
         return nil
     }
 
-    /// Typed accessors: string, number, bool, array (nil when the type differs). Calls: nothing. Needs: nothing.
+    /// Typed accessors: string, bool (nil when the type differs). Calls: nothing. Needs: nothing.
     public var stringValue: String? { if case .string(let s) = self { return s }; return nil }
-    public var doubleValue: Double? { if case .number(let n) = self { return n }; return nil }
     public var boolValue: Bool? { if case .bool(let b) = self { return b }; return nil }
-    public var arrayValue: [JSONValue]? { if case .array(let a) = self { return a }; return nil }
 
     /// Serialized JSON text (for handing to a WKWebView).
     /// Calls: JSONEncoder. Needs: nothing.
     public func jsonString() -> String {
         guard let d = try? JSONEncoder().encode(self) else { return "null" }
         return String(decoding: d, as: UTF8.self)
-    }
-
-    /// Convert Foundation values (from JSONSerialization) into JSONValue. Calls: itself recursively. Needs: nothing.
-    public static func from(_ any: Any?) -> JSONValue {
-        switch any {
-        case nil: return .null
-        case let b as Bool: return .bool(b)
-        case let i as Int: return .number(Double(i))
-        case let d as Double: return .number(d)
-        case let s as String: return .string(s)
-        case let a as [Any]: return .array(a.map { from($0) })
-        case let o as [String: Any]: return .object(o.mapValues { from($0) })
-        default: return .null
-        }
     }
 }

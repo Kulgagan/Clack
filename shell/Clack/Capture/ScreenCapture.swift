@@ -1,60 +1,16 @@
-// ScreenCapture.swift: display geometry helpers and the per-turn screenshot.
+// ScreenCapture.swift: the per-turn screenshot.
 //
-// Calls: NSScreen / CGDisplayBounds (geometry), CGEvent (mouse location),
-//     ScreenCaptureKit (SCShareableContent, SCContentFilter, SCScreenshotManager),
-//     ImageIO (JPEG encoding), ClackCore.DisplayMap.
+// Calls: ScreenCaptureKit (SCShareableContent, SCContentFilter, SCScreenshotManager),
+//     ImageIO (JPEG encoding), Displays.id (Capture/Displays.swift, for the backing scale).
 // Needs: Screen Recording permission; macOS 14.2+ for SCScreenshotManager.
 // Used by: App/TurnController.swift (turn.screenshot, capture.result), App/MenuBarController.swift
-//     (Debug > Capture eval sample), and Displays.* across App/, Overlay/ and Control/.
+//     (Debug > Capture eval sample).
 
 import AppKit
-import CoreGraphics
 import ImageIO
 import ScreenCaptureKit
 import ClackCore
 import UniformTypeIdentifiers
-
-/// NSScreen <-> DisplayGeometry helpers.
-/// Calls: NSScreen, CoreGraphics. Needs: nothing.
-enum Displays {
-    /// CGDirectDisplayID of an NSScreen. Calls: NSScreen.deviceDescription. Needs: nothing.
-    static func id(of screen: NSScreen) -> UInt32 {
-        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
-    }
-
-    /// All displays with frames in global Quartz coordinates (top-left origin).
-    /// Calls: NSScreen.screens, CGDisplayBounds. Needs: nothing.
-    static func geometry() -> [DisplayGeometry] {
-        NSScreen.screens.map { s in
-            let id = id(of: s)
-            let b = CGDisplayBounds(id)
-            return DisplayGeometry(id: id, x: b.origin.x, y: b.origin.y, width: b.width, height: b.height, scale: s.backingScaleFactor)
-        }
-    }
-
-    /// A DisplayMap of the current displays. Calls: geometry. Needs: nothing.
-    static func map() -> DisplayMap { DisplayMap(displays: geometry()) }
-
-    /// Displays in protocol form (sent in hello). Calls: geometry. Needs: Core/Messages.swift.
-    static func info() -> [DisplayInfo] {
-        geometry().map { DisplayInfo(id: $0.id, frameGlobal: [$0.x, $0.y, $0.width, $0.height], scale: $0.scale) }
-    }
-
-    /// Mouse location in global Quartz points.
-    /// Calls: CGEvent(source:).location. Needs: nothing.
-    static func mouseGlobal() -> CGPoint {
-        CGEvent(source: nil)?.location ?? .zero
-    }
-
-    /// The display under the mouse (the one Clack captures). Calls: mouseGlobal, map. Needs: nothing.
-    static func displayUnderMouse() -> DisplayGeometry? {
-        let p = mouseGlobal()
-        return map().display(atGlobalX: p.x, y: p.y)
-    }
-
-    /// NSScreen for a display id. Calls: id(of:). Needs: nothing.
-    static func screen(for id: UInt32) -> NSScreen? { NSScreen.screens.first { Self.id(of: $0) == id } }
-}
 
 /// ScreenCaptureKit screenshot of one display, excluding all of Clack's windows (BUILD.md 10.2).
 /// Calls: ScreenCaptureKit, ImageIO. Needs: Screen Recording permission.
@@ -65,6 +21,9 @@ enum ScreenCapture {
         let wPx: Int
         let hPx: Int
         let cgImage: CGImage
+
+        /// The screenshot as it goes to the brain (base64 JPEG and its pixel size). Calls: nothing. Needs: nothing.
+        var message: ScreenImage { ScreenImage(jpegB64: jpeg.base64EncodedString(), wPx: wPx, hPx: hPx) }
     }
 
     /// Capture failures: no display, permission denied, JPEG encoding failed.

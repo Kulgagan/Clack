@@ -18,9 +18,9 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Any, Literal, Union
+from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 MATERIALS = ("metal", "plastic", "glass", "rubber", "organic", "stone", "wood", "emissive")
@@ -61,93 +61,66 @@ class _S(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+def _non_negative(v: float) -> float:
+    """Require a finite number >= 0 (cylinder radii). Calls: _finite. Needs: nothing."""
+    _finite(v)
+    if v < 0:
+        raise ValueError("radius must be >= 0")
+    return v
+
+
+# A size: a finite number > 0. Radius: finite and >= 0 (a cylinder may taper to a point).
+Size = Annotated[float, AfterValidator(_pos)]
+Radius = Annotated[float, AfterValidator(_non_negative)]
+
+
 class Box(_S):
-    """Box shape (width, height, depth > 0). Calls: _pos. Needs: nothing."""
+    """Box shape. Calls: nothing. Needs: nothing."""
 
     type: Literal["box"]
-    width: float
-    height: float
-    depth: float
-    @field_validator("width", "height", "depth")
-    @classmethod
-    def check_positive(cls, v: float) -> float:
-        """Sizes must be > 0. Calls: _pos. Needs: nothing."""
-        return _pos(v)
+    width: Size
+    height: Size
+    depth: Size
 
 
 class Sphere(_S):
-    """Sphere shape (radius > 0). Calls: _pos. Needs: nothing."""
+    """Sphere shape. Calls: nothing. Needs: nothing."""
 
     type: Literal["sphere"]
-    radius: float
-    @field_validator("radius")
-    @classmethod
-    def check_positive(cls, v: float) -> float:
-        """Radius must be > 0. Calls: _pos. Needs: nothing."""
-        return _pos(v)
+    radius: Size
 
 
 class Cylinder(_S):
-    """Cylinder shape (radii >= 0, height > 0). Calls: _finite, _pos. Needs: nothing."""
+    """Cylinder shape (either radius may be 0). Calls: nothing. Needs: nothing."""
 
     type: Literal["cylinder"]
-    radiusTop: float
-    radiusBottom: float
-    height: float
-
-    @field_validator("radiusTop", "radiusBottom")
-    @classmethod
-    def _r(cls, v: float) -> float:
-        """Radii must be finite and >= 0. Calls: _finite. Needs: nothing."""
-        _finite(v)
-        if v < 0:
-            raise ValueError("radius must be >= 0")
-        return v
-
-    @field_validator("height")
-    @classmethod
-    def check_positive(cls, v: float) -> float:
-        """Height must be > 0. Calls: _pos. Needs: nothing."""
-        return _pos(v)
+    radiusTop: Radius
+    radiusBottom: Radius
+    height: Size
 
 
 class Cone(_S):
-    """Cone shape (radius, height > 0). Calls: _pos. Needs: nothing."""
+    """Cone shape. Calls: nothing. Needs: nothing."""
 
     type: Literal["cone"]
-    radius: float
-    height: float
-    @field_validator("radius", "height")
-    @classmethod
-    def check_positive(cls, v: float) -> float:
-        """Sizes must be > 0. Calls: _pos. Needs: nothing."""
-        return _pos(v)
+    radius: Size
+    height: Size
 
 
 class Torus(_S):
-    """Torus shape (radius, tube > 0). Calls: _pos. Needs: nothing."""
+    """Torus shape. Calls: nothing. Needs: nothing."""
 
     type: Literal["torus"]
-    radius: float
-    tube: float
-    @field_validator("radius", "tube")
-    @classmethod
-    def check_positive(cls, v: float) -> float:
-        """Sizes must be > 0. Calls: _pos. Needs: nothing."""
-        return _pos(v)
+    radius: Size
+    tube: Size
 
 
 class Capsule(_S):
-    """Capsule shape (radius, length > 0). Calls: _pos. Needs: nothing."""
+    """Capsule shape. Calls: nothing. Needs: nothing."""
 
     type: Literal["capsule"]
-    radius: float
-    length: float
-    @field_validator("radius", "length")
-    @classmethod
-    def check_positive(cls, v: float) -> float:
-        """Sizes must be > 0. Calls: _pos. Needs: nothing."""
-        return _pos(v)
+    radius: Size
+    length: Size
 
 
 def _check_points(pts: list[list[float]], dims: int, min_n: int) -> list[list[float]]:
@@ -184,11 +157,11 @@ class Lathe(_S):
 
 
 class Extrude(_S):
-    """Extrude shape: a 2D outline pushed out by depth > 0. Calls: _check_points, _pos. Needs: nothing."""
+    """Extrude shape: a 2D outline pushed out by depth. Calls: _check_points. Needs: nothing."""
 
     type: Literal["extrude"]
     points: list[list[float]]
-    depth: float
+    depth: Size
 
     @field_validator("points")
     @classmethod
@@ -196,31 +169,19 @@ class Extrude(_S):
         """At least 3 (x, y) points. Calls: _check_points. Needs: nothing."""
         return _check_points(v, 2, 3)
 
-    @field_validator("depth")
-    @classmethod
-    def check_positive(cls, v: float) -> float:
-        """Depth must be > 0. Calls: _pos. Needs: nothing."""
-        return _pos(v)
-
 
 class Tube(_S):
-    """Tube shape: a 3D path with a radius > 0. Calls: _check_points, _pos. Needs: nothing."""
+    """Tube shape: a 3D path with a radius. Calls: _check_points. Needs: nothing."""
 
     type: Literal["tube"]
     path: list[list[float]]
-    radius: float
+    radius: Size
 
     @field_validator("path")
     @classmethod
     def _p(cls, v):
         """At least 2 (x, y, z) points. Calls: _check_points. Needs: nothing."""
         return _check_points(v, 3, 2)
-
-    @field_validator("radius")
-    @classmethod
-    def check_positive(cls, v: float) -> float:
-        """Radius must be > 0. Calls: _pos. Needs: nothing."""
-        return _pos(v)
 
 
 Shape = Union[Box, Sphere, Cylinder, Cone, Torus, Capsule, Lathe, Extrude, Tube]

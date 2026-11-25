@@ -115,12 +115,6 @@ public struct ChordStateMachine: Sendable {
         return nil
     }
 
-    /// Which chord is currently held, if any. Calls: nothing. Needs: nothing.
-    public var isHolding: Kind? {
-        if case .holding(let k, _) = state { return k }
-        return nil
-    }
-
     /// Modifier state changed: start settling, recognize a chord, end a hold (tap = cancelled),
     /// or ignore unrelated combos until everything is released. Calls: registerTap, classify. Needs: nothing.
     public mutating func flagsChanged(_ m: ModifierSet, at t: Double) -> [ChordEvent] {

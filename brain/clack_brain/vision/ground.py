@@ -10,7 +10,7 @@ Calls: engine.fork and engine.generate (MLXEngine reuses its cache; OpenAICompat
     resends the conversation), parse.tags.parse_all / parse_tag (reads the tag out of the reply).
 Needs: an engine with a `fork` method (otherwise returns None), the
     conversation handle and the mark right after the screenshot (from turn.py).
-Used by: turn.py (background grounding task for POINT / CIRCLE tags).
+Used by: pointing.py (background grounding task for POINT / CIRCLE tags).
 """
 
 from __future__ import annotations

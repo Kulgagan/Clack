@@ -6,7 +6,7 @@ minimum. If speech frames total under 250 ms, the turn counts as empty.
 
 Calls: numpy only.
 Needs: nothing from other Clack files.
-Used by: stt/parakeet.py (one SpeechActivity per session; also feeds the mic level meter).
+Used by: stt/parakeet.py (one SpeechActivity per session: the silence guard and pause cuts).
 """
 
 from __future__ import annotations
@@ -73,16 +73,6 @@ class SpeechActivity:
     def audio_ms(self) -> float:
         """Milliseconds of audio measured so far. Calls: nothing. Needs: nothing."""
         return len(self.rms) * self.frame_ms
-
-    @property
-    def level(self) -> float:
-        """Recent level 0..1 for a UI meter.
-
-        Calls: nothing. Needs: nothing; the value is sent to the shell's buddy mic ring.
-        """
-        if not self.rms:
-            return 0.0
-        return float(min(1.0, self.rms[-1] / 0.1))
 
     def is_empty(self) -> bool:
         """True when there was under 250 ms of speech (the turn is treated as silence).

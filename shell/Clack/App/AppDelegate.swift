@@ -25,7 +25,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Model download and load progress for the first window (from models.progress).
     let startup = StartupStatus()
     private var permTimer: Timer?
-    private var helloSent = false
     static let version = "0.1.0"
 
     /// Create the overlay, turn controller and menu; hook up brain/client callbacks; start the

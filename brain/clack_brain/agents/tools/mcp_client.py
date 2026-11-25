@@ -17,7 +17,6 @@ from __future__ import annotations
 import logging
 import os
 from contextlib import AsyncExitStack
-from typing import Any
 
 from ...llm.engine import tool_schema
 from .builtin import Tool, ToolError
@@ -34,12 +33,10 @@ class MCPHub:
     def __init__(self) -> None:
         """Start disconnected. Calls: nothing. Needs: nothing."""
         self.stack: AsyncExitStack | None = None
-        self.sessions: dict[str, Any] = {}
         self.tools: dict[str, Tool] = {}
-        self.errors: dict[str, str] = {}
 
     async def connect(self, servers: list[dict]) -> None:
-        """(Re)connect to every server and list its tools; failures are kept in `errors`.
+        """(Re)connect to every server and list its tools; a server that fails is logged and skipped.
 
         Calls: close, mcp stdio_client / streamablehttp_client, ClientSession.initialize
             and list_tools, _add.
@@ -51,8 +48,7 @@ class MCPHub:
         try:
             from mcp import ClientSession, StdioServerParameters
             from mcp.client.stdio import stdio_client
-        except ImportError as exc:  # noqa: F841
-            self.errors["*"] = "mcp package not installed"
+        except ImportError:  # the mcp package is not installed: no MCP tools
             return
         self.stack = AsyncExitStack()
         for cfg in servers:
@@ -69,14 +65,12 @@ class MCPHub:
                     read, write = await self.stack.enter_async_context(stdio_client(params))
                 session = await self.stack.enter_async_context(ClientSession(read, write))
                 await session.initialize()
-                self.sessions[name] = session
                 listed = await session.list_tools()
                 tier = cfg.get("tier", "ask")
                 for t in listed.tools:
                     self._add(name, session, t, tier)
                 log.info("MCP server %s: %d tools", name, len(listed.tools))
             except Exception as exc:  # noqa: BLE001
-                self.errors[name] = str(exc)[:200]
                 log.warning("MCP server %s failed: %s", name, exc)
 
     def _add(self, server: str, session, t, tier: str) -> None:
@@ -117,5 +111,4 @@ class MCPHub:
             except Exception:  # noqa: BLE001
                 pass
         self.stack = None
-        self.sessions.clear()
         self.tools.clear()

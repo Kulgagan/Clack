@@ -1,12 +1,12 @@
 // StrokeClassifier.swift (ClackCore): classifies mouse strokes drawn while talking.
 //
 // Calls: Foundation only.
-// Needs: nothing else; same thresholds as brain/clack_brain/vision/strokes.py.
+// Needs: nothing else (BUILD.md 12).
 // Used by: App/TurnController.swift (sends turn.stroke), ClackTests/CoreTests.swift.
 
 import Foundation
 
-/// Mirror of brain/clack_brain/vision/strokes.py for live rendering (BUILD.md 12).
+/// What a stroke was: a point, a circle, a scribble, or nothing to send.
 public enum StrokeKind: String, Sendable { case point, circle, scribble, ignore }
 
 /// A classified stroke: kind plus bounding box [x1, y1, x2, y2] in display points.
@@ -39,18 +39,5 @@ public enum StrokeClassifier {
         }
         if len > 60 { return .init(kind: .scribble, bbox: [bb[0] - 12, bb[1] - 12, bb[2] + 12, bb[3] + 12]) }
         return .init(kind: .ignore, bbox: bb)
-    }
-
-    /// Split [x, y, t_ms] samples wherever the mouse rested more than `pauseMs`.
-    /// Calls: nothing. Needs: [x, y, t_ms] samples recorded while the chord is held.
-    public static func splitOnPauses(_ pts: [[Double]], pauseMs: Double = 300) -> [[[Double]]] {
-        var out: [[[Double]]] = []
-        var cur: [[Double]] = []
-        for p in pts {
-            if let l = cur.last, p[2] - l[2] > pauseMs { out.append(cur); cur = [] }
-            cur.append(p)
-        }
-        if !cur.isEmpty { out.append(cur) }
-        return out
     }
 }

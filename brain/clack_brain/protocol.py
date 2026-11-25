@@ -103,16 +103,16 @@ class AXElement(Msg):
 
 
 class Shape(Msg):
-    """A drawing for overlay.draw (circle, arrow, highlight, underline, box, badge), in display points."""
+    """A drawing for overlay.draw, in display points: an arrow to (x, y), or a circle, highlight or
+    underline of the box (x1, y1, x2, y2)."""
 
-    kind: Literal["circle", "arrow", "highlight", "underline", "box", "badge"]
+    kind: Literal["circle", "arrow", "highlight", "underline"]
     x: float | None = None
     y: float | None = None
     x1: float | None = None
     y1: float | None = None
     x2: float | None = None
     y2: float | None = None
-    n: int | None = None
 
 
 class Anchor(Msg):
@@ -231,20 +231,10 @@ class CardClosed(Msg):
 
 
 class Interrupt(Msg):
-    """Shell -> brain: Esc or a new chord while speaking. Handled by TurnOrchestrator.interrupt and AgentManager."""
+    """Shell -> brain: Esc or a new chord while speaking. Handled by TurnOrchestrator.interrupt."""
 
     type: Literal["interrupt"] = "interrupt"
     reason: Literal["escape", "new_turn"]
-
-
-class DictationInserted(Msg):
-    """Shell -> brain: dictated text was inserted (by AX or paste). Handled by DictationFlow.inserted."""
-
-    type: Literal["dictation.inserted"] = "dictation.inserted"
-    turn_id: str
-    text: str
-    method: Literal["ax", "paste"]
-    element_ref: str = ""
 
 
 class DictationEditObserved(Msg):
@@ -336,7 +326,7 @@ class JobControl(Msg):
 ShellMessage = Annotated[
     Union[
         Hello, TurnBegin, TurnScreenshot, TurnAXSnapshot, TurnScreenText, TurnStroke, TurnText, TurnEnd,
-        PartClicked, SceneClosed, CardClosed, Interrupt, DictationInserted, DictationEditObserved,
+        PartClicked, SceneClosed, CardClosed, Interrupt, DictationEditObserved,
         InsertResult, SettingsChanged, PermissionResponse, CaptureResult, DriveResult, DriveKilled,
         JobControl,
     ],
@@ -600,7 +590,7 @@ class DriveAction(Msg):
 
     type: Literal["drive.action"] = "drive.action"
     request_id: str
-    action: Literal["click", "press", "set_value", "type_text", "key", "scroll", "move"]
+    action: Literal["click", "press", "type_text", "key", "scroll"]
     display_id: int | None = None
     x: float | None = None
     y: float | None = None

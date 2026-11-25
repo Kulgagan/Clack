@@ -8,14 +8,14 @@ Calls: Brain methods and state (change_setting, send, turns, models, memory,
     protocol messages (Status, SceneShow, CardShow), settings.DEFAULTS.
 Needs: the Brain from server.py and the page at home/home.html. The shell's
     HomeWindow.swift opens /home?token=... in a WKWebView.
-Used by: home.mount_home (called from server.create_app).
+Used by: server.create_app.
 """
 
 from __future__ import annotations
 
 import statistics
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -149,15 +149,6 @@ def mount(app: FastAPI, brain: "Brain") -> None:
         daily = brain.memory.daily_path(__import__("datetime").date.fromisoformat(d)) if d else None
         return {"days": days, "day": d, "conversations": convs,
                 "daily_summary": daily.read_text() if daily and daily.exists() else None}
-
-    @app.get("/api/scenes/{scene_id}")
-    async def scene(request: Request, scene_id: str) -> dict:
-        """Return a saved 3D scene. Calls: check, MemoryStore.load_scene. Needs: the scene id."""
-        check(request)
-        s = brain.memory.load_scene(scene_id)
-        if s is None:
-            raise HTTPException(404)
-        return s
 
     @app.post("/api/scenes/{scene_id}/open")
     async def open_scene(request: Request, scene_id: str) -> dict:

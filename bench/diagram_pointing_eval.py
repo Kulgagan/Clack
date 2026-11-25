@@ -250,7 +250,7 @@ def error(p, tgt) -> float:
 # ------------------------------------------------------------------ stages
 async def zoom(eng, full, g, xd, yd, label, side, accept_f, out_side: int | None = None,
                urgent: bool = True) -> tuple[float, float] | None:
-    """Re-ask on a side x side full-resolution crop around (xd, yd), like turn.zoom_refine.
+    """Re-ask on a side x side full-resolution crop around (xd, yd), like pointing.Pointing.zoom_refine.
     out_side downsizes the crop first (fewer image tokens, faster)."""
     xf, yf = C.display_to_full(xd, yd, g.full, g.display)
     crop, tf = centered_crop(full, xf, yf, side)

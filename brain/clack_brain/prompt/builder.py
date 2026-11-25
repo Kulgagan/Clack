@@ -5,7 +5,7 @@ once per conversation. L2 = text-only history. L3 = this turn: screenshot,
 screen line, optional element list / stroke crop / 3D line, and the transcript.
 The layers are ordered so the engine can cache each prefix.
 
-Calls: llm.engine (ChatMessage, ImagePart, TextPart), vision.coords (coord_spec,
+Calls: llm.engine.ChatMessage, vision.coords (coord_spec,
     format_model_number).
 Needs: the .md templates in this folder (system_prompt.md, cleanup_prompt.md,
     scene_prompt.md), memory text from memory/store.py, and the model's coord format.
@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from ..llm.engine import ChatMessage, ImagePart, Part, TextPart
+from ..llm.engine import ChatMessage
 from ..vision.coords import coord_spec, format_model_number
 
 PROMPT_DIR = Path(__file__).parent
@@ -72,8 +72,7 @@ SCENE3D_RULE = (
     "- [FOCUS3D:part_id]  highlights a part of the open 3D model.\n"
 )
 
-# Rough token budgets for a 16K context (BUILD.md 7.2).
-L1_BUDGET = 2000
+# Rough token budget for L2 in a 16K context (BUILD.md 7.2).
 L2_BUDGET = 6000
 CHARS_PER_TOKEN = 4
 
@@ -245,18 +244,3 @@ def user_said(text: str) -> str:
     """The "[user said] ..." transcript line. Calls: nothing. Needs: the STT transcript."""
     return f"\n[user said] {text.strip()}"
 
-
-def l3_parts(screen: str, image: ImagePart | None, extra: list[Part] | None = None) -> list[Part]:
-    """Assemble L3 parts as screen text, image, extras.
-
-    Currently unused: this is the older order, and turn.py now builds L3 itself
-    with the image first (Phase 2 finding).
-
-    Calls: llm.engine.TextPart. Needs: nothing else.
-    """
-    parts: list[Part] = [TextPart(screen)]
-    if image is not None:
-        parts.append(image)
-    if extra:
-        parts.extend(extra)
-    return parts

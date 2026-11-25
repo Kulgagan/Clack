@@ -47,8 +47,6 @@ class OpenAICompatEngine:
     Calls: openai.AsyncOpenAI, httpx, subprocess. Needs: server details from models.toml.
     """
 
-    supports_staged_prefill = False
-
     def __init__(
         self,
         base_url: str,
@@ -56,9 +54,7 @@ class OpenAICompatEngine:
         *,
         name: str = "openai_compat",
         supports_json_schema: bool = False,
-        extra_body: dict[str, Any] | None = None,
         managed_cmd: str | None = None,
-        api_key: str = "sk-local",
     ) -> None:
         """Create the HTTP client; detects Ollama by its default port 11434.
 
@@ -70,10 +66,9 @@ class OpenAICompatEngine:
         self.base_url = base_url
         self.model_name = model_name
         self.supports_json_schema = supports_json_schema
-        self.extra_body = extra_body or {}
         self.managed_cmd = managed_cmd
         self._proc: subprocess.Popen | None = None
-        self.client = AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=600)
+        self.client = AsyncOpenAI(base_url=base_url, api_key="sk-local", timeout=600)  # local servers ignore the key
         self._streams: dict[str, Any] = {}
         self.is_ollama = ":11434" in base_url
 
@@ -191,10 +186,8 @@ class OpenAICompatEngine:
         )
         if params.stop:
             kw["stop"] = params.stop
-        extra = dict(self.extra_body)
-        extra["top_k"] = params.top_k
-        extra["min_p"] = params.min_p
-        extra.setdefault("chat_template_kwargs", {})["enable_thinking"] = params.enable_thinking
+        extra: dict[str, Any] = {"top_k": params.top_k, "min_p": params.min_p,
+                                 "chat_template_kwargs": {"enable_thinking": params.enable_thinking}}
         if self.is_ollama:
             # Ollama's OpenAI layer reads "reasoning_effort"/"think"; turn thinking off.
             if not params.enable_thinking:

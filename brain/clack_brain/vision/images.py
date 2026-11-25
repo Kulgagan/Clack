@@ -6,7 +6,7 @@ refine) together with the transform that maps crop coordinates back to F.
 
 Calls: Pillow (decode, resize, crop, draw), vision.coords.CropTransform.
 Needs: base64 JPEG screenshots from the shell (turn.screenshot / capture.result).
-Used by: turn.py (model image, stroke crops, zoom refine), agents/loop.py
+Used by: turn.py (model image, stroke crops), pointing.py (zoom refine), agents/loop.py
     (agent screenshots and zoom-refined clicks).
 """
 
@@ -50,13 +50,6 @@ def decode_jpeg_b64(b64: str) -> Image.Image:
     img = Image.open(io.BytesIO(base64.b64decode(b64)))
     img.load()
     return img.convert("RGB")
-
-
-def encode_jpeg(img: Image.Image, quality: int = 85) -> bytes:
-    """Encode an image as JPEG bytes. Calls: Pillow. Needs: nothing from other files."""
-    buf = io.BytesIO()
-    img.convert("RGB").save(buf, format="JPEG", quality=quality)
-    return buf.getvalue()
 
 
 def make_model_image(full: Image.Image, max_side: int = 1280, multiple: int = 32) -> Image.Image:
@@ -160,7 +153,7 @@ def centered_crop(
     """Square crop of `side` F pixels centered on a point, clamped to the image.
 
     Calls: coords.CropTransform, Pillow. Needs: a point in F pixels (zoom refine
-        in turn.py and agents/loop.py).
+        in pointing.py and agents/loop.py).
     """
     side_w, side_h = min(side, full.width), min(side, full.height)
     left = min(max(0, cx_f - side_w / 2), full.width - side_w)

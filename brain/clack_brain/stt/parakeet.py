@@ -38,7 +38,7 @@ PARTIAL_WINDOW_S = 20.0
 
 
 class ParakeetSTT:
-    """The loaded Parakeet model; implements stt.base.STTEngine.
+    """The loaded Parakeet model: load, transcribe, and start_session for one utterance.
 
     Calls: parakeet_mlx. Needs: a runner on the MLX worker.
     """

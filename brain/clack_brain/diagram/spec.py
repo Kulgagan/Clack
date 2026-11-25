@@ -100,20 +100,54 @@ def _clip(s: str, n: int) -> str:
     return cut or s[:n]
 
 
+def _name_note(raw: str) -> tuple[str, str]:
+    """A box written as "Name" or "Name (note)": its clipped name ("" if none) and its note.
+    Calls: _clip. Needs: nothing."""
+    raw = raw.strip().strip("\"'")
+    m = _NOTE.match(raw)
+    name, note = (m.group(1), m.group(2)) if m and m.group(1).strip() else (raw, "")
+    return _clip(name, MAX_NAME), note
+
+
+def _add_chain(spec: Spec, pieces: list[str], box, max_edges: int) -> Node | None:
+    """One statement with arrows ("A -> B -> C: label"): its boxes (made with `box`) and its arrows,
+    the label on the last one. The same arrow again keeps both labels. Returns the statement's last box.
+    Calls: _expand_lists, _clip, box. Needs: the statement split by _ARROW (names and arrows alternating)."""
+    # pieces: name, arrow, name, arrow, name ...; a label after the last name's ":"
+    names, arrows = _expand_lists(pieces[0::2], pieces[1::2])
+    label = ""
+    if ":" in names[-1]:
+        names[-1], label = names[-1].split(":", 1)
+    nodes = [box(n) for n in names]
+    for k, arrow in enumerate(arrows):
+        a, b = nodes[k], nodes[k + 1]
+        if arrow in _BACKWARD:
+            a, b = b, a
+        if a is None or b is None or a.id == b.id:
+            continue
+        lab = _clip(label, MAX_EDGE_LABEL) if k == len(arrows) - 1 else ""
+        dup = next((e for e in spec.edges if e.src == a.id and e.dst == b.id), None)
+        if dup is not None:  # the same arrow again (a message sent twice): one arrow, both labels
+            if lab and lab not in dup.label:
+                dup.label = _clip(f"{dup.label} / {lab}" if dup.label else lab, MAX_EDGE_LABEL * 2)
+            continue
+        if len(spec.edges) < max_edges:
+            spec.edges.append(Edge(a.id, b.id, lab, _KIND.get(arrow, "arrow")))
+    return nodes[-1]
+
+
 def parse(text: str) -> Spec | None:
     """The diagram in a [DIAGRAM:...] tag's text, or None if it has fewer than two boxes.
 
-    Calls: box (inner), _clip, node_id. Needs: the tag's text without the brackets or "DIAGRAM:".
+    Calls: box (inner), _name_note, _add_chain, _clip, node_id. Needs: the tag's text without the
+        brackets or "DIAGRAM:".
     """
     spec = Spec()
     ids: dict[str, Node] = {}
 
     def box(raw: str) -> Node | None:
         """The node for a box written as "Name" or "Name (note)", creating it on first use."""
-        raw = raw.strip().strip("\"'")
-        m = _NOTE.match(raw)
-        name, note = (m.group(1), m.group(2)) if m and m.group(1).strip() else (raw, "")
-        name = _clip(name, MAX_NAME)
+        name, note = _name_note(raw)
         if not name:
             return None
         nid = node_id(name)
@@ -142,27 +176,7 @@ def parse(text: str) -> Spec | None:
                 lone.append((prev, n))
                 prev = n
             continue
-        # pieces: name, arrow, name, arrow, name ...; a label after the last name's ":"
-        names, arrows = _expand_lists(pieces[0::2], pieces[1::2])
-        label = ""
-        if ":" in names[-1]:
-            names[-1], label = names[-1].split(":", 1)
-        nodes = [box(n) for n in names]
-        for k, arrow in enumerate(arrows):
-            a, b = nodes[k], nodes[k + 1]
-            if arrow in _BACKWARD:
-                a, b = b, a
-            if a is None or b is None or a.id == b.id:
-                continue
-            lab = _clip(label, MAX_EDGE_LABEL) if k == len(arrows) - 1 else ""
-            dup = next((e for e in spec.edges if e.src == a.id and e.dst == b.id), None)
-            if dup is not None:  # the same arrow again (a message sent twice): one arrow, both labels
-                if lab and lab not in dup.label:
-                    dup.label = _clip(f"{dup.label} / {lab}" if dup.label else lab, MAX_EDGE_LABEL * 2)
-                continue
-            if len(spec.edges) < MAX_EDGES:
-                spec.edges.append(Edge(a.id, b.id, lab, _KIND.get(arrow, "arrow")))
-        prev = nodes[-1] or prev
+        prev = _add_chain(spec, pieces, box, MAX_EDGES) or prev
     # steps written as a list ("A -> B; C: does this; D") follow on from the step before them
     linked = {e.src for e in spec.edges} | {e.dst for e in spec.edges}
     for before, n in lone:
@@ -216,7 +230,8 @@ def parse_map(text: str) -> Spec | None:
     is a data store, a step nothing leads into or nothing leaves is a start or end, anything else is
     a process step. A step named slightly differently later ("Send the request" for "Send request")
     is the same step. A step in no lane joins the lane of the step before it.
-    Calls: box (inner), _clip, node_id, rapidfuzz.fuzz.ratio. Needs: the tag text without "MAP:".
+    Calls: box (inner), _name_note, _add_chain, _clip, node_id, rapidfuzz.fuzz.ratio. Needs: the tag
+        text without "MAP:".
     """
     from rapidfuzz import fuzz
 
@@ -226,10 +241,7 @@ def parse_map(text: str) -> Spec | None:
 
     def box(raw: str, lane: str = "") -> Node | None:
         """The step for "Name" or "Name (note)", creating it (or finding it under a near-identical name)."""
-        raw = raw.strip().strip("\"'")
-        m = _NOTE.match(raw)
-        name, note = (m.group(1), m.group(2)) if m and m.group(1).strip() else (raw, "")
-        name = _clip(name, MAX_NAME)
+        name, note = _name_note(raw)
         if not name:
             return None
         nid = node_id(name)
@@ -300,26 +312,7 @@ def parse_map(text: str) -> Spec | None:
                     lone.append((prev, n))
                     prev = n
             continue
-        names, arrows = _expand_lists(pieces[0::2], pieces[1::2])
-        label = ""
-        if ":" in names[-1]:
-            names[-1], label = names[-1].split(":", 1)
-        nodes = [box(n) for n in names]
-        for k, arrow in enumerate(arrows):
-            a, b = nodes[k], nodes[k + 1]
-            if arrow in _BACKWARD:
-                a, b = b, a
-            if a is None or b is None or a.id == b.id:
-                continue
-            lab = _clip(label, MAX_EDGE_LABEL) if k == len(arrows) - 1 else ""
-            dup = next((e for e in spec.edges if e.src == a.id and e.dst == b.id), None)
-            if dup is not None:
-                if lab and lab not in dup.label:
-                    dup.label = _clip(f"{dup.label} / {lab}" if dup.label else lab, MAX_EDGE_LABEL * 2)
-                continue
-            if len(spec.edges) < MAP_MAX_EDGES:
-                spec.edges.append(Edge(a.id, b.id, lab, _KIND.get(arrow, "arrow")))
-        prev = nodes[-1] or prev
+        prev = _add_chain(spec, pieces, box, MAP_MAX_EDGES) or prev
     if len(spec.nodes) < 3:
         return None
     # Steps nothing connects follow on from where they were written: a lone step after the statement

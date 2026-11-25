@@ -4,7 +4,7 @@
 //     AXSnapshot, ScreenCapture, ScreenText (OCR for turn.screen_text), Displays, StrokeClassifier (mouse trail -> turn.stroke),
 //     BrainClient (send messages and audio), OverlayManager (overlays, bubble, cards, 3D, jobs),
 //     TextInserter + EditWatcher (insert.text and vocabulary learning), DriveSession (agents),
-//     TextBoxPanel / PromptPanel (Overlay/Panels.swift), Permissions.
+//     TextBoxPanel / PromptPanel (Overlay/), Permissions.
 // Needs: Microphone, Screen Recording, Accessibility and Input Monitoring permissions; brain
 //     messages decoded by Core/Messages.swift; its counterpart is brain/clack_brain/turn.py.
 // Used by: App/AppDelegate.swift (creates it and forwards every brain message to handle(_:)).
@@ -51,7 +51,6 @@ final class TurnController {
     private var mouseMonitor: Any?
     private var trail: [[Double]] = []
     private var strokeStart = 0
-    private var lastMoveT: Double = 0
     private var pauseWork: DispatchWorkItem?
 
     // hands-free dictation
@@ -90,9 +89,6 @@ final class TurnController {
         drive.onKilled = { [weak self] reason in self?.client.send(DriveKilled(reason: reason)) }
         drive.onResult = { [weak self] r in self?.client.send(r) }
     }
-
-    /// AX element map from the latest snapshot (drive-mode presses). Calls: nothing. Needs: nothing.
-    var axRefsForDrive: [Int: AXUIElement] { lastAXRefs }
 
     // MARK: - chords
 
@@ -151,7 +147,7 @@ final class TurnController {
 
     /// New turn context on the display under the mouse (or the given one). Calls: Displays, FocusedElement.capture. Needs: nothing.
     private func newTurnContext(mode: String, display: DisplayGeometry? = nil) -> ShellTurn {
-        let display = display ?? Displays.displayUnderMouse() ?? Displays.geometry().first!
+        let display = display ?? Displays.forTurn()
         let focused = FocusedElement.capture(display: display)
         return ShellTurn(id: UUID().uuidString, mode: mode, display: display, focused: focused, start: ProcessInfo.processInfo.systemUptime)
     }
@@ -171,7 +167,7 @@ final class TurnController {
     private func beginTurn(mode: String, handsFree: Bool = false) {
         if ["speaking", "thinking"].contains(brainState) { client.send(Interrupt(reason: "new_turn")) }
         if let t = turn, t.mode != "type" { endTurn(reason: "cancelled") }
-        let display = Displays.displayUnderMouse() ?? Displays.geometry().first!
+        let display = Displays.forTurn()
         let shot = mode == "talk" ? startScreenshot(display: display) : nil
         let t = newTurnContext(mode: mode, display: display)
         if mode == "dictate" && t.focused.info.isSecure {
@@ -201,9 +197,9 @@ final class TurnController {
         let title = AX.focusedWindowTitle(pid: pid)
         client.send(TurnBegin(
             turnId: t.id, mode: t.mode,
-            frontmostApp: FrontApp(bundleId: front?.bundleIdentifier ?? "", name: front?.localizedName ?? "", pid: pid),
+            frontmostApp: FrontApp(front),
             windowTitle: title,
-            display: TurnDisplay(id: t.display.id, sizePt: [t.display.width, t.display.height], scale: t.display.scale),
+            display: TurnDisplay(t.display),
             focusedElement: t.focused.info))
     }
 
@@ -226,7 +222,7 @@ final class TurnController {
         Task { [weak self] in
             do {
                 let shot = try await pending.value
-                let msg = TurnScreenshot(turnId: t.id, full: ScreenImage(jpegB64: shot.jpeg.base64EncodedString(), wPx: shot.wPx, hPx: shot.hPx))
+                let msg = TurnScreenshot(turnId: t.id, full: shot.message)
                 client.send(msg)
                 // then the text on it, so points can land on the words of diagrams and PDFs
                 let image = shot.cgImage, w = t.display.width, h = t.display.height
@@ -277,7 +273,7 @@ final class TurnController {
 
     /// Double-tap Control: start a typed turn (screenshot taken now) and show the text box. Calls: newTurnContext, sendBegin, captureScreen, TextBoxPanel.present. Needs: nothing.
     private func openTypedBox() {
-        let display = Displays.displayUnderMouse() ?? Displays.geometry().first!
+        let display = Displays.forTurn()
         let shot = startScreenshot(display: display)
         let t = newTurnContext(mode: "type", display: display)
         turn = t
@@ -316,7 +312,6 @@ final class TurnController {
     private func startTrail(_ t: ShellTurn) {
         trail.removeAll()
         strokeStart = 0
-        lastMoveT = 0
         let handler: (NSEvent) -> Void = { [weak self] _ in self?.mouseMoved(t) }
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: handler)
     }
@@ -328,7 +323,6 @@ final class TurnController {
         let ms = (ProcessInfo.processInfo.systemUptime - t.start) * 1000
         if let last = trail.last, ms - last[2] < 16 { return }  // 60 Hz
         trail.append([g.x - t.display.x, g.y - t.display.y, ms])
-        lastMoveT = ms
         overlay.trail(display: t.display.id, points: Array(trail[strokeStart...]))
         pauseWork?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.finalizeStroke(t) }
@@ -401,16 +395,15 @@ final class TurnController {
         }
     }
 
-    /// insert.text: insert into the element focused at turn start, report the result; after dictation
-    /// watch the field for corrections. Calls: TextInserter.insert, BrainClient.send(DictationInserted /
-    /// InsertResult / DictationEditObserved), EditWatcher.watch. Needs: Accessibility permission.
+    /// insert.text: insert into the element focused at turn start; after dictation watch the field for
+    /// corrections, after a draft report the result. Calls: TextInserter.insert, BrainClient.send(InsertResult /
+    /// DictationEditObserved), EditWatcher.watch. Needs: Accessibility permission.
     private func insert(_ i: InsertText) {
         let target = focusedByTurn[i.turnId]
         let multiLine = i.text.contains("\n")
         let r = TextInserter.insert(i.text, into: target?.element, allowAX: !multiLine)
         if i.purpose == "dictation" {
             overlay.bubble.hide()
-            client.send(DictationInserted(turnId: i.turnId, text: i.text, method: r.method, elementRef: "pid:\(target?.pid ?? 0)"))
             if r.ok {
                 let el = target?.element
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
@@ -428,7 +421,7 @@ final class TurnController {
     /// sent back as capture.result. Calls: AXSnapshot.capture, ScreenCapture.capture, AX.focusedWindowTitle,
     /// BrainClient.send. Needs: Accessibility and Screen Recording permission.
     private func captureForAgent(_ r: CaptureRequest) {
-        let display = Displays.displayUnderMouse() ?? Displays.geometry().first!
+        let display = Displays.forTurn()
         let front = NSWorkspace.shared.frontmostApplication
         let pid = front?.processIdentifier ?? 0
         axQueue.async { [weak self] in
@@ -439,13 +432,13 @@ final class TurnController {
                 if r.wantImage ?? true {
                     do {
                         let shot = try await ScreenCapture.capture(displayId: display.id)
-                        full = ScreenImage(jpegB64: shot.jpeg.base64EncodedString(), wPx: shot.wPx, hPx: shot.hPx)
+                        full = shot.message
                     } catch { err = "screen capture failed" }
                 }
                 let msg = CaptureResult(requestId: r.requestId,
-                                        display: TurnDisplay(id: display.id, sizePt: [display.width, display.height], scale: display.scale),
+                                        display: TurnDisplay(display),
                                         full: full, elements: els,
-                                        frontmostApp: FrontApp(bundleId: front?.bundleIdentifier ?? "", name: front?.localizedName ?? "", pid: pid),
+                                        frontmostApp: FrontApp(front),
                                         windowTitle: AX.focusedWindowTitle(pid: pid), error: err)
                 Task { @MainActor in
                     self?.lastAXRefs = refs
@@ -476,8 +469,6 @@ final class TurnController {
         }
         overlay.bubble.show(text, nearGlobal: p, autoHide: autoHide)
     }
-
-    private var errorAction: (() -> Void)?
 
     /// Blink the buddy red and show the error near the mouse; run an optional fix-it action. Calls: BuddyCursorView.apply, BubblePanel.show. Needs: nothing.
     func showError(_ message: String, action: (() -> Void)? = nil) {

@@ -3,7 +3,8 @@
 // Calls: WebKit WKURLSchemeHandler, UniformTypeIdentifiers (MIME types).
 // Needs: Resources/web/ (overlay.html, scene3d.html, rough.js, Three.js, Caveat font) in
 //     the app bundle, or CLACK_WEB_DIR / the source tree during development.
-// Used by: Overlay/OverlayPanel.swift, Overlay/Panels.swift (3D panel), Home/HomeWindow.swift.
+// Used by: Overlay/OverlayPanel.swift, Overlay/NonActivatingPanel.swift (WebPanel: 3D and diagram panels),
+//     Home/HomeWindow.swift; jsString by every caller that builds JavaScript.
 
 import Foundation
 import UniformTypeIdentifiers
@@ -26,6 +27,13 @@ final class WebAssets: NSObject, WKURLSchemeHandler {
 
     /// clack://local/<file> URL for a bundled file. Calls: nothing. Needs: nothing.
     static func url(_ file: String) -> URL { URL(string: "\(scheme)://local/\(file)")! }
+
+    /// A string as a JavaScript string literal, safe to splice into a script. Calls: JSONSerialization. Needs: nothing.
+    static func jsString(_ s: String) -> String {
+        let d = try? JSONSerialization.data(withJSONObject: [s])
+        let a = d.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+        return String(a.dropFirst().dropLast())
+    }
 
     /// A WKWebView configuration with this scheme handler installed. Calls: WKWebViewConfiguration. Needs: nothing.
     static func configuration() -> WKWebViewConfiguration {

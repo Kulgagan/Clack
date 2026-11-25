@@ -105,11 +105,10 @@ public struct AXElementInfo: Codable, Equatable, Sendable {
     }
 }
 
-/// Shared: a drawing shape in overlay.draw (circle, arrow, highlight, underline, box, badge).
+/// Shared: a drawing shape in overlay.draw (an arrow to x, y; a circle, highlight or underline of x1, y1, x2, y2).
 public struct Shape: Codable, Equatable, Sendable {
     public var kind: String
     public var x: Double?, y: Double?, x1: Double?, y1: Double?, x2: Double?, y2: Double?
-    public var n: Int?
 }
 
 /// Shared: where to place a card.
@@ -124,9 +123,6 @@ public struct Anchor: Codable, Equatable, Sendable {
 
 /// A message the shell can send; `type` is its wire name. Calls: nothing. Needs: nothing.
 public protocol ShellMessage: Encodable { static var type: String { get } }
-
-/// Key used to read a message's type field. Calls: nothing. Needs: nothing.
-private enum TypeKey: String, CodingKey { case type }
 
 /// Encodes a message with its `type` field first.
 /// Calls: JSONEncoder, JSONSerialization. Needs: a ShellMessage; used by BrainClient.send.
@@ -246,14 +242,6 @@ public struct Interrupt: ShellMessage, Codable { public static let type = "inter
     public init(reason: String) { self.reason = reason }
 }
 
-/// Shell -> brain: dictated text was inserted (ax or paste). Sent after AX/TextInserter.swift.
-public struct DictationInserted: ShellMessage, Codable { public static let type = "dictation.inserted"
-    public var turnId: String; public var text: String; public var method: String; public var elementRef: String
-    enum CodingKeys: String, CodingKey { case turnId = "turn_id", text, method, elementRef = "element_ref" }
-    /// Calls: nothing. Needs: nothing.
-    public init(turnId: String, text: String, method: String, elementRef: String) { self.turnId = turnId; self.text = text; self.method = method; self.elementRef = elementRef }
-}
-
 /// Shell -> brain: the user edited inserted text (from AX/EditWatcher.swift).
 public struct DictationEditObserved: ShellMessage, Codable { public static let type = "dictation.edit_observed"
     public var turnId: String; public var inserted: String; public var now: String
@@ -332,7 +320,7 @@ public let shellMessageTypes: [String: Decodable.Type] = [
     TurnAXSnapshot.type: TurnAXSnapshot.self, TurnScreenText.type: TurnScreenText.self,
     TurnStroke.type: TurnStroke.self, TurnText.type: TurnText.self,
     TurnEnd.type: TurnEnd.self, PartClicked.type: PartClicked.self, SceneClosed.type: SceneClosed.self,
-    CardClosed.type: CardClosed.self, Interrupt.type: Interrupt.self, DictationInserted.type: DictationInserted.self,
+    CardClosed.type: CardClosed.self, Interrupt.type: Interrupt.self,
     DictationEditObserved.type: DictationEditObserved.self, InsertResult.type: InsertResult.self,
     SettingsChanged.type: SettingsChanged.self, PermissionResponse.type: PermissionResponse.self,
     CaptureResult.type: CaptureResult.self, DriveResult.type: DriveResult.self, DriveKilled.type: DriveKilled.self,
@@ -340,57 +328,58 @@ public let shellMessageTypes: [String: Decodable.Type] = [
 ]
 
 // MARK: - Brain -> Shell
+// Each is decoded by BrainMessage.decode (below) and handled in App/TurnController.swift.
 
-/// Brain -> shell: reply to hello (version, profile, loaded models, engine). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: reply to hello (version, profile, loaded models, engine).
 public struct HelloAck: Codable, Sendable { public var brainVersion: String; public var profile: String; public var modelsLoaded: [String]; public var engine: String
     enum CodingKeys: String, CodingKey { case brainVersion = "brain_version", profile, modelsLoaded = "models_loaded", engine }
 }
-/// Brain -> shell: state for the menu bar and buddy (idle, listening, thinking, speaking, loading, error). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: state for the menu bar and buddy (idle, listening, thinking, speaking, loading, error).
 public struct StatusMsg: Codable, Sendable { public var state: String; public var detail: String? }
-/// Brain -> shell: partial or final transcript (stt.partial / stt.final). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: partial or final transcript (stt.partial / stt.final).
 public struct SttText: Codable, Sendable { public var turnId: String; public var text: String
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", text }
 }
-/// Brain -> shell: caption text of sentence idx. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: caption text of sentence idx.
 public struct AssistantSentence: Codable, Sendable { public var turnId: String; public var idx: Int; public var text: String
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, text }
 }
-/// Brain -> shell: sentence idx started playing (releases its overlays). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: sentence idx started playing (releases its overlays).
 public struct SentenceStart: Codable, Sendable { public var turnId: String; public var idx: Int
     /// When each word of the caption starts (ms after this message) and the audio's length; nil without a voice.
     public var wordMs: [Int]?; public var durationMs: Int?
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, wordMs = "word_ms", durationMs = "duration_ms" }
 }
-/// Brain -> shell: a turn reference (speech.done, overlay.clear). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: a turn reference (speech.done, overlay.clear).
 public struct TurnRef: Codable, Sendable { public var turnId: String?
     enum CodingKeys: String, CodingKey { case turnId = "turn_id" }
 }
-/// Brain -> shell: fly the buddy to a point when sentence idx starts. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: fly the buddy to a point when sentence idx starts.
 public struct OverlayPoint: Codable, Sendable { public var turnId: String; public var idx: Int; public var displayId: UInt32
     public var x: Double; public var y: Double; public var label: String; public var snapped: Bool
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, displayId = "display_id", x, y, label, snapped }
 }
-/// Brain -> shell: draw a shape when sentence idx starts. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: draw a shape when sentence idx starts.
 public struct OverlayDraw: Codable, Sendable { public var turnId: String; public var idx: Int; public var displayId: UInt32
     public var shape: Shape; public var label: String?
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, displayId = "display_id", shape, label }
 }
-/// Brain -> shell: show a card. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: show a card.
 public struct CardShow: Codable, Sendable { public var turnId: String; public var idx: Int; public var cardId: String
     public var title: String; public var body: String; public var anchor: Anchor?; public var kind: String?
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, cardId = "card_id", title, body, anchor, kind }
 }
-/// Brain -> shell: open the 3D panel with a scene. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: open the 3D panel with a scene.
 public struct SceneShow: Codable, Sendable { public var sceneId: String; public var scene: JSONValue
     enum CodingKeys: String, CodingKey { case sceneId = "scene_id", scene }
 }
-/// Brain -> shell: highlight a part in the 3D panel. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: highlight a part in the 3D panel.
 public struct SceneFocus: Codable, Sendable { public var sceneId: String; public var partId: String
     enum CodingKeys: String, CodingKey { case sceneId = "scene_id", partId = "part_id" }
 }
 /// Brain -> shell: open the diagram panel with a laid-out flowchart when sentence idx starts ([DIAGRAM]).
 /// The whole frame is kept as `payload` for diagram.html, which draws the boxes and routes the brain placed
-/// (brain/clack_brain/diagram/layout.py). Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// (brain/clack_brain/diagram/layout.py).
 public struct DiagramShow: Decodable, Sendable {
     public var turnId: String; public var idx: Int; public var diagramId: String; public var title: String
     public var width: Double; public var height: Double; public var shape: String; public var payload: JSONValue
@@ -407,49 +396,49 @@ public struct DiagramShow: Decodable, Sendable {
     }
 }
 /// Brain -> shell: highlight a box of the open diagram and send the buddy to it when sentence idx starts
-/// ([FOCUS]). Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// ([FOCUS]).
 public struct DiagramFocus: Codable, Sendable { public var turnId: String; public var idx: Int; public var diagramId: String; public var nodeId: String
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, diagramId = "diagram_id", nodeId = "node_id" }
 }
-/// Brain -> shell: insert text into the focused field (dictation or draft). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: insert text into the focused field (dictation or draft).
 public struct InsertText: Codable, Sendable { public var turnId: String; public var text: String; public var purpose: String; public var allowNewlines: Bool?
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", text, purpose, allowNewlines = "allow_newlines" }
 }
-/// Brain -> shell: an error to show. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: an error to show.
 public struct ErrorMsg: Codable, Sendable { public var code: String; public var message: String; public var turnId: String?
     enum CodingKeys: String, CodingKey { case code, message, turnId = "turn_id" }
 }
-/// Brain -> shell: show an agent permission prompt. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: show an agent permission prompt.
 public struct PermissionRequest: Codable, Sendable { public var requestId: String; public var title: String; public var detail: String; public var allowAlways: Bool
     enum CodingKeys: String, CodingKey { case requestId = "request_id", title, detail, allowAlways = "allow_always" }
 }
-/// Brain -> shell: a request reference (permission.dismiss). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: a request reference (permission.dismiss).
 public struct RequestRef: Codable, Sendable { public var requestId: String
     enum CodingKeys: String, CodingKey { case requestId = "request_id" }
 }
-/// Brain -> shell: take a screenshot + AX snapshot for the agent. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: take a screenshot + AX snapshot for the agent.
 public struct CaptureRequest: Codable, Sendable { public var requestId: String; public var wantImage: Bool?
     enum CodingKeys: String, CodingKey { case requestId = "request_id", wantImage = "want_image" }
 }
-/// Brain -> shell: one drive-mode action. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: one drive-mode action.
 public struct DriveAction: Codable, Sendable { public var requestId: String; public var action: String; public var displayId: UInt32?
     public var x: Double?; public var y: Double?; public var axId: Int?; public var text: String?; public var combo: String?
     public var dx: Double?; public var dy: Double?
     enum CodingKeys: String, CodingKey { case requestId = "request_id", action, displayId = "display_id", x, y, axId = "ax_id", text, combo, dx, dy }
 }
-/// Brain -> shell: drive mode on/off (arms the kill switch). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: drive mode on/off (arms the kill switch).
 public struct DriveSessionMsg: Codable, Sendable { public var active: Bool; public var jobId: String?
     enum CodingKeys: String, CodingKey { case active, jobId = "job_id" }
 }
-/// Brain -> shell: agent job card update. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: agent job card update.
 public struct JobUpdate: Codable, Sendable { public var jobId: String; public var title: String; public var state: String; public var steps: [String]; public var result: String?
     enum CodingKeys: String, CodingKey { case jobId = "job_id", title, state, steps, result }
 }
-/// Brain -> shell: URL of the Home page. Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: URL of the Home page.
 public struct HomeURL: Codable, Sendable { public var url: String }
-/// Brain -> shell: a spoken line outside a turn (caption). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: a spoken line outside a turn (caption).
 public struct SpeakMsg: Codable, Sendable { public var text: String }
-/// Brain -> shell: shell-side settings (hotkeys, captions, debug dot). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+/// Brain -> shell: shell-side settings (hotkeys, captions, debug dot).
 public struct SettingsUpdate: Codable, Sendable { public var values: [String: JSONValue] }
 
 /// One thing Clack gets ready at start: a model (downloaded if missing, then loaded) or the warm-up.
@@ -473,7 +462,7 @@ public struct ModelStep: Codable, Sendable, Equatable, Identifiable {
 }
 
 /// Brain -> shell: model download/load progress while Clack gets ready (first window). Brain -> shell.
-/// Decoded by BrainMessage.decode; handled in App/TurnController.swift (StartupStatus).
+/// Shown by App/StartupCard.swift.
 public struct ModelsProgress: Codable, Sendable, Equatable {
     public var steps: [ModelStep]; public var ready: Bool; public var summary: String; public var error: String?
 

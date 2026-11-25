@@ -25,7 +25,6 @@ final class BrainProcess {
     private var restarts: [Date] = []
     private var stopping = false
     private let token = BrainProcess.randomToken()
-    private(set) var external = false
 
     /// 24 random bytes, URL-safe base64. Calls: SecRandomCopyBytes. Needs: nothing.
     static func randomToken() -> String {
@@ -39,7 +38,6 @@ final class BrainProcess {
     func start() {
         let env = ProcessInfo.processInfo.environment
         if let s = env["CLACK_BRAIN_URL"], let url = URL(string: s) {
-            external = true
             onEndpoint?(Endpoint(url: url, token: env["CLACK_BRAIN_TOKEN"] ?? "dev"))
             return
         }

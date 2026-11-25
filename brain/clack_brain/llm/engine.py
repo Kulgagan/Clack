@@ -50,13 +50,6 @@ class ImagePart:
         img.convert("RGB").save(buf, format="JPEG", quality=quality)
         return cls(jpeg=buf.getvalue(), width=img.width, height=img.height, _pil=img.convert("RGB"))
 
-    @classmethod
-    def from_jpeg(cls, data: bytes) -> "ImagePart":
-        """Wrap existing JPEG bytes (decoded once for the size). Calls: Pillow. Needs: nothing else."""
-        img = Image.open(io.BytesIO(data))
-        img.load()
-        return cls(jpeg=data, width=img.width, height=img.height, _pil=img.convert("RGB"))
-
     @property
     def pil(self) -> Image.Image:
         """The decoded RGB image (decoded lazily). Calls: Pillow. Needs: nothing."""
@@ -213,7 +206,6 @@ class Engine(Protocol):
     """
 
     name: str
-    supports_staged_prefill: bool
     supports_json_schema: bool
 
     async def open_conversation(self, l1: list[ChatMessage], stable_prefix: str | None = None) -> ConvHandle:

@@ -32,7 +32,6 @@ EXAMPLES = {
     "ui.scene_closed": {"scene_id": "sc_1a2b3c"},
     "ui.card_closed": {"card_id": "card_01"},
     "interrupt": {"reason": "escape"},
-    "dictation.inserted": {"turn_id": T, "text": "See you on Thursday.", "method": "ax", "element_ref": "pid:4242/AXTextArea"},
     "dictation.edit_observed": {"turn_id": T, "inserted": "Ask Shivon about it.", "now": "Ask Siobhan about it."},
     "insert.result": {"turn_id": T, "ok": True, "method": "paste"},
     "settings.changed": {"key": "voice.captions", "value": False},

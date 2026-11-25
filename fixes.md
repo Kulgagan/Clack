@@ -623,3 +623,70 @@ warnings. On the real models:
 - **Swap.** Model weights aren't wired (`mx.set_wired_limit`), so macOS can page them out under pressure.
   That would explain the slow outliers after long sessions. Wiring them would keep Clack fast at the cost
   of other apps, so it's your call.
+
+---
+
+## 12. Cleanup: dead code out, one module per job, same behaviour
+
+*2026-11-25, not committed yet*
+
+**Goal.** Make the code smaller and easier to change one feature at a time, with nothing the app does
+changing.
+
+**Split into their own modules**
+- **Pointing** (`brain/clack_brain/pointing.py`, new). Grounding, snapping, the zoom race and late
+  refinement moved out of `turn.py` into one `Pointing` class. `turn.py` now just hands it each visual tag.
+- **Zoom re-ask** (`vision/zoom.py`, new). Talk turns and agent clicks had two copies of "ask on a close-up,
+  read the point back, keep it only if it stayed near". Now one `zoomed_point`.
+- **Kept prompt start on disk** (`llm/prompt_cache.py`, new). The save / load / signature code for
+  `cache/prefix-*.safetensors` moved out of `mlx_engine.py`. The engine also shares one cache-copy helper
+  between `fork` and kept prefixes, and one side-cache helper between `complete`, `prewarm` and `chat_tools`.
+- **3D scene files** now belong to `scene3d/manager.py` instead of the memory store.
+- **Swift panels.** `Overlay/Panels.swift` held six unrelated windows; each is now its own file
+  (`CardPanel`, `Scene3DPanel`, `TextBoxPanel`, `BubblePanel`, `PromptPanel`, `JobPanel`), on a shared
+  `NonActivatingPanel` base. The 3D and diagram panels share a `WebPanel` base (page loading, the "ready"
+  queue, messages). `Displays` moved out of `ScreenCapture.swift` into `Capture/Displays.swift`.
+- **Shared helpers instead of copies.** `TurnOrchestrator.busy` (was written out three times),
+  `WebAssets.jsString` (three copies), `Displays.primaryHeight` (six copies), `Displays.forTurn`, one HUD
+  background for the panels, one factory for the four drive-mode agent tools, one cycle finder for both
+  diagram layouts, one box-name and arrow-chain parser for `[DIAGRAM]` and `[MAP]`, and one size validator
+  type for 3D shapes (ten copies).
+
+**Removed because nothing used them**
+- Files: `brain/clack_brain/home.py` (a fallback for a missing `home_api.py`), `vision/strokes.py` (a
+  Python copy of the Swift stroke classifier that only its own tests called; its circle check moved into
+  the Swift tests), `config/settings.example.toml` (stale copy of `settings.DEFAULTS`), the
+  `dictation.inserted` fixture, and the ignored `brain/sidekick_brain/` leftovers.
+- Messages and paths: `dictation.inserted` (the brain stored it and never read it), the `box` and
+  `badge` drawings and the `set_value` / `move` drive actions (nothing ever sent them), `GET /api/scenes/<id>`
+  and `/health` (no caller).
+- Code: unused functions, constants, fields and settings keys in both halves, e.g. `l3_parts`,
+  `encode_jpeg`, `from_jpeg`, `run_sync`, the STT protocols, `disable_thinking` / `vision` in
+  `models.toml`, `on_turn_done`, `last_metrics`, the never-registered model listeners, and in Swift
+  `helloSent`, `errorAction`, `splitOnPauses`, `isHolding`, the unused AppKit conversions in `DisplayMap`
+  and the unused `JSONValue` accessors.
+
+**Checked**
+- 272 brain tests pass (279 before: the 6 tests of removed code and one fixture are gone) and 30 Swift
+  tests (32 before: two tested removed `DisplayMap` conversions). The shell builds in debug and release
+  with no warnings. vulture and ruff find no unused code left (apart from fields that are written to
+  JSON and callback parameters the frameworks require).
+- Old against new, on an untouched copy of the previous commit:
+  - The MLX engine on the real 2B model, greedy: open with kept prefixes, image prefill, prefill-ahead,
+    fork (point and box), rollback, history, a relaunch that loads the prompt cache from disk, complete,
+    prewarm and tool calls. Every output and token count is identical, and the cache files are byte-identical.
+  - 153 real replies (bench runs and your conversation logs): every tag event and all 79 diagrams and
+    process maps identical.
+  - 943 3D scenes (23 real ones and mutations): identical results and identical repair error text.
+  - Agent tools: identical schemas, order, tiers and permission text.
+  - The brain over its WebSocket and Home API with `--no-models`: identical replies, except that a
+    `dictation.inserted` frame is now refused, as it is no longer part of the protocol.
+
+**Found, not changed**
+- Swift Testing needs explicit framework paths since the Command Line Tools update installed during this
+  session (`swift test` says "no such module 'Testing'", the unchanged code too):
+  `swift test -Xswiftc -F -Xswiftc /Library/Developer/CommandLineTools/Library/Developer/Frameworks -Xlinker -F -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib`
+- `test_ensure_reports_bytes_as_they_land` (hub download progress) failed twice in about 40 full runs
+  under load; it depends on thread timing. Both versions passed it 20 out of 20 times when run alone.
+- Kept: `bench/results/` (the measurements the reports cite) and the logo animations in `assets/`
+  (brand files, not used by the app).

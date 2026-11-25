@@ -107,18 +107,9 @@ import Testing
         DisplayGeometry(id: 2, x: 1512, y: -200, width: 1920, height: 1080, scale: 1),
     ])
 
-    @Test func displayToGlobalAndBack() {
+    @Test func displayToGlobal() {
         let g = map.toGlobal(displayId: 2, x: 100, y: 50)!
         #expect(g.x == 1612 && g.y == -150)
-        let d = map.toDisplay(displayId: 2, globalX: g.x, globalY: g.y)!
-        #expect(d.x == 100 && d.y == 50)
-    }
-
-    @Test func globalToAppKit() {
-        let a = map.globalToAppKit(x: 10, y: 100)
-        #expect(a.x == 10 && a.y == 882)
-        let g = map.appKitToGlobal(x: a.x, y: a.y)
-        #expect(g.y == 100)
     }
 
     @Test func clamping() {
@@ -129,11 +120,6 @@ import Testing
     @Test func displayUnderPoint() {
         #expect(map.display(atGlobalX: 1600, y: 0)?.id == 2)
         #expect(map.display(atGlobalX: 10, y: 10)?.id == 1)
-    }
-
-    @Test func rectToAppKit() {
-        let r = map.displayRectToAppKit(displayId: 1, x: 100, y: 100, width: 200, height: 50)!
-        #expect(r.x == 100 && r.y == 982 - 150)
     }
 }
 
@@ -147,7 +133,9 @@ import Testing
             let a = Double(i) / 20 * 2 * .pi
             return [200 + 60 * cos(a), 200 + 40 * sin(a)]
         }
-        #expect(StrokeClassifier.classify(pts).kind == .circle)
+        let s = StrokeClassifier.classify(pts)
+        #expect(s.kind == .circle)
+        #expect(zip(s.bbox, [140.0, 160, 260, 240]).allSatisfy { abs($0 - $1) <= 1 })
     }
 
     @Test func scribble() {

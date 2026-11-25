@@ -23,7 +23,8 @@ prefilled while the user is still talking, so only the transcript is new on rele
 
 Calls: mlx_vlm.load (model + processor), mlx.core, mlx_lm.sample_utils.make_sampler,
     the model's vision tower and language model, the shared MLXWorker (every MLX
-    call runs on its thread), llm.engine types and helpers.
+    call runs on its thread), llm.engine types and helpers, llm.prompt_cache (the kept
+    prompt start on disk).
 Needs: a local MLX model folder (path from config/models.toml, e.g.
     ~/models/Qwen3.5-9B-mlx-4bit) and an Apple Silicon Mac.
 Used by: llm/factory.make_engine; then turn.py (staged talk turns, fork for
@@ -45,6 +46,7 @@ from typing import Any, AsyncIterator
 import numpy as np
 
 from ..mlx_worker import PRIO_BACKGROUND, PRIO_PREFILL, PRIO_TALK, MLXWorker, default_worker
+from . import prompt_cache
 from .engine import (
     ChatMessage,
     ConvHandle,
@@ -57,6 +59,7 @@ from .engine import (
     apply_fragment,
     full_messages,
 )
+from .prompt_cache import Prefix, is_kv
 
 log = logging.getLogger(__name__)
 
@@ -102,22 +105,6 @@ class _ConvState:
 
 
 @dataclass
-class _Prefix:
-    """The start of an earlier conversation that a new one can begin from instead of prefilling it
-    again: its token keys, next M-RoPE position and cache layers (as in _Checkpoint.layers).
-
-    Calls: nothing. Needs: nothing.
-    """
-
-    keys: list[Any]
-    next_pos: int
-    layers: list[Any]
-
-
-PREFIX_FORMAT = 1  # bump when the on-disk prompt cache layout changes
-
-
-@dataclass
 class _Rendered:
     """A tokenized prompt: token ids, diff keys, and where each image's tokens sit.
 
@@ -135,7 +122,6 @@ class MLXEngine:
     Calls: mlx_vlm, mlx, MLXWorker. Needs: a model path and the shared worker.
     """
 
-    supports_staged_prefill = True
     supports_json_schema = False
 
     def __init__(
@@ -167,7 +153,7 @@ class MLXEngine:
         self._complete_state: _ConvState | None = None
         self._complete_lock = asyncio.Lock()
         self.load_s: float | None = None
-        self._prefixes: dict[str, _Prefix] = {}  # "stable" (system prompt before the memory) and "full" (all of L1)
+        self._prefixes: dict[str, Prefix] = {}  # "stable" (system prompt before the memory) and "full" (all of L1)
         self.prefix_dir = None  # folder for the stable prefix between launches (set by runtime.ModelManager)
 
     # ------------------------------------------------------------------ loading
@@ -373,7 +359,7 @@ class MLXEngine:
         """
         layers = []
         for c in st.cache:
-            if hasattr(c, "offset") and hasattr(c, "keys"):
+            if is_kv(c):
                 layers.append(("kv", c.keys, c.values, c.offset))
             else:
                 layers.append(("arr", list(c.cache)))
@@ -569,7 +555,7 @@ class MLXEngine:
         """Every array in the cache (to force evaluation). Calls: nothing. Needs: nothing."""
         arrs = []
         for c in st.cache:
-            if hasattr(c, "offset") and hasattr(c, "keys"):
+            if is_kv(c):
                 if c.keys is not None:
                     arrs += [c.keys, c.values]
             else:
@@ -613,7 +599,7 @@ class MLXEngine:
         the same cache.
 
         Calls: _render_warm, _stable_split, _load_prefix_file, _state_from_prefix, _prefill,
-            _keep_prefix, _save_prefix_file, _add_checkpoint.
+            _keep_prefix, prompt_cache.save, _add_checkpoint.
         Needs: L1 from prompt/builder.build_l1 (turn.py) and, optionally, builder.stable_prefix.
         """
         conv = ConvHandle(id=uuid.uuid4().hex[:12], messages=list(l1))
@@ -639,7 +625,7 @@ class MLXEngine:
                 self._prefixes["full"] = await self.worker.run(lambda: self._keep_prefix(st), PRIO_PREFILL)
             conv.last_stats = stats
         if stable is not None and self.prefix_dir is not None:  # written once the conversation is ready, never waited for
-            self.worker.submit(lambda: self._save_prefix_file(stable), PRIO_BACKGROUND)
+            self.worker.submit(lambda: prompt_cache.save(stable, self.prefix_dir, self.model_path), PRIO_BACKGROUND)
         log.info("conversation opened: %d L1 tokens, %d reused, %d prefilled", len(st.keys), reused,
                  stats.prefill_tokens_new)
         return conv
@@ -654,28 +640,21 @@ class MLXEngine:
         n = self._common_prefix(r.keys, rs.keys)
         return n if 0 < n < len(r.keys) and all(isinstance(k, int) for k in r.keys[:n]) else None
 
-    def _keep_prefix(self, st: _ConvState) -> "_Prefix":
+    def _keep_prefix(self, st: _ConvState) -> Prefix:
         """The cache as it is now, kept for later conversations. The layers are referenced, not copied:
         a conversation never rewrites the cache before the end of its L1, and the new one copies them.
         Calls: _snapshot. Needs: runs on the MLX worker."""
-        return _Prefix(list(st.keys), st.next_pos, self._snapshot(st).layers)
+        return Prefix(list(st.keys), st.next_pos, self._snapshot(st).layers)
 
-    def _state_from_prefix(self, keys: list[Any]) -> _ConvState:
-        """A new conversation cache starting from the longest kept prefix that `keys` begins with (the
-        KV entries copied, as in fork), or an empty one. Calls: _new_state, lm.make_cache, _snapshot,
-        mlx.core. Needs: runs on the MLX worker."""
+    def _cache_from_layers(self, layers: list[Any]) -> list[Any]:
+        """A new cache holding a copy of saved layers (a checkpoint's or a kept prefix's): KV entries up
+        to their offset are copied, recurrent arrays referenced (they are replaced, never written in
+        place). Calls: lm.make_cache, mlx.core. Needs: runs on the MLX worker."""
         import mlx.core as mx
 
-        best = None
-        for p in self._prefixes.values():
-            n = len(p.keys)
-            if n <= len(keys) and (best is None or n > len(best.keys)) and keys[:n] == p.keys:
-                best = p
-        if best is None:
-            return self._new_state()
         cache = self.lm.make_cache()
         arrays = []
-        for c, saved in zip(cache, best.layers):
+        for c, saved in zip(cache, layers):
             if saved[0] == "kv":
                 _, k, v, off = saved
                 if k is not None:
@@ -686,103 +665,31 @@ class MLXEngine:
                 c.cache = list(saved[1])
                 arrays += [a for a in c.cache if a is not None]
         mx.eval(arrays)
+        return cache
+
+    def _state_from_prefix(self, keys: list[Any]) -> _ConvState:
+        """A new conversation cache starting from the longest kept prefix that `keys` begins with (the
+        KV entries copied, as in fork), or an empty one. Calls: _new_state, _cache_from_layers,
+        lm.make_cache, _snapshot. Needs: runs on the MLX worker."""
+        best = None
+        for p in self._prefixes.values():
+            n = len(p.keys)
+            if n <= len(keys) and (best is None or n > len(best.keys)) and keys[:n] == p.keys:
+                best = p
+        if best is None:
+            return self._new_state()
+        cache = self._cache_from_layers(best.layers)
         st = _ConvState(cache=cache, keys=list(best.keys), next_pos=best.next_pos)
         empty = self._snapshot(_ConvState(cache=self.lm.make_cache()), pinned=True)  # position 0, as in _new_state
         st.checkpoints = [empty, self._snapshot(st)]
         return st
 
-    def _prefix_signature(self) -> str:
-        """What a kept prefix on disk depends on: this format, MLX versions, the model's files.
-        Calls: os.stat. Needs: the model folder."""
-        import os
-
-        import mlx_vlm
-
-        try:
-            import importlib.metadata as md
-
-            mlx_v = md.version("mlx")
-        except Exception:  # noqa: BLE001
-            mlx_v = "?"
-        path = os.path.expanduser(self.model_path)
-        files = []
-        for name in sorted(os.listdir(path)):
-            if name.endswith((".safetensors", ".json", ".jinja")):
-                s = os.stat(os.path.join(path, name))
-                files.append(f"{name}:{s.st_size}:{s.st_mtime_ns}")
-        return "|".join([str(PREFIX_FORMAT), mlx_v, getattr(mlx_vlm, "__version__", "?"), path] + files)
-
-    def _prefix_path(self):
-        """The file for this model's kept stable prefix. Calls: hashlib. Needs: prefix_dir."""
-        import hashlib
-        from pathlib import Path
-
-        h = hashlib.sha1(str(self.model_path).encode()).hexdigest()[:12]
-        return Path(self.prefix_dir) / f"prefix-{h}.safetensors"
-
-    def _save_prefix_file(self, pre: "_Prefix") -> None:
-        """Write the stable prefix to disk (atomically) so the next launch skips its prefill. Errors
-        are logged and ignored. Calls: mlx.core.save_safetensors, _prefix_signature. Needs: runs on
-        the MLX worker; only the system prompt's stable part (token ids, no user data)."""
-        import os
-
-        import mlx.core as mx
-
-        try:
-            arrays = {"keys": mx.array(pre.keys, dtype=mx.int32)}
-            meta = {"signature": self._prefix_signature(), "next_pos": str(pre.next_pos), "layers": str(len(pre.layers))}
-            for i, saved in enumerate(pre.layers):
-                if saved[0] == "kv":
-                    _, k, v, off = saved
-                    meta[f"{i}.off"] = str(off)
-                    if k is not None:
-                        arrays[f"{i}.k"], arrays[f"{i}.v"] = k[..., :off, :], v[..., :off, :]
-                else:
-                    for j, a in enumerate(saved[1]):
-                        if a is not None:
-                            arrays[f"{i}.a{j}"] = a
-            path = self._prefix_path()
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_name(path.stem + ".tmp.safetensors")
-            mx.save_safetensors(str(tmp), arrays, metadata=meta)
-            os.replace(tmp, path)
-        except Exception:  # noqa: BLE001
-            log.warning("could not save the prompt cache", exc_info=True)
-
     def _load_prefix_file(self, want: list[Any]) -> None:
-        """Load the stable prefix kept by an earlier launch, if it is for this model and these exact
-        tokens. A missing, stale or broken file is ignored (and a broken one removed).
-        Calls: mlx.core.load, _prefix_signature, lm.make_cache. Needs: runs on the MLX worker."""
-        import mlx.core as mx
-
-        path = self._prefix_path()
-        if not path.exists():
-            return
-        try:
-            arrays, meta = mx.load(str(path), return_metadata=True)
-            if meta.get("signature") != self._prefix_signature():
-                return
-            keys = arrays["keys"].tolist()
-            if keys != list(want):
-                return
-            fresh = self.lm.make_cache()
-            if int(meta["layers"]) != len(fresh):
-                return
-            layers = []
-            for i, c in enumerate(fresh):
-                if hasattr(c, "offset") and hasattr(c, "keys"):
-                    layers.append(("kv", arrays.get(f"{i}.k"), arrays.get(f"{i}.v"), int(meta[f"{i}.off"])))
-                else:
-                    layers.append(("arr", [arrays.get(f"{i}.a{j}") for j in range(len(c.cache))]))
-            mx.eval([a for a in arrays.values()])
-            self._prefixes["stable"] = _Prefix(keys, int(meta["next_pos"]), layers)
-            log.info("prompt cache loaded (%d tokens)", len(keys))
-        except Exception:  # noqa: BLE001
-            log.warning("prompt cache unreadable, removing it", exc_info=True)
-            try:
-                path.unlink()
-            except OSError:
-                pass
+        """Use the stable prefix kept by an earlier launch, if it is for this model and these exact
+        tokens (llm/prompt_cache.py). Calls: prompt_cache.load. Needs: runs on the MLX worker."""
+        pre = prompt_cache.load(want, self.prefix_dir, self.model_path, self.lm.make_cache)
+        if pre is not None:
+            self._prefixes["stable"] = pre
 
     async def _warm(self, conv: ConvHandle, pin: bool = False, prio: int = PRIO_PREFILL) -> None:
         """Prefill everything up to the stable warm boundary and checkpoint there.
@@ -887,30 +794,17 @@ class MLXEngine:
         keeps generating (no lock needed: the cache prefix before a checkpoint is never
         rewritten). Returns None if the checkpoint was evicted.
 
-        Calls: lm.make_cache, mlx.core (copies KV prefixes), _snapshot.
+        Calls: _cache_from_layers (copies KV prefixes), _snapshot.
         Needs: a pinned mark (turn.py marks right after the screenshot); used by vision/ground.py.
         """
-        import mlx.core as mx
-
         st: _ConvState = conv.private
 
         def _do():
-            """Build the forked cache from the mark's checkpoint on the MLX worker. Calls: make_cache, mx.eval."""
+            """Build the forked cache from the mark's checkpoint on the MLX worker. Calls: _cache_from_layers."""
             cp = next((c for c in st.checkpoints if c.n_tokens == mark.token), None)
             if cp is None:
                 return None
-            cache = self.lm.make_cache()
-            arrays = []
-            for c, saved in zip(cache, cp.layers):
-                if saved[0] == "kv":
-                    _, k, v, off = saved
-                    if k is not None:
-                        c.keys, c.values = mx.array(k[..., :off, :]), mx.array(v[..., :off, :])
-                        arrays += [c.keys, c.values]
-                    c.offset = off
-                else:
-                    c.cache = list(saved[1])
-            mx.eval(arrays)
+            cache = self._cache_from_layers(cp.layers)
             new = _ConvState(cache=cache, keys=list(st.keys[: cp.n_tokens]), next_pos=cp.next_pos)
             new.checkpoints = [self._snapshot(new, pinned=True)]
             return new
@@ -1050,6 +944,15 @@ class MLXEngine:
         st.last_logits = new_logits
         return tok_i, (nxt, seen)
 
+    async def _side_state(self) -> _ConvState:
+        """The side cache that complete(), prewarm() and chat_tools() share, created on first use, with
+        its cancel flag cleared. Calls: _new_state. Needs: the caller to hold _complete_lock."""
+        if self._complete_state is None:
+            self._complete_state = await self.worker.run(self._new_state, PRIO_BACKGROUND)
+        st = self._complete_state
+        st.cancel.clear()
+        return st
+
     async def complete(self, messages: list[ChatMessage], params: GenParams, json_schema: dict | None = None) -> str:
         """One-shot completion on a shared side cache; the system prompt is warmed and pinned.
 
@@ -1057,14 +960,11 @@ class MLXEngine:
         the JSON themselves. Short timeouts (< 5 s, e.g. dictation cleanup) and urgent calls
         (pointing zoom, which must keep up with the reply it points for) run at talk priority.
 
-        Calls: _new_state, _render_warm, _prefill, _add_checkpoint, _unpin_all, _generate.
+        Calls: _side_state, _warm_system, _generate.
         Needs: a loaded model.
         """
         async with self._complete_lock:
-            if self._complete_state is None:
-                self._complete_state = await self.worker.run(self._new_state, PRIO_BACKGROUND)
-            st = self._complete_state
-            st.cancel.clear()
+            st = await self._side_state()
             prio = PRIO_TALK if params.urgent or (params.timeout_s and params.timeout_s < 5) else PRIO_BACKGROUND
             # Warm and pin the system prompt so repeated calls reuse it.
             if messages and messages[0].role == "system":
@@ -1101,14 +1001,11 @@ class MLXEngine:
         (the prompt names the app, so it changed whenever you dictated into a different one).
         A failure is ignored: complete() warms the prompt itself.
 
-        Calls: _new_state, _warm_system. Needs: a loaded model.
+        Calls: _side_state, _warm_system. Needs: a loaded model.
         """
         try:
             async with self._complete_lock:
-                if self._complete_state is None:
-                    self._complete_state = await self.worker.run(self._new_state, PRIO_BACKGROUND)
-                st = self._complete_state
-                st.cancel.clear()
+                st = await self._side_state()
                 await self._warm_system(st, system, PRIO_PREFILL)
         except Exception:  # noqa: BLE001
             log.debug("prewarm failed", exc_info=True)
@@ -1118,16 +1015,13 @@ class MLXEngine:
 
         The chat template renders the tools; <tool_call> XML is parsed from the output.
 
-        Calls: _new_state, _generate (with tools), llm.engine.parse_xml_tool_calls.
+        Calls: _side_state, _generate (with tools), llm.engine.parse_xml_tool_calls.
         Needs: tool schemas from agents/tools; used by agents/loop.py.
         """
         from .engine import parse_xml_tool_calls
 
         async with self._complete_lock:
-            if self._complete_state is None:
-                self._complete_state = await self.worker.run(self._new_state, PRIO_BACKGROUND)
-            st = self._complete_state
-            st.cancel.clear()
+            st = await self._side_state()
             out = []
             async for piece in self._generate(st, list(messages), params, None, PRIO_BACKGROUND, tools=tools):
                 out.append(piece)

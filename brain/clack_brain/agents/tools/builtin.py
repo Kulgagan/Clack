@@ -344,57 +344,34 @@ def _shell() -> Tool:
                 lambda a: ("Run a command?", a.get("cmd", ""), a.get("cmd", "")), run)
 
 
-def _click() -> Tool:
-    """click (ask once per job): click an element id or a 0-1000 point (drive mode).
+DRIVE_ASK = "Let Clack use your mouse and keyboard?"
+DRIVE_DETAIL = "It will click and type in your apps until this job ends."
 
-    Calls: Job.drive("click"). Needs: the shell's DriveSession.swift.
+
+def _drive(name: str, description: str, params: dict, required: list[str] | None = None,
+           detail: str = DRIVE_DETAIL) -> Tool:
+    """A drive-mode tool (ask once per job): click, type_text, key or scroll.
+
+    Calls: Job.drive(name, args). Needs: the shell's DriveSession.swift.
     """
     async def run(job, args):
-        """Calls: Job.drive("click", args). Needs: the shell connected."""
-        return await job.drive("click", args)
+        """Calls: Job.drive(name, args). Needs: the shell connected."""
+        return await job.drive(name, args)
 
-    return Tool("click", tool_schema("click", "Click an on-screen element. Prefer target_id from ax_find or screenshot; otherwise x,y in 0-1000 screen coordinates.",
-                                     {"target_id": {"type": "integer"}, "x": {"type": "number"}, "y": {"type": "number"}, "label": {"type": "string"}}),
-                lambda a: "ask_once", lambda a: ("Let Clack use your mouse and keyboard?", "It will click and type in your apps until this job ends. Move the mouse or press Esc to take over.", ""), run)
-
-
-def _type_text() -> Tool:
-    """type_text (ask once per job): type into the focused field (drive mode).
-
-    Calls: Job.drive("type_text"). Needs: the shell's DriveSession.swift.
-    """
-    async def run(job, args):
-        """Calls: Job.drive("type_text", args). Needs: the shell connected."""
-        return await job.drive("type_text", args)
-
-    return Tool("type_text", tool_schema("type_text", "Type text into the focused field.", {"text": {"type": "string"}, "target_id": {"type": "integer"}}, ["text"]),
-                lambda a: "ask_once", lambda a: ("Let Clack use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
+    return Tool(name, tool_schema(name, description, params, required), lambda a: "ask_once",
+                lambda a: (DRIVE_ASK, detail, ""), run)
 
 
-def _key() -> Tool:
-    """key (ask once per job): press a key combination (drive mode).
-
-    Calls: Job.drive("key"). Needs: the shell's DriveSession.swift.
-    """
-    async def run(job, args):
-        """Calls: Job.drive("key", args). Needs: the shell connected."""
-        return await job.drive("key", args)
-
-    return Tool("key", tool_schema("key", "Press a key combination, e.g. cmd+n or return.", {"combo": {"type": "string"}}, ["combo"]),
-                lambda a: "ask_once", lambda a: ("Let Clack use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
-
-
-def _scroll() -> Tool:
-    """scroll (ask once per job): scroll by dx, dy (drive mode).
-
-    Calls: Job.drive("scroll"). Needs: the shell's DriveSession.swift.
-    """
-    async def run(job, args):
-        """Calls: Job.drive("scroll", args). Needs: the shell connected."""
-        return await job.drive("scroll", args)
-
-    return Tool("scroll", tool_schema("scroll", "Scroll by dx, dy pixels (negative dy scrolls down).", {"dx": {"type": "number"}, "dy": {"type": "number"}}),
-                lambda a: "ask_once", lambda a: ("Let Clack use your mouse and keyboard?", "It will click and type in your apps until this job ends.", ""), run)
+def _drive_tools() -> list[Tool]:
+    """click (an element id or a 0-1000 point), type_text, key, scroll. Calls: _drive. Needs: nothing."""
+    return [
+        _drive("click", "Click an on-screen element. Prefer target_id from ax_find or screenshot; otherwise x,y in 0-1000 screen coordinates.",
+               {"target_id": {"type": "integer"}, "x": {"type": "number"}, "y": {"type": "number"}, "label": {"type": "string"}},
+               detail=DRIVE_DETAIL.replace("this job ends.", "this job ends. Move the mouse or press Esc to take over.")),
+        _drive("type_text", "Type text into the focused field.", {"text": {"type": "string"}, "target_id": {"type": "integer"}}, ["text"]),
+        _drive("key", "Press a key combination, e.g. cmd+n or return.", {"combo": {"type": "string"}}, ["combo"]),
+        _drive("scroll", "Scroll by dx, dy pixels (negative dy scrolls down).", {"dx": {"type": "number"}, "dy": {"type": "number"}}),
+    ]
 
 
 def _web_fetch() -> Tool:
@@ -418,10 +395,10 @@ def _web_fetch() -> Tool:
 def builtin_tools(web_fetch: bool = False) -> dict[str, Tool]:
     """All built-in tools by name (web_fetch only when enabled).
 
-    Calls: every _tool factory above. Needs: the agents.web_fetch setting (agents/loop.py).
+    Calls: every tool factory above. Needs: the agents.web_fetch setting (agents/loop.py).
     """
     tools = [_screenshot(), _ax_find(), _read_file(), _list_dir(), _write_file(), _make_folder(), _applescript(),
-             _add_reminder(), _list_reminders(), _create_note(), _calendar_today(), _shell(), _click(), _type_text(), _key(), _scroll()]
+             _add_reminder(), _list_reminders(), _create_note(), _calendar_today(), _shell(), *_drive_tools()]
     if web_fetch:
         tools.append(_web_fetch())
     return {t.name: t for t in tools}
