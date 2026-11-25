@@ -806,6 +806,7 @@ Always: collapse `\r` and `\n` to single spaces (so dictated text can never run 
 ### 15.5 Insertion (`AX/TextInserter.swift`)
 
 1. **AX first:** if the focused element's `kAXSelectedTextAttribute` is settable, set it to the text (this inserts at the caret and replaces the selection). Verify by reading back `kAXValueAttribute`. If it worked, `method = "ax"`.
+   **Exception:** skip AX in a Chromium browser's own UI (Chrome / Brave / Edge / Arc address bar, find bar), i.e. a focused field with no `AXWebArea` ancestor. Chrome's omnibox takes an AX insert without running autocomplete, so Return acts on stale suggestions and does nothing for a while. Paste goes through its normal edit path. Fields inside web pages keep using AX.
 2. **Paste fallback:**
    - save all current pasteboard items (every type)
    - write the text plus the marker type `org.nspasteboard.TransientType` (so clipboard managers skip it)

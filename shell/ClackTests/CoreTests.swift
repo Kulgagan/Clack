@@ -266,3 +266,21 @@ import Testing
         #expect(CaptionPager.position(at: 9999, marks: marks, pages: pages) == (1, 8))
     }
 }
+
+// MARK: - ChromiumBrowsers
+
+@Suite struct ChromiumBrowsersTests {
+    @Test func chromiumBrowsersMatch() {
+        for id in ["com.google.Chrome", "com.google.Chrome.canary", "com.brave.Browser", "com.microsoft.edgemac",
+                   "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "org.chromium.Chromium"] {
+            #expect(ChromiumBrowsers.contains(bundleId: id), "\(id)")
+        }
+    }
+
+    @Test func otherAppsDoNotMatch() {
+        for id in ["com.apple.Safari", "org.mozilla.firefox", "com.tinyspeck.slackmacgap", "com.microsoft.VSCode",
+                   "com.apple.Notes", ""] {
+            #expect(!ChromiumBrowsers.contains(bundleId: id), "\(id)")
+        }
+    }
+}
