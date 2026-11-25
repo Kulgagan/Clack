@@ -1,7 +1,13 @@
 """Sentence chunker for streaming text-to-speech (BUILD.md 9.2). Pure.
 
-First chunk: as soon as there are >= 4 words and a `, . ; : ! ?` boundary, or at
-12 words. Later chunks: sentence boundaries (`. ! ?` + space or end), or 30 words.
+Every chunk is synthesized on its own and ends the way a finished sentence ends (falling pitch and
+a pause), so a cut in the middle of a clause sounds like a misplaced full stop. Cuts therefore
+follow the text's own pauses:
+  First chunk: as soon as there are >= 4 words and a `, . ; : ! ?` boundary (fast first audio).
+      Without one, past 14 words it cuts just before its last joining word ("and", "which",
+      "because"...; at least 8 words in), and only at 24 words does it cut anyway.
+  Later chunks: sentence boundaries (`. ! ?` + space or end). A sentence past 30 words is cut at
+      its last `, ; :` (at least 8 words in), else just before its last joining word, else at 48.
 Never splits inside numbers ("3.5", "1,000") or after common abbreviations.
 
 This module has no Clack-specific imports so it can be reused.
@@ -24,6 +30,12 @@ ABBREVIATIONS = {
 
 FIRST_BOUNDARY = set(",.;:!?")
 SENTENCE_BOUNDARY = set(".!?")
+CLAUSE_MARKS = set(",;:")
+CLAUSE_MIN_WORDS = 8  # a long sentence is cut at a comma only this far in, so neither half is a stub
+# A long run with no punctuation is cut just before one of these, where speech pauses naturally.
+JOINERS = frozenset("""
+and but so or because which where while when whereas then that if although though until unless since
+""".split())
 
 
 @dataclass
@@ -64,10 +76,14 @@ class SentenceChunker:
     Calls: _is_abbreviation. Needs: nothing from other files.
     """
 
-    def __init__(self, first_min_words: int = 4, first_max_words: int = 12, max_words: int = 30) -> None:
-        """Set the word limits for the first and later chunks. Calls: nothing. Needs: nothing."""
+    def __init__(self, first_min_words: int = 4, first_soft_words: int = 14, first_max_words: int = 24,
+                 soft_words: int = 30, max_words: int = 48) -> None:
+        """Set the word limits: the first chunk's minimum, then for the first and later chunks the
+        length past which a natural break is looked for (soft) and the hard cap. Calls: nothing."""
         self.first_min_words = first_min_words
+        self.first_soft_words = first_soft_words
         self.first_max_words = first_max_words
+        self.soft_words = soft_words
         self.max_words = max_words
         self.buf = ""
         self.next_idx = 0
@@ -118,9 +134,10 @@ class SentenceChunker:
         return c
 
     def _try_cut(self, final: bool) -> Chunk | None:
-        """Cut one chunk off the buffer at a valid boundary or the word cap, else None.
+        """Cut one chunk off the buffer at a valid boundary, else at a natural break once the chunk is
+        long, else at the hard cap; None if none is reached yet.
 
-        Calls: _is_abbreviation, _emit. Needs: nothing from other files.
+        Calls: _is_abbreviation, _next_word, _emit. Needs: nothing from other files.
         """
         self.buf = self.buf.lstrip()
         if not self.buf:
@@ -128,36 +145,63 @@ class SentenceChunker:
         first = self.next_idx == 0
         boundaries = FIRST_BOUNDARY if first else SENTENCE_BOUNDARY
         min_words = self.first_min_words if first else 1
-        max_words = self.first_max_words if first else self.max_words
+        soft = self.first_soft_words if first else self.soft_words
+        hard = self.first_max_words if first else self.max_words
         text = self.buf
         words_before = 0
         in_word = False
+        clause_end: int | None = None  # later chunks: just past the last usable , ; :
+        joiner_at: int | None = None  # the space before the last joining word (at least CLAUSE_MIN_WORDS in)
         for i, ch in enumerate(text):
             if ch.isspace():
                 in_word = False
             elif not in_word:
                 in_word = True
                 words_before += 1
-            if ch in boundaries:
+            if ch in boundaries or (not first and ch in CLAUSE_MARKS):
                 nxt = text[i + 1] if i + 1 < len(text) else None
                 if nxt is None:
                     if not final:
-                        return None  # wait: could be "3." + "5"
+                        return None  # wait: could be "3." + "5" or "1," + "000"
                     at_boundary = True
                 else:
                     at_boundary = nxt.isspace() or nxt in "\"')"
-                if not at_boundary:
+                if not at_boundary or (ch == "." and _is_abbreviation(text, i)):
                     continue
-                if ch == "." and _is_abbreviation(text, i):
-                    continue
-                if words_before >= min_words:
-                    end = i + 1
-                    while end < len(text) and text[end] in "\"')":
-                        end += 1
+                end = i + 1
+                while end < len(text) and text[end] in "\"')":
+                    end += 1
+                if ch in boundaries and words_before >= min_words:
                     chunk, self.buf = text[:end], text[end:]
                     return self._emit(chunk)
-            # word cap: cut at the whitespace after the max_words-th word
-            if ch.isspace() and words_before >= max_words:
-                chunk, self.buf = text[:i], text[i:]
-                return self._emit(chunk)
+                if ch in CLAUSE_MARKS and words_before >= CLAUSE_MIN_WORDS:
+                    clause_end = end
+            if not ch.isspace() or words_before < CLAUSE_MIN_WORDS:
+                continue
+            nw = self._next_word(text, i, final)
+            joins = nw is not None and nw.lower().strip("\"'(") in JOINERS
+            if joins and (i == 0 or not text[i - 1].isspace()):
+                joiner_at = i
+            if words_before >= soft:
+                # a long chunk: break at its last comma, else before its last joining word,
+                # else before the next one, else (no break at all) at the hard cap
+                cut = clause_end if clause_end is not None else joiner_at
+                if cut is None and words_before >= hard:
+                    cut = i
+                if cut is not None:
+                    chunk, self.buf = text[:cut], text[cut:]
+                    return self._emit(chunk)
         return None
+
+    @staticmethod
+    def _next_word(text: str, i: int, final: bool) -> str | None:
+        """The whole word after position i, or None if it is still being written. Calls: nothing."""
+        j = i
+        while j < len(text) and text[j].isspace():
+            j += 1
+        k = j
+        while k < len(text) and not text[k].isspace():
+            k += 1
+        if j == len(text) or (k == len(text) and not final):
+            return None
+        return text[j:k]

@@ -46,7 +46,7 @@ EXAMPLES = {
     "stt.partial": {"turn_id": T, "text": "where do I turn on"},
     "stt.final": {"turn_id": T, "text": "Where do I turn on Night Shift?"},
     "assistant.sentence": {"turn_id": T, "idx": 0, "text": "It's in Displays, under the Night Shift button."},
-    "speech.sentence_start": {"turn_id": T, "idx": 0},
+    "speech.sentence_start": {"turn_id": T, "idx": 0, "word_ms": [0, 298, 360, 635], "duration_ms": 1330},
     "speech.done": {"turn_id": T},
     "overlay.point": {"turn_id": T, "idx": 0, "display_id": 1, "x": 1160, "y": 654, "label": "Night Shift...", "snapped": True},
     "overlay.draw": {"turn_id": T, "idx": 1, "display_id": 1, "shape": {"kind": "circle", "x1": 400, "y1": 210, "x2": 700, "y2": 310}, "label": "this chart"},

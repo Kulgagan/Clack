@@ -18,10 +18,15 @@ def test_first_chunk_needs_four_words_and_boundary():
     assert out[0].idx == 0
 
 
-def test_first_chunk_at_twelve_words():
+def test_first_chunk_without_punctuation_waits_for_a_natural_break():
     c = SentenceChunker()
-    out = c.push("one two three four five six seven eight nine ten eleven twelve thirteen")
-    assert out and out[0].text.split() == "one two three four five six seven eight nine ten eleven twelve".split()
+    # 12 words used to be cut here, mid-clause ("...where water moves around our" / "planet")
+    assert c.push("The water cycle is a continuous process where water moves around our planet ") == []
+    out = c.push("and it never stops ")
+    assert out and out[0].text == "The water cycle is a continuous process where water moves around our planet"
+    c = SentenceChunker()
+    out = c.push(" ".join(f"w{i}" for i in range(30)) + " ")
+    assert out and len(out[0].text.split()) == 24  # the hard cap, only for a run with no break at all
 
 
 def test_later_chunks_split_on_sentences():
@@ -46,12 +51,26 @@ def test_streaming_dot_waits_for_next_char():
     assert out[0].text == "Use version 3.5 now."
 
 
-def test_thirty_word_cap():
-    words = " ".join(f"w{i}" for i in range(70))
+def test_long_sentence_cut_at_its_last_comma_else_before_a_joining_word():
+    long = ("The compressor squeezes the refrigerant into a hot gas, which then flows through the coil inside "
+            "your home where it gives off its heat to the air that the fan blows into the rooms and keeps "
+            "going until the house is warm. Done.")
+    out = run(["Okay, here we go now. ", long])
+    assert out[1].text == "The compressor squeezes the refrigerant into a hot gas,"
+    assert out[2].text.startswith("which then flows") and out[2].text.endswith("and keeps going")
+    assert out[3].text == "until the house is warm."  # the rest was still long: cut before "until"
+    nopunct = ("the fan blows the warm air into every room of the house for as long as the thermostat asks for "
+               "heat and the outdoor unit keeps pulling warmth out of the cold air outside the walls of the home")
+    out = run(["Okay, here we go now. ", nopunct + ". Done."])
+    assert out[1].text.endswith("asks for heat") and out[2].text.startswith("and the outdoor unit")
+
+
+def test_hard_cap_when_there_is_no_break_at_all():
+    words = " ".join(f"w{i}" for i in range(110))
     out = run(["Okay, here we go now. ", words])
     later = out[1:]
-    assert all(len(c.text.split()) <= 30 for c in later)
-    assert sum(len(c.text.split()) for c in later) == 70
+    assert all(len(c.text.split()) <= 48 for c in later)
+    assert sum(len(c.text.split()) for c in later) == 110
 
 
 def test_pending_idx_for_tags():

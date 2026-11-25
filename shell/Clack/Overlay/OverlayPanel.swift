@@ -84,9 +84,12 @@ final class OverlayPanel: NSPanel {
         pendingJS.removeAll()
     }
 
-    /// Show the current sentence as a caption. Calls: CaptionView.set. Needs: nothing.
-    func showCaption(_ text: String) {
-        caption.set(text: text, in: content.bounds)
+    /// Show the current sentence as a caption, paged and timed to the voice. Calls: CaptionView.show.
+    /// Needs: speech.sentence_start's word timings (optional).
+    func showCaption(_ text: String, wordMs: [Int]? = nil, durationMs: Int? = nil) {
+        // sit above the Dock (or the bottom edge) wherever it is on this screen
+        let dock = screen.map { $0.visibleFrame.minY - $0.frame.minY } ?? 0
+        caption.show(text: text, wordMs: wordMs, durationMs: durationMs, in: content.bounds, bottomInset: dock + 36)
     }
 
     /// Fade the caption out. Calls: CaptionView.fadeOut. Needs: nothing.
@@ -99,46 +102,3 @@ final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
-/// Bottom-center caption pill: current sentence only, at most 2 lines (BUILD.md 13.4).
-final class CaptionView: NSView {
-    private let label = NSTextField(wrappingLabelWithString: "")
-
-    /// Black rounded pill with a white, two-line, centered label. Calls: NSTextField. Needs: nothing.
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        wantsLayer = true
-        layer?.backgroundColor = NSColor.black.withAlphaComponent(0.72).cgColor
-        layer?.cornerRadius = 14
-        label.font = NSFont.systemFont(ofSize: 17, weight: .medium)
-        label.textColor = .white
-        label.alignment = .center
-        label.maximumNumberOfLines = 2
-        label.lineBreakMode = .byTruncatingTail
-        addSubview(label)
-    }
-
-    /// Not used (no nibs). Calls: nothing. Needs: nothing.
-    required init?(coder: NSCoder) { fatalError() }
-
-    /// Set the text, size the pill to fit (max 900 pt) near the bottom center, fade in if hidden. Calls: NSAnimationContext. Needs: the panel bounds.
-    func set(text: String, in bounds: NSRect) {
-        label.stringValue = text
-        let maxW = min(900, bounds.width - 80)
-        let size = label.sizeThatFits(NSSize(width: maxW - 32, height: 200))
-        let w = min(maxW, size.width + 32), h = min(68, size.height + 18)
-        frame = NSRect(x: (bounds.width - w) / 2, y: bounds.height - h - 70, width: w, height: h)
-        label.frame = NSRect(x: 16, y: (h - size.height) / 2, width: w - 32, height: size.height)
-        if isHidden || alphaValue < 1 {
-            alphaValue = 0
-            isHidden = false
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.18; animator().alphaValue = 1 }
-        }
-    }
-
-    /// Fade to transparent, then hide. Calls: NSAnimationContext. Needs: nothing.
-    func fadeOut() {
-        NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; animator().alphaValue = 0 }) { [weak self] in
-            if self?.alphaValue == 0 { self?.isHidden = true }
-        }
-    }
-}

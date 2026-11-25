@@ -357,7 +357,9 @@ public struct AssistantSentence: Codable, Sendable { public var turnId: String; 
 }
 /// Brain -> shell: sentence idx started playing (releases its overlays). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
 public struct SentenceStart: Codable, Sendable { public var turnId: String; public var idx: Int
-    enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx }
+    /// When each word of the caption starts (ms after this message) and the audio's length; nil without a voice.
+    public var wordMs: [Int]?; public var durationMs: Int?
+    enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, wordMs = "word_ms", durationMs = "duration_ms" }
 }
 /// Brain -> shell: a turn reference (speech.done, overlay.clear). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
 public struct TurnRef: Codable, Sendable { public var turnId: String?

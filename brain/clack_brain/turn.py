@@ -716,7 +716,8 @@ class TurnOrchestrator:
                 t.mark("t_first_audio")
                 asyncio.ensure_future(self.status("speaking"))
             t.sentence_started(idx)
-            asyncio.ensure_future(self.send(P.SpeechSentenceStart(turn_id=t.id, idx=idx)))
+            marks, dur = sp.timings.get(idx, (None, None))
+            asyncio.ensure_future(self.send(P.SpeechSentenceStart(turn_id=t.id, idx=idx, word_ms=marks, duration_ms=dur)))
 
         def on_done() -> None:
             """All speech finished: mark it and send speech.done. Calls: _speech_done."""

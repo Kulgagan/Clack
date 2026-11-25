@@ -400,11 +400,18 @@ class AssistantSentence(Msg):
 
 
 class SpeechSentenceStart(Msg):
-    """Brain -> shell: sentence idx started playing; the shell then shows overlays tagged with idx."""
+    """Brain -> shell: sentence idx started playing; the shell then shows overlays tagged with idx.
+
+    word_ms: when each word of the sentence's caption starts (ms after this message), from Kokoro's
+    timings; duration_ms: how long the sentence's audio lasts. The shell pages long captions and
+    lights words as they are said with them. Both are absent when there is no voice (captions only).
+    """
 
     type: Literal["speech.sentence_start"] = "speech.sentence_start"
     turn_id: str
     idx: int
+    word_ms: list[int] | None = None
+    duration_ms: int | None = None
 
 
 class SpeechDone(Msg):

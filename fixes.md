@@ -215,7 +215,7 @@ talk model (Qwen 3.5 9B), reports in `bench/results/diagram_pointing_*`:
 
 ## 5. Quick 2D diagrams instead of 3D models
 
-*2026-11-25, not committed yet*
+*2026-11-25, committed as `1d14fe4`*
 
 **Problem.** Explaining something with a 3D model took a separate generation of up to 3,500 tokens
 of JSON on the 9B: a median of **122 s** per model (57 s to over 500 s), with 1 failure in 15
@@ -290,3 +290,71 @@ The first sentence is still ready in about 1 s. Renders of the real diagrams are
 - Diagrams aren't saved for Home > History the way 3D models were; they're fast to redraw.
 - The panel, the cursor flying to boxes and click-to-ask have only been checked in offscreen
   renders and tests, not yet in the running app.
+
+---
+
+## 6. Speech that flows, and captions that keep up
+
+*2026-11-25, not committed yet*
+
+**Problems**
+1. Long sentences were cut off in the caption with "...".
+2. The voice paused where it shouldn't, like a misplaced comma or full stop in mid-sentence.
+3. The caption was a plain black box.
+
+**Causes, measured**
+- **Dead air between chunks.** Every chunk Kokoro synthesizes carries about 0.3 s of silence before
+  the voice and 0.5 s after it, so chunks played back to back had 0.76 to 0.86 s of silence between
+  them: twice a natural pause between sentences, and five times a comma's.
+- **Cuts in mid-clause.** The chunker cut the first chunk at 12 words and later ones at 30 words
+  even with no punctuation there ("...where water moves around our" / "planet"). Each chunk is
+  synthesized as a finished sentence, so the voice dropped and paused as if at a full stop.
+  4 of 169 chunks in 30 real replies were cut like that.
+- **Captions** were a native two-line label with tail truncation, so the rest of a long sentence
+  never showed.
+
+**What changed**
+- **Shaped edges** (`tts/edges.py`): each chunk's silence is cut back to a pause that fits how it
+  ends: 0.26 s after `. ! ?`, 0.14 s after `, ; :`, 0.05 s where a long sentence had to be cut, with
+  short fades. The first sentence also starts about 0.27 s sooner.
+- **Cuts follow the text's own pauses** (`tts/chunker.py`). The first chunk still breaks at early
+  punctuation, for fast first audio. Otherwise chunks are whole sentences; one past 30 words breaks at
+  its last comma, else just before its last joining word ("and", "which", "because"...), and only a
+  run with no break at all is cut at a hard cap (24 words for the first chunk, 48 after).
+- **Word timings:** Kokoro predicts when every word starts, but `model.generate` threw that away. The
+  brain now calls Kokoro's pipeline directly (`KokoroTTS.synthesize_timed`), maps the timings onto the
+  caption's words and sends them with `speech.sentence_start` (`word_ms`, `duration_ms`).
+- **Captions page instead of truncating** (`ClackCore/CaptionPager.swift`): up to two lines a page,
+  broken after punctuation where possible, and each page turns when the voice reaches its first word.
+  Without a voice they pace themselves.
+- **A new caption** (`Overlay/CaptionView.swift`): frosted glass that blurs whatever is behind it,
+  paper-tinted in light mode and dark in dark mode; Clack's serif voice (New York, 20 pt, about 60
+  characters a line); words brighten as they're said; a small dot in your cursor color breathes while
+  Clack speaks; a hairline edge and a soft shadow; it sits above the Dock. Pages rise in. Under Reduce
+  Motion pages swap without moving, the dot holds still and every word shows at full strength.
+
+**Files**
+- `brain/clack_brain/tts/edges.py` (new), `tts/chunker.py`, `tts/kokoro.py`, `tts/player.py`.
+- `brain/clack_brain/protocol.py`, `turn.py`, `protocol/gen_fixtures.py` and the
+  `speech.sentence_start` fixture: the timings.
+- `shell/Clack/Core/CaptionPager.swift`, `shell/Clack/Overlay/CaptionView.swift` (new);
+  `Overlay/OverlayPanel.swift` (the old black caption is gone), `Overlay/OverlayManager.swift`,
+  `App/TurnController.swift`, `Core/Messages.swift`.
+- `brain/tests/test_tts_edges.py` (new, 6 tests), `brain/tests/test_chunker.py` (updated),
+  `shell/ClackTests/CoreTests.swift` (6 caption paging tests).
+
+**Checked:** 261 brain tests and 32 Swift tests pass; the shell builds.
+- On the real Kokoro model, the water-cycle reply from the diagram benchmark: the silence between
+  sentences went from 760 to 855 ms down to 310 ms each, and the reply from 24.9 s to 20.9 s, all of
+  it dead air. Listen: `bench/results/tts_flow/before.wav` and `after.wav`.
+- On the same 30 replies as above, the new chunker makes no mid-clause cuts (it was 4); every cut is a
+  sentence end or a comma.
+- The caption was checked in offscreen renders (paging, words lighting, light and dark), compiled from
+  the real view code. An offscreen render can't show the blur of the real desktop.
+
+**Known limits**
+- The first chunk can still break at an early comma ("That's a great question,"), on purpose for
+  fast first audio. The pause there is now comma-length, but its pitch may still fall a little.
+- Word timings come from Kokoro's own predictions, so a caption word can lead or trail the voice by
+  a few tens of milliseconds.
+- Not yet watched and heard in the running app.

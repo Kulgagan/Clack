@@ -81,7 +81,10 @@ final class OverlayManager {
     }
 
     /// Tell one overlay.html the accent (queued until the page has loaded). Calls: OverlayPanel.js. Needs: nothing.
-    private func paintAccent(_ p: OverlayPanel) { p.js("overlay.setAccent(\(Self.jsString(accent.hex)))") }
+    private func paintAccent(_ p: OverlayPanel) {
+        p.js("overlay.setAccent(\(Self.jsString(accent.hex)))")
+        p.caption.setAccent(NSColor(srgbRed: accent.red, green: accent.green, blue: accent.blue, alpha: 1))
+    }
 
     /// Panel for a display (or any panel). Calls: nothing. Needs: nothing.
     private func panel(_ id: UInt32) -> OverlayPanel? { panels[id] ?? panels.values.first }
@@ -108,12 +111,13 @@ final class OverlayManager {
         captions[idx] = text
     }
 
-    /// Sentence idx started playing: show its caption and run every queued item with idx <= it. Calls: OverlayPanel.showCaption. Needs: speech.sentence_start.
-    func sentenceStart(turn: String, idx: Int) {
+    /// Sentence idx started playing: show its caption (paged and lit in step with the voice) and run
+    /// every queued item with idx <= it. Calls: OverlayPanel.showCaption. Needs: speech.sentence_start.
+    func sentenceStart(turn: String, idx: Int, wordMs: [Int]? = nil, durationMs: Int? = nil) {
         guard turn == turnId else { return }
         startedIdx = max(startedIdx, idx)
         if captionsEnabled, let text = captions[idx], !text.isEmpty {
-            panel(turnDisplay)?.showCaption(text)
+            panel(turnDisplay)?.showCaption(text, wordMs: wordMs, durationMs: durationMs)
         }
         let ready = queue.filter { $0.idx <= startedIdx }
         queue.removeAll { $0.idx <= startedIdx }

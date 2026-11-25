@@ -156,6 +156,9 @@ class AudioPlayer:
 class SpeechPipeline:
     """One per spoken reply. Feed chunks with `say(idx, text)`, then `end()`.
 
+    With a TTS engine that has synthesize_timed (Kokoro), `timings[idx]` holds when each word of
+    sentence idx starts and how long it lasts, ready when on_start(idx) fires (captions use it).
+
     If `tts` is None (captions only), `on_start` fires as chunks arrive with a
     reading delay of `ms_per_word` per word between them.
 
@@ -190,6 +193,7 @@ class SpeechPipeline:
         self.on_error = on_error
         self._enqueued: list[tuple[int, str]] = []
         self._started: set[int] = set()
+        self.timings: dict[int, tuple[list[int], int]] = {}  # idx -> (word start ms, duration ms)
         self._task = asyncio.create_task(self._worker())
         self._watch = asyncio.create_task(self._watchdog()) if player is not None else None
         self.t_first_audio: float | None = None
@@ -300,7 +304,12 @@ class SpeechPipeline:
                     await asyncio.sleep(len(text.split()) * self.ms_per_word / 1000)
                     continue
                 try:
-                    audio = await self.tts.synthesize(text, self.voice, self.speed)
+                    timed = getattr(self.tts, "synthesize_timed", None)
+                    if timed is not None:
+                        audio, marks, dur = await timed(text, self.voice, self.speed)
+                        self.timings[idx] = (marks, dur)
+                    else:
+                        audio = await self.tts.synthesize(text, self.voice, self.speed)
                 finally:
                     self._outstanding -= 1
                 if self._cancelled:

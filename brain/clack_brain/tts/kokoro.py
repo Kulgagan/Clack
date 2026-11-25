@@ -1,7 +1,8 @@
 """Kokoro-82M through mlx-audio (BUILD.md 9.4).
 
 Loads the Kokoro text-to-speech model, warms it up with realistic sentences and
-turns text into 24 kHz float32 audio.
+turns text into 24 kHz float32 audio; synthesize_timed also returns when each word starts
+(Kokoro's token timings) and shapes the chunk's edge silence (tts/edges.py).
 
 Calls: mlx_audio.tts.utils.load_model and model.generate (runs on the GPU through MLX).
 Needs: the Kokoro weights in the Hugging Face cache (mlx-community/Kokoro-82M-bf16),
@@ -95,6 +96,36 @@ class KokoroTTS:
         if not parts:
             return np.zeros(0, dtype=np.float32)
         return np.concatenate(parts)
+
+    def _synth_timed_sync(self, text: str, voice: str, speed: float) -> tuple[np.ndarray, list[int], int]:
+        """Blocking synthesis that keeps Kokoro's token timings (model.generate drops them), with the
+        chunk's edge silence shaped to how the text ends. Returns (audio, start ms of each word of
+        `text`, duration ms). Calls: the model's KokoroPipeline, edges.shape / ending / word_starts.
+        Needs: `load` to have run; must be called on the MLX worker thread."""
+        from . import edges
+
+        pipeline = self.model._get_pipeline(self.lang_code)
+        parts, tokens, offset = [], [], 0.0
+        for res in pipeline(text, voice=voice, speed=speed, split_pattern=r"\n+"):
+            if res.audio is None:
+                continue
+            a = np.asarray(res.audio, dtype=np.float32).reshape(-1)
+            for tk in res.tokens or []:
+                if getattr(tk, "start_ts", None) is not None:
+                    tokens.append((tk.text, offset + float(tk.start_ts)))
+            offset += len(a) / self.sample_rate
+            parts.append(a)
+        if not parts:
+            return np.zeros(0, dtype=np.float32), [], 0
+        audio, cut = edges.shape(np.concatenate(parts), self.sample_rate, edges.ending(text))
+        return audio, edges.word_starts(text, tokens, cut), int(len(audio) * 1000 / self.sample_rate)
+
+    async def synthesize_timed(self, text: str, voice: str | None = None,
+                               speed: float | None = None) -> tuple[np.ndarray, list[int], int]:
+        """Like synthesize, plus when each word starts (ms) and the duration (ms); used by
+        tts/player.SpeechPipeline so captions follow the voice. Calls: _synth_timed_sync on the runner."""
+        v, s = voice or self.voice, speed or self.speed
+        return await self.runner(lambda: self._synth_timed_sync(text, v, s))
 
     async def synthesize(self, text: str, voice: str | None = None, speed: float | None = None) -> np.ndarray:
         """Synthesize text on the runner, using the current voice/speed unless overridden.

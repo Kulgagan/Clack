@@ -234,3 +234,47 @@ import Testing
         #expect(back.display.sizePt == [1512, 982])
     }
 }
+
+@Suite struct CaptionPagerTests {
+    /// 10 pt per character, 5 pt per space, 200 pt lines: about 20 characters a line.
+    static func pages(_ text: String, lines: Int = 2) -> [String] {
+        let words = text.split(separator: " ").map(String.init)
+        return CaptionPager.pages(words: words, maxWidth: 200, maxLines: lines, space: 5, measure: { Double($0.count) * 10 })
+            .map { words[$0].joined(separator: " ") }
+    }
+
+    @Test func shortSentenceIsOnePage() {
+        #expect(Self.pages("The sun heats the water.") == ["The sun heats the water."])
+    }
+
+    @Test func longSentenceIsSplitNotCutOff() {
+        let text = "The water cycle is a continuous process, where water moves around our planet and never stops moving at all."
+        let p = Self.pages(text)
+        #expect(p.count >= 2)
+        #expect(p.joined(separator: " ") == text)  // every word is shown, nothing truncated
+    }
+
+    @Test func pagesTurnAfterPunctuationWhenTheyCan() {
+        let p = Self.pages("High up in the cold sky, the vapor cools into tiny drops that gather and form big grey clouds.")
+        #expect(p[0].hasSuffix("sky,"))
+    }
+
+    @Test func aStubLastPageJoinsThePageBefore() {
+        let p = Self.pages("Rain falls on the hills and runs to the rivers again now", lines: 3)
+        #expect(p.count == 1)
+    }
+
+    @Test func estimatedMarksSpanTheDurationInOrder() {
+        let m = CaptionPager.estimatedMarks(words: ["The", "sun,", "heats", "water."], durationMs: 2000)
+        #expect(m.first == 0 && m == m.sorted() && m.last! < 2000)
+    }
+
+    @Test func positionFollowsTheVoice() {
+        let pages: [Range<Int>] = [0..<4, 4..<8]
+        let marks = [0, 300, 600, 900, 1200, 1500, 1800, 2100]
+        #expect(CaptionPager.position(at: 0, marks: marks, pages: pages) == (0, 1))
+        #expect(CaptionPager.position(at: 950, marks: marks, pages: pages) == (0, 4))
+        #expect(CaptionPager.position(at: 1250, marks: marks, pages: pages) == (1, 5))
+        #expect(CaptionPager.position(at: 9999, marks: marks, pages: pages) == (1, 8))
+    }
+}

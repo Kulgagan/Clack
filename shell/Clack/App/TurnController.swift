@@ -359,7 +359,7 @@ final class TurnController {
         case .sttFinal(let f):
             if f.text.isEmpty { overlay.bubble.hide() }
         case .assistantSentence(let s): overlay.sentence(turn: s.turnId, idx: s.idx, text: s.text)
-        case .sentenceStart(let s): overlay.sentenceStart(turn: s.turnId, idx: s.idx)
+        case .sentenceStart(let s): overlay.sentenceStart(turn: s.turnId, idx: s.idx, wordMs: s.wordMs, durationMs: s.durationMs)
         case .speechDone(let d): overlay.speechDone(turn: d.turnId)
         case .overlayPoint(let p): overlay.point(p)
         case .overlayDraw(let d): overlay.draw(d)
