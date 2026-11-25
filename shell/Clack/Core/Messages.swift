@@ -286,7 +286,7 @@ public struct PermissionResponse: ShellMessage, Codable { public static let type
 }
 
 /// Shell -> brain: reply to capture.request (agent screenshot and AX elements).
-public struct CaptureResult: ShellMessage, Codable { public static let type = "capture.result"
+public struct CaptureResult: ShellMessage, Codable, Sendable { public static let type = "capture.result"
     public var requestId: String; public var display: TurnDisplay?; public var full: ScreenImage?
     public var elements: [AXElementInfo]; public var frontmostApp: FrontApp; public var windowTitle: String; public var error: String?
     enum CodingKeys: String, CodingKey { case requestId = "request_id", display, full, elements, frontmostApp = "frontmost_app", windowTitle = "window_title", error }

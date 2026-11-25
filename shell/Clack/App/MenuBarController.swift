@@ -125,7 +125,7 @@ enum EvalCapture {
             if let data = try? JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted]) {
                 try? data.write(to: dir.appendingPathComponent("\(stamp).json"))
             }
-            await MainActor.run { NSSound(named: "Tink")?.play() }
+            await MainActor.run { _ = NSSound(named: "Tink")?.play() }
         }
     }
 }

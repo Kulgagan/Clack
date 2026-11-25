@@ -10,7 +10,7 @@
 // Used by: App/AppDelegate.swift (creates it and forwards every brain message to handle(_:)).
 
 import AppKit
-import ApplicationServices
+@preconcurrency import ApplicationServices  // AXUIElement is not marked Sendable
 import ClackCore
 
 /// Shell-side coordinator: chord events -> capture + messages; brain messages ->
@@ -223,7 +223,7 @@ final class TurnController {
                 }.value
                 client.send(TurnScreenText(turnId: t.id, items: items))
             } catch {
-                DispatchQueue.main.async {
+                Task { @MainActor in
                     self?.showError("Screen capture failed. Check Screen Recording in System Settings.", action: { Permissions.open(.screen) })
                 }
             }
@@ -433,7 +433,7 @@ final class TurnController {
                                         full: full, elements: els,
                                         frontmostApp: FrontApp(bundleId: front?.bundleIdentifier ?? "", name: front?.localizedName ?? "", pid: pid),
                                         windowTitle: AX.focusedWindowTitle(pid: pid), error: err)
-                DispatchQueue.main.async {
+                Task { @MainActor in
                     self?.lastAXRefs = refs
                     self?.client.send(msg)
                 }
