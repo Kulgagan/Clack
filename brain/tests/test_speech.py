@@ -1,5 +1,6 @@
 import asyncio
 import threading
+import time
 
 import numpy as np
 
@@ -68,6 +69,101 @@ async def test_pipeline_plays_all_sentences():
 
 async def test_stalled_device_falls_back_to_captions():
     p = FakePlayer(working=False)
+    started, errors = await run_pipeline(p)
+    assert sorted(started) == [0, 1, 2]
+    assert p.restarted and errors
+
+
+class ColdPlayer:
+    """Mimics AudioPlayer at startup: no output stream until the first enqueue, which opens it (blocking
+    the event loop like a real CoreAudio open), then the device calls back every 20 ms. With `dies_after`
+    the device stops calling back that long after it started (a real stall)."""
+
+    def __init__(self, open_s: float = 0.3, first_callback_s: float = 0.05, dies_after: float | None = None) -> None:
+        self.open_s, self.first_callback_s, self.dies_after = open_s, first_callback_s, dies_after
+        self.callbacks = 0
+        self.on_segment_start = None
+        self.on_drained = None
+        self.q: list[list] = []  # [tag, seconds left, started]
+        self.lock = threading.Lock()
+        self.stream = False
+        self.restarted = False
+
+    @property
+    def busy(self):
+        with self.lock:
+            return bool(self.q)
+
+    def _device(self):
+        threading.Event().wait(self.first_callback_s)
+        t0 = time.monotonic()
+        while self.stream and (self.dies_after is None or time.monotonic() - t0 < self.dies_after):
+            started, drained = [], False
+            with self.lock:
+                self.callbacks += 1
+                if self.q:
+                    item = self.q[0]
+                    if not item[2]:
+                        item[2] = True
+                        started.append(item[0])
+                    item[1] -= 0.02
+                    if item[1] <= 0:
+                        self.q.pop(0)
+                        drained = not self.q
+            for tag in started:
+                self.on_segment_start(tag)
+            if drained:
+                self.on_drained()
+            threading.Event().wait(0.02)
+
+    def enqueue(self, tag, audio):
+        if not self.stream:
+            time.sleep(self.open_s)  # opening the output blocks, as sd.OutputStream(...).start() does
+            self.stream = True
+            threading.Thread(target=self._device, daemon=True).start()
+        with self.lock:
+            self.q.append([tag, len(audio) / 24000, False])
+
+    def clear(self):
+        with self.lock:
+            self.q.clear()
+
+    def restart(self):
+        self.restarted = True
+        self.clear()
+        self.stream = False
+
+
+class SlowFirstTTS(FakeTTS):
+    """The first sentence takes longer than the stall limit to arrive, like a real first reply
+    (the model is still writing it when the speech pipeline starts)."""
+
+    def __init__(self) -> None:
+        self.n = 0
+
+    async def synthesize(self, text, voice=None, speed=None):
+        self.n += 1
+        await asyncio.sleep(1.8 if self.n == 1 else 0.01)
+        return np.zeros(2400, dtype=np.float32)
+
+
+async def test_first_reply_after_start_plays_although_the_output_opens_late():
+    # The output only opens when the first sentence arrives, long after the pipeline started. Opening
+    # takes a moment and the device's first callback comes just after: that is not a stall.
+    p = ColdPlayer()
+    started, errors = [], []
+    done = asyncio.Event()
+    sp = SpeechPipeline(SlowFirstTTS(), p, started.append, done.set, on_error=errors.append, ms_per_word=1)
+    for i, text in enumerate(["Open the settings.", "Click Displays.", "Turn on Night Shift."]):
+        sp.say(i, text)
+    sp.end()
+    await asyncio.wait_for(done.wait(), 6)
+    assert errors == [] and not p.restarted
+    assert started == [0, 1, 2]
+
+
+async def test_device_that_stops_calling_back_mid_reply_is_still_caught():
+    p = ColdPlayer(dies_after=0.05)
     started, errors = await run_pipeline(p)
     assert sorted(started) == [0, 1, 2]
     assert p.restarted and errors

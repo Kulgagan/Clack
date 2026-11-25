@@ -182,7 +182,7 @@ class ModelManager:
         the other profile models, moving the startup steps along. The warm-up step is left
         "loading": the caller prepares the conversation and then calls progress.finish().
 
-        Calls: _plan, _fetch, _step, ParakeetSTT.load, KokoroTTS.load, _load_cached, _load_model.
+        Calls: _plan, _fetch, _step, ParakeetSTT.load, KokoroTTS.load, _load_cached, _open_audio, _load_model.
             Needs: the LLM weights on disk (see README setup),
             network the first time for the speech models, and voice settings.
         """
@@ -202,10 +202,22 @@ class ModelManager:
                 await self._load_cached(self.tts)
                 self.player.sample_rate = self.tts.sample_rate
             await self._step("tts", "ready")
+            if self.settings.get("voice.tts_enabled", True):
+                self._open_audio()
             for key in self._load_order():
                 await self._load_model(key)
             self.ready.set()
             await self._step("warmup", "loading")
+
+    def _open_audio(self) -> None:
+        """Open the speakers as soon as the voice is ready, so the first reply plays like every later one
+        (the first open takes 0.2 to 0.3 s). If it fails, the first reply opens them instead.
+        Calls: AudioPlayer.open. Needs: the voice's sample rate already set on the player.
+        """
+        try:
+            self.player.open()
+        except Exception:  # noqa: BLE001
+            log.warning("audio output could not be opened yet; the first reply will open it", exc_info=True)
 
     @staticmethod
     async def _load_cached(model) -> None:

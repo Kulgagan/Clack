@@ -150,6 +150,8 @@ async def test_load_all_walks_the_steps_in_order(tmp_path, monkeypatch):
     monkeypatch.setattr(runtime.ParakeetSTT, "load", stt_load)
     monkeypatch.setattr(runtime.KokoroTTS, "load", tts_load)
     monkeypatch.setattr(runtime.hub, "ensure", fake_ensure)
+    opened = []  # the speakers open once the voice is loaded (no real audio device in tests)
+    monkeypatch.setattr(runtime.AudioPlayer, "open", lambda self: opened.append(mm.tts is not None and mm.tts.model is not None))
 
     statuses, snapshots = [], []
 
@@ -175,8 +177,55 @@ async def test_load_all_walks_the_steps_in_order(tmp_path, monkeypatch):
     last = snapshots[-1]
     assert not last["ready"] and [s["state"] for s in last["steps"]][-1] == "loading"  # the caller finishes
     assert all(s["state"] == "ready" for s in last["steps"][:-1])
+    assert opened == [True]
 
     # a second load (Reload models) starts with everything loaded already marked ready
     snapshots.clear()
     await mm.load_all()
     assert all(s["state"] == "ready" for s in snapshots[0]["steps"][:-1])
+
+
+def _fake_models(monkeypatch):
+    """Models that load instantly, for ModelManager tests. Calls: monkeypatch. Needs: nothing."""
+    class FakeEngine:
+        async def load(self):
+            pass
+
+    async def model_load(self):
+        self.model = object()
+
+    async def no_download(repo_id, files, on_progress, poll=0.5):
+        return False
+
+    monkeypatch.setattr(runtime, "make_engine", lambda spec, worker: FakeEngine())
+    monkeypatch.setattr(runtime.ParakeetSTT, "load", model_load)
+    monkeypatch.setattr(runtime.KokoroTTS, "load", model_load)
+    monkeypatch.setattr(runtime.hub, "ensure", no_download)
+
+
+async def _quiet(state, detail=None):
+    pass
+
+
+async def test_speakers_that_fail_to_open_do_not_stop_loading(tmp_path, monkeypatch):
+    _fake_models(monkeypatch)
+
+    def broken(self):
+        raise RuntimeError("no output device")
+
+    monkeypatch.setattr(runtime.AudioPlayer, "open", broken)
+    mm = runtime.ModelManager(Settings(tmp_path / "settings.toml"), worker=None, status=_quiet)
+    await mm.load_all()  # the first reply opens them instead
+    assert mm.ready.is_set()
+
+
+async def test_speakers_stay_closed_with_the_voice_turned_off(tmp_path, monkeypatch):
+    _fake_models(monkeypatch)
+    opened = []
+    monkeypatch.setattr(runtime.AudioPlayer, "open", lambda self: opened.append(1))
+    settings = Settings(tmp_path / "settings.toml")
+    settings.set("voice.tts_enabled", False)
+    mm = runtime.ModelManager(settings, worker=None, status=_quiet)
+    await mm.load_all()
+    assert opened == []
+

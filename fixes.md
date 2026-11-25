@@ -690,3 +690,45 @@ changing.
   under load; it depends on thread timing. Both versions passed it 20 out of 20 times when run alone.
 - Kept: `bench/results/` (the measurements the reports cite) and the logo animations in `assets/`
   (brand files, not used by the app).
+
+---
+
+## 13. The first reply after a start now has sound
+
+*2026-11-25, not committed yet*
+
+**What was wrong.** On the first spoken reply after the brain started, the audio watchdog decided the
+speakers were not responding: the reply showed captions only, with no sound, and later replies played
+normally. It happened about two starts in three, before and after entry 12.
+
+**Why.** The speakers were only opened when the first sentence was ready to play. The watchdog measures
+"time since the speakers last called back", and before that moment nothing existed to call back, so its
+clock had been running since the reply started, about 2 s earlier. Opening the speakers then blocked for
+0.2 to 0.3 s, so the watchdog's next check ran right after the sentence was queued and before the
+speakers' first callback (6 ms later): "audio queued, no callback for 2 s", a stall. When the open took
+under a quarter second the check landed later and the reply played, which is why it was intermittent.
+Later replies were fine because the speakers stay open once opened.
+
+**What changed**
+- **The stall clock only runs while audio is queued** (`tts/player.py`, `SpeechPipeline._watchdog`). A real
+  stall (audio queued, no callbacks for 1.5 s) is still caught and still falls back to captions.
+- **The speakers open as soon as the voice has loaded** (`runtime.py`, `ModelManager._open_audio`, new
+  `AudioPlayer.open`), unless the voice is turned off. The first reply now plays like every later one, and
+  the 0.2 to 0.3 s open happens during startup instead of before the first word. If they cannot open then,
+  the first reply opens them as before. The output now stays open from startup instead of from the first
+  reply until quit, as it already did after the first reply.
+
+**Checked**
+- New tests (`test_speech.py`): a speaker that only opens at the first sentence, slowly, with a first
+  sentence that arrives after the stall limit. It failed before the change with the same "audio output
+  stalled" warning and passes now. A speaker that stops calling back mid-reply is still caught.
+  `test_startup.py` checks that the speakers open once the voice is loaded, stay closed with the voice off,
+  and that a failed open does not stop loading. 276 brain tests pass.
+- Real models, `bench/fake_shell.py` on three fresh brain starts (2 spoken turns each, all pointing): no
+  stall on any first reply; the speakers opened in about 100 ms during loading. Before the change the same
+  run stalled on the first reply in 2 of 3 starts (timing probes showed the sequence above).
+
+**Found, not changed**
+- The first reply of a session is still about a second slower to its first word than later ones (4.4 to
+  5.0 s against 3.2 to 4.2 s here). It is not the speakers, which are already open by then; I have not
+  measured where it goes (likely the session's first screenshot and grounding).

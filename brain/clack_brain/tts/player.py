@@ -52,6 +52,13 @@ class AudioPlayer:
         self._playing = False
         self.callbacks = 0  # incremented by the audio thread; a stalled device stops counting
 
+    def open(self) -> None:
+        """Open the output stream now rather than on the first enqueue (runtime.ModelManager does this as
+        soon as the voice is loaded), so the first reply plays like every later one. No-op if open.
+        Calls: _ensure_stream. Needs: an output device; raises if it cannot be opened.
+        """
+        self._ensure_stream()
+
     def _ensure_stream(self) -> None:
         """Open and start the low-latency output stream (20 ms blocks) if needed.
 
@@ -214,7 +221,12 @@ class SpeechPipeline:
             self._watch.cancel()
 
     async def _watchdog(self) -> None:
-        """If the output device stops calling back, finish the reply as captions only.
+        """If the output device stops calling back while audio is queued, finish the reply as captions only.
+
+        The stall clock only runs while audio is queued. Before the first sentence is queued there may be
+        no output stream at all (nothing calls back), and that wait must not count: at startup the first
+        sentence arrives seconds after the reply starts, and opening the output then blocks the event loop
+        for a moment, so the first check came right after it was queued and saw "no callbacks for seconds".
 
         Calls: AudioPlayer.restart, on_error, on_start, _maybe_done. Needs: nothing else.
         """
@@ -225,10 +237,10 @@ class SpeechPipeline:
                 p = self.player
                 if p is None:
                     return
-                if p.callbacks != last_count:
+                if p.callbacks != last_count or not p.busy:
                     last_count, last_change = p.callbacks, time.monotonic()
                     continue
-                if p.busy and time.monotonic() - last_change > self.STALL_S:
+                if time.monotonic() - last_change > self.STALL_S:
                     log.warning("audio output stalled; continuing with captions only")
                     p.restart()
                     self.player = None
