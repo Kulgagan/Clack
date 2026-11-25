@@ -516,6 +516,8 @@ class TurnOrchestrator:
             SceneManager.open_scene_line, builder.user_said, _generate.
         Needs: the prepared conversation and (usually) the ingested screenshot.
         """
+        # Busy from the moment the user lets go: the cursor's spinner covers transcribing too.
+        await self.status("thinking")
         user_text = await self._transcript(t)
         is_stroke = bool(t.strokes)
         agents = self.b.agents
@@ -545,7 +547,6 @@ class TurnOrchestrator:
             await self.new_chat()
             await self._say_line(t, "Okay, starting fresh.")
             return
-        await self.status("thinking")
         if t.prep_task:
             await t.prep_task
         if t.mode == "part_click" and t.model_image is None and self.last_screenshot:

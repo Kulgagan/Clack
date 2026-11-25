@@ -81,11 +81,9 @@ class DictationFlow:
         await t.stt.feed(data)
 
     async def end(self, t: "Turn", reason: str) -> None:
-        """Finish the turn: transcribe, apply vocab, clean up, guard, insert, log metrics.
+        """Finish the turn: cancel, or show the busy state and transcribe, clean up and insert.
 
-        Calls: STT finalize / cancel, Brain.save_debug_audio (if debug.save_captures),
-            Dictionary.apply / prompt_words, clean_text, guards.choose,
-            Brain.send (SttFinal, InsertText, Status), MemoryStore.log_metrics.
+        Calls: STT cancel, Brain.send(Status), _finish.
         Needs: the cleanup engine and sampling (runtime.ModelManager), the
             dictation.cleanup setting, and the frontmost app name from turn.begin.
         """
@@ -97,6 +95,22 @@ class DictationFlow:
             t.finished = True
             await self.b.send(P.Status(state="idle"))
             return
+        # Transcribing and cleaning up: the cursor shows its busy spinner until the text goes in.
+        await self.b.send(P.Status(state="thinking"))
+        try:
+            await self._finish(t)
+        except Exception:
+            await self.b.send(P.Status(state="idle"))  # never leave the spinner running
+            raise
+
+    async def _finish(self, t: "Turn") -> None:
+        """Transcribe, apply vocab, clean up, guard, insert, log metrics (the body of end).
+
+        Calls: STT finalize, Brain.save_debug_audio (if debug.save_captures),
+            Dictionary.apply / prompt_words, clean_text, guards.choose,
+            Brain.send (SttFinal, InsertText, Status), MemoryStore.log_metrics.
+        Needs: an open turn with an STT session that was not cancelled.
+        """
         t0 = time.monotonic()
         res = await t.stt.finalize()
         t.mark("t_stt_final")
