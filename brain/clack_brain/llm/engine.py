@@ -149,6 +149,7 @@ class GenParams:
     timeout_s: float | None = None
     reasoning_effort: str | None = None  # Qwen3.8 only, agent role
     enable_thinking: bool = False
+    urgent: bool = False  # MLX complete(): run at talk priority, alongside a reply (pointing zoom)
 
     @classmethod
     def from_sampling(cls, sampling: dict[str, Any], **overrides: Any) -> "GenParams":

@@ -1,0 +1,1162 @@
+[
+ {
+  "screen": "heat_pump",
+  "label": "Compressor",
+  "kind": "box",
+  "t_ground": 1.3722270829894114,
+  "ground": [
+   680.4,
+   245.5
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   680.0,
+   240.70000000000002
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.574257749991375,
+  "ground+ocr": [
+   693.3662789857297,
+   259.23042533004434
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Compressor",
+  "zoom640@384+ocr": [
+   693.3662789857297,
+   259.23042533004434
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Compressor"
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Condenser (indoor coil)",
+  "kind": "box",
+  "t_ground": 1.815212417001021,
+  "ground": [
+   1134.0,
+   471.35999999999996
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   1134.0,
+   471.0
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.4294452910107793,
+  "ground+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Condenser (indoor coil)",
+  "zoom640@384+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Condenser (indoor coil)"
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Expansion valve",
+  "kind": "box",
+  "t_ground": 1.2625257920008153,
+  "ground": [
+   756.0,
+   638.3000000000001
+  ],
+  "err_ground": 41.69999999999993,
+  "zoom640@384": [
+   755.6800000000001,
+   718.0
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.880928957994911,
+  "ground+ocr": [
+   756.0,
+   638.3000000000001
+  ],
+  "err_ground+ocr": 41.69999999999993,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   710.9476736494187,
+   738.0659952472417
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Expansion valve"
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Evaporator (outdoor coil)",
+  "kind": "box",
+  "t_ground": 2.9031042919959873,
+  "ground": [
+   317.52,
+   441.9000000000001
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   317.18,
+   459.1
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.4410693329991773,
+  "ground+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Evaporator (outdoor coil)",
+  "zoom640@384+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Evaporator (outdoor coil)"
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the low-pressure gas arrow",
+  "kind": "line",
+  "t_ground": 2.772391416991013,
+  "ground": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground": 114.27758420023133,
+  "zoom640@384": [
+   570.56,
+   411.1
+  ],
+  "err_zoom640@384": 46.10027745789086,
+  "t_zoom640@384": 4.010369499999797,
+  "ground+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 114.27758420023133,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   581.2848821001454,
+   370.2416107865015
+  ],
+  "err_zoom640@384+ocr": 11.815287710943934,
+  "snap_zoom640@384": "Tow-pressure gas"
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the hot high-pressure gas arrow",
+  "kind": "line",
+  "t_ground": 3.5012145420041634,
+  "ground": [
+   831.6,
+   343.7
+  ],
+  "err_ground": 39.89109388386913,
+  "zoom640@384": [
+   945.1,
+   393.1
+  ],
+  "err_zoom640@384": 30.85802575043629,
+  "t_zoom640@384": 4.295089582999935,
+  "ground+ocr": [
+   831.6,
+   343.7
+  ],
+  "err_ground+ocr": 39.89109388386913,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   945.1,
+   393.1
+  ],
+  "err_zoom640@384+ocr": 30.85802575043629,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the warm liquid arrow",
+  "kind": "line",
+  "t_ground": 2.704782958011492,
+  "ground": [
+   982.8000000000001,
+   638.3000000000001
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   982.5,
+   638.0
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 4.151658167000278,
+  "ground+ocr": [
+   982.8000000000001,
+   638.3000000000001
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   982.5,
+   638.0
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the cold liquid arrow",
+  "kind": "line",
+  "t_ground": 2.537329625003622,
+  "ground": [
+   756.0,
+   638.3000000000001
+  ],
+  "err_ground": 117.38831759330807,
+  "zoom640@384": [
+   756.0,
+   638.3000000000001
+  ],
+  "err_zoom640@384": 117.38831759330807,
+  "t_zoom640@384": 3.7802839579962892,
+  "ground+ocr": [
+   756.0,
+   638.3000000000001
+  ],
+  "err_ground+ocr": 117.38831759330807,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   756.0,
+   638.3000000000001
+  ],
+  "err_zoom640@384+ocr": 117.38831759330807,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Outside air",
+  "kind": "box",
+  "t_ground": 1.5699004579946632,
+  "ground": [
+   151.20000000000002,
+   589.1999999999999
+  ],
+  "err_ground": 14.300000000000068,
+  "zoom640@384": [
+   114.55999999999999,
+   638.6
+  ],
+  "err_zoom640@384": 22.100000000000023,
+  "t_zoom640@384": 4.219845250001526,
+  "ground+ocr": [
+   135.15697524174615,
+   609.6308725831063
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Outside air",
+  "zoom640@384+ocr": [
+   135.15697524174615,
+   609.6308725831063
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Outside air"
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Inside your home",
+  "kind": "box",
+  "t_ground": 1.4078845420008292,
+  "ground": [
+   1360.8,
+   540.1
+  ],
+  "err_ground": 63.39999999999998,
+  "zoom640@384": [
+   1352.0,
+   636.0
+  ],
+  "err_zoom640@384": 16.0,
+  "t_zoom640@384": 4.0797591250011465,
+  "ground+ocr": [
+   1368.052325325,
+   610.7293067806115
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Inside your home",
+  "zoom640@384+ocr": [
+   1368.052325325,
+   610.7293067806115
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Inside your home"
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the chart title",
+  "kind": "box",
+  "t_ground": 1.2662897080008406,
+  "ground": [
+   756.0,
+   98.20000000000002
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   755.6800000000001,
+   49.6
+  ],
+  "err_zoom640@384": 26.4,
+  "t_zoom640@384": 3.4044032910023816,
+  "ground+ocr": [
+   659.3023279438953,
+   91.19519018983796
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Linear vs exponential growth",
+  "zoom640@384+ocr": [
+   755.6800000000001,
+   49.6
+  ],
+  "err_zoom640@384+ocr": 26.4,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the x-axis label",
+  "kind": "box",
+  "t_ground": 1.3845934590062825,
+  "ground": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_ground": 8.800000000000182,
+  "zoom640@384": [
+   755.36,
+   874.8
+  ],
+  "err_zoom640@384": 14.799999999999955,
+  "t_zoom640@384": 3.5429362090071663,
+  "ground+ocr": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_ground+ocr": 8.800000000000182,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   755.36,
+   874.8
+  ],
+  "err_zoom640@384+ocr": 14.799999999999955,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the y-axis label",
+  "kind": "box",
+  "t_ground": 1.2876314589957474,
+  "ground": [
+   151.20000000000002,
+   392.80000000000007
+  ],
+  "err_ground": 110.69999999999993,
+  "zoom640@384": [
+   159.36,
+   528.5
+  ],
+  "err_zoom640@384": 12.0,
+  "t_zoom640@384": 3.6325661250011763,
+  "ground+ocr": [
+   151.20000000000002,
+   392.80000000000007
+  ],
+  "err_ground+ocr": 110.69999999999993,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   159.36,
+   528.5
+  ],
+  "err_zoom640@384+ocr": 12.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the linear line",
+  "kind": "line",
+  "t_ground": 1.244411499996204,
+  "ground": [
+   756.0,
+   491.0
+  ],
+  "err_ground": 148.178783785101,
+  "zoom640@384": [
+   756.0,
+   491.0
+  ],
+  "err_zoom640@384": 148.178783785101,
+  "t_zoom640@384": 3.586639582994394,
+  "ground+ocr": [
+   756.0,
+   491.0
+  ],
+  "err_ground+ocr": 148.178783785101,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   756.0,
+   491.0
+  ],
+  "err_zoom640@384+ocr": 148.178783785101,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the exponential curve",
+  "kind": "line",
+  "t_ground": 1.3892403750069207,
+  "ground": [
+   1134.0,
+   245.5
+  ],
+  "err_ground": 96.89757623110037,
+  "zoom640@384": [
+   1246.64,
+   314.3
+  ],
+  "err_zoom640@384": 5.514024231696695,
+  "t_zoom640@384": 3.4963992499979213,
+  "ground+ocr": [
+   1134.0,
+   245.5
+  ],
+  "err_ground+ocr": 96.89757623110037,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1246.64,
+   314.3
+  ],
+  "err_zoom640@384+ocr": 5.514024231696695,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the crossover point",
+  "kind": "dot",
+  "t_ground": 1.2989170830114745,
+  "ground": [
+   1134.0,
+   540.1
+  ],
+  "err_ground": 32.26542985858879,
+  "zoom640@384": [
+   1107.44,
+   557.6
+  ],
+  "err_zoom640@384": 3.7311477349889053,
+  "t_zoom640@384": 3.4882611249922775,
+  "ground+ocr": [
+   1143.8895338672964,
+   575.5794184543624
+  ],
+  "err_ground+ocr": 43.90206927649029,
+  "snap_ground": "crossover",
+  "zoom640@384+ocr": [
+   1143.8895338672964,
+   575.5794184543624
+  ],
+  "err_zoom640@384+ocr": 43.90206927649029,
+  "snap_zoom640@384": "crossover"
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the steepest part of the exponential curve",
+  "kind": "line",
+  "t_ground": 1.9618652909994125,
+  "ground": [
+   1285.2,
+   245.5
+  ],
+  "err_ground": 15.984682631603128,
+  "zoom640@384": [
+   1206.92,
+   295.1
+  ],
+  "err_zoom640@384": 10.562301398288216,
+  "t_zoom640@384": 3.1622753749979893,
+  "ground+ocr": [
+   1285.2,
+   245.5
+  ],
+  "err_ground+ocr": 15.984682631603128,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1206.92,
+   295.1
+  ],
+  "err_zoom640@384+ocr": 10.562301398288216,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "label": "the nucleus",
+  "kind": "ellipse",
+  "t_ground": 1.1850569999951404,
+  "ground": [
+   756.0,
+   491.0
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   754.7200000000001,
+   508.6
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.2626081660127966,
+  "ground+ocr": [
+   756.0,
+   491.0
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   754.7200000000001,
+   508.6
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "label": "the nucleolus",
+  "kind": "ellipse",
+  "t_ground": 1.3907049160043243,
+  "ground": [
+   756.0,
+   491.0
+  ],
+  "err_ground": 0.8535467113218659,
+  "zoom640@384": [
+   756.0,
+   491.0
+  ],
+  "err_zoom640@384": 0.8535467113218659,
+  "t_zoom640@384": 2.9190954999940004,
+  "ground+ocr": [
+   756.0,
+   491.0
+  ],
+  "err_ground+ocr": 0.8535467113218659,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   756.0,
+   491.0
+  ],
+  "err_zoom640@384+ocr": 0.8535467113218659,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "label": "the mitochondrion at the bottom left",
+  "kind": "ellipse",
+  "t_ground": 1.7903592079965165,
+  "ground": [
+   378.0,
+   638.3000000000001
+  ],
+  "err_ground": 44.924276662350806,
+  "zoom640@384": [
+   495.12000000000006,
+   687.6
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.9380840829981025,
+  "ground+ocr": [
+   378.0,
+   638.3000000000001
+  ],
+  "err_ground+ocr": 44.924276662350806,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   495.12000000000006,
+   687.6
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "label": "the vacuole",
+  "kind": "box",
+  "t_ground": 1.4374011250038166,
+  "ground": [
+   1134.0,
+   785.6000000000001
+  ],
+  "err_ground": 74.0,
+  "zoom640@384": [
+   1246.64,
+   854.3
+  ],
+  "err_zoom640@384": 197.40562200707464,
+  "t_zoom640@384": 4.02212370900088,
+  "ground+ocr": [
+   1134.0,
+   785.6000000000001
+  ],
+  "err_ground+ocr": 74.0,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1280.1453479860115,
+   850.1879195759948
+  ],
+  "err_zoom640@384+ocr": 228.22480124379237,
+  "snap_zoom640@384": "Vacuole"
+ },
+ {
+  "screen": "cell",
+  "label": "the ribosomes near the top left",
+  "kind": "box",
+  "t_ground": 2.5788989169959677,
+  "ground": [
+   378.0,
+   245.5
+  ],
+  "err_ground": 153.1804491441385,
+  "zoom640@384": [
+   395.6,
+   263.1
+  ],
+  "err_zoom640@384": 128.30810574550617,
+  "t_zoom640@384": 3.81590391699865,
+  "ground+ocr": [
+   378.0,
+   245.5
+  ],
+  "err_ground+ocr": 153.1804491441385,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   395.6,
+   263.1
+  ],
+  "err_zoom640@384+ocr": 128.30810574550617,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "label": "the cell membrane on the left edge",
+  "kind": "dot",
+  "t_ground": 1.9746714999928372,
+  "ground": [
+   332.64,
+   441.9000000000001
+  ],
+  "err_ground": 79.16061184857033,
+  "zoom640@384": [
+   350.1,
+   459.1
+  ],
+  "err_zoom640@384": 63.19857511638409,
+  "t_zoom640@384": 3.691663208999671,
+  "ground+ocr": [
+   332.64,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 79.16061184857033,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   350.1,
+   459.1
+  ],
+  "err_zoom640@384+ocr": 63.19857511638409,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "flowchart",
+  "label": "Browser",
+  "kind": "box",
+  "t_ground": 1.2048799999902258,
+  "ground": [
+   302.40000000000003,
+   147.29999999999998
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   286.0,
+   176.00000000000003
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.121228541000164,
+  "ground+ocr": [
+   282.4011634771434,
+   165.863534590549
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Browser",
+  "zoom640@384+ocr": [
+   282.4011634771434,
+   165.863534590549
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Browser"
+ },
+ {
+  "screen": "flowchart",
+  "label": "CDN",
+  "kind": "box",
+  "t_ground": 1.21182970800146,
+  "ground": [
+   630.504,
+   152.20999999999998
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   651.3,
+   177.60000000000002
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.8740376670029946,
+  "ground+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "CDN",
+  "zoom640@384+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "CDN"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Load balancer",
+  "kind": "box",
+  "t_ground": 1.3641355840081815,
+  "ground": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_ground": 17.199999999999932,
+  "zoom640@384": [
+   1014.5,
+   176.00000000000003
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.72610437500407,
+  "ground+ocr": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_ground+ocr": 17.199999999999932,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1014.5,
+   176.00000000000003
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "flowchart",
+  "label": "API server",
+  "kind": "box",
+  "t_ground": 1.311063250002917,
+  "ground": [
+   226.79999999999998,
+   343.7
+  ],
+  "err_ground": 13.200000000000017,
+  "zoom640@384": [
+   274.5,
+   359.5
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.792004624992842,
+  "ground+ocr": [
+   290.09302252325585,
+   365.74999978850224
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "API server",
+  "zoom640@384+ocr": [
+   290.09302252325585,
+   365.74999978850224
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "API server"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Auth service",
+  "kind": "box",
+  "t_ground": 1.3542276669904822,
+  "ground": [
+   630.504,
+   309.33000000000004
+  ],
+  "err_ground": 20.66999999999996,
+  "zoom640@384": [
+   680.1,
+   358.6
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.844598166993819,
+  "ground+ocr": [
+   675.7848847373546,
+   366.89317676208145
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Auth service",
+  "zoom640@384+ocr": [
+   675.7848847373546,
+   366.89317676208145
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Auth service"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Rate limiter",
+  "kind": "box",
+  "t_ground": 1.291383666000911,
+  "ground": [
+   982.8000000000001,
+   343.7
+  ],
+  "err_ground": 17.199999999999932,
+  "zoom640@384": [
+   1030.5,
+   361.1
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.5915137919946574,
+  "ground+ocr": [
+   1052.686046401744,
+   365.8931768227023
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Rate limiter",
+  "zoom640@384+ocr": [
+   1052.686046401744,
+   365.8931768227023
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Rate limiter"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Cache (Redis)",
+  "kind": "box",
+  "t_ground": 1.4019269590062322,
+  "ground": [
+   317.52,
+   530.28
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   316.86,
+   579.6
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 4.274793749995297,
+  "ground+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Cache (Redis)",
+  "zoom640@384+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Cache (Redis)"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Database (Postgres)",
+  "kind": "box",
+  "t_ground": 2.1937036660092417,
+  "ground": [
+   680.4,
+   540.1
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   676.16,
+   557.6
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.759798665996641,
+  "ground+ocr": [
+   703.255811755814,
+   565.6935120479493
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Database(Postres)",
+  "zoom640@384+ocr": [
+   703.255811755814,
+   565.6935120479493
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Database(Postres)"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Job queue",
+  "kind": "box",
+  "t_ground": 2.1071105000009993,
+  "ground": [
+   982.8000000000001,
+   540.1
+  ],
+  "err_ground": 17.199999999999932,
+  "zoom640@384": [
+   1019.3,
+   576.8
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.6033652079931926,
+  "ground+ocr": [
+   1048.2906985529364,
+   566.7919461945535
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Job queue",
+  "zoom640@384+ocr": [
+   1048.2906985529364,
+   566.7919461945535
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Job queue"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Worker",
+  "kind": "box",
+  "t_ground": 1.2404790000000503,
+  "ground": [
+   226.79999999999998,
+   834.6999999999998
+  ],
+  "err_ground": 28.005892237170226,
+  "zoom640@384": [
+   244.1,
+   807.6
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.438345250004204,
+  "ground+ocr": [
+   226.79999999999998,
+   834.6999999999998
+  ],
+  "err_ground+ocr": 28.005892237170226,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   279.104651052907,
+   765.6085010936039
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Worker"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Email service",
+  "kind": "box",
+  "t_ground": 1.2090489999973215,
+  "ground": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_ground": 24.699999999999818,
+  "zoom640@384": [
+   709.6,
+   807.6
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.6609279999975115,
+  "ground+ocr": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_ground+ocr": 24.699999999999818,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   676.8837196116278,
+   764.5100668944071
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Email service"
+ },
+ {
+  "screen": "flowchart",
+  "label": "Metrics",
+  "kind": "box",
+  "t_ground": 1.2702811250055674,
+  "ground": [
+   1006.9920000000001,
+   800.3299999999998
+  ],
+  "err_ground": 0.0,
+  "zoom640@384": [
+   1024.1,
+   785.6
+  ],
+  "err_zoom640@384": 0.0,
+  "t_zoom640@384": 3.3035333329899004,
+  "ground+ocr": [
+   1006.9920000000001,
+   800.3299999999998
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1024.1,
+   785.6
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "code",
+  "label": "tags.py in the sidebar",
+  "kind": "box",
+  "t_ground": 1.4955718330020318,
+  "ground": [
+   15.120000000000001,
+   147.29999999999998
+  ],
+  "err_ground": 47.63501233336671,
+  "zoom640@384": [
+   50.56,
+   81.60000000000001
+  ],
+  "err_zoom640@384": 6.8999999999999915,
+  "t_zoom640@384": 3.674833999990369,
+  "ground+ocr": [
+   43.953488855581384,
+   96.66219226192393
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "tags.py",
+  "zoom640@384+ocr": [
+   43.953488855581384,
+   96.66219226192393
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "tags.py"
+ },
+ {
+  "screen": "code",
+  "label": "the for loop",
+  "kind": "box",
+  "t_ground": 1.3535083750030026,
+  "ground": [
+   680.4,
+   147.29999999999998
+  ],
+  "err_ground": 152.17703506114185,
+  "zoom640@384": [
+   680.4,
+   147.29999999999998
+  ],
+  "err_zoom640@384": 152.17703506114185,
+  "t_zoom640@384": 3.3692555419984274,
+  "ground+ocr": [
+   680.4,
+   147.29999999999998
+  ],
+  "err_ground+ocr": 152.17703506114185,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   680.4,
+   147.29999999999998
+  ],
+  "err_zoom640@384+ocr": 152.17703506114185,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "code",
+  "label": "the return statement in strip_tags",
+  "kind": "box",
+  "t_ground": 1.722637750004651,
+  "ground": [
+   756.0,
+   441.9000000000001
+  ],
+  "err_ground": 133.05491347560232,
+  "zoom640@384": [
+   756.0,
+   441.9000000000001
+  ],
+  "err_zoom640@384": 133.05491347560232,
+  "t_zoom640@384": 3.2992078339884756,
+  "ground+ocr": [
+   756.0,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 133.05491347560232,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   756.0,
+   441.9000000000001
+  ],
+  "err_zoom640@384+ocr": 133.05491347560232,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "code",
+  "label": "the sanitize_for_speech function definition",
+  "kind": "box",
+  "t_ground": 1.8174707919970388,
+  "ground": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground": 70.60715261218235,
+  "zoom640@384": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_zoom640@384": 70.60715261218235,
+  "t_zoom640@384": 3.5114287909964332,
+  "ground+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 70.60715261218235,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_zoom640@384+ocr": 70.60715261218235,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "code",
+  "label": "the URL replacement line",
+  "kind": "box",
+  "t_ground": 1.3857605410012184,
+  "ground": [
+   756.0,
+   540.1
+  ],
+  "err_ground": 212.1795466108833,
+  "zoom640@384": [
+   756.0,
+   540.1
+  ],
+  "err_zoom640@384": 212.1795466108833,
+  "t_zoom640@384": 3.09210404100304,
+  "ground+ocr": [
+   756.0,
+   540.1
+  ],
+  "err_ground+ocr": 212.1795466108833,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   756.0,
+   540.1
+  ],
+  "err_zoom640@384+ocr": 212.1795466108833,
+  "snap_zoom640@384": null
+ }
+]

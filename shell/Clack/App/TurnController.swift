@@ -1,7 +1,7 @@
 // TurnController.swift: the shell's turn logic, between the hotkeys and the brain.
 //
 // Calls: EventTap / ChordStateMachine (chord events), MicCapture (audio frames), FocusedElement,
-//     AXSnapshot, ScreenCapture, Displays, StrokeClassifier (mouse trail -> turn.stroke),
+//     AXSnapshot, ScreenCapture, ScreenText (OCR for turn.screen_text), Displays, StrokeClassifier (mouse trail -> turn.stroke),
 //     BrainClient (send messages and audio), OverlayManager (overlays, bubble, cards, 3D, jobs),
 //     TextInserter + EditWatcher (insert.text and vocabulary learning), DriveSession (agents),
 //     TextBoxPanel / PromptPanel (Overlay/Panels.swift), Permissions.
@@ -197,8 +197,9 @@ final class TurnController {
             focusedElement: t.focused.info))
     }
 
-    /// Take the AX snapshot (background queue) and the screenshot (async) and send both.
-    /// Calls: AXSnapshot.capture, ScreenCapture.capture, BrainClient.send, showError.
+    /// Take the AX snapshot (background queue) and the screenshot (async) and send both, then the text
+    /// read off the screenshot. Calls: AXSnapshot.capture, ScreenCapture.capture, ScreenText.recognize,
+    /// BrainClient.send, showError.
     /// Needs: Accessibility and Screen Recording permission.
     private func captureScreen(for t: ShellTurn) {
         let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
@@ -215,6 +216,12 @@ final class TurnController {
                 let shot = try await ScreenCapture.capture(displayId: t.display.id)
                 let msg = TurnScreenshot(turnId: t.id, full: ScreenImage(jpegB64: shot.jpeg.base64EncodedString(), wPx: shot.wPx, hPx: shot.hPx))
                 client.send(msg)
+                // then the text on it, so points can land on the words of diagrams and PDFs
+                let image = shot.cgImage, w = t.display.width, h = t.display.height
+                let items = await Task.detached(priority: .utility) {
+                    ScreenText.recognize(image, displayWidth: w, displayHeight: h)
+                }.value
+                client.send(TurnScreenText(turnId: t.id, items: items))
             } catch {
                 DispatchQueue.main.async {
                     self?.showError("Screen capture failed. Check Screen Recording in System Settings.", action: { Permissions.open(.screen) })

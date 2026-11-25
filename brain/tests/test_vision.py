@@ -141,3 +141,31 @@ def test_ignore():
 def test_split_on_pauses():
     pts = [(0, 0, 0), (1, 1, 100), (2, 2, 500), (3, 3, 520)]
     assert [len(s) for s in split_on_pauses(pts)] == [2, 2]
+
+
+def test_point_near_screen_text_snaps_to_the_words():
+    # turn.screen_text lines become static-text elements: a grounded point 20 pt off the
+    # "Load balancer" box text lands on it, and an unrelated line nearby does not pull it.
+    words = [Element(id=1_000_000, role="AXStaticText", frame=(1016, 158, 92, 18), title="Load balancer"),
+             Element(id=1_000_001, role="AXStaticText", frame=(1016, 230, 60, 18), title="Metrics")]
+    r = snap_point((1040, 190), "Load balancer", words, (1512, 982))
+    assert r.snapped and r.element.title == "Load balancer"
+    assert (r.x, r.y) == (1062, 167)
+    far = snap_point((600, 600), "Load balancer", words, (1512, 982))
+    assert not far.snapped and (far.x, far.y) == (600, 600)
+
+
+def test_code_line_named_by_the_model_snaps_from_a_few_lines_away():
+    lines = [Element(id=1_000_000 + i, role="AXStaticText", frame=(330, 180 + 24 * i, 250, 16), title=t)
+             for i, t in enumerate(["out = []", "for ev in parse_all(text):", "if isinstance(ev, Text):",
+                                    "out.append(ev.text)", 'joined = "".join(out)'])]
+    r = snap_point((690, 300), "for ev in parse_all(text):", lines, (1512, 982))  # 120 pt right and 4 lines down
+    assert r.snapped and r.element.title == "for ev in parse_all(text):"
+
+
+def test_plain_name_or_part_of_a_title_does_not_pull_from_afar():
+    # leader-line diagrams write the name apart from the part: a point on the part stays there
+    name = Element(id=1_000_000, role="AXStaticText", frame=(60, 760, 120, 18), title="Mitochondrion")
+    assert not snap_point((230, 700), "Mitochondrion", [name], (1512, 982)).snapped
+    title = Element(id=1_000_001, role="AXStaticText", frame=(470, 72, 380, 30), title="Linear vs exponential growth (2026)")
+    assert not snap_point((700, 200), "exponential (red)", [title], (1512, 982)).snapped

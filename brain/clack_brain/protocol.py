@@ -164,6 +164,23 @@ class TurnAXSnapshot(Msg):
     elements: list[AXElement] = []
 
 
+class ScreenTextItem(Msg):
+    """One line of text read off the screenshot: the text and its frame in display points."""
+
+    text: str
+    frame: list[float]  # x, y, w, h display points
+
+
+class TurnScreenText(Msg):
+    """Shell -> brain: the text on the turn's screenshot (Vision OCR in shell/Clack/Capture/ScreenText.swift),
+    so points can snap to the words on diagrams, PDFs and images that have no Accessibility elements.
+    Handled by TurnOrchestrator.on_screen_text."""
+
+    type: Literal["turn.screen_text"] = "turn.screen_text"
+    turn_id: str
+    items: list[ScreenTextItem] = []
+
+
 class TurnStroke(Msg):
     """Shell -> brain: a classified mouse stroke made while talking. Handled by TurnOrchestrator.on_stroke."""
 
@@ -318,7 +335,7 @@ class JobControl(Msg):
 
 ShellMessage = Annotated[
     Union[
-        Hello, TurnBegin, TurnScreenshot, TurnAXSnapshot, TurnStroke, TurnText, TurnEnd,
+        Hello, TurnBegin, TurnScreenshot, TurnAXSnapshot, TurnScreenText, TurnStroke, TurnText, TurnEnd,
         PartClicked, SceneClosed, CardClosed, Interrupt, DictationInserted, DictationEditObserved,
         InsertResult, SettingsChanged, PermissionResponse, CaptureResult, DriveResult, DriveKilled,
         JobControl,

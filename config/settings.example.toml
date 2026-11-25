@@ -24,7 +24,7 @@ cleanup = true
 language = "en"
 
 [pointing]
-zoom_refine = false
+zoom = true
 ax_in_prompt = false
 snap = true
 

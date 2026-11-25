@@ -671,8 +671,8 @@ async function renderSettings() {
   </div></section>
   <section class="group"><h2>Dictation and pointing</h2><div class="rows">
     ${toggle("dictation.cleanup", "Clean up dictation", "Fix punctuation and remove fillers with the small model")}
-    ${toggle("pointing.snap", "Snap to on-screen controls", "Uses Accessibility")}
-    ${toggle("pointing.zoom_refine", "Zoom refine", "One extra small vision call when a point is not snapped")}
+    ${toggle("pointing.snap", "Snap to on-screen controls and text", "Uses Accessibility and the words on screen")}
+    ${toggle("pointing.zoom", "Zoom in to aim", "Checks a point up close when it is not on a control or word, about 2 s")}
     ${toggle("pointing.ax_in_prompt", "Element list in the prompt", "Experimental, about 800 extra tokens")}
   </div></section>
   <section class="group"><h2>Conversation</h2><div class="rows">

@@ -26,7 +26,7 @@ DEFAULTS: dict[str, Any] = {
     "buddy": {"color": "#FF5A36"},
     "voice": {"tts_enabled": True, "voice": "af_heart", "speed": 1.0, "captions": True},
     "dictation": {"cleanup": True, "language": "en"},
-    "pointing": {"zoom_refine": False, "ax_in_prompt": False, "snap": True, "ground": True},
+    "pointing": {"zoom": True, "ax_in_prompt": False, "snap": True, "ground": True},
     "conversation": {"idle_reset_min": 10, "history_turns": 20},
     "agents": {
         "enabled": False,

@@ -790,7 +790,8 @@ class MLXEngine:
         """One-shot completion on a shared side cache; the system prompt is warmed and pinned.
 
         json_schema is ignored on MLX (supports_json_schema = False); callers validate
-        the JSON themselves. Short timeouts (< 5 s, e.g. dictation cleanup) run at talk priority.
+        the JSON themselves. Short timeouts (< 5 s, e.g. dictation cleanup) and urgent calls
+        (pointing zoom, which must keep up with the reply it points for) run at talk priority.
 
         Calls: _new_state, _render_warm, _prefill, _add_checkpoint, _unpin_all, _generate.
         Needs: a loaded model.
@@ -800,7 +801,7 @@ class MLXEngine:
                 self._complete_state = await self.worker.run(self._new_state, PRIO_BACKGROUND)
             st = self._complete_state
             st.cancel.clear()
-            prio = PRIO_TALK if params.timeout_s and params.timeout_s < 5 else PRIO_BACKGROUND
+            prio = PRIO_TALK if params.urgent or (params.timeout_s and params.timeout_s < 5) else PRIO_BACKGROUND
             # Warm and pin the system prompt so repeated calls reuse it.
             if messages and messages[0].role == "system":
                 async with st.lock:

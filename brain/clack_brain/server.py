@@ -290,6 +290,8 @@ class Brain:
             await o.on_screenshot(msg)
         elif t == "turn.ax_snapshot":
             await o.on_ax_snapshot(msg)
+        elif t == "turn.screen_text":
+            await o.on_screen_text(msg)
         elif t == "turn.stroke":
             await o.on_stroke(msg)
         elif t == "turn.text":

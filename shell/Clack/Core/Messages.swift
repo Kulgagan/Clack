@@ -175,6 +175,22 @@ public struct TurnAXSnapshot: ShellMessage, Codable { public static let type = "
     public init(turnId: String, elements: [AXElementInfo]) { self.turnId = turnId; self.elements = elements }
 }
 
+/// One line of text read off a screenshot, with its frame in display points (x, y, w, h).
+public struct ScreenTextItem: Codable, Equatable, Sendable {
+    public var text: String; public var frame: [Double]
+    /// Calls: nothing. Needs: nothing.
+    public init(text: String, frame: [Double]) { self.text = text; self.frame = frame }
+}
+
+/// Shell -> brain: the text on the turn's screenshot (Vision OCR), so points can snap to words on
+/// diagrams, PDFs and images. Sent by App/TurnController.swift after the screenshot.
+public struct TurnScreenText: ShellMessage, Codable { public static let type = "turn.screen_text"
+    public var turnId: String; public var items: [ScreenTextItem]
+    enum CodingKeys: String, CodingKey { case turnId = "turn_id", items }
+    /// Calls: nothing. Needs: nothing.
+    public init(turnId: String, items: [ScreenTextItem]) { self.turnId = turnId; self.items = items }
+}
+
 /// Shell -> brain: a classified mouse stroke made while talking.
 public struct TurnStroke: ShellMessage, Codable { public static let type = "turn.stroke"
     public var turnId: String; public var points: [[Double]]; public var kind: String; public var bbox: [Double]
@@ -313,7 +329,8 @@ public struct JobControl: ShellMessage, Codable { public static let type = "job.
 /// Wire type -> struct for every shell message (used by the fixture tests). Calls: nothing. Needs: nothing.
 public let shellMessageTypes: [String: Decodable.Type] = [
     Hello.type: Hello.self, TurnBegin.type: TurnBegin.self, TurnScreenshot.type: TurnScreenshot.self,
-    TurnAXSnapshot.type: TurnAXSnapshot.self, TurnStroke.type: TurnStroke.self, TurnText.type: TurnText.self,
+    TurnAXSnapshot.type: TurnAXSnapshot.self, TurnScreenText.type: TurnScreenText.self,
+    TurnStroke.type: TurnStroke.self, TurnText.type: TurnText.self,
     TurnEnd.type: TurnEnd.self, PartClicked.type: PartClicked.self, SceneClosed.type: SceneClosed.self,
     CardClosed.type: CardClosed.self, Interrupt.type: Interrupt.self, DictationInserted.type: DictationInserted.self,
     DictationEditObserved.type: DictationEditObserved.self, InsertResult.type: InsertResult.self,

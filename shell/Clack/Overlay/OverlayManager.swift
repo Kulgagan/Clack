@@ -36,6 +36,7 @@ final class OverlayManager {
     private var turnId: String?
     private var turnDisplay: UInt32 = CGMainDisplayID()
     private var startedIdx = -1
+    private var pointedIdx = -1  // sentence of the latest point the buddy went to (stale points are skipped)
     private var queue: [(idx: Int, run: () -> Void)] = []
     private var captions: [Int: String] = [:]
     private var clearWork: DispatchWorkItem?
@@ -93,6 +94,7 @@ final class OverlayManager {
         turnDisplay = display
         speechEnded = false
         startedIdx = -1
+        pointedIdx = -1
         queue.removeAll()
         captions.removeAll()
         panels.values.forEach { $0.hideCaption() }
@@ -156,11 +158,17 @@ final class OverlayManager {
 
     // MARK: - items
 
-    /// overlay.point: fly the buddy to the point (with label) when its sentence starts. Calls: enqueue, Displays.map().toGlobal, BuddyPanel.fly. Needs: nothing.
+    /// overlay.point: send the buddy to the point (with label) when its sentence starts. In an
+    /// explanation the stops come one after another (BuddyPanel.visit holds each for a moment).
+    /// A point is skipped if the buddy has already gone to a later sentence's point (its grounding
+    /// finished late), so it never points at a part the speech has moved past.
+    /// Calls: enqueue, Displays.map().toGlobal, BuddyPanel.visit. Needs: nothing.
     func point(_ m: OverlayPoint) {
         enqueue(turn: m.turnId, idx: m.idx) { [weak self] in
-            guard let self, let g = Displays.map().toGlobal(displayId: m.displayId, x: m.x, y: m.y) else { return }
-            self.buddy.fly(toGlobal: CGPoint(x: g.x, y: g.y), label: m.label.isEmpty ? nil : m.label)
+            guard let self, m.idx >= self.pointedIdx,
+                  let g = Displays.map().toGlobal(displayId: m.displayId, x: m.x, y: m.y) else { return }
+            self.pointedIdx = m.idx
+            self.buddy.visit(toGlobal: CGPoint(x: g.x, y: g.y), label: m.label.isEmpty ? nil : m.label)
         }
     }
 

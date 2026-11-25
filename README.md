@@ -218,7 +218,7 @@ These are the places where Clack tries one thing and falls back to another:
 
 | Step | First | Then |
 |---|---|---|
-| Pointing | The grounding pass's precise point (if within 400 pt of the reply's guess) | The reply's own guess. Either is snapped to the best Accessibility element (score ≥ 0.55). Zoom refine is optional for talk and always on for agent clicks. |
+| Pointing | The grounding pass's precise point | The reply's own guess (only if grounding gives no answer). Either is snapped to the best Accessibility element or line of on-screen text (score ≥ 0.55); if neither matches, a close-up zoom re-aims it (setting `pointing.zoom`, on by default; always on for agent clicks). |
 | Dictation cleanup | 2B cleanup (for 4+ words) | The raw transcript, if cleanup times out after 1.2 s, errors, or fails the guards |
 | Text insertion | Accessibility (set the selected text and verify it) | Paste with layout-aware Cmd+V, restoring the clipboard after 250 ms. Multi-line drafts always paste. |
 | Agent tool calls on the 27B | Native OpenAI `tools` | Parsing `<tool_call>` XML from the text |

@@ -1,0 +1,2758 @@
+[
+ {
+  "screen": "heat_pump",
+  "question": "walk me through this",
+  "label": "Compressor",
+  "target": "Compressor",
+  "kind": "box",
+  "raw": [
+   554.904,
+   289.69
+  ],
+  "err_raw": 65.096,
+  "ground": [
+   628.992,
+   211.12999999999997
+  ],
+  "err_ground": 0.0,
+  "gap": 107.98474588570369,
+  "gate400": [
+   628.992,
+   211.12999999999997
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   676.5,
+   227.00000000000003
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   554.904,
+   289.69
+  ],
+  "err_raw+ocr": 65.096,
+  "snap_raw": null,
+  "gate400+ocr": [
+   628.992,
+   211.12999999999997
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": null,
+  "ground+ocr": [
+   628.992,
+   211.12999999999997
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   693.3662789857297,
+   259.23042533004434
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Compressor"
+ },
+ {
+  "screen": "heat_pump",
+  "question": "walk me through this",
+  "label": "Condenser (indoor coil)",
+  "target": "Condenser (indoor coil)",
+  "kind": "box",
+  "raw": [
+   1211.112,
+   438.954
+  ],
+  "err_raw": 0.0,
+  "ground": [
+   1134.0,
+   471.35999999999996
+  ],
+  "err_ground": 0.0,
+  "gap": 83.64454184225059,
+  "gate400": [
+   1134.0,
+   471.35999999999996
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   1134.0,
+   471.0
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": "Condenser (indoor coil)",
+  "gate400+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Condenser (indoor coil)",
+  "ground+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Condenser (indoor coil)",
+  "zoom640@384+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Condenser (indoor coil)"
+ },
+ {
+  "screen": "heat_pump",
+  "question": "walk me through this",
+  "label": "Expansion valve",
+  "target": "Expansion valve",
+  "kind": "box",
+  "raw": [
+   774.144,
+   618.6600000000001
+  ],
+  "err_raw": 61.33999999999992,
+  "ground": [
+   756.0,
+   736.5
+  ],
+  "err_ground": 0.0,
+  "gap": 119.22864729585747,
+  "gate400": [
+   756.0,
+   736.5
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   755.6800000000001,
+   752.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   774.144,
+   618.6600000000001
+  ],
+  "err_raw+ocr": 61.33999999999992,
+  "snap_raw": null,
+  "gate400+ocr": [
+   710.9476736494187,
+   738.0659952472417
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Expansion valve",
+  "ground+ocr": [
+   710.9476736494187,
+   738.0659952472417
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Expansion valve",
+  "zoom640@384+ocr": [
+   710.9476736494187,
+   738.0659952472417
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Expansion valve"
+ },
+ {
+  "screen": "heat_pump",
+  "question": "walk me through this",
+  "label": "Evaporator (outdoor coil)",
+  "target": "Evaporator (outdoor coil)",
+  "kind": "box",
+  "raw": [
+   275.18399999999997,
+   438.954
+  ],
+  "err_raw": 0.0,
+  "ground": [
+   250.99200000000002,
+   441.9000000000001
+  ],
+  "err_ground": 0.0,
+  "gap": 24.370715623469042,
+  "gate400": [
+   250.99200000000002,
+   441.9000000000001
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   266.5,
+   457.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": "Evaporator (outdoor coil)",
+  "gate400+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Evaporator (outdoor coil)",
+  "ground+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Evaporator (outdoor coil)",
+  "zoom640@384+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Evaporator (outdoor coil)"
+ },
+ {
+  "screen": "heat_pump",
+  "question": "how does this work?",
+  "label": "Compressor",
+  "target": "Compressor",
+  "kind": "box",
+  "raw": [
+   556.4159999999999,
+   265.14
+  ],
+  "err_raw": 63.58400000000006,
+  "ground": [
+   628.992,
+   211.12999999999997
+  ],
+  "err_ground": 0.0,
+  "gap": 90.46742991817555,
+  "gate400": [
+   628.992,
+   211.12999999999997
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   676.5,
+   227.00000000000003
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   556.4159999999999,
+   265.14
+  ],
+  "err_raw+ocr": 63.58400000000006,
+  "snap_raw": null,
+  "gate400+ocr": [
+   628.992,
+   211.12999999999997
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": null,
+  "ground+ocr": [
+   628.992,
+   211.12999999999997
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   693.3662789857297,
+   259.23042533004434
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Compressor"
+ },
+ {
+  "screen": "heat_pump",
+  "question": "how does this work?",
+  "label": "Condenser",
+  "target": "Condenser (indoor coil)",
+  "kind": "box",
+  "raw": [
+   1238.328,
+   443.86400000000003
+  ],
+  "err_raw": 0.0,
+  "ground": [
+   1134.0,
+   441.9000000000001
+  ],
+  "err_ground": 0.0,
+  "gap": 104.34648475152383,
+  "gate400": [
+   1134.0,
+   441.9000000000001
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   1134.0,
+   457.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": "Condenser (indoor coil)",
+  "gate400+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Condenser (indoor coil)",
+  "ground+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Condenser (indoor coil)",
+  "zoom640@384+ocr": [
+   1181.2500005768895,
+   477.750000254774
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Condenser (indoor coil)"
+ },
+ {
+  "screen": "heat_pump",
+  "question": "how does this work?",
+  "label": "Expansion valve",
+  "target": "Expansion valve",
+  "kind": "box",
+  "raw": [
+   709.1279999999999,
+   623.57
+  ],
+  "err_raw": 56.42999999999995,
+  "ground": [
+   756.0,
+   736.5
+  ],
+  "err_ground": 0.0,
+  "gap": 122.27088485817053,
+  "gate400": [
+   756.0,
+   736.5
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   755.6800000000001,
+   752.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   709.1279999999999,
+   623.57
+  ],
+  "err_raw+ocr": 56.42999999999995,
+  "snap_raw": null,
+  "gate400+ocr": [
+   710.9476736494187,
+   738.0659952472417
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Expansion valve",
+  "ground+ocr": [
+   710.9476736494187,
+   738.0659952472417
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Expansion valve",
+  "zoom640@384+ocr": [
+   710.9476736494187,
+   738.0659952472417
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Expansion valve"
+ },
+ {
+  "screen": "heat_pump",
+  "question": "how does this work?",
+  "label": "Evaporator",
+  "target": "Evaporator (outdoor coil)",
+  "kind": "box",
+  "raw": [
+   228.31199999999998,
+   443.86400000000003
+  ],
+  "err_raw": 0.0,
+  "ground": [
+   250.99200000000002,
+   441.9000000000001
+  ],
+  "err_ground": 0.0,
+  "gap": 22.764878563260588,
+  "gate400": [
+   250.99200000000002,
+   441.9000000000001
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   250.5,
+   457.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   228.31199999999998,
+   443.86400000000003
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": null,
+  "gate400+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Evaporator (outdoor coil)",
+  "ground+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Evaporator (outdoor coil)",
+  "zoom640@384+ocr": [
+   308.7732573994186,
+   478.96644304936876
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Evaporator (outdoor coil)"
+ },
+ {
+  "screen": "growth_chart",
+  "question": "walk me through this",
+  "label": "crossover point",
+  "target": "the crossover point",
+  "kind": "dot",
+  "raw": [
+   571.5360000000001,
+   413.42199999999997
+  ],
+  "err_raw": 523.2892291680524,
+  "ground": [
+   1134.0,
+   540.1
+  ],
+  "err_ground": 32.26542985858879,
+  "gap": 576.5527443174648,
+  "gate400": [
+   571.5360000000001,
+   413.42199999999997
+  ],
+  "err_gate400": 523.2892291680524,
+  "zoom640@384": [
+   1107.44,
+   557.6
+  ],
+  "err_zoom640@384": 3.7311477349889053,
+  "raw+ocr": [
+   571.5360000000001,
+   413.42199999999997
+  ],
+  "err_raw+ocr": 523.2892291680524,
+  "snap_raw": null,
+  "gate400+ocr": [
+   571.5360000000001,
+   413.42199999999997
+  ],
+  "err_gate400+ocr": 523.2892291680524,
+  "snap_gate400": null,
+  "ground+ocr": [
+   1143.8895338672964,
+   575.5794184543624
+  ],
+  "err_ground+ocr": 43.90206927649029,
+  "snap_ground": "crossover",
+  "zoom640@384+ocr": [
+   1143.8895338672964,
+   575.5794184543624
+  ],
+  "err_zoom640@384+ocr": 43.90206927649029,
+  "snap_zoom640@384": "crossover"
+ },
+ {
+  "screen": "growth_chart",
+  "question": "walk me through this",
+  "label": "end of curves",
+  "target": "the steepest part of the exponential curve",
+  "kind": "line",
+  "raw": [
+   1236.816,
+   242.554
+  ],
+  "err_raw": 2.342302891787437,
+  "ground": [
+   1236.816,
+   242.554
+  ],
+  "err_ground": 2.342302891787437,
+  "gap": null,
+  "gate400": [
+   1236.816,
+   242.554
+  ],
+  "err_gate400": 2.342302891787437,
+  "zoom640@384": [
+   1235.22,
+   356.1
+  ],
+  "err_zoom640@384": 11.935929151100488,
+  "raw+ocr": [
+   1236.816,
+   242.554
+  ],
+  "err_raw+ocr": 2.342302891787437,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1236.816,
+   242.554
+  ],
+  "err_gate400+ocr": 2.342302891787437,
+  "snap_gate400": null,
+  "ground+ocr": [
+   1236.816,
+   242.554
+  ],
+  "err_ground+ocr": 2.342302891787437,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1235.22,
+   356.1
+  ],
+  "err_zoom640@384+ocr": 11.935929151100488,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "growth_chart",
+  "question": "how does this work?",
+  "label": "title",
+  "target": "the chart title",
+  "kind": "box",
+  "raw": [
+   483.84000000000003,
+   98.20000000000002
+  ],
+  "err_raw": 0.0,
+  "ground": [
+   756.0,
+   49.10000000000001
+  ],
+  "err_ground": 26.89999999999999,
+  "gap": 276.55356732466856,
+  "gate400": [
+   756.0,
+   49.10000000000001
+  ],
+  "err_gate400": 26.89999999999999,
+  "zoom640@384": [
+   755.6800000000001,
+   17.6
+  ],
+  "err_zoom640@384": 58.4,
+  "raw+ocr": [
+   659.3023279438953,
+   91.19519018983796
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": "Linear vs exponential growth",
+  "gate400+ocr": [
+   756.0,
+   49.10000000000001
+  ],
+  "err_gate400+ocr": 26.89999999999999,
+  "snap_gate400": null,
+  "ground+ocr": [
+   756.0,
+   49.10000000000001
+  ],
+  "err_ground+ocr": 26.89999999999999,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   735.1220922540697,
+   19.77181216841162
+  ],
+  "err_zoom640@384+ocr": 56.22818783158838,
+  "snap_zoom640@384": "Growth.pdf"
+ },
+ {
+  "screen": "growth_chart",
+  "question": "how does this work?",
+  "label": "exponential",
+  "target": "the exponential curve",
+  "kind": "line",
+  "raw": [
+   867.8879999999999,
+   84.45199999999998
+  ],
+  "err_raw": 403.30754536663983,
+  "ground": [
+   756.0,
+   196.40000000000003
+  ],
+  "err_ground": 460.3336230057847,
+  "gap": 158.27595915994314,
+  "gate400": [
+   756.0,
+   196.40000000000003
+  ],
+  "err_gate400": 460.3336230057847,
+  "zoom640@384": [
+   756.0,
+   196.40000000000003
+  ],
+  "err_zoom640@384": 460.3336230057847,
+  "raw+ocr": [
+   867.8879999999999,
+   84.45199999999998
+  ],
+  "err_raw+ocr": 403.30754536663983,
+  "snap_raw": null,
+  "gate400+ocr": [
+   756.0,
+   196.40000000000003
+  ],
+  "err_gate400+ocr": 460.3336230057847,
+  "snap_gate400": null,
+  "ground+ocr": [
+   756.0,
+   196.40000000000003
+  ],
+  "err_ground+ocr": 460.3336230057847,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   756.0,
+   196.40000000000003
+  ],
+  "err_zoom640@384+ocr": 460.3336230057847,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "growth_chart",
+  "question": "how does this work?",
+  "label": "linear",
+  "target": "the linear line",
+  "kind": "line",
+  "raw": [
+   867.8879999999999,
+   387.89
+  ],
+  "err_raw": 212.28249104863514,
+  "ground": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_ground": 65.02644118971675,
+  "gap": 164.59353980032157,
+  "gate400": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_gate400": 65.02644118971675,
+  "zoom640@384": [
+   1094.82,
+   475.1
+  ],
+  "err_zoom640@384": 60.05821586826616,
+  "raw+ocr": [
+   867.8879999999999,
+   387.89
+  ],
+  "err_raw+ocr": 212.28249104863514,
+  "snap_raw": null,
+  "gate400+ocr": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_gate400+ocr": 65.02644118971675,
+  "snap_gate400": null,
+  "ground+ocr": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_ground+ocr": 65.02644118971675,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1136.1976752427324,
+   504.181207916387
+  ],
+  "err_zoom640@384+ocr": 19.74966016100712,
+  "snap_zoom640@384": "linear"
+ },
+ {
+  "screen": "growth_chart",
+  "question": "how does this work?",
+  "label": "crossover",
+  "target": "the crossover point",
+  "kind": "dot",
+  "raw": [
+   1019.0880000000001,
+   419.314
+  ],
+  "err_raw": 138.56716271858758,
+  "ground": [
+   1134.0,
+   540.1
+  ],
+  "err_ground": 32.26542985858879,
+  "gap": 166.7154028276931,
+  "gate400": [
+   1134.0,
+   540.1
+  ],
+  "err_gate400": 32.26542985858879,
+  "zoom640@384": [
+   1132.72,
+   588.0
+  ],
+  "err_zoom640@384": 40.35033026578591,
+  "raw+ocr": [
+   1019.0880000000001,
+   419.314
+  ],
+  "err_raw+ocr": 138.56716271858758,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1143.8895338672964,
+   575.5794184543624
+  ],
+  "err_gate400+ocr": 43.90206927649029,
+  "snap_gate400": "crossover",
+  "ground+ocr": [
+   1143.8895338672964,
+   575.5794184543624
+  ],
+  "err_ground+ocr": 43.90206927649029,
+  "snap_ground": "crossover",
+  "zoom640@384+ocr": [
+   1143.8895338672964,
+   575.5794184543624
+  ],
+  "err_zoom640@384+ocr": 43.90206927649029,
+  "snap_zoom640@384": "crossover"
+ },
+ {
+  "screen": "growth_chart",
+  "question": "how does this work?",
+  "label": "curve",
+  "target": "the exponential curve",
+  "kind": "line",
+  "raw": [
+   1037.232,
+   419.314
+  ],
+  "err_raw": 104.38134914140186,
+  "ground": [
+   1037.232,
+   419.314
+  ],
+  "err_ground": 104.38134914140186,
+  "gap": null,
+  "gate400": [
+   1037.232,
+   419.314
+  ],
+  "err_gate400": 104.38134914140186,
+  "zoom640@384": [
+   1149.64,
+   436.6
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1037.232,
+   419.314
+  ],
+  "err_raw+ocr": 104.38134914140186,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1037.232,
+   419.314
+  ],
+  "err_gate400+ocr": 104.38134914140186,
+  "snap_gate400": null,
+  "ground+ocr": [
+   1037.232,
+   419.314
+  ],
+  "err_ground+ocr": 104.38134914140186,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1149.64,
+   436.6
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "walk me through this",
+  "label": "Cell membrane",
+  "target": "the cell membrane on the left edge",
+  "kind": "dot",
+  "raw": [
+   75.60000000000001,
+   245.5
+  ],
+  "err_raw": 375.3820874154331,
+  "ground": [
+   325.08,
+   441.9000000000001
+  ],
+  "err_ground": 79.73823339491727,
+  "gap": 317.51099256561184,
+  "gate400": [
+   325.08,
+   441.9000000000001
+  ],
+  "err_gate400": 79.73823339491727,
+  "zoom640@384": [
+   342.6,
+   459.1
+  ],
+  "err_zoom640@384": 62.18641611206027,
+  "raw+ocr": [
+   75.60000000000001,
+   245.5
+  ],
+  "err_raw+ocr": 375.3820874154331,
+  "snap_raw": null,
+  "gate400+ocr": [
+   325.08,
+   441.9000000000001
+  ],
+  "err_gate400+ocr": 79.73823339491727,
+  "snap_gate400": null,
+  "ground+ocr": [
+   325.08,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 79.73823339491727,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   342.6,
+   459.1
+  ],
+  "err_zoom640@384+ocr": 62.18641611206027,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "walk me through this",
+  "label": "Nucleus",
+  "target": "the nucleus",
+  "kind": "ellipse",
+  "raw": [
+   529.1999999999999,
+   392.80000000000007
+  ],
+  "err_raw": 137.6368616535089,
+  "ground": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground": 0.5139195162984,
+  "gap": 158.97248189545263,
+  "gate400": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_gate400": 0.5139195162984,
+  "zoom640@384": [
+   729.6,
+   500.70000000000005
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   529.1999999999999,
+   392.80000000000007
+  ],
+  "err_raw+ocr": 137.6368616535089,
+  "snap_raw": null,
+  "gate400+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_gate400+ocr": 0.5139195162984,
+  "snap_gate400": null,
+  "ground+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 0.5139195162984,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   729.6,
+   500.70000000000005
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "walk me through this",
+  "label": "Nucleolus",
+  "target": "the nucleolus",
+  "kind": "ellipse",
+  "raw": [
+   635.04,
+   412.44
+  ],
+  "err_raw": 118.09385842511048,
+  "ground": [
+   1076.5439999999999,
+   348.61
+  ],
+  "err_ground": 320.190037152506,
+  "gap": 446.09421753257453,
+  "gate400": [
+   635.04,
+   412.44
+  ],
+  "err_gate400": 118.09385842511048,
+  "zoom640@384": [
+   980.5,
+   348.5
+  ],
+  "err_zoom640@384": 246.65874165344428,
+  "raw+ocr": [
+   635.04,
+   412.44
+  ],
+  "err_raw+ocr": 118.09385842511048,
+  "snap_raw": null,
+  "gate400+ocr": [
+   635.04,
+   412.44
+  ],
+  "err_gate400+ocr": 118.09385842511048,
+  "snap_gate400": null,
+  "ground+ocr": [
+   1076.5439999999999,
+   348.61
+  ],
+  "err_ground+ocr": 320.190037152506,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   980.5,
+   348.5
+  ],
+  "err_zoom640@384+ocr": 246.65874165344428,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "walk me through this",
+  "label": "Ribosomes",
+  "target": "the ribosomes near the top left",
+  "kind": "box",
+  "raw": [
+   151.20000000000002,
+   274.96000000000004
+  ],
+  "err_raw": 347.0107226009017,
+  "ground": [
+   151.20000000000002,
+   147.29999999999998
+  ],
+  "err_ground": 394.8072061145794,
+  "gap": 127.66000000000005,
+  "gate400": [
+   151.20000000000002,
+   147.29999999999998
+  ],
+  "err_gate400": 394.8072061145794,
+  "zoom640@384": [
+   101.12,
+   177.60000000000002
+  ],
+  "err_zoom640@384": 425.3814927803042,
+  "raw+ocr": [
+   151.20000000000002,
+   274.96000000000004
+  ],
+  "err_raw+ocr": 347.0107226009017,
+  "snap_raw": null,
+  "gate400+ocr": [
+   104.38953370205303,
+   181.24161087191737
+  ],
+  "err_gate400+ocr": 420.9214007622153,
+  "snap_gate400": "Ribosomes",
+  "ground+ocr": [
+   104.38953370205303,
+   181.24161087191737
+  ],
+  "err_ground+ocr": 420.9214007622153,
+  "snap_ground": "Ribosomes",
+  "zoom640@384+ocr": [
+   104.38953370205303,
+   181.24161087191737
+  ],
+  "err_zoom640@384+ocr": 420.9214007622153,
+  "snap_zoom640@384": "Ribosomes"
+ },
+ {
+  "screen": "cell",
+  "question": "walk me through this",
+  "label": "Mitochondrion",
+  "target": "the mitochondrion at the bottom left",
+  "kind": "ellipse",
+  "raw": [
+   226.79999999999998,
+   461.5399999999999
+  ],
+  "err_raw": 223.9531455688462,
+  "ground": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_ground": 79.82303775810843,
+  "gap": 192.24842678159962,
+  "gate400": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_gate400": 79.82303775810843,
+  "zoom640@384": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_zoom640@384": 79.82303775810843,
+  "raw+ocr": [
+   226.79999999999998,
+   461.5399999999999
+  ],
+  "err_raw+ocr": 223.9531455688462,
+  "snap_raw": null,
+  "gate400+ocr": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_gate400+ocr": 79.82303775810843,
+  "snap_gate400": null,
+  "ground+ocr": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_ground+ocr": 79.82303775810843,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_zoom640@384+ocr": 79.82303775810843,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "walk me through this",
+  "label": "Vacuole",
+  "target": "the vacuole",
+  "kind": "box",
+  "raw": [
+   982.8000000000001,
+   510.64000000000004
+  ],
+  "err_raw": 209.35999999999996,
+  "ground": [
+   1285.2,
+   785.6000000000001
+  ],
+  "err_ground": 225.20000000000005,
+  "gap": 408.7159913680893,
+  "gate400": [
+   982.8000000000001,
+   510.64000000000004
+  ],
+  "err_gate400": 209.35999999999996,
+  "zoom640@384": [
+   1306.12,
+   838.3
+  ],
+  "err_zoom640@384": 250.8145617782188,
+  "raw+ocr": [
+   982.8000000000001,
+   510.64000000000004
+  ],
+  "err_raw+ocr": 209.35999999999996,
+  "snap_raw": null,
+  "gate400+ocr": [
+   982.8000000000001,
+   510.64000000000004
+  ],
+  "err_gate400+ocr": 209.35999999999996,
+  "snap_gate400": null,
+  "ground+ocr": [
+   1280.1453479860115,
+   850.1879195759948
+  ],
+  "err_ground+ocr": 228.22480124379237,
+  "snap_ground": "Vacuole",
+  "zoom640@384+ocr": [
+   1280.1453479860115,
+   850.1879195759948
+  ],
+  "err_zoom640@384+ocr": 228.22480124379237,
+  "snap_zoom640@384": "Vacuole"
+ },
+ {
+  "screen": "cell",
+  "question": "how does this work?",
+  "label": "Cell membrane",
+  "target": "the cell membrane on the left edge",
+  "kind": "dot",
+  "raw": [
+   362.88,
+   191.49
+  ],
+  "err_raw": 330.56008837356654,
+  "ground": [
+   325.08,
+   441.9000000000001
+  ],
+  "err_ground": 79.73823339491727,
+  "gap": 253.2469310771604,
+  "gate400": [
+   325.08,
+   441.9000000000001
+  ],
+  "err_gate400": 79.73823339491727,
+  "zoom640@384": [
+   342.6,
+   459.1
+  ],
+  "err_zoom640@384": 62.18641611206027,
+  "raw+ocr": [
+   362.88,
+   191.49
+  ],
+  "err_raw+ocr": 330.56008837356654,
+  "snap_raw": null,
+  "gate400+ocr": [
+   325.08,
+   441.9000000000001
+  ],
+  "err_gate400+ocr": 79.73823339491727,
+  "snap_gate400": null,
+  "ground+ocr": [
+   325.08,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 79.73823339491727,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   342.6,
+   459.1
+  ],
+  "err_zoom640@384+ocr": 62.18641611206027,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "how does this work?",
+  "label": "Nucleus",
+  "target": "the nucleus",
+  "kind": "ellipse",
+  "raw": [
+   680.4,
+   358.43
+  ],
+  "err_raw": 73.51744268669052,
+  "ground": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground": 0.5139195162984,
+  "gap": 83.47000000000008,
+  "gate400": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_gate400": 0.5139195162984,
+  "zoom640@384": [
+   729.6,
+   500.70000000000005
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   680.4,
+   358.43
+  ],
+  "err_raw+ocr": 73.51744268669052,
+  "snap_raw": null,
+  "gate400+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_gate400+ocr": 0.5139195162984,
+  "snap_gate400": null,
+  "ground+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 0.5139195162984,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   729.6,
+   500.70000000000005
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "how does this work?",
+  "label": "Nucleolus",
+  "target": "the nucleolus",
+  "kind": "ellipse",
+  "raw": [
+   786.24,
+   373.16
+  ],
+  "err_raw": 121.70833626547514,
+  "ground": [
+   1076.5439999999999,
+   348.61
+  ],
+  "err_ground": 320.190037152506,
+  "gap": 291.3402047709858,
+  "gate400": [
+   1076.5439999999999,
+   348.61
+  ],
+  "err_gate400": 320.190037152506,
+  "zoom640@384": [
+   980.5,
+   348.5
+  ],
+  "err_zoom640@384": 246.65874165344428,
+  "raw+ocr": [
+   786.24,
+   373.16
+  ],
+  "err_raw+ocr": 121.70833626547514,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1076.5439999999999,
+   348.61
+  ],
+  "err_gate400+ocr": 320.190037152506,
+  "snap_gate400": null,
+  "ground+ocr": [
+   1076.5439999999999,
+   348.61
+  ],
+  "err_ground+ocr": 320.190037152506,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   980.5,
+   348.5
+  ],
+  "err_zoom640@384+ocr": 246.65874165344428,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "how does this work?",
+  "label": "Ribosomes",
+  "target": "the ribosomes near the top left",
+  "kind": "box",
+  "raw": [
+   483.84000000000003,
+   216.04000000000002
+  ],
+  "err_raw": 134.10155554653343,
+  "ground": [
+   151.20000000000002,
+   147.29999999999998
+  ],
+  "err_ground": 394.8072061145794,
+  "gap": 339.6683046738391,
+  "gate400": [
+   151.20000000000002,
+   147.29999999999998
+  ],
+  "err_gate400": 394.8072061145794,
+  "zoom640@384": [
+   101.12,
+   177.60000000000002
+  ],
+  "err_zoom640@384": 425.3814927803042,
+  "raw+ocr": [
+   483.84000000000003,
+   216.04000000000002
+  ],
+  "err_raw+ocr": 134.10155554653343,
+  "snap_raw": null,
+  "gate400+ocr": [
+   104.38953370205303,
+   181.24161087191737
+  ],
+  "err_gate400+ocr": 420.9214007622153,
+  "snap_gate400": "Ribosomes",
+  "ground+ocr": [
+   104.38953370205303,
+   181.24161087191737
+  ],
+  "err_ground+ocr": 420.9214007622153,
+  "snap_ground": "Ribosomes",
+  "zoom640@384+ocr": [
+   104.38953370205303,
+   181.24161087191737
+  ],
+  "err_zoom640@384+ocr": 420.9214007622153,
+  "snap_zoom640@384": "Ribosomes"
+ },
+ {
+  "screen": "cell",
+  "question": "how does this work?",
+  "label": "Mitochondrion",
+  "target": "the mitochondrion at the bottom left",
+  "kind": "ellipse",
+  "raw": [
+   362.88,
+   510.64000000000004
+  ],
+  "err_raw": 147.16992946147832,
+  "ground": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_ground": 79.82303775810843,
+  "gap": 141.26183490242508,
+  "gate400": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_gate400": 79.82303775810843,
+  "zoom640@384": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_zoom640@384": 79.82303775810843,
+  "raw+ocr": [
+   362.88,
+   510.64000000000004
+  ],
+  "err_raw+ocr": 147.16992946147832,
+  "snap_raw": null,
+  "gate400+ocr": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_gate400+ocr": 79.82303775810843,
+  "snap_gate400": null,
+  "ground+ocr": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_ground+ocr": 79.82303775810843,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   302.40000000000003,
+   638.3000000000001
+  ],
+  "err_zoom640@384+ocr": 79.82303775810843,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "cell",
+  "question": "how does this work?",
+  "label": "Vacuole",
+  "target": "the vacuole",
+  "kind": "box",
+  "raw": [
+   1088.6399999999999,
+   510.64000000000004
+  ],
+  "err_raw": 211.30986536364074,
+  "ground": [
+   1285.2,
+   785.6000000000001
+  ],
+  "err_ground": 225.20000000000005,
+  "gap": 337.9923596769609,
+  "gate400": [
+   1285.2,
+   785.6000000000001
+  ],
+  "err_gate400": 225.20000000000005,
+  "zoom640@384": [
+   1306.12,
+   838.3
+  ],
+  "err_zoom640@384": 250.8145617782188,
+  "raw+ocr": [
+   1088.6399999999999,
+   510.64000000000004
+  ],
+  "err_raw+ocr": 211.30986536364074,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1280.1453479860115,
+   850.1879195759948
+  ],
+  "err_gate400+ocr": 228.22480124379237,
+  "snap_gate400": "Vacuole",
+  "ground+ocr": [
+   1280.1453479860115,
+   850.1879195759948
+  ],
+  "err_ground+ocr": 228.22480124379237,
+  "snap_ground": "Vacuole",
+  "zoom640@384+ocr": [
+   1280.1453479860115,
+   850.1879195759948
+  ],
+  "err_zoom640@384+ocr": 228.22480124379237,
+  "snap_zoom640@384": "Vacuole"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Browser",
+  "target": "Browser",
+  "kind": "box",
+  "raw": [
+   362.88,
+   135.51600000000002
+  ],
+  "err_raw": 0.0,
+  "ground": [
+   226.79999999999998,
+   147.29999999999998
+  ],
+  "err_ground": 13.200000000000017,
+  "gap": 136.58927137956334,
+  "gate400": [
+   226.79999999999998,
+   147.29999999999998
+  ],
+  "err_gate400": 13.200000000000017,
+  "zoom640@384": [
+   279.62,
+   176.00000000000003
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   362.88,
+   135.51600000000002
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": null,
+  "gate400+ocr": [
+   282.4011634771434,
+   165.863534590549
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Browser",
+  "ground+ocr": [
+   282.4011634771434,
+   165.863534590549
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Browser",
+  "zoom640@384+ocr": [
+   282.4011634771434,
+   165.863534590549
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Browser"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "CDN",
+  "target": "CDN",
+  "kind": "box",
+  "raw": [
+   703.08,
+   135.51600000000002
+  ],
+  "err_raw": 0.0,
+  "ground": [
+   604.8000000000001,
+   147.29999999999998
+  ],
+  "err_ground": 15.199999999999932,
+  "gap": 98.98394342518384,
+  "gate400": [
+   604.8000000000001,
+   147.29999999999998
+  ],
+  "err_gate400": 15.199999999999932,
+  "zoom640@384": [
+   654.1,
+   177.60000000000002
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": "CDN",
+  "gate400+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "CDN",
+  "ground+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "CDN",
+  "zoom640@384+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "CDN"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Load balancer",
+  "target": "Load balancer",
+  "kind": "box",
+  "raw": [
+   1194.48,
+   135.51600000000002
+  ],
+  "err_raw": 0.0,
+  "ground": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_ground": 17.199999999999932,
+  "gap": 212.00774763201457,
+  "gate400": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_gate400": 17.199999999999932,
+  "zoom640@384": [
+   1014.5,
+   176.00000000000003
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1194.48,
+   135.51600000000002
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": null,
+  "gate400+ocr": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_gate400+ocr": 17.199999999999932,
+  "snap_gate400": null,
+  "ground+ocr": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_ground+ocr": 17.199999999999932,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1014.5,
+   176.00000000000003
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Rate limiter",
+  "target": "Rate limiter",
+  "kind": "box",
+  "raw": [
+   1209.6000000000001,
+   292.63599999999997
+  ],
+  "err_raw": 37.36400000000003,
+  "ground": [
+   982.8000000000001,
+   343.7
+  ],
+  "err_ground": 17.199999999999932,
+  "gap": 232.47746578109465,
+  "gate400": [
+   982.8000000000001,
+   343.7
+  ],
+  "err_gate400": 17.199999999999932,
+  "zoom640@384": [
+   1030.5,
+   361.1
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1209.6000000000001,
+   292.63599999999997
+  ],
+  "err_raw+ocr": 37.36400000000003,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1052.686046401744,
+   365.8931768227023
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Rate limiter",
+  "ground+ocr": [
+   1052.686046401744,
+   365.8931768227023
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Rate limiter",
+  "zoom640@384+ocr": [
+   1052.686046401744,
+   365.8931768227023
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Rate limiter"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Auth service",
+  "target": "Auth service",
+  "kind": "box",
+  "raw": [
+   831.6,
+   292.63599999999997
+  ],
+  "err_raw": 37.36400000000003,
+  "ground": [
+   529.1999999999999,
+   343.7
+  ],
+  "err_ground": 90.80000000000007,
+  "gap": 306.681091846237,
+  "gate400": [
+   529.1999999999999,
+   343.7
+  ],
+  "err_gate400": 90.80000000000007,
+  "zoom640@384": [
+   629.8,
+   361.1
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   831.6,
+   292.63599999999997
+  ],
+  "err_raw+ocr": 37.36400000000003,
+  "snap_raw": null,
+  "gate400+ocr": [
+   529.1999999999999,
+   343.7
+  ],
+  "err_gate400+ocr": 90.80000000000007,
+  "snap_gate400": null,
+  "ground+ocr": [
+   529.1999999999999,
+   343.7
+  ],
+  "err_ground+ocr": 90.80000000000007,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   675.7848847373546,
+   366.89317676208145
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Auth service"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "API server",
+  "target": "API server",
+  "kind": "box",
+  "raw": [
+   181.44,
+   292.63599999999997
+  ],
+  "err_raw": 69.46468236449371,
+  "ground": [
+   226.79999999999998,
+   343.7
+  ],
+  "err_ground": 13.200000000000017,
+  "gap": 68.30125691376405,
+  "gate400": [
+   226.79999999999998,
+   343.7
+  ],
+  "err_gate400": 13.200000000000017,
+  "zoom640@384": [
+   274.5,
+   359.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   181.44,
+   292.63599999999997
+  ],
+  "err_raw+ocr": 69.46468236449371,
+  "snap_raw": null,
+  "gate400+ocr": [
+   290.09302252325585,
+   365.74999978850224
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "API server",
+  "ground+ocr": [
+   290.09302252325585,
+   365.74999978850224
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "API server",
+  "zoom640@384+ocr": [
+   290.09302252325585,
+   365.74999978850224
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "API server"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Cache (Redis)",
+  "target": "Cache (Redis)",
+  "kind": "box",
+  "raw": [
+   181.44,
+   441.9000000000001
+  ],
+  "err_raw": 105.78697273294091,
+  "ground": [
+   250.99200000000002,
+   446.81
+  ],
+  "err_ground": 83.19,
+  "gap": 69.72509450692772,
+  "gate400": [
+   250.99200000000002,
+   446.81
+  ],
+  "err_gate400": 83.19,
+  "zoom640@384": [
+   250.5,
+   558.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": "Cache (Redis)",
+  "gate400+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Cache (Redis)",
+  "ground+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Cache (Redis)",
+  "zoom640@384+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Cache (Redis)"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Job queue",
+  "target": "Job queue",
+  "kind": "box",
+  "raw": [
+   1239.84,
+   441.9000000000001
+  ],
+  "err_raw": 88.09999999999991,
+  "ground": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_ground": 29.746813274702163,
+  "gap": 264.8468057198348,
+  "gate400": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_gate400": 29.746813274702163,
+  "zoom640@384": [
+   1030.5,
+   553.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1239.84,
+   441.9000000000001
+  ],
+  "err_raw+ocr": 88.09999999999991,
+  "snap_raw": null,
+  "gate400+ocr": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_gate400+ocr": 29.746813274702163,
+  "snap_gate400": null,
+  "ground+ocr": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_ground+ocr": 29.746813274702163,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1048.2906985529364,
+   566.7919461945535
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Job queue"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Database (Postgres)",
+  "target": "Database (Postgres)",
+  "kind": "box",
+  "raw": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_raw": 88.09999999999991,
+  "ground": [
+   680.4,
+   540.1
+  ],
+  "err_ground": 0.0,
+  "gap": 98.19999999999993,
+  "gate400": [
+   680.4,
+   540.1
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   676.16,
+   557.6
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_raw+ocr": 88.09999999999991,
+  "snap_raw": null,
+  "gate400+ocr": [
+   703.255811755814,
+   565.6935120479493
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Database(Postres)",
+  "ground+ocr": [
+   703.255811755814,
+   565.6935120479493
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Database(Postres)",
+  "zoom640@384+ocr": [
+   703.255811755814,
+   565.6935120479493
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Database(Postres)"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Worker",
+  "target": "Worker",
+  "kind": "box",
+  "raw": [
+   181.44,
+   599.02
+  ],
+  "err_raw": 143.47485493981168,
+  "ground": [
+   226.79999999999998,
+   834.6999999999998
+  ],
+  "err_ground": 28.005892237170226,
+  "gap": 240.0053999392512,
+  "gate400": [
+   226.79999999999998,
+   834.6999999999998
+  ],
+  "err_gate400": 28.005892237170226,
+  "zoom640@384": [
+   244.1,
+   807.6
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   181.44,
+   599.02
+  ],
+  "err_raw+ocr": 143.47485493981168,
+  "snap_raw": null,
+  "gate400+ocr": [
+   226.79999999999998,
+   834.6999999999998
+  ],
+  "err_gate400+ocr": 28.005892237170226,
+  "snap_gate400": null,
+  "ground+ocr": [
+   226.79999999999998,
+   834.6999999999998
+  ],
+  "err_ground+ocr": 28.005892237170226,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   279.104651052907,
+   765.6085010936039
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Worker"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Email service",
+  "target": "Email service",
+  "kind": "box",
+  "raw": [
+   604.8000000000001,
+   599.02
+  ],
+  "err_raw": 131.8590171357272,
+  "ground": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_ground": 24.699999999999818,
+  "gap": 280.0116111878218,
+  "gate400": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_gate400": 24.699999999999818,
+  "zoom640@384": [
+   709.6,
+   807.6
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   604.8000000000001,
+   599.02
+  ],
+  "err_raw+ocr": 131.8590171357272,
+  "snap_raw": null,
+  "gate400+ocr": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_gate400+ocr": 24.699999999999818,
+  "snap_gate400": null,
+  "ground+ocr": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_ground+ocr": 24.699999999999818,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   676.8837196116278,
+   764.5100668944071
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Email service"
+ },
+ {
+  "screen": "flowchart",
+  "question": "walk me through this",
+  "label": "Metrics",
+  "target": "Metrics",
+  "kind": "box",
+  "raw": [
+   1194.48,
+   599.02
+  ],
+  "err_raw": 130.98000000000002,
+  "ground": [
+   1134.0,
+   834.6999999999998
+  ],
+  "err_ground": 24.699999999999818,
+  "gap": 243.31644580669004,
+  "gate400": [
+   1134.0,
+   834.6999999999998
+  ],
+  "err_gate400": 24.699999999999818,
+  "zoom640@384": [
+   1038.0,
+   806.0
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1194.48,
+   599.02
+  ],
+  "err_raw+ocr": 130.98000000000002,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1134.0,
+   834.6999999999998
+  ],
+  "err_gate400+ocr": 24.699999999999818,
+  "snap_gate400": null,
+  "ground+ocr": [
+   1134.0,
+   834.6999999999998
+  ],
+  "err_ground+ocr": 24.699999999999818,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1038.0,
+   806.0
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Browser",
+  "target": "Browser",
+  "kind": "box",
+  "raw": [
+   154.224,
+   76.59599999999999
+  ],
+  "err_raw": 101.0421169216085,
+  "ground": [
+   226.79999999999998,
+   147.29999999999998
+  ],
+  "err_ground": 13.200000000000017,
+  "gap": 101.32290655128286,
+  "gate400": [
+   226.79999999999998,
+   147.29999999999998
+  ],
+  "err_gate400": 13.200000000000017,
+  "zoom640@384": [
+   279.62,
+   176.00000000000003
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   154.224,
+   76.59599999999999
+  ],
+  "err_raw+ocr": 101.0421169216085,
+  "snap_raw": null,
+  "gate400+ocr": [
+   282.4011634771434,
+   165.863534590549
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Browser",
+  "ground+ocr": [
+   282.4011634771434,
+   165.863534590549
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Browser",
+  "zoom640@384+ocr": [
+   282.4011634771434,
+   165.863534590549
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Browser"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "CDN",
+  "target": "CDN",
+  "kind": "box",
+  "raw": [
+   521.64,
+   76.59599999999999
+  ],
+  "err_raw": 111.92263763868328,
+  "ground": [
+   604.8000000000001,
+   147.29999999999998
+  ],
+  "err_ground": 15.199999999999932,
+  "gap": 109.15420842093086,
+  "gate400": [
+   604.8000000000001,
+   147.29999999999998
+  ],
+  "err_gate400": 15.199999999999932,
+  "zoom640@384": [
+   654.1,
+   177.60000000000002
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   521.64,
+   76.59599999999999
+  ],
+  "err_raw+ocr": 111.92263763868328,
+  "snap_raw": null,
+  "gate400+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "CDN",
+  "ground+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "CDN",
+  "zoom640@384+ocr": [
+   651.6104646401163,
+   165.86353441931394
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "CDN"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Load balancer",
+  "target": "Load balancer",
+  "kind": "box",
+  "raw": [
+   1005.48,
+   76.59599999999999
+  ],
+  "err_raw": 53.40400000000001,
+  "ground": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_ground": 17.199999999999932,
+  "gap": 74.25252868421383,
+  "gate400": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_gate400": 17.199999999999932,
+  "zoom640@384": [
+   1014.5,
+   176.00000000000003
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1005.48,
+   76.59599999999999
+  ],
+  "err_raw+ocr": 53.40400000000001,
+  "snap_raw": null,
+  "gate400+ocr": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_gate400+ocr": 17.199999999999932,
+  "snap_gate400": null,
+  "ground+ocr": [
+   982.8000000000001,
+   147.29999999999998
+  ],
+  "err_ground+ocr": 17.199999999999932,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1014.5,
+   176.00000000000003
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Rate limiter",
+  "target": "Rate limiter",
+  "kind": "box",
+  "raw": [
+   1102.248,
+   218.98600000000002
+  ],
+  "err_raw": 111.01399999999998,
+  "ground": [
+   982.8000000000001,
+   343.7
+  ],
+  "err_ground": 17.199999999999932,
+  "gap": 172.68875614816383,
+  "gate400": [
+   982.8000000000001,
+   343.7
+  ],
+  "err_gate400": 17.199999999999932,
+  "zoom640@384": [
+   1030.5,
+   361.1
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1102.248,
+   218.98600000000002
+  ],
+  "err_raw+ocr": 111.01399999999998,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1052.686046401744,
+   365.8931768227023
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Rate limiter",
+  "ground+ocr": [
+   1052.686046401744,
+   365.8931768227023
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Rate limiter",
+  "zoom640@384+ocr": [
+   1052.686046401744,
+   365.8931768227023
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Rate limiter"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Auth service",
+  "target": "Auth service",
+  "kind": "box",
+  "raw": [
+   681.912,
+   218.98600000000002
+  ],
+  "err_raw": 111.01399999999998,
+  "ground": [
+   529.1999999999999,
+   343.7
+  ],
+  "err_ground": 90.80000000000007,
+  "gap": 197.1662667395212,
+  "gate400": [
+   529.1999999999999,
+   343.7
+  ],
+  "err_gate400": 90.80000000000007,
+  "zoom640@384": [
+   629.8,
+   361.1
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   681.912,
+   218.98600000000002
+  ],
+  "err_raw+ocr": 111.01399999999998,
+  "snap_raw": null,
+  "gate400+ocr": [
+   529.1999999999999,
+   343.7
+  ],
+  "err_gate400+ocr": 90.80000000000007,
+  "snap_gate400": null,
+  "ground+ocr": [
+   529.1999999999999,
+   343.7
+  ],
+  "err_ground+ocr": 90.80000000000007,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   675.7848847373546,
+   366.89317676208145
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Auth service"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "API server",
+  "target": "API server",
+  "kind": "box",
+  "raw": [
+   154.224,
+   218.98600000000002
+  ],
+  "err_raw": 140.2912341238753,
+  "ground": [
+   226.79999999999998,
+   343.7
+  ],
+  "err_ground": 13.200000000000017,
+  "gap": 144.29434352045817,
+  "gate400": [
+   226.79999999999998,
+   343.7
+  ],
+  "err_gate400": 13.200000000000017,
+  "zoom640@384": [
+   274.5,
+   359.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   154.224,
+   218.98600000000002
+  ],
+  "err_raw+ocr": 140.2912341238753,
+  "snap_raw": null,
+  "gate400+ocr": [
+   290.09302252325585,
+   365.74999978850224
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "API server",
+  "ground+ocr": [
+   290.09302252325585,
+   365.74999978850224
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "API server",
+  "zoom640@384+ocr": [
+   290.09302252325585,
+   365.74999978850224
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "API server"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Cache (Redis)",
+  "target": "Cache (Redis)",
+  "kind": "box",
+  "raw": [
+   154.224,
+   357.44800000000004
+  ],
+  "err_raw": 192.69591298208687,
+  "ground": [
+   250.99200000000002,
+   446.81
+  ],
+  "err_ground": 83.19,
+  "gap": 131.71792918202138,
+  "gate400": [
+   250.99200000000002,
+   446.81
+  ],
+  "err_gate400": 83.19,
+  "zoom640@384": [
+   250.5,
+   558.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_raw+ocr": 0.0,
+  "snap_raw": "Cache (Redis)",
+  "gate400+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Cache (Redis)",
+  "ground+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Cache (Redis)",
+  "zoom640@384+ocr": [
+   302.1802341331395,
+   566.7500002279713
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Cache (Redis)"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Database (Postgres)",
+  "target": "Database (Postgres)",
+  "kind": "box",
+  "raw": [
+   568.5120000000001,
+   357.44800000000004
+  ],
+  "err_raw": 180.07000540900748,
+  "ground": [
+   680.4,
+   540.1
+  ],
+  "err_ground": 0.0,
+  "gap": 214.1977536016659,
+  "gate400": [
+   680.4,
+   540.1
+  ],
+  "err_gate400": 0.0,
+  "zoom640@384": [
+   676.16,
+   557.6
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   568.5120000000001,
+   357.44800000000004
+  ],
+  "err_raw+ocr": 180.07000540900748,
+  "snap_raw": null,
+  "gate400+ocr": [
+   703.255811755814,
+   565.6935120479493
+  ],
+  "err_gate400+ocr": 0.0,
+  "snap_gate400": "Database(Postres)",
+  "ground+ocr": [
+   703.255811755814,
+   565.6935120479493
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "Database(Postres)",
+  "zoom640@384+ocr": [
+   703.255811755814,
+   565.6935120479493
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Database(Postres)"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Job queue",
+  "target": "Job queue",
+  "kind": "box",
+  "raw": [
+   1102.248,
+   357.44800000000004
+  ],
+  "err_raw": 172.55199999999996,
+  "ground": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_ground": 29.746813274702163,
+  "gap": 190.40844578957098,
+  "gate400": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_gate400": 29.746813274702163,
+  "zoom640@384": [
+   1030.5,
+   553.5
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1102.248,
+   357.44800000000004
+  ],
+  "err_raw+ocr": 172.55199999999996,
+  "snap_raw": null,
+  "gate400+ocr": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_gate400+ocr": 29.746813274702163,
+  "snap_gate400": null,
+  "ground+ocr": [
+   982.8000000000001,
+   505.73
+  ],
+  "err_ground+ocr": 29.746813274702163,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1048.2906985529364,
+   566.7919461945535
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Job queue"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Email service",
+  "target": "Email service",
+  "kind": "box",
+  "raw": [
+   828.576,
+   496.892
+  ],
+  "err_raw": 233.108,
+  "ground": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_ground": 24.699999999999818,
+  "gap": 345.51631023730255,
+  "gate400": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_gate400": 24.699999999999818,
+  "zoom640@384": [
+   709.6,
+   807.6
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   828.576,
+   496.892
+  ],
+  "err_raw+ocr": 233.108,
+  "snap_raw": null,
+  "gate400+ocr": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_gate400+ocr": 24.699999999999818,
+  "snap_gate400": null,
+  "ground+ocr": [
+   756.0,
+   834.6999999999998
+  ],
+  "err_ground+ocr": 24.699999999999818,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   676.8837196116278,
+   764.5100668944071
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "Email service"
+ },
+ {
+  "screen": "flowchart",
+  "question": "how does this work?",
+  "label": "Metrics",
+  "target": "Metrics",
+  "kind": "box",
+  "raw": [
+   1102.248,
+   496.892
+  ],
+  "err_raw": 233.108,
+  "ground": [
+   1134.0,
+   834.6999999999998
+  ],
+  "err_ground": 24.699999999999818,
+  "gap": 339.2969707616027,
+  "gate400": [
+   1134.0,
+   834.6999999999998
+  ],
+  "err_gate400": 24.699999999999818,
+  "zoom640@384": [
+   1038.0,
+   806.0
+  ],
+  "err_zoom640@384": 0.0,
+  "raw+ocr": [
+   1102.248,
+   496.892
+  ],
+  "err_raw+ocr": 233.108,
+  "snap_raw": null,
+  "gate400+ocr": [
+   1134.0,
+   834.6999999999998
+  ],
+  "err_gate400+ocr": 24.699999999999818,
+  "snap_gate400": null,
+  "ground+ocr": [
+   1134.0,
+   834.6999999999998
+  ],
+  "err_ground+ocr": 24.699999999999818,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   1038.0,
+   806.0
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "code",
+  "question": "walk me through this",
+  "label": "sanitize_for_speech(text)",
+  "target": "the sanitize_for_speech function definition",
+  "kind": "box",
+  "raw": [
+   232.84799999999998,
+   129.62400000000002
+  ],
+  "err_raw": 253.4344500654952,
+  "ground": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground": 70.60715261218235,
+  "gap": 545.7280393016288,
+  "gate400": [
+   232.84799999999998,
+   129.62400000000002
+  ],
+  "err_gate400": 253.4344500654952,
+  "zoom640@384": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_zoom640@384": 70.60715261218235,
+  "raw+ocr": [
+   232.84799999999998,
+   129.62400000000002
+  ],
+  "err_raw+ocr": 253.4344500654952,
+  "snap_raw": null,
+  "gate400+ocr": [
+   232.84799999999998,
+   129.62400000000002
+  ],
+  "err_gate400+ocr": 253.4344500654952,
+  "snap_gate400": null,
+  "ground+ocr": [
+   418.6569797385174,
+   381.2337807545324
+  ],
+  "err_ground+ocr": 0.0,
+  "snap_ground": "def sanitize_for_speech(text:",
+  "zoom640@384+ocr": [
+   418.6569797385174,
+   381.2337807545324
+  ],
+  "err_zoom640@384+ocr": 0.0,
+  "snap_zoom640@384": "def sanitize_for_speech(text:"
+ },
+ {
+  "screen": "code",
+  "question": "how does this work?",
+  "label": "strip_tags function",
+  "target": "the return statement in strip_tags",
+  "kind": "box",
+  "raw": [
+   6.048,
+   4.91
+  ],
+  "err_raw": 417.9356964940898,
+  "ground": [
+   680.4,
+   147.29999999999998
+  ],
+  "err_ground": 154.70000000000002,
+  "gap": 689.2209602181291,
+  "gate400": [
+   6.048,
+   4.91
+  ],
+  "err_gate400": 417.9356964940898,
+  "zoom640@384": [
+   680.4,
+   147.29999999999998
+  ],
+  "err_zoom640@384": 154.70000000000002,
+  "raw+ocr": [
+   6.048,
+   4.91
+  ],
+  "err_raw+ocr": 417.9356964940898,
+  "snap_raw": null,
+  "gate400+ocr": [
+   6.048,
+   4.91
+  ],
+  "err_gate400+ocr": 417.9356964940898,
+  "snap_gate400": null,
+  "ground+ocr": [
+   680.4,
+   147.29999999999998
+  ],
+  "err_ground+ocr": 154.70000000000002,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   680.4,
+   147.29999999999998
+  ],
+  "err_zoom640@384+ocr": 154.70000000000002,
+  "snap_zoom640@384": null
+ },
+ {
+  "screen": "code",
+  "question": "how does this work?",
+  "label": "sanitize_for_speech function",
+  "target": "the sanitize_for_speech function definition",
+  "kind": "box",
+  "raw": [
+   21.168,
+   4.91
+  ],
+  "err_raw": 462.57400740205884,
+  "ground": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground": 70.60715261218235,
+  "gap": 790.9153494047262,
+  "gate400": [
+   21.168,
+   4.91
+  ],
+  "err_gate400": 462.57400740205884,
+  "zoom640@384": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_zoom640@384": 70.60715261218235,
+  "raw+ocr": [
+   21.168,
+   4.91
+  ],
+  "err_raw+ocr": 462.57400740205884,
+  "snap_raw": null,
+  "gate400+ocr": [
+   21.168,
+   4.91
+  ],
+  "err_gate400+ocr": 462.57400740205884,
+  "snap_gate400": null,
+  "ground+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_ground+ocr": 70.60715261218235,
+  "snap_ground": null,
+  "zoom640@384+ocr": [
+   680.4,
+   441.9000000000001
+  ],
+  "err_zoom640@384+ocr": 70.60715261218235,
+  "snap_zoom640@384": null
+ }
+]

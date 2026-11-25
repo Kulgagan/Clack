@@ -35,7 +35,8 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from . import protocol as P
 from .llm.engine import ConvHandle, Fragment, GenParams, ImagePart, MarkId, TextPart
-from .parse.tags import VISUAL_TAGS, Tag, TagParser, Text, TypeBlock, parse_tag, sanitize_for_speech, strip_tags
+from .parse.tags import (LABEL_TAGS, VISUAL_TAGS, InlineLabels, Tag, TagParser, Text, TypeBlock, parse_tag,
+                         sanitize_for_speech, strip_tags)
 from .prompt import builder
 from .tts.chunker import SentenceChunker
 from .tts.player import SpeechPipeline
@@ -48,9 +49,37 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-MAX_VISUAL_TAGS = 4
+MAX_VISUAL_TAGS = 6  # the prompt asks for 4, or 6 when walking the user through something on screen
 PART_CLICK_SCREENSHOT_MAX_AGE_S = 10.0
+OCR_ID_BASE = 1_000_000  # ids for on-screen text elements, clear of the shell's AX ids
+# Zoom (bench/diagram_pointing_eval.py, 2026-11-25): a 640 px full-resolution crop around the point,
+# shrunk to 384 px, is as accurate as the full-size crop at half the time (about 2.5 s).
+ZOOM_CROP_F = 640    # full-capture pixels around the point (about 320 pt on a Retina display)
+ZOOM_IMAGE = 384     # pixels the crop is shrunk to before the model reads it
+ZOOM_ACCEPT_F = 288  # a zoomed answer further than this from the point it started from is ignored
+REFINE_MIN_PT = 8.0  # a late zoom moves the buddy only if it lands at least this far from the first point
+SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
+
+
+def sentence_for_tag(pending_idx: int, last: tuple[int, str] | None, unspoken: str,
+                     name: str, label: str, pointed: set[int]) -> int:
+    """Which sentence a tag belongs to: the one being written, or sometimes the one just finished.
+
+    The model often puts a tag right after the sentence that names the thing, so if nothing of the
+    next sentence exists yet and the label is in the previous sentence, the tag goes with that one.
+    Not for a POINT when the previous sentence already has a point, though: in a walkthrough a
+    sentence often names the next part ("...and on to the compressor."), and moving the next point
+    back would make the cursor skip the part the sentence is about.
+
+    Calls: nothing. Needs: the chunker's pending index and buffer, the last emitted (idx, text),
+        and the sentences that already have a POINT.
+    """
+    if last is None or unspoken.strip() or not label or label.lower() not in last[1].lower():
+        return pending_idx
+    if name == "POINT" and last[0] in pointed:
+        return pending_idx
+    return last[0]
 
 
 def now_ms() -> float:
@@ -83,6 +112,7 @@ class Turn:
     shot_task: asyncio.Task | None = None
     gen_task: asyncio.Task | None = None
     ax_event: asyncio.Event = field(default_factory=asyncio.Event)
+    screen_words: list[Element] = field(default_factory=list)  # OCR lines from turn.screen_text (snapping)
     speech: SpeechPipeline | None = None
     cancelled: bool = False
     interrupted: bool = False
@@ -94,12 +124,32 @@ class Turn:
     card_ids: list[str] = field(default_factory=list)
     scene_id: str | None = None
     full_text: str = ""
+    said: list[str] = field(default_factory=list)  # the sentences as spoken (tags out, inline labels in)
+    spoken_idx: int = -1  # the sentence playing now (speech.sentence_start); huge once speech is done
+    sentence_events: dict[int, asyncio.Event] = field(default_factory=dict)
     last_point: tuple[float, float] | None = None
     memory_ops: list[tuple[str, str, str]] = field(default_factory=list)
     agent_tasks: list[str] = field(default_factory=list)
     l3_mark: MarkId | None = None  # right after the screenshot; grounding forks from here
     reply_complete: bool = False  # generation ended and speech finished
     screen_text: str = ""  # "[screen] App: ... | Image 1 is WxH | HH:MM", sent after the image
+
+    def started(self, idx: int) -> asyncio.Event:
+        """An event set once sentence idx has started playing (or speech has ended).
+        Calls: nothing. Needs: sentence_started from the speech callbacks."""
+        ev = self.sentence_events.get(idx)
+        if ev is None:
+            ev = self.sentence_events[idx] = asyncio.Event()
+            if idx <= self.spoken_idx:
+                ev.set()
+        return ev
+
+    def sentence_started(self, idx: int) -> None:
+        """Sentence idx began (sentences start in order, so every earlier one has too). Calls: nothing."""
+        self.spoken_idx = max(self.spoken_idx, idx)
+        for k, ev in self.sentence_events.items():
+            if k <= idx:
+                ev.set()
 
     def mark(self, key: str) -> None:
         """Record a timing metric (ms since chord down) once. Calls: now_ms. Needs: nothing."""
@@ -375,6 +425,16 @@ class TurnOrchestrator:
         t.ax = [Element.from_dict(d) for d in t.ax_raw]
         t.ax_event.set()
 
+    async def on_screen_text(self, m: P.TurnScreenText) -> None:
+        """turn.screen_text: keep the text read off the screenshot as static-text elements, so points on
+        diagrams, PDFs and images snap to the words they name. Calls: Element. Needs: the open turn.
+        """
+        t = self._turn(m.turn_id)
+        if t is None:
+            return
+        t.screen_words = [Element(id=OCR_ID_BASE + i, role="AXStaticText", frame=tuple(it.frame), title=it.text)  # type: ignore[arg-type]
+                         for i, it in enumerate(m.items) if it.text.strip() and len(it.frame) == 4]
+
     async def on_stroke(self, m: P.TurnStroke) -> None:
         """turn.stroke: remember the user's point/circle. Calls: nothing. Needs: the open turn."""
         t = self._turn(m.turn_id)
@@ -645,12 +705,14 @@ class TurnOrchestrator:
             if idx == 0:
                 t.mark("t_first_audio")
                 asyncio.ensure_future(self.status("speaking"))
+            t.sentence_started(idx)
             asyncio.ensure_future(self.send(P.SpeechSentenceStart(turn_id=t.id, idx=idx)))
 
         def on_done() -> None:
             """All speech finished: mark it and send speech.done. Calls: _speech_done."""
             t.reply_complete = True
             t.mark("t_done")
+            t.sentence_started(SPEECH_DONE_IDX)
             asyncio.ensure_future(self._speech_done(t))
             loop.call_soon(done.set)
 
@@ -686,12 +748,15 @@ class TurnOrchestrator:
         params = GenParams.from_sampling(self.mm.sampling("talk"), max_tokens=800)
         parser = TagParser()
         chunker = SentenceChunker()
+        labels = InlineLabels()
         done = asyncio.Event()
         speech = self._speech(t, done)
         pending: list[tuple[int, Any]] = []  # (idx, message or task returning messages)
         visual_tasks: list[asyncio.Task] = []
         final_last: list[int | None] = [None]
         n_visual = 0
+        pointed: set[int] = set()  # sentences that already have a POINT (sentence_for_tag)
+        last_pointed: list[tuple[int, str] | None] = [None]  # (sentence, label) of the latest POINT
         chunks_emitted = 0
         last_chunk: list = [None]  # (idx, text) of the most recent chunk
 
@@ -730,38 +795,51 @@ class TurnOrchestrator:
                 t.mark("t_first_sentence")
             chunks_emitted += 1
             last_chunk[0] = (c.idx, text)
+            t.said.append(text)
             await self.send(P.AssistantSentence(turn_id=t.id, idx=c.idx, text=text))
             speech.say(c.idx, text)
             await release(c.idx)
 
+        async def say(text: str) -> None:
+            """Add spoken text and emit the sentences it completes. Calls: SentenceChunker.push, emit_chunk."""
+            for c in chunker.push(text):
+                await emit_chunk(c)
+
         async def handle(ev) -> None:
             """Handle one parser event: text -> sentences, [TYPE] -> draft, tags -> overlays / cards / memory / 3D / agents.
+            A labelled visual tag that stands in for the words has its label spoken (InlineLabels).
 
-            Calls: SentenceChunker.push, emit_chunk, _draft, parse_tag, _visual,
+            Calls: say, InlineLabels, _draft, parse_tag, sentence_for_tag, _tag_label, _visual,
                 SceneManager.start / focus_msg.
             """
             nonlocal n_visual
             if isinstance(ev, Text):
-                for c in chunker.push(ev.text):
-                    await emit_chunk(c)
+                await say(labels.text(ev.text))
             elif isinstance(ev, TypeBlock):
+                await say(labels.flush())
                 await self._draft(t, ev.text)
             elif isinstance(ev, Tag):
                 p = parse_tag(ev)
                 t.tags_log.append({"name": ev.name, "args": ev.args})
                 if p is None:
                     return
-                idx = chunker.pending_idx
-                # The model often puts the tag right after the sentence that names the
-                # thing. If nothing of the next sentence exists yet and the label is in
-                # the previous sentence, attach the tag to that sentence instead.
-                if (last_chunk[0] is not None and not chunker.buf.strip() and p.label
-                        and p.label.lower() in last_chunk[0][1].lower()):
-                    idx = last_chunk[0][0]
+                if p.name in LABEL_TAGS:
+                    await say(labels.flush())  # an earlier tag's label is settled before this one's sentence is chosen
+                idx = sentence_for_tag(chunker.pending_idx, last_chunk[0], chunker.buf, p.name, p.label, pointed)
+                if p.name in LABEL_TAGS:
+                    before = chunker.buf if chunker.buf.strip() else (last_chunk[0][1] if last_chunk[0] else "")
+                    await say(labels.tag(self._tag_label(t, p), before))
                 if p.name in VISUAL_TAGS:
+                    if p.name == "POINT":
+                        key = p.label.strip().lower()
+                        if key and last_pointed[0] is not None and last_pointed[0][1] == key and idx - last_pointed[0][0] <= 1:
+                            return  # the same part again (tag before and after its words): the buddy is there already
+                        last_pointed[0] = (idx, key)
                     n_visual += 1
                     if n_visual > MAX_VISUAL_TAGS:
                         return
+                    if p.name == "POINT":
+                        pointed.add(idx)
                     task = asyncio.create_task(self._visual(t, p, idx, len(t.tags_log) - 1))
                     visual_tasks.append(task)
                     pending.append((idx, task))
@@ -799,6 +877,7 @@ class TurnOrchestrator:
             if not t.interrupted:
                 for ev in parser.finish():
                     await handle(ev)
+                await say(labels.flush())
                 for c in chunker.flush():
                     await emit_chunk(c)
                 last = max(0, chunker.next_idx - 1)
@@ -821,6 +900,16 @@ class TurnOrchestrator:
         if visual_tasks:
             await asyncio.gather(*visual_tasks, return_exceptions=True)
         await self._finish(t, gen_stats, spec)
+
+    @staticmethod
+    def _tag_label(t: Turn, p) -> str:
+        """The words a visual tag stands for: its label, or for [POINT:#12] the element's title.
+        Calls: nothing. Needs: the turn's AX elements.
+        """
+        if p.label or p.ax_ref is None:
+            return p.label
+        el = next((e for e in t.ax if e.id == p.ax_ref), None)
+        return el.title if el else ""
 
     async def _draft(self, t: Turn, text: str) -> None:
         """Send a [TYPE] block as insert.text into the field focused at turn start (newlines kept outside terminals).
@@ -851,11 +940,11 @@ class TurnOrchestrator:
             return None
 
     async def _visual(self, t: Turn, p, idx: int, log_i: int = -1) -> list[P.Msg]:
-        """Turn a visual tag into overlay messages: convert, ground (if within 400 pt), snap, optionally zoom-refine.
+        """Turn a visual tag into overlay messages: convert, ground, snap to controls or screen text, else zoom in.
 
         Calls: vision.coords model_point_to_display / model_box_to_display, _ground,
             vision.snap.snap_point / snap_box, zoom_refine.
-        Needs: the turn's geometry and AX elements; pointing.snap / pointing.zoom_refine settings.
+        Needs: the turn's geometry, AX elements and screen text; pointing.snap / pointing.zoom settings.
         """
         g = t.geom
         if g is None:
@@ -865,6 +954,7 @@ class TurnOrchestrator:
         out: list[P.Msg] = []
         if p.name in ("POINT", "ARROW"):
             snapped = False
+            late_zoom: asyncio.Task | None = None
             if p.ax_ref is not None:
                 el = next((e for e in t.ax if e.id == p.ax_ref), None)
                 if el is None:
@@ -875,23 +965,41 @@ class TurnOrchestrator:
                 label = p.label
                 gp = await self._ground(t, label, "point")
                 if gp is not None:
-                    gx, gy = C.model_point_to_display(gp[0], gp[1], g)
-                    if ((gx - x) ** 2 + (gy - y) ** 2) ** 0.5 <= 400:  # same region as the reply's guess
-                        x, y = gx, gy
-                        t.metrics["points_grounded"] = t.metrics.get("points_grounded", 0) + 1
-                if snap_on and t.ax:
-                    r = snap_point((x, y), label, t.ax, disp, debug=self.settings("debug.log_level") == "debug")
+                    # Trusted even when it is far from the reply's own guess: on diagrams that guess is the
+                    # worst signal (median 118 pt off), and a 400 pt gate threw away better groundings 4
+                    # times out of 6 (bench/diagram_pointing_eval.py --tour, 2026-11-25).
+                    x, y = C.model_point_to_display(gp[0], gp[1], g)
+                    t.metrics["points_grounded"] = t.metrics.get("points_grounded", 0) + 1
+                targets = t.ax + t.screen_words  # on-screen text covers what Accessibility does not (diagrams, PDFs)
+                if snap_on and targets:
+                    r = snap_point((x, y), label, targets, disp, debug=self.settings("debug.log_level") == "debug")
                     x, y, snapped = r.x, r.y, r.snapped
-                if not snapped and self.settings("pointing.zoom_refine", False):
-                    ref = await self.zoom_refine(t, x, y, label)
-                    if ref is not None:
-                        x, y = ref
+                if not snapped and self.settings("pointing.zoom", True) and t.spoken_idx <= idx:
+                    # Nothing to snap to (a shape, a line, part of a picture): look again up close. The
+                    # zoom races the sentence: if the sentence starts first, the grounded point shows now
+                    # and the zoomed one follows as a small correction (_refine_later), so a point is
+                    # never later than it would be without zoom.
+                    zoom = asyncio.create_task(self.zoom_refine(t, x, y, label))
+                    began = asyncio.create_task(t.started(idx).wait())
+                    await asyncio.wait({zoom, began}, return_when=asyncio.FIRST_COMPLETED)
+                    began.cancel()
+                    if zoom.done():
+                        ref = zoom.result() if zoom.exception() is None else None
+                        if ref is not None:
+                            x, y, snapped = self._zoomed(t, ref, label, targets if snap_on else [], disp)
+                    elif p.name == "POINT":
+                        late_zoom = zoom
+                    else:
+                        zoom.cancel()  # an arrow is drawn once; it keeps the grounded spot
             t.metrics["points_total"] = t.metrics.get("points_total", 0) + 1
             t.metrics["points_snapped"] = t.metrics.get("points_snapped", 0) + int(snapped)
             t.tags_log[log_i]["snapped"] = snapped
             if p.name == "POINT":
                 t.last_point = (x, y)
-                out.append(P.OverlayPoint(turn_id=t.id, idx=idx, display_id=t.display_id, x=x, y=y, label=label, snapped=snapped))
+                msg = P.OverlayPoint(turn_id=t.id, idx=idx, display_id=t.display_id, x=x, y=y, label=label, snapped=snapped)
+                out.append(msg)
+                if late_zoom is not None:
+                    asyncio.create_task(self._refine_later(t, late_zoom, msg, disp))
             else:
                 out.append(P.OverlayDraw(turn_id=t.id, idx=idx, display_id=t.display_id,
                                          shape=P.Shape(kind="arrow", x=x, y=y), label=label or None))
@@ -911,31 +1019,71 @@ class TurnOrchestrator:
                                  label=p.label or None))
         return out
 
-    async def zoom_refine(self, t: Turn, xd: float, yd: float, label: str) -> tuple[float, float] | None:
-        """BUILD.md 11.3: re-ask on a 512x512 crop around the guess.
+    def _zoomed(self, t: Turn, ref: tuple[float, float], label: str, targets: list[Element],
+                disp: tuple[float, float]) -> tuple[float, float, bool]:
+        """A zoomed point, snapped to a control or screen text if it now lands on one.
+        Calls: snap_point. Needs: the turn's AX elements and screen text (empty when snapping is off).
+        """
+        t.metrics["points_zoomed"] = t.metrics.get("points_zoomed", 0) + 1
+        if targets:
+            r = snap_point(ref, label, targets, disp)
+            return r.x, r.y, r.snapped
+        return ref[0], ref[1], False
 
-        Accepts the refined point only within 200 F pixels of the guess.
+    async def _refine_later(self, t: Turn, zoom: asyncio.Task, msg: P.OverlayPoint, disp: tuple[float, float]) -> None:
+        """The sentence began before the zoom finished, so the grounded point went first. When the zoom
+        lands, send the better point for the same sentence, if that sentence is still playing and the
+        point moved enough to matter.
+        Calls: _zoomed, send(OverlayPoint). Needs: the point message already sent (its idx may be clamped).
+        """
+        try:
+            ref = await zoom
+        except (asyncio.CancelledError, Exception):  # noqa: BLE001
+            return
+        if ref is None or t.interrupted or t.spoken_idx != msg.idx:
+            return  # nothing better, or the speech has moved on to another part
+        snap = self.settings("pointing.snap", True)
+        x, y, snapped = self._zoomed(t, ref, msg.label, t.ax + t.screen_words if snap else [], disp)
+        if ((x - msg.x) ** 2 + (y - msg.y) ** 2) ** 0.5 < REFINE_MIN_PT:
+            return
+        t.metrics["points_refined_late"] = t.metrics.get("points_refined_late", 0) + 1
+        await self.send(P.OverlayPoint(turn_id=t.id, idx=msg.idx, display_id=msg.display_id, x=x, y=y,
+                                       label=msg.label, snapped=snapped))
+
+    async def zoom_refine(self, t: Turn, xd: float, yd: float, label: str) -> tuple[float, float] | None:
+        """BUILD.md 11.3: re-ask on a close-up around the point. The model reads the screen at about a
+        third of Retina resolution, so on its own it lands a few dozen points off small parts; the
+        close-up is a ZOOM_CROP_F crop at full resolution, shrunk to ZOOM_IMAGE.
+
+        Accepts the refined point only within ZOOM_ACCEPT_F full-capture pixels of the start.
 
         Calls: vision.coords (display_to_full, coord_spec, crop_model_point_to_display),
-            vision.images.centered_crop, talk engine complete, parse.tags.
+            vision.images.centered_crop, Pillow resize, talk engine complete, parse.tags.
         Needs: the turn's full screenshot and geometry.
         """
         g, full = t.geom, t.full_image
         if g is None or full is None:
             return None
+        from PIL import Image
+
         from .llm.engine import ChatMessage
         from .parse.tags import parse_all
 
         xf, yf = C.display_to_full(xd, yd, g.full, g.display)
-        crop, tf = centered_crop(full, xf, yf, 512)
+        crop, tf = await asyncio.to_thread(centered_crop, full, xf, yf, ZOOM_CROP_F)
+        if crop.width > ZOOM_IMAGE:
+            size = (ZOOM_IMAGE, max(1, round(ZOOM_IMAGE * crop.height / crop.width)))
+            crop = await asyncio.to_thread(crop.resize, size, Image.Resampling.LANCZOS)
+            tf = C.CropTransform(tf.origin_f, tf.size_f, size)
         fmt = g.coord_format
         spec_txt = C.coord_spec(fmt, crop.width, crop.height).replace("image 1", "this image")
         q = (f"This is a zoomed part of the screen. Point at '{label}'. Coordinates: {spec_txt} "
              "Reply only with [POINT:x,y:label].")
         eng = self.mm.engine("talk")
         try:
+            # urgent: at background priority the reply's own generation starves it until the reply is done
             out = await eng.complete([ChatMessage("user", [ImagePart.from_pil(crop), TextPart(q)])],
-                                     GenParams(temperature=0.0, top_p=1.0, top_k=0, max_tokens=30, timeout_s=8))
+                                     GenParams(temperature=0.0, top_p=1.0, top_k=0, max_tokens=30, timeout_s=8, urgent=True))
         except Exception:  # noqa: BLE001
             return None
         for ev in parse_all(out):
@@ -944,7 +1092,7 @@ class TurnOrchestrator:
                 if pt and len(pt.numbers) == 2:
                     nx, ny = C.crop_model_point_to_display(pt.numbers[0], pt.numbers[1], fmt, tf, g.full, g.display)
                     nxf, nyf = C.display_to_full(nx, ny, g.full, g.display)
-                    if ((nxf - xf) ** 2 + (nyf - yf) ** 2) ** 0.5 <= 200:
+                    if ((nxf - xf) ** 2 + (nyf - yf) ** 2) ** 0.5 <= ZOOM_ACCEPT_F:
                         return nx, ny
         return None
 
@@ -960,7 +1108,7 @@ class TurnOrchestrator:
         t.finished = True
         if self.replying is t:
             self.replying = None
-        spoken = strip_tags(t.full_text)
+        spoken = " ".join(s for s in t.said if s) or strip_tags(t.full_text)
         ht = builder.HistoryTurn(user=self._history_user_text(t), assistant=spoken, seen=t.seen, interrupted=t.interrupted)
         self._history_task = asyncio.create_task(self._commit_history(ht))
         self.last_activity = time.monotonic()

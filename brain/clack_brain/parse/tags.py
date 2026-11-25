@@ -3,8 +3,8 @@
 The model's reply mixes spoken text with tags such as [POINT:x,y:label],
 [CIRCLE:...], [CARD:title|body], [REMEMBER:profile:...], [SCENE3D:...] and
 [TYPE]...[/TYPE] draft blocks. This parser splits the token stream into Text,
-Tag and TypeBlock events as it arrives, parses tag arguments, and cleans text
-for speech.
+Tag and TypeBlock events as it arrives, parses tag arguments, speaks a tag's label
+where the tag stands in for the words (InlineLabels), and cleans text for speech.
 
 Calls: re only.
 Needs: nothing from other Clack files (the tag grammar is in prompt/system_prompt.md).
@@ -254,6 +254,153 @@ def strip_tags(text: str) -> str:
     return re.sub(r"[ \t]{2,}", " ", "".join(out)).strip()
 
 
+# ------------------------------------------------ labels standing in for words
+LABEL_TAGS = {"POINT", "CIRCLE", "ARROW"}  # visual tags whose label can be spoken (InlineLabels)
+
+_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z]+)?")
+_ARTICLES = ("the", "a", "an")
+# After one of these the sentence still needs its noun, so a tag right after it stands in for the words.
+_SLOT_WORDS = frozenset("""
+the a an your my our their its his her each every another whose
+to into onto from of with at through toward towards between via like than called named labeled labelled
+click press tap hit select choose open drag toggle enable disable pick use check notice watch follow find
+""".split())
+# These can also end a phrase ("later on", "and so on", "turn around"), so they count as a slot only
+# when the word before them does not make them an adverb.
+_PREP_WORDS = frozenset("""
+on in over around behind before after about inside outside near above below under beneath within past
+along beside for by across against
+""".split())
+_ADVERB_BEFORE = frozenset("""
+later early so then go goes going went carry carries carried turn turns turned switch switches switched log
+logs zoom zooms fill sign check checks kick kicks kicked all left soon right shortly long as look looks
+looking move moves moving come comes coming keep keeps hold time again even way straight
+""".split())
+# After one of these the tag fills a gap only at the end of the sentence ("the key part is [POINT:..:the slope].").
+_WEAK_SLOT_WORDS = frozenset("is are was were be see and or".split())
+_LABEL_STOP = frozenset("the a an of to in on and or your my our its".split())
+
+
+def _words(s: str) -> list[str]:
+    """Lower-case words of s. Calls: nothing. Needs: nothing."""
+    return [w.lower() for w in _WORD_RE.findall(s)]
+
+
+def _same_word(a: str, b: str) -> bool:
+    """The same word, ignoring a plural s. Calls: nothing. Needs: nothing."""
+    return a == b or a.rstrip("s") == b.rstrip("s")
+
+
+class InlineLabels:
+    """Speaks a tag's label where the model wrote the tag in place of the words.
+
+    The prompt asks for a tag right before the words about the thing ("notice [POINT:x,y:linear
+    line] the linear line going up"), but the model often writes the tag as the words themselves
+    ("notice the [POINT:x,y:linear line] going up"). Tags are never spoken, so the thing it was
+    pointing at went missing from the speech ("notice the going up"). After each labelled tag
+    this looks at the words around it; when the tag fills a gap in the sentence, the label is
+    spoken there. It holds back the first word after the tag until it can tell whether the
+    model goes on to say the label itself.
+
+    Feed it every piece of reply text (text), each labelled tag with the text spoken just before
+    it (tag), and call flush at the end of the reply or before anything else is said.
+    Calls: nothing. Needs: nothing from other files.
+    Used by: turn.py (_generate).
+    """
+
+    def __init__(self) -> None:
+        """Nothing waiting. Calls: nothing. Needs: nothing."""
+        self.label = ""
+        self.mode: str | None = None  # "slot", "weak" or "start" while a label waits for its decision
+        self.after = ""               # text after the tag, held until then
+
+    def tag(self, label: str, before: str) -> str:
+        """A labelled tag arrived; whether its label is spoken is decided by the text that follows.
+        Returns text to speak now: a label still waiting from an earlier tag, decided at once.
+        Calls: flush, _mode. Needs: the text spoken just before the tag in this sentence.
+        """
+        out = self.flush()
+        mode = self._mode(before + out, label)
+        if mode is not None:
+            self.label, self.mode, self.after = label.strip(), mode, ""
+        return out
+
+    def text(self, s: str) -> str:
+        """Reply text: returns what to speak now (the label first if it fills a gap); "" while deciding.
+        Calls: _decide, _release. Needs: nothing.
+        """
+        if self.mode is None:
+            return s
+        self.after += s
+        d = self._decide(final=False)
+        return "" if d is None else self._release(d)
+
+    def flush(self) -> str:
+        """End of the reply (or another tag or a draft block): decide now and return what to speak.
+        Calls: _decide, _release. Needs: nothing.
+        """
+        return "" if self.mode is None else self._release(bool(self._decide(final=True)))
+
+    def _release(self, speak: bool) -> str:
+        """Hand back the held text, with the label in front if it fills the gap. Calls: nothing."""
+        after, label = self.after, self.label
+        self.label, self.mode, self.after = "", None, ""
+        if not speak:
+            return after
+        return " " + label + (" " if after[:1].isalnum() else "") + after
+
+    @staticmethod
+    def _mode(before: str, label: str) -> str | None:
+        """Where the tag sits: "start" (a new sentence), "slot" (after a word that still needs its
+        noun), "weak" (after is/see/and/or), or None (after words that read fine without it, such as
+        the label itself or "later on"). Calls: _words, _same_word. Needs: nothing.
+        """
+        lw = [w for w in _words(label) if w not in _LABEL_STOP]
+        if not lw or re.search(r"\d\s*[,:]", label) or not re.search(r"[A-Za-z]", label):
+            return None  # nothing to say, or not words ("428,609:Expansion valve" from a malformed tag)
+        b = before.rstrip()
+        if not b or b[-1] in ".!?:":
+            return "start"
+        if not b[-1].isalnum():
+            return None
+        ws = _words(b[-120:])
+        if any(_same_word(w, x) for w in ws[-3:] for x in lw):
+            return None  # it has just said the label: "the compressor [POINT:...:Compressor]"
+        last = ws[-1] if ws else ""
+        if last in _SLOT_WORDS:
+            return "slot"
+        if last in _PREP_WORDS:
+            return None if len(ws) > 1 and ws[-2] in _ADVERB_BEFORE else "slot"
+        return "weak" if last in _WEAK_SLOT_WORDS else None
+
+    def _decide(self, final: bool) -> bool | None:
+        """Speak the label? True or False, or None while the text after the tag is too short to tell.
+        Calls: _words, _same_word. Needs: nothing.
+        """
+        s = self.after.lstrip()
+        if not s:
+            return self.mode == "slot" if final else None
+        first = s[0]
+        if self.mode == "start" and first.isupper():
+            return False  # a new sentence about it starts: "[POINT:...] This is where..."
+        if not first.isalnum():
+            # punctuation straight after the tag: the tag was the words ("goes to the [POINT:...], where")
+            if self.mode == "weak":
+                return first in ".!?"  # "the key part is [POINT:...]." but not "as you can see [POINT:...], it"
+            return self.mode == "slot" or first == ","
+        if self.mode == "weak":
+            return False  # "this is [POINT:...] where it gets hot" reads fine without it
+        ws = _words(s)
+        if not final and s[-1].isalnum():
+            ws = ws[:-1]  # the last word may still be growing
+        while ws and ws[0] in _ARTICLES:
+            ws = ws[1:]
+        if not ws:
+            return (self.mode == "slot") if final else None
+        lw = [w for w in _words(self.label) if w not in _LABEL_STOP]
+        return not any(_same_word(ws[0], x) for x in lw)  # unless it goes on to say it: "the [POINT:...] linear line"
+
+
 # ----------------------------------------------------------------- arguments
 _NUM = r"-?\d+(?:\.\d+)?"
 
@@ -322,6 +469,11 @@ def parse_tag(tag: Tag) -> ParsedTag | None:
             out.ax_ref = int(m.group(1))
             out.label = (m.group(2) or "").strip()
             return out
+        box = _split_numbers(args, 4)  # the model sometimes gives a box: point at its centre
+        if box is not None:
+            (x1, y1, x2, y2), label = box
+            out.numbers, out.label = [(x1 + x2) / 2, (y1 + y2) / 2], label
+            return out
         r = _split_numbers(args, 2)
         if r is None:
             log.info("tag_malformed %s", tag.raw)
@@ -368,7 +520,7 @@ def sanitize_for_speech(text: str) -> str:
     t = re.sub(r"(?m)^\s*[-*+]\s+", "", t)  # leading list bullets
     t = t.replace("—", ", ").replace("–", ", ")
     t = re.sub(r"[*#`]", "", t)
-    t = re.sub(r"\s+,", ",", t)
+    t = re.sub(r"\s+([,.;:!?])", r"\1", t)  # also the space a removed tag leaves: "the compressor ."
     t = re.sub(r",\s*,", ",", t)
     t = re.sub(r"\s+", " ", t)
     return t.strip()

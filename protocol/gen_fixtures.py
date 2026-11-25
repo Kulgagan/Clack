@@ -24,6 +24,7 @@ EXAMPLES = {
     "turn.begin": {"turn_id": T, "mode": "talk", "frontmost_app": {"bundle_id": "com.apple.systempreferences", "name": "System Settings", "pid": 4242}, "window_title": "Displays", "display": DISP, "focused_element": {"role": "AXTextField", "is_secure": False, "app_bundle_id": "com.apple.systempreferences", "caret_rect_pt": [300, 200, 1, 16]}},
     "turn.screenshot": {"turn_id": T, "full": {"jpeg_b64": TINY_JPEG, "w_px": 1, "h_px": 1}},
     "turn.ax_snapshot": {"turn_id": T, "elements": [{"id": 1, "role": "AXButton", "subrole": "", "title": "Night Shift...", "description": "", "value": "", "help": "", "frame": [1100, 640, 120, 28], "enabled": True}]},
+    "turn.screen_text": {"turn_id": T, "items": [{"text": "Compressor", "frame": [637, 248, 112, 23]}, {"text": "Expansion valve", "frame": [637, 727, 147, 22]}]},
     "turn.stroke": {"turn_id": T, "points": [[410, 220, 0], [690, 230, 120], [680, 300, 260], [415, 290, 400]], "kind": "circle", "bbox": [410, 220, 690, 300]},
     "turn.text": {"turn_id": T, "text": "how do I export this as a PDF?"},
     "turn.end": {"turn_id": T, "reason": "released"},
