@@ -1,0 +1,50 @@
+{
+  "type": "diagram.show",
+  "turn_id": "3f2c1a9e-5b7d-4c1e-9a2b-0d4e6f8a1b2c",
+  "idx": 1,
+  "diagram_id": "dg_1a2b3c",
+  "title": "Water cycle",
+  "width": 420,
+  "height": 300,
+  "shape": "ring",
+  "boxes": [
+    {
+      "id": "evaporation",
+      "label": "Evaporation",
+      "note": "sun heats water",
+      "x": 152,
+      "y": 28,
+      "w": 116,
+      "h": 62,
+      "name_lines": [
+        "Evaporation"
+      ],
+      "note_lines": [
+        "sun heats water"
+      ]
+    },
+    {
+      "id": "rain",
+      "label": "Rain",
+      "x": 152,
+      "y": 210,
+      "w": 116,
+      "h": 43,
+      "name_lines": [
+        "Rain"
+      ],
+      "note_lines": []
+    }
+  ],
+  "routes": [
+    {
+      "src": "evaporation",
+      "dst": "rain",
+      "label": "cools",
+      "kind": "arrow",
+      "path": "M210,96 Q300,150 210,204",
+      "lx": 255,
+      "ly": 150
+    }
+  ]
+}

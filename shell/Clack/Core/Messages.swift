@@ -386,6 +386,28 @@ public struct SceneShow: Codable, Sendable { public var sceneId: String; public 
 public struct SceneFocus: Codable, Sendable { public var sceneId: String; public var partId: String
     enum CodingKeys: String, CodingKey { case sceneId = "scene_id", partId = "part_id" }
 }
+/// Brain -> shell: open the diagram panel with a laid-out flowchart when sentence idx starts ([DIAGRAM]).
+/// The whole frame is kept as `payload` for diagram.html, which draws the boxes and routes the brain placed
+/// (brain/clack_brain/diagram/layout.py). Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+public struct DiagramShow: Decodable, Sendable {
+    public var turnId: String; public var idx: Int; public var diagramId: String; public var title: String
+    public var width: Double; public var height: Double; public var payload: JSONValue
+    enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, diagramId = "diagram_id", title, width, height }
+    /// The fields Swift needs, plus the whole object for the page. Calls: Decoder, JSONValue. Needs: nothing.
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        turnId = try c.decode(String.self, forKey: .turnId); idx = try c.decode(Int.self, forKey: .idx)
+        diagramId = try c.decode(String.self, forKey: .diagramId)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        width = try c.decode(Double.self, forKey: .width); height = try c.decode(Double.self, forKey: .height)
+        payload = try JSONValue(from: d)
+    }
+}
+/// Brain -> shell: highlight a box of the open diagram and send the buddy to it when sentence idx starts
+/// ([FOCUS]). Decoded by BrainMessage.decode; handled in App/TurnController.swift.
+public struct DiagramFocus: Codable, Sendable { public var turnId: String; public var idx: Int; public var diagramId: String; public var nodeId: String
+    enum CodingKeys: String, CodingKey { case turnId = "turn_id", idx, diagramId = "diagram_id", nodeId = "node_id" }
+}
 /// Brain -> shell: insert text into the focused field (dictation or draft). Brain -> shell. Decoded by BrainMessage.decode; handled in App/TurnController.swift.
 public struct InsertText: Codable, Sendable { public var turnId: String; public var text: String; public var purpose: String; public var allowNewlines: Bool?
     enum CodingKeys: String, CodingKey { case turnId = "turn_id", text, purpose, allowNewlines = "allow_newlines" }
@@ -463,7 +485,8 @@ public enum BrainMessage: Sendable {
     case helloAck(HelloAck), status(StatusMsg), sttPartial(SttText), sttFinal(SttText)
     case assistantSentence(AssistantSentence), sentenceStart(SentenceStart), speechDone(TurnRef)
     case overlayPoint(OverlayPoint), overlayDraw(OverlayDraw), overlayClear(TurnRef), cardShow(CardShow)
-    case sceneShow(SceneShow), sceneFocus(SceneFocus), insertText(InsertText), error(ErrorMsg)
+    case sceneShow(SceneShow), sceneFocus(SceneFocus), diagramShow(DiagramShow), diagramFocus(DiagramFocus)
+    case insertText(InsertText), error(ErrorMsg)
     case permissionRequest(PermissionRequest), permissionDismiss(RequestRef), captureRequest(CaptureRequest)
     case driveAction(DriveAction), driveSession(DriveSessionMsg), jobUpdate(JobUpdate), homeURL(HomeURL), speak(SpeakMsg)
     case settingsUpdate(SettingsUpdate), modelsProgress(ModelsProgress)
@@ -472,7 +495,8 @@ public enum BrainMessage: Sendable {
     /// Wire types the shell understands. Calls: nothing. Needs: nothing.
     public static let knownTypes: Set<String> = [
         "hello.ack", "status", "stt.partial", "stt.final", "assistant.sentence", "speech.sentence_start", "speech.done",
-        "overlay.point", "overlay.draw", "overlay.clear", "card.show", "scene.show", "scene.focus", "insert.text", "error",
+        "overlay.point", "overlay.draw", "overlay.clear", "card.show", "scene.show", "scene.focus", "diagram.show",
+        "diagram.focus", "insert.text", "error",
         "permission.request", "permission.dismiss", "capture.request", "drive.action", "drive.session", "job.update",
         "home.url", "speak", "settings.update", "models.progress",
     ]
@@ -500,6 +524,8 @@ public enum BrainMessage: Sendable {
         case "card.show": return .cardShow(try dec(CardShow.self))
         case "scene.show": return .sceneShow(try dec(SceneShow.self))
         case "scene.focus": return .sceneFocus(try dec(SceneFocus.self))
+        case "diagram.show": return .diagramShow(try dec(DiagramShow.self))
+        case "diagram.focus": return .diagramFocus(try dec(DiagramFocus.self))
         case "insert.text": return .insertText(try dec(InsertText.self))
         case "error": return .error(try dec(ErrorMsg.self))
         case "permission.request": return .permissionRequest(try dec(PermissionRequest.self))

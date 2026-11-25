@@ -367,6 +367,8 @@ final class TurnController {
         case .cardShow(let c): overlay.card(c)
         case .sceneShow(let s): overlay.showScene(s)
         case .sceneFocus(let f): overlay.focusScene(f)
+        case .diagramShow(let d): overlay.diagram(d)
+        case .diagramFocus(let f): overlay.focusDiagram(f)
         case .insertText(let i): insert(i)
         case .error(let e):
             if e.code == "secure_field" { overlay.bubble.show(e.message, nearGlobal: Displays.mouseGlobal(), autoHide: 2) }

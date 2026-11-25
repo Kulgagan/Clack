@@ -27,6 +27,7 @@ DEFAULTS: dict[str, Any] = {
     "voice": {"tts_enabled": True, "voice": "af_heart", "speed": 1.0, "captions": True},
     "dictation": {"cleanup": True, "language": "en"},
     "pointing": {"zoom": True, "ax_in_prompt": False, "snap": True, "ground": True},
+    "visuals": {"models_3d": False},  # False: quick 2D diagrams; True: the old 3D models (about 2 min each)
     "conversation": {"idle_reset_min": 10, "history_turns": 20},
     "agents": {
         "enabled": False,

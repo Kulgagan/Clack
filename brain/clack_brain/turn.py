@@ -77,7 +77,7 @@ def sentence_for_tag(pending_idx: int, last: tuple[int, str] | None, unspoken: s
     """
     if last is None or unspoken.strip() or not label or label.lower() not in last[1].lower():
         return pending_idx
-    if name == "POINT" and last[0] in pointed:
+    if name in ("POINT", "FOCUS") and last[0] in pointed:
         return pending_idx
     return last[0]
 
@@ -118,7 +118,8 @@ class Turn:
     interrupted: bool = False
     finished: bool = False
     metrics: dict[str, Any] = field(default_factory=dict)
-    scene_click: tuple[str, str] | None = None  # (scene_id, part_id)
+    scene_click: tuple[str, str] | None = None  # (scene_id, part_id); a diagram's id and box for box clicks
+    diagram_id: str | None = None  # the diagram this reply drew ([DIAGRAM])
     seen: str = ""
     tags_log: list[dict] = field(default_factory=list)
     card_ids: list[str] = field(default_factory=list)
@@ -241,6 +242,7 @@ class TurnOrchestrator:
             daily=mem.recent_daily(2),
             agents_enabled=bool(self.settings("agents.enabled", False)),
             ax_in_prompt=bool(self.settings("pointing.ax_in_prompt", False)),
+            models_3d=bool(self.settings("visuals.models_3d", False)),
         )
         self.conv = await eng.open_conversation([l1])
         self.conv_engine = eng
@@ -554,6 +556,11 @@ class TurnOrchestrator:
         """
         if t.mode == "type":
             return t.text.strip()
+        if t.scene_click is not None and self.b.diagrams.owns(t.scene_click[0]):
+            sid, box = t.scene_click
+            name = self.b.diagrams.box_name(sid, box) or box
+            return (f"[user clicked a box in your diagram] {name} in \"{self.b.diagrams.title(sid)}\". "
+                    "What is this step and how does it connect to the rest?")
         if t.scene_click is not None:
             scene = self.b.scenes.open_scene(t.scene_click[0])
             part_name = self.b.scenes.part_name(t.scene_click[0], t.scene_click[1]) or t.scene_click[1]
@@ -643,6 +650,9 @@ class TurnOrchestrator:
         scene_txt = self.b.scenes.open_scene_line()
         if scene_txt:
             final.append(TextPart(scene_txt))
+        diagram_txt = self.b.diagrams.open_line()
+        if diagram_txt:
+            final.append(TextPart(diagram_txt))
         final.append(TextPart(builder.user_said(t.transcript)))
         await self._generate(t, final)
 
@@ -859,6 +869,18 @@ class TurnOrchestrator:
                 elif p.name == "FOCUS3D":
                     msg = self.b.scenes.focus_msg(p.text)
                     if msg is not None:
+                        pending.append((idx, msg))
+                elif p.name == "DIAGRAM":
+                    # laid out right here, no model call: shown when its sentence starts
+                    d = self.b.diagrams.build(p.text)
+                    if d is not None:
+                        t.diagram_id = d.id
+                        pending.append((idx, self.b.diagrams.show_msg(d, t.id, idx)))
+                        t.metrics["diagram_boxes"] = len(d.spec.nodes)
+                elif p.name == "FOCUS":
+                    msg = self.b.diagrams.focus_msg(p.text, t.id, idx)
+                    if msg is not None:
+                        pointed.add(idx)
                         pending.append((idx, msg))
                 elif p.name == "AGENT":
                     t.agent_tasks.append(p.text)
@@ -1129,7 +1151,7 @@ class TurnOrchestrator:
             "window": window, "user": t.transcript,
             "stroke": {"kind": t.strokes[-1].kind, "bbox": t.strokes[-1].bbox} if t.strokes else None,
             "assistant": t.full_text, "spoken": spoken, "seen": t.seen, "tags": t.tags_log,
-            "scene_id": t.scene_id, "card_ids": t.card_ids,
+            "scene_id": t.scene_id, "diagram_id": t.diagram_id, "card_ids": t.card_ids,
             "cards": [{"id": c, **{k: v for k, v in self.b.cards.get(c, {}).items() if k in ("title", "body")}} for c in t.card_ids],
             "interrupted": t.interrupted, "metrics_ref": metrics_id,
         }

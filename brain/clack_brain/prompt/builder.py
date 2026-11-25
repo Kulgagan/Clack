@@ -33,6 +33,34 @@ AX_RULE = (
     "To point at one of them, you can write [POINT:#12] instead of coordinates.\n"
 )
 
+# Explaining things that are not on screen: a quick 2D flowchart by default (inline, no extra model
+# call, about 60 to 120 tokens), or the old 3D model (a separate generation of about 2 minutes on
+# the 9B) when visuals.models_3d is on.
+DIAGRAM_RULE = (
+    "Explaining things that are not on screen:\n"
+    "- When they ask how something works, or about a process, cycle, flow or structure that is not on\n"
+    "  screen, answer with a quick diagram: one sentence, then the [DIAGRAM] tag, then walk through it\n"
+    "  with a [FOCUS] right before the words about each box.\n"
+    "- [DIAGRAM:title; A -> B: label; B -> C]  draws a simple flowchart in a panel. 3 to 8 boxes named\n"
+    "  in 1 to 3 words; arrow labels are optional. A box may have a short note in parentheses:\n"
+    "  Compressor (squeezes the gas). Write the whole tag on one line.\n"
+    "- [FOCUS:box name]  highlights that box of your diagram and moves the cursor to it.\n"
+    "- Never use [POINT] for something that is not in image 1.\n"
+    "- For example, for \"how does the water cycle work?\":\n"
+    "  Water keeps moving between the sea, the sky and the land.\n"
+    "  [DIAGRAM:Water cycle; Evaporation -> Condensation: rises; Condensation -> Rain: clouds; Rain -> Collection; Collection -> Evaporation: sun heats]\n"
+    "  Here's a quick diagram. [FOCUS:Evaporation] The sun heats water until it rises as vapor.\n"
+    "  [FOCUS:Condensation] High up, the vapor cools into clouds. [FOCUS:Rain] When the drops get\n"
+    "  heavy they fall as rain. [FOCUS:Collection] It gathers in rivers and seas, and starts again.\n"
+)
+SCENE3D_RULE = (
+    "3D models:\n"
+    "- [SCENE3D:object and the parts to label]  when the answer is about a real physical object or\n"
+    "  structure (an engine, a molecule, an organ, a building) and a 3D model would help. Also say\n"
+    "  something like \"I'll pull up a 3D model\".\n"
+    "- [FOCUS3D:part_id]  highlights a part of the open 3D model.\n"
+)
+
 # Rough token budgets for a 16K context (BUILD.md 7.2).
 L1_BUDGET = 2000
 L2_BUDGET = 6000
@@ -75,12 +103,13 @@ def build_l1(
     daily: list[str],
     agents_enabled: bool = False,
     ax_in_prompt: bool = False,
+    models_3d: bool = False,
 ) -> ChatMessage:
-    """Fill system_prompt.md: coordinate spec, optional AX / agent rules, memory, daily summaries.
+    """Fill system_prompt.md: coordinate spec, optional AX / agent rules, diagram (or 3D) rule, memory, daily summaries.
 
     Calls: load_prompt("system_prompt.md"), vision.coords.coord_spec, clip_chars.
     Needs: PROFILE.md / VOLATILE.md / daily summaries (memory/store.py), the
-        coord format (llm/profiles.py) and the agents.enabled / pointing.ax_in_prompt settings.
+        coord format (llm/profiles.py) and the agents.enabled / pointing.ax_in_prompt / visuals.models_3d settings.
     """
     tpl = load_prompt("system_prompt.md")
     wi, hi = image_size or (None, None)
@@ -89,6 +118,7 @@ def build_l1(
         tpl.replace("{COORD_SPEC}", spec)
         .replace("{AX_RULE}", AX_RULE if ax_in_prompt else "")
         .replace("{AGENT_RULE}", AGENT_RULE if agents_enabled else "")
+        .replace("{VISUAL_RULE}", SCENE3D_RULE if models_3d else DIAGRAM_RULE)
         .replace("{PROFILE}", clip_chars(profile_md.strip() or "(nothing yet)", 300))
         .replace("{VOLATILE}", clip_chars(volatile_md.strip() or "(nothing yet)", 300))
         .replace("{DAILY}", "\n".join(d.strip() for d in daily if d.strip()) or "(none)")

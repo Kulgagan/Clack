@@ -231,6 +231,8 @@ CASES = [
      "First, we start with Expansion valve where it gets cold."),
     ("Then it goes to the [POINT:12,34,56].", "Then it goes to the."),
     ("The gas cools in [POINT:1,2:the condenser].", "The gas cools in the condenser."),
+    ("Then it falls as [FOCUS:Rain].", "Then it falls as Rain."),
+    ("Just as [FOCUS:Rain], it starts again.", "Just as, it starts again."),
 ]
 
 

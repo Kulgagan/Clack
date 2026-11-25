@@ -1,0 +1,209 @@
+<!doctype html>
+<!-- diagram.html: the 2D flowchart panel (the fast stand-in for 3D models). -->
+<!-- Calls: SVG only (no libraries); window.webkit.messageHandlers.clack to talk back to Swift -->
+<!-- (ready, box_clicked). -->
+<!-- Needs: a diagram.show message from the brain, already laid out (brain/clack_brain/diagram/layout.py): -->
+<!-- boxes with x, y, w, h and wrapped lines, routes with SVG paths and label positions. -->
+<!-- Used by: shell/Clack/Overlay/DiagramPanel.swift (window.diagram.load / focus / clearFocus / setAccent); -->
+<!-- bench/render_diagrams.swift renders it offscreen for a look. -->
+<!-- Look: Home's paper and ink, the faint dotted-notebook ground, a serif title; the focused box takes -->
+<!-- Clack's colour (settings buddy.color) and the rest steps back. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Clack diagram</title>
+<style>
+  :root {
+    --paper: #F4EFE6; --paper-hi: #FAF7F1;
+    --ink: #111111; --ink-2: #3D3934; --muted: #6B655C;
+    --rule: rgba(17, 17, 17, .09); --rule-strong: rgba(17, 17, 17, .16);
+    --dot: rgba(110, 106, 100, .20); --dot-gap: 20px;
+    --serif: ui-serif, "New York", "Iowan Old Style", Charter, Georgia, serif;
+    --sans: -apple-system, "SF Pro Text", system-ui, sans-serif;
+    --accent: #FF5A36;
+    --accent-tint: rgba(255, 90, 54, .12);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --m-in: 180ms; --m-out: 140ms;
+    color-scheme: light;
+  }
+  html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: var(--sans);
+               overflow: hidden; -webkit-user-select: none; user-select: none; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none;
+                 background-image: radial-gradient(circle at center, var(--dot) .75px, transparent 1.25px);
+                 background-size: var(--dot-gap) var(--dot-gap); }
+  /* the window's own close button sits top-left, over this header */
+  header { position: absolute; top: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center;
+           padding: 0 18px 0 78px; box-sizing: border-box; -webkit-app-region: drag; }
+  #title { font-family: var(--serif); font-size: 17px; font-weight: 600; letter-spacing: .005em; color: var(--ink);
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #stage { position: absolute; top: 44px; left: 0; right: 0; bottom: 0; }
+  svg { width: 100%; height: 100%; display: block; }
+
+  .box { cursor: pointer; transition: opacity var(--m-in) var(--ease); }
+  .box rect.card { fill: url(#glass); stroke: rgba(17, 17, 17, .42); stroke-width: 1.4;
+                   transition: stroke var(--m-in) var(--ease), stroke-width var(--m-in) var(--ease), fill var(--m-in) var(--ease); }
+  .box rect.lift { fill: rgba(17, 17, 17, .10); filter: blur(6px); opacity: 0; transition: opacity var(--m-in) var(--ease), transform var(--m-in) var(--ease); }
+  .box .name { font: 600 15px/1 var(--sans); fill: var(--ink); }
+  .box .note { font: 400 12px/1 var(--sans); fill: var(--muted); }
+  .box:hover rect.card, .box:focus-visible rect.card { stroke: var(--ink); }
+  .box:hover rect.lift { opacity: 1; transform: translateY(3px); }
+  .box:focus { outline: none; }
+  .box:focus-visible rect.card { stroke-width: 2.2; }
+
+  .route path { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linecap: round;
+                transition: opacity var(--m-in) var(--ease), stroke var(--m-in) var(--ease); }
+  .route text { font: 500 12px/1 var(--sans); fill: var(--muted); paint-order: stroke; stroke: var(--paper);
+                stroke-width: 5px; stroke-linejoin: round; transition: opacity var(--m-in) var(--ease); }
+  marker path { fill: var(--ink-2); stroke: none; }
+
+  /* a box in focus: Clack's colour; everything not touching it steps back */
+  svg.focusing .box:not(.on), svg.focusing .route:not(.on) { opacity: .42; }
+  .box.on rect.card { stroke: var(--accent); stroke-width: 2.4; fill: url(#glass-on); }
+  .box.on .name { fill: var(--ink); }
+  .route.on path { stroke: var(--accent); }
+  .box.on rect.lift { fill: var(--accent); opacity: .22; transform: translateY(2px); }
+
+  /* draw-in: boxes rise in turn, then each arrow traces itself */
+  .enter .box { opacity: 0; transform: translateY(5px); }
+  .enter .route path { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); }
+  .enter .route text { opacity: 0; }
+  .box.shown { opacity: 1; transform: none; transition: opacity 220ms var(--ease), transform 260ms var(--ease); }
+  .route.shown path { stroke-dashoffset: 0; transition: stroke-dashoffset 280ms var(--ease); }
+  .route.shown text { opacity: 1; transition: opacity 200ms var(--ease) 120ms; }
+  @media (prefers-reduced-motion: reduce) {
+    .enter .box, .enter .route text { opacity: 1; transform: none; }
+    .enter .route path { stroke-dasharray: none; stroke-dashoffset: 0; }
+    * { transition-duration: 0ms !important; }
+  }
+</style>
+</head>
+<body>
+<header><div id="title">Diagram</div></header>
+<div id="stage"></div>
+<script>
+// Send a message to Swift (DiagramPanel), or log it when the page is opened in a browser.
+const post = (m) => { try { window.webkit.messageHandlers.clack.postMessage(m); } catch (e) { console.log(m); } };
+const NS = "http://www.w3.org/2000/svg";
+const stage = document.getElementById("stage");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let svg = null, current = null;
+
+// Make an SVG element with attributes. Calls: document.createElementNS.
+function el(tag, attrs = {}, parent = null) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// Paper glass for boxes, plus the arrowhead markers. Calls: el.
+function defs(root) {
+  const d = el("defs", {}, root);
+  for (const [id, top, bottom] of [["glass", "rgba(255,255,255,.92)", "rgba(250,247,241,.70)"],
+                                   ["glass-on", "rgba(255,255,255,.96)", "var(--accent-tint)"]]) {
+    const g = el("linearGradient", { id, x1: 0, y1: 0, x2: 0, y2: 1 }, d);
+    el("stop", { offset: "0", "stop-color": top }, g);
+    el("stop", { offset: "1", "stop-color": bottom }, g);
+  }
+  for (const [id, orient] of [["head", "auto"], ["tail", "auto-start-reverse"]]) {
+    const m = el("marker", { id, viewBox: "0 0 10 10", refX: 8.5, refY: 5, markerWidth: 7.5, markerHeight: 7.5, orient }, d);
+    el("path", { d: "M0,0.8 L9.5,5 L0,9.2 L2.4,5 Z" }, m);
+  }
+}
+
+// Draw a laid-out diagram (diagram.show), with the draw-in unless Reduce Motion is on or opts.still
+// (offscreen renders: WebKit pauses transitions in windows nobody can see).
+// Calls: el, defs, reveal. Needs: boxes and routes from brain/clack_brain/diagram/layout.py.
+function load(d, opts = {}) {
+  const still = reduce || opts.still;
+  current = d;
+  document.getElementById("title").textContent = d.title || "Diagram";
+  stage.textContent = "";
+  svg = el("svg", { viewBox: `0 0 ${d.width} ${d.height}`, preserveAspectRatio: "xMidYMid meet",
+                    role: "img", "aria-label": d.title || "Diagram" }, stage);
+  defs(svg);
+  if (!still) svg.classList.add("enter");
+  const routes = el("g", {}, svg), boxes = el("g", {}, svg);
+  const routeEls = [];
+  for (const r of d.routes) {
+    const g = el("g", { class: "route", "data-src": r.src, "data-dst": r.dst }, routes);
+    const p = el("path", { d: r.path }, g);
+    if (r.kind !== "line") p.setAttribute("marker-end", "url(#head)");
+    if (r.kind === "both") p.setAttribute("marker-start", "url(#tail)");
+    if (r.label) el("text", { x: r.lx, y: r.ly + 4, "text-anchor": "middle" }, g).textContent = r.label;
+    routeEls.push(g);
+  }
+  const boxEls = {};
+  for (const b of d.boxes) {
+    const g = el("g", { class: "box", "data-id": b.id, tabindex: 0, role: "button",
+                        "aria-label": b.note ? `${b.label}: ${b.note}` : b.label }, boxes);
+    el("rect", { class: "lift", x: b.x + 4, y: b.y + 4, width: b.w - 8, height: b.h - 4, rx: 12 }, g);
+    el("rect", { class: "card", x: b.x, y: b.y, width: b.w, height: b.h, rx: 12 }, g);
+    const lines = b.name_lines.length ? b.name_lines : [b.label];
+    const notes = b.note_lines || [];
+    const block = lines.length * 19 + (notes.length ? 4 + notes.length * 15 : 0);
+    let y = b.y + (b.h - block) / 2 + 14;
+    for (const line of lines) { el("text", { class: "name", x: b.x + b.w / 2, y, "text-anchor": "middle" }, g).textContent = line; y += 19; }
+    if (notes.length) y += 2;
+    for (const line of notes) { el("text", { class: "note", x: b.x + b.w / 2, y, "text-anchor": "middle" }, g).textContent = line; y += 15; }
+    g.addEventListener("click", () => post({ type: "box_clicked", boxId: b.id }));
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") post({ type: "box_clicked", boxId: b.id }); });
+    fit(g, b);
+    boxEls[b.id] = g;
+  }
+  for (const g of routeEls) g.style.setProperty("--len", `${g.querySelector("path").getTotalLength()}`);
+  if (!still) reveal(d, boxEls, routeEls);
+}
+
+// Shrink a box's text if the real font is wider than the layout guessed. Calls: getComputedTextLength.
+function fit(g, b) {
+  for (const t of g.querySelectorAll("text")) {
+    const w = t.getComputedTextLength(), room = b.w - 20;
+    if (w > room) t.setAttribute("transform", `translate(${b.x + b.w / 2} 0) scale(${room / w} 1) translate(${-(b.x + b.w / 2)} 0)`);
+  }
+}
+
+// Boxes rise in turn (45 ms apart); an arrow traces once both its ends are in. Calls: requestAnimationFrame.
+function reveal(d, boxEls, routeEls) {
+  const at = {};
+  d.boxes.forEach((b, i) => { at[b.id] = i * 45; setTimeout(() => boxEls[b.id].classList.add("shown"), i * 45); });
+  routeEls.forEach((g) => {
+    const t = Math.max(at[g.dataset.src] || 0, at[g.dataset.dst] || 0) + 140;
+    setTimeout(() => g.classList.add("shown"), t);
+  });
+  setTimeout(() => svg && svg.classList.remove("enter"), d.boxes.length * 45 + 700);
+}
+
+// Highlight one box (and the arrows touching it) and say where it is, so Swift can send the buddy there.
+// Returns the box's rect in page points, or null. Calls: getBoundingClientRect.
+function focus(id) {
+  if (!svg) return null;
+  svg.classList.add("focusing");
+  for (const g of svg.querySelectorAll(".box")) g.classList.toggle("on", g.dataset.id === id);
+  for (const g of svg.querySelectorAll(".route")) g.classList.toggle("on", g.dataset.src === id || g.dataset.dst === id);
+  const g = svg.querySelector(`.box[data-id="${CSS.escape(id)}"] rect.card`);
+  if (!g) return null;
+  const r = g.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+}
+
+// Back to the plain diagram (after the reply). Calls: nothing.
+function clearFocus() {
+  if (!svg) return;
+  svg.classList.remove("focusing");
+  for (const g of svg.querySelectorAll(".on")) g.classList.remove("on");
+}
+
+// Clack's colour for the focused box (settings buddy.color). Calls: nothing.
+function setAccent(hex) {
+  const n = parseInt(hex.replace("#", ""), 16);
+  const rgb = `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+  document.documentElement.style.setProperty("--accent", hex);
+  document.documentElement.style.setProperty("--accent-tint", `rgba(${rgb}, .14)`);
+}
+
+window.diagram = { load, focus, clearFocus, setAccent };
+post({ type: "ready" });
+</script>
+</body>
+</html>

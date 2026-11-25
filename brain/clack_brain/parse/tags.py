@@ -1,8 +1,8 @@
 """Streaming tag parser (BUILD.md 8.4, 9.1). Pure, no I/O.
 
 The model's reply mixes spoken text with tags such as [POINT:x,y:label],
-[CIRCLE:...], [CARD:title|body], [REMEMBER:profile:...], [SCENE3D:...] and
-[TYPE]...[/TYPE] draft blocks. This parser splits the token stream into Text,
+[CIRCLE:...], [CARD:title|body], [REMEMBER:profile:...], [DIAGRAM:...], [FOCUS:box],
+[SCENE3D:...] and [TYPE]...[/TYPE] draft blocks. This parser splits the token stream into Text,
 Tag and TypeBlock events as it arrives, parses tag arguments, speaks a tag's label
 where the tag stands in for the words (InlineLabels), and cleans text for speech.
 
@@ -21,13 +21,15 @@ from dataclasses import dataclass, field
 log = logging.getLogger(__name__)
 
 TAG_NAMES = (
-    "POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE", "CARD", "SCENE3D", "FOCUS3D",
+    "POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE", "CARD", "SCENE3D", "FOCUS3D", "DIAGRAM", "FOCUS",
     "REMEMBER", "FORGET", "SEEN", "AGENT",
 )
 VISUAL_TAGS = {"POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE"}
-MAX_BRACKET = 600
+MAX_BRACKET = 900  # a [DIAGRAM] with 8 boxes, notes and arrow labels is about 400 characters
 
-_TAG_RE = re.compile(r"^\[\s*(" + "|".join(TAG_NAMES) + r")\s*:([^\]\n]*)\]$", re.IGNORECASE)
+# ":" separates the name from the arguments; ";" and "|" are accepted too, because the model sometimes
+# writes [DIAGRAM; A -> B], and a tag it fails to recognise would be read out loud.
+_TAG_RE = re.compile(r"^\[\s*(" + "|".join(TAG_NAMES) + r")\s*[:;|]([^\]\n]*)\]$", re.IGNORECASE)
 _TYPE_OPEN = "[TYPE]"
 _TYPE_CLOSE = "[/TYPE]"
 
@@ -75,7 +77,7 @@ def _could_be_tag(buf: str) -> bool:
         return any(n.startswith(name) for n in TAG_NAMES + ("TYPE",))
     if name in TAG_NAMES:
         r = rest.lstrip()
-        return r == "" or r.startswith(":")
+        return r == "" or r[0] in ":;|"
     return False
 
 
@@ -255,7 +257,7 @@ def strip_tags(text: str) -> str:
 
 
 # ------------------------------------------------ labels standing in for words
-LABEL_TAGS = {"POINT", "CIRCLE", "ARROW"}  # visual tags whose label can be spoken (InlineLabels)
+LABEL_TAGS = {"POINT", "CIRCLE", "ARROW", "FOCUS"}  # tags whose label can be spoken (InlineLabels)
 
 _WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z]+)?")
 _ARTICLES = ("the", "a", "an")
@@ -277,7 +279,7 @@ logs zoom zooms fill sign check checks kick kicks kicked all left soon right sho
 looking move moves moving come comes coming keep keeps hold time again even way straight
 """.split())
 # After one of these the tag fills a gap only at the end of the sentence ("the key part is [POINT:..:the slope].").
-_WEAK_SLOT_WORDS = frozenset("is are was were be see and or".split())
+_WEAK_SLOT_WORDS = frozenset("is are was were be see and or as".split())
 _LABEL_STOP = frozenset("the a an of to in on and or your my our its".split())
 
 
@@ -504,6 +506,8 @@ def parse_tag(tag: Tag) -> ParsedTag | None:
             return None
         return out
     out.text = args.strip()
+    if name == "FOCUS":
+        out.label = out.text  # the box name: spoken if the tag stands in for it (InlineLabels)
     return out
 
 

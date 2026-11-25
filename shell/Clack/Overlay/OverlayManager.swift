@@ -1,10 +1,10 @@
 // OverlayManager.swift: everything the user sees besides menus, synced to speech.
 //
 // Calls: OverlayPanel (per display; overlay.html JavaScript for drawings and the stroke trail),
-//     BuddyPanel, BubblePanel / CardPanel / JobPanel / Scene3DPanel (Overlay/Panels.swift),
+//     BuddyPanel, BubblePanel / CardPanel / JobPanel / Scene3DPanel (Overlay/Panels.swift), DiagramPanel,
 //     Displays (coordinates), JSONValue.jsonString (scene JSON for the 3D web view).
 // Needs: brain messages decoded in Core/Messages.swift (overlay.point / draw / clear,
-//     assistant.sentence, speech.sentence_start / done, card.show, scene.*, job.update),
+//     assistant.sentence, speech.sentence_start / done, card.show, scene.*, diagram.*, job.update),
 //     and settings buddy.color (setAccent, from TurnController.applySettings).
 // Used by: App/AppDelegate.swift (creates it), App/TurnController.swift (forwards messages),
 //     Control/DriveSession.swift (buddy).
@@ -21,6 +21,7 @@ final class OverlayManager {
     let buddy = BuddyPanel()
     let bubble = BubblePanel()
     lazy var scenePanel: Scene3DPanel = makeScenePanel()
+    private var diagramPanel: DiagramPanel?  // created on the first diagram
     private var cards: [String: CardPanel] = [:]
     private var jobs: [String: JobPanel] = [:]
 
@@ -76,6 +77,7 @@ final class OverlayManager {
         accent = c
         buddy.view.setColor(c)
         panels.values.forEach { paintAccent($0) }
+        diagramPanel?.setAccent(c)
     }
 
     /// Tell one overlay.html the accent (queued until the page has loaded). Calls: OverlayPanel.js. Needs: nothing.
@@ -138,6 +140,7 @@ final class OverlayManager {
             guard let self else { return }
             self.panels.values.forEach { $0.hideCaption() }
             self.clearDrawings()
+            self.diagramPanel?.clearFocus()
             self.buddy.release()
         }
         clearWork = w
@@ -228,6 +231,42 @@ final class OverlayManager {
 
     /// Remove the trail. Calls: OverlayPanel.js. Needs: nothing.
     func clearTrail() { panels.values.forEach { $0.js("overlay.clearTrail()") } }
+
+    // MARK: - diagrams
+
+    /// diagram.show: open (or redraw) the diagram panel when its sentence starts.
+    /// Calls: enqueue, DiagramPanel.show. Needs: nothing.
+    func diagram(_ m: DiagramShow) {
+        enqueue(turn: m.turnId, idx: m.idx) { [weak self] in
+            guard let self else { return }
+            let p = self.diagramPanel ?? self.makeDiagramPanel()
+            self.diagramPanel = p
+            p.show(m, accent: self.accent)
+        }
+    }
+
+    /// diagram.focus: when its sentence starts, highlight the box and send the buddy to it (an exact
+    /// spot: the panel knows where it drew the box). Calls: enqueue, DiagramPanel.focus, BuddyPanel.visit.
+    /// Needs: the diagram shown in the panel.
+    func focusDiagram(_ m: DiagramFocus) {
+        enqueue(turn: m.turnId, idx: m.idx) { [weak self] in
+            guard let self, let p = self.diagramPanel, p.diagramId == m.diagramId else { return }
+            p.focus(boxId: m.nodeId) { [weak self] tip in
+                guard let self, let tip, m.idx >= self.pointedIdx else { return }
+                self.pointedIdx = m.idx
+                self.buddy.visit(toGlobal: tip, label: nil)
+            }
+        }
+    }
+
+    /// Create the diagram panel and forward box clicks / close (the same messages as 3D parts).
+    /// Calls: DiagramPanel. Needs: nothing.
+    private func makeDiagramPanel() -> DiagramPanel {
+        let p = DiagramPanel()
+        p.onBoxClicked = { [weak self] id, box in self?.onPartClicked?(id, box) }
+        p.onClosed = { [weak self] id in self?.onSceneClosed?(id) }
+        return p
+    }
 
     // MARK: - 3D
 

@@ -37,7 +37,7 @@ at all.
 
 ## 2. The cursor walks through what it explains
 
-*2026-11-24, not committed yet*
+*2026-11-24, committed as `f28d978`*
 
 **Problem.** Clack could already point (`[POINT:x,y:label]` tags), but the prompt only described
 pointing at buttons and fields, so it didn't walk you through a diagram part by part. A
@@ -84,7 +84,7 @@ multi-stop explanation also ran into two timing problems:
 
 ## 3. Whatever the cursor points at is now spoken
 
-*2026-11-25, not committed yet*
+*2026-11-25, committed as `f28d978`*
 
 **Problem.** Things Clack pointed at were left out of the speech. The model often writes the tag
 in place of the words ("notice the [POINT:x,y:linear line] going up"). Tags are removed before
@@ -129,7 +129,7 @@ added where it didn't belong.
 
 ## 4. Pointing lands on the thing it means
 
-*2026-11-25, not committed yet*
+*2026-11-25, committed as `f28d978`*
 
 **Problem.** The cursor often landed just beside what it was talking about (13 to 30 pt off a box,
 overshooting or undershooting a line), and sometimes on the wrong thing entirely. The model sees the
@@ -210,3 +210,83 @@ talk model (Qwen 3.5 9B), reports in `bench/results/diagram_pointing_*`:
 - The benchmark screens are drawn, not real apps. Real PDFs and web pages may do better or worse.
 - Not yet watched in the running app.
 
+
+---
+
+## 5. Quick 2D diagrams instead of 3D models
+
+*2026-11-25, not committed yet*
+
+**Problem.** Explaining something with a 3D model took a separate generation of up to 3,500 tokens
+of JSON on the 9B: a median of **122 s** per model (57 s to over 500 s), with 1 failure in 15
+(`bench/results/scenes/20261123-1949`), and the models often didn't look good.
+
+**What changed**
+- **The diagram is part of the reply.** The talk model writes one compact tag inside its normal
+  answer, right after its first sentence:
+  `[DIAGRAM:Water cycle; Evaporation -> Condensation: rises; Condensation -> Rain; Rain -> Evaporation]`.
+  There is no second model call, no JSON, no validation and no repair. The tag is about 26 tokens
+  (median), and speech starts before it is generated.
+- **The model never writes coordinates.** `brain/clack_brain/diagram/layout.py` places everything
+  in under a millisecond: a ring for cycles, a snake (rows of three) for long processes, layered
+  rows or columns for everything else. Arrows bow around each other, and labels slide clear of
+  other labels and boxes.
+- **The parser is forgiving**, because a 9B makes small slips. It accepts `->`, `-->`, `=>`, `→`,
+  `--` (plain line) and `<->`; `;` or `|`; chains like `A -> B -> C`; notes as `Name (note)` or
+  `Name: note`; steps written as a list, joined in order; and a repeated arrow, which keeps both
+  labels ("SYN / ACK"). The tag parser also accepts `[DIAGRAM; ...]` (a semicolon for the colon),
+  which would otherwise have been read aloud.
+- **The cursor walks the diagram exactly.** `[FOCUS:box]` highlights a box in your cursor color,
+  steps the rest back, and flies the cursor to it as that sentence starts. The panel knows where it
+  drew each box, so no screenshot or grounding is involved. A `[FOCUS]` that stands in for a word
+  still says it ("then it falls as Rain").
+- **Click a box to ask about it**, the way 3D parts worked. While a diagram is open, follow-up
+  questions see its boxes and can focus them.
+- **The panel** (`diagram.html` + `DiagramPanel.swift`) uses Home's look: paper, ink, the dotted
+  ground, a serif title, glass boxes. Boxes draw in one after another and arrows trace in (about
+  0.5 s, skipped under Reduce Motion). Hovering a box shows a pointer and a slight lift. It opens
+  at the top right, sized to the diagram.
+- **The prompt** has its own "Explaining things that are not on screen" section with one complete
+  worked example. Without the example the 9B drew a diagram for 1 question in 8. It also now says
+  many questions aren't about the screen, and never to `[POINT]` at things that aren't in it.
+- **3D is still there**, behind a new Home toggle, "3D models instead of diagrams" (setting
+  `visuals.models_3d`, off by default). Nothing was deleted.
+
+**Files**
+- `brain/clack_brain/diagram/` (new): `spec.py` (parser), `layout.py`, `manager.py`.
+- `brain/clack_brain/protocol.py`, `protocol/gen_fixtures.py`, `protocol/fixtures/diagram.*.json`:
+  `diagram.show` and `diagram.focus`.
+- `brain/clack_brain/turn.py`: the `[DIAGRAM]` and `[FOCUS]` tags, box clicks, the open-diagram
+  line. `brain/clack_brain/server.py`: `brain.diagrams`, closing, the setting resets the chat.
+- `brain/clack_brain/parse/tags.py`: the new tags, longer tags, `;` / `|` after a tag name, FOCUS
+  labels spoken, "as" as a cautious slot word.
+- `brain/clack_brain/prompt/system_prompt.md`, `prompt/builder.py`: the diagram section (or the 3D
+  one), and "many questions aren't about the screen".
+- `brain/clack_brain/settings.py`, `home/home.html`, `config/settings.example.toml`: `visuals.models_3d`.
+- `shell/Clack/Resources/web/diagram.html`, `shell/Clack/Overlay/DiagramPanel.swift` (new);
+  `shell/Clack/Overlay/OverlayManager.swift`, `shell/Clack/App/TurnController.swift`,
+  `shell/Clack/Core/Messages.swift`.
+- `brain/tests/test_diagram.py` (new, 17 tests, including the real reply loop with a fake model).
+- `bench/diagram_speed.py`, `bench/render_diagrams.swift` (new), results in `bench/results/diagrams/`.
+
+**Checked:** 254 brain tests and 26 Swift tests pass; the shell builds. On the real 9B
+(`bench/results/diagrams/20261125-0146`, 8 explain questions and 2 controls, unrelated screen):
+
+| | 3D model (before) | 2D diagram (now) |
+|---|---|---|
+| Ready | median 122 s | median **5.1 s** after the reply starts (worst 9.3 s) |
+| Extra model calls | 1 to 2 long generations | none |
+| Model output | up to 3,500 tokens | median 26 tokens |
+| Drawn when asked to explain | (always attempted) | 6 of 8; 0 of 2 control questions |
+| Pointing at its parts | FOCUS3D | 22 of 22 `[FOCUS]` after a diagram found their box |
+
+The first sentence is still ready in about 1 s. Renders of the real diagrams are in
+`bench/results/diagrams/20261125-0146/contact_sheet.png`.
+
+**Known limits**
+- 2 of 8 explain questions still got no diagram (one was a markdown list instead). The 9B varies.
+- Diagrams are often small (median 4 boxes, some only 2). That's simple, as asked, but sometimes thin.
+- The model still sometimes opens with "that's not on your screen" before answering.
+- Diagrams aren't saved for Home > History the way 3D models were; they're fast to redraw.
+- The panel, the cursor flying to boxes and click-to-ask have only been checked in offscreen
+  renders and tests, not yet in the running app.

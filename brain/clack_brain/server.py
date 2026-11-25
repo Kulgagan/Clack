@@ -34,6 +34,7 @@ from pydantic import ValidationError
 
 from . import __version__
 from . import protocol as P
+from .diagram.manager import DiagramManager
 from .dictation.flow import DictationFlow
 from .dictation.vocab import Dictionary
 from .memory.store import MemoryStore
@@ -71,6 +72,7 @@ class Brain:
         self.turns = TurnOrchestrator(self)
         self.dictation = DictationFlow(self)
         self.scenes = SceneManager(self)
+        self.diagrams = DiagramManager()
         self.summarizer = DailySummarizer(self)
         self.agents = None  # Phase 6, created on demand
         self.cards: dict[str, dict] = {}
@@ -233,7 +235,7 @@ class Brain:
                 await self.send(P.ErrorMsg(code="profile_switch_failed", message=str(exc)[:200]))
             return
         self.settings.set(key, value)
-        if key in ("agents.enabled", "pointing.ax_in_prompt"):
+        if key in ("agents.enabled", "pointing.ax_in_prompt", "visuals.models_3d"):
             await self.turns.new_chat()  # the system prompt changes
 
     # -------------------------------------------------------------- debug
@@ -301,7 +303,10 @@ class Brain:
         elif t == "ui.part_clicked":
             await o.on_part_clicked(msg)
         elif t == "ui.scene_closed":
-            self.scenes.closed(msg.scene_id)
+            if self.diagrams.owns(msg.scene_id):
+                self.diagrams.closed(msg.scene_id)
+            else:
+                self.scenes.closed(msg.scene_id)
         elif t == "ui.card_closed":
             self.cards.pop(msg.card_id, None)
         elif t == "interrupt":

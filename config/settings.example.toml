@@ -28,6 +28,9 @@ zoom = true
 ax_in_prompt = false
 snap = true
 
+[visuals]
+models_3d = false
+
 [conversation]
 idle_reset_min = 10
 history_turns = 20

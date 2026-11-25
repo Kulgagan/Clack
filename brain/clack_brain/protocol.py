@@ -474,6 +474,59 @@ class SceneFocus(Msg):
     part_id: str
 
 
+class DiagramBox(Msg):
+    """One placed box of a diagram, in diagram pixels (top-left x, y), with its text already wrapped."""
+
+    id: str
+    label: str
+    note: str = ""
+    x: float
+    y: float
+    w: float
+    h: float
+    name_lines: list[str] = []
+    note_lines: list[str] = []
+
+
+class DiagramRoute(Msg):
+    """One connection: an SVG path between box edges, its kind and where its label sits."""
+
+    src: str
+    dst: str
+    label: str = ""
+    kind: Literal["arrow", "line", "both"] = "arrow"
+    path: str
+    lx: float
+    ly: float
+
+
+class DiagramShow(Msg):
+    """Brain -> shell: open the diagram panel with a laid-out flowchart ([DIAGRAM] tag, diagram/layout.py),
+    when sentence idx starts."""
+
+    type: Literal["diagram.show"] = "diagram.show"
+    turn_id: str
+    idx: int
+    diagram_id: str
+    title: str = ""
+    width: float
+    height: float
+    shape: str = "rows"
+    boxes: list[DiagramBox]
+    routes: list[DiagramRoute] = []
+
+
+class DiagramFocus(Msg):
+    """Brain -> shell: highlight a box of the open diagram and move the buddy to it ([FOCUS]), when
+    sentence idx starts."""
+
+    type: Literal["diagram.focus"] = "diagram.focus"
+    turn_id: str
+    idx: int
+    diagram_id: str
+    node_id: str
+
+
 class InsertText(Msg):
     """Brain -> shell: type text into the focused field (dictation or a [TYPE] draft)."""
 
@@ -609,7 +662,8 @@ class ModelsProgress(Msg):
 BrainMessage = Annotated[
     Union[
         HelloAck, Status, SttPartial, SttFinal, AssistantSentence, SpeechSentenceStart, SpeechDone,
-        OverlayPoint, OverlayDraw, OverlayClear, CardShow, SceneShow, SceneFocus, InsertText, ErrorMsg,
+        OverlayPoint, OverlayDraw, OverlayClear, CardShow, SceneShow, SceneFocus, DiagramShow, DiagramFocus,
+        InsertText, ErrorMsg,
         PermissionRequest, PermissionDismiss, CaptureRequest, DriveAction, DriveSessionMsg, JobUpdate,
         HomeURL, Speak, SettingsUpdate, ModelsProgress,
     ],
