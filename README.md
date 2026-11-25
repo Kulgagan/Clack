@@ -103,13 +103,20 @@ new model backends, and would lose the staged-prefill speedups described below.
   built in layers that are prefilled at different times:
   - **L1** (system prompt and memory) at startup.
   - **L2** (conversation history) in idle time after each turn.
-  - **L3** (the screenshot) *while you are still talking*.
+  - **L3** (the screenshot, then the `[screen]` line after it) *while you are still talking*.
 
   On release only your transcript is new. Only new tokens are fed, by diffing against
   the cached token list. Checkpoints store the 9B's small recurrent state plus KV-cache
   offsets, so rolling back costs almost nothing. This took time to first token from
-  16.3 s cold to 0.29 s with a warm image. A generic llama.cpp/Ollama server cannot do
-  this for Qwen3.5's hybrid architecture.
+  16.3 s cold to 0.29 s with a warm image (0.24 s since the screen line is read early
+  too). A generic llama.cpp/Ollama server cannot do this for Qwen3.5's hybrid architecture.
+- **Kept prompt start.** L1 takes 10 to 15 s to prefill. A new conversation (after 10
+  minutes idle, "new chat") starts from a copy of the last one's L1 cache instead: about
+  0.02 s, or 0.4 s when only your memory changed. The part of the system prompt before
+  your memory (no user data) is also kept on disk, so launches skip it too.
+- **Pipelined decoding.** Each decode step queues the next token's forward pass on the GPU
+  before handing out the current token, so the GPU never waits for Python between tokens
+  (the mlx_lm pattern): 9% faster on the 9B, 18% on the 2B, with identical output.
 - **One GPU worker with priorities** (`mlx_worker.py`). All MLX work runs on a single
   thread with a priority queue. Prefill runs in 128-token chunks so speech-to-text and
   text-to-speech can cut in between, at a 3% throughput cost.
@@ -200,7 +207,8 @@ At startup (`brain/clack_brain/runtime.py`) models load in this order:
 3. The cleanup model (Qwen3.5-2B)
 4. The remaining profile models (Qwen3.5-9B on Balanced, the 27B on Quality)
 
-Loading takes about 30 s, and the menu bar shows the status.
+Loading takes about 20 s on the first launch and about 11 s after that (the start of the
+prompt is kept on disk), and the menu bar shows the status.
 
 Switching to Quality works like this:
 
@@ -413,6 +421,7 @@ Everything lives in `~/Library/Application Support/Clack/`:
 | `routines.json` | Scheduled routines |
 | `settings.toml` | Settings |
 | `metrics/turns.jsonl` | Turn metrics |
+| `cache/prefix-<id>.safetensors` | The 9B's prefilled start of the system prompt, before your memory (about 110 MB; safe to delete) |
 
 Agent jobs work in `~/Clack/Jobs/<job_id>/`.
 

@@ -536,3 +536,90 @@ stays white.
 and after over a dark code editor and a light diagram, and the corners compared at full resolution: the
 frost's edge line is gone, the fade is smooth, and the inside corners of the grey are rounded on the
 caption, the wrapped bubble and the one-line pills.
+
+---
+
+## 11. Speed audit: faster replies, starts and dictation, with the same output
+
+*2026-11-25, not committed yet*
+
+**Measured first.** Your own turn metrics (`metrics/turns.jsonl`) and `brain.log` showed where time went:
+the screenshot prefill (about 5.5 s) gated the first token on most turns; the system prompt took 10 to
+15 s to prefill at every launch and again after every 10-minute idle reset; dictation cleanup took 450
+to 730 ms (up to 5.7 s); and a barge-in while Clack was speaking cost exactly 3 s.
+
+**What changed**
+- **Pipelined decoding** (`llm/mlx_engine.py`, `_step_ahead`). Each step queues the next token's forward
+  pass on the GPU (`mx.async_eval`) before waiting for the current token, so the GPU no longer idles while
+  Python hands the token out and builds the next graph. Greedy output is byte-identical with and without
+  the presence penalty. 9B: 17.1 → 18.6 tok/s. 2B: 62 → 73 tok/s. First token is slightly sooner too.
+  Grounding and zoom use the same loop.
+- **Kept prompt start** (`MLXEngine.open_conversation`, `builder.stable_prefix`). A new conversation starts
+  from a copy of the previous one's L1 cache when L1 is unchanged, or from the part of the system prompt
+  before your memory when only the memory changed. That part (no user data) is also written to
+  `cache/prefix-<id>.safetensors`, checked against the model files, MLX versions and exact tokens.
+  Opening a conversation: 9.7 s → 0.02 s (idle reset, new chat), 0.36 s (memory changed), 0.46 s
+  (relaunch). Brain start to ready: 19.9 s → 11.4 s. Replies were identical to the old path.
+- **No talk-mode partial transcriptions** (`turn.py`, `stt/parakeet.py`). The shell only shows partials
+  while dictating, but talk turns re-transcribed the audio every 2 s on the GPU, slowing the screenshot
+  prefill running at the same time. Dictation keeps its partials. Talk turns over 25 s still commit
+  segments in the background, so their release is as fast as before.
+- **The screen line is read with the screenshot** (`MLXEngine.prefill_ahead`). The `[screen]` line is known
+  as soon as the screenshot is in, so it is prefilled then, while you talk. Tokens that could merge with
+  what follows are left out, and a stroke crop (which goes first) makes the token diff roll back as usual.
+  Time to first token with a warm image: 450 → 240 ms. The split moves logits by bf16 rounding only (max
+  0.28, KL 3.5e-3, the same as splitting the prefill anywhere else), so greedy text can differ in a word
+  or a coordinate unit, as it already could with staged prefill.
+- **Barge-in fix** (`turn.py`). A cancelled speech pipeline never reported done, so interrupting a reply
+  after its text was written held the new turn for the full 3 s wait in `interrupt()`, and committed the
+  interrupted turn's history up to 300 s later, possibly in the middle of a later turn. `interrupt()` now
+  wakes the reply and cancels its grounding and zoom work. New test: 3.0 s → under 0.5 s.
+- **Late zooms stop when they can't be used** (`turn.py`). A zoom racing a sentence that already started
+  is cancelled once the next sentence starts. Its point would be thrown away anyway, and it kept the GPU
+  busy at talk priority. A cancelled grounding no longer raises inside the reply loop.
+- **Cleanup prompt warmed while you dictate** (`dictation/flow.py`, `MLXEngine.prewarm`). The cleanup
+  prompt names the app, so dictating into a different app re-prefilled it on release. It is now prefilled
+  for the focused app when recording starts. Cleanup: 488 → 335 ms per dictation into a new app.
+- **Faster model image** (`vision/images.py`, `resize_lanczos`). The Lanczos downscale runs in 4 horizontal
+  bands on threads. Each band reads its own source rows through `box`, so the image is pixel-for-pixel the
+  same (tested on noise at five screen sizes). 44 → 13 ms per turn.
+- **No Hub requests for cached speech models** (`hub.offline`, `runtime._load_cached`). Parakeet and Kokoro
+  asked huggingface.co about their cached files on every launch (4 requests). They now load offline,
+  falling back to the old path if a file is missing.
+- **Smaller things.** The image processor is warmed at load (its first call took 186 ms on the first
+  screenshot). The shell starts the screenshot before the turn's Accessibility reads, and still sends it
+  after turn.begin. The window-title read has a 0.5 s messaging timeout instead of the 6 s default, so a
+  hung app can't freeze the turn start. Turn metrics gain `t_tts0_asked` / `t_tts0_done`.
+
+**Files**
+- `brain/clack_brain/llm/mlx_engine.py`, `llm/engine.py`, `llm/openai_compat.py` (signature only),
+  `turn.py`, `stt/parakeet.py`, `dictation/flow.py`, `vision/images.py`, `hub.py`, `runtime.py`,
+  `server.py`, `prompt/builder.py`, `tts/player.py`.
+- `shell/Clack/App/TurnController.swift`, `shell/Clack/AX/AXHelpers.swift`.
+- Tests: `brain/tests/test_interrupt.py` (new), `test_stt_session.py` (new), `test_pointing.py` (2 new),
+  `test_vision.py` (1 new).
+- `README.md`: startup time, the two optimizations, the cache file in "Data on disk".
+
+**Checked:** 279 brain tests and 32 Swift tests pass; the shell builds in debug and release with no
+warnings. On the real models:
+- `bench/diagram_pointing_eval.py --stages ground,zoom640@384` gave all 40 grounded and all 40 zoomed
+  points identical to unmodified HEAD (`diagram_pointing_at-f98ad72_*` vs `diagram_pointing_20261125-0634`).
+  Grounding median 1.10 → 1.04 s, zoom 2.48 → 2.37 s.
+- `bench/fake_shell.py`, the same 6 spoken questions against both versions: median release to first audio
+  3.48 → 2.75 s. Prompt tokens left on release went from 51–99 to 19–30.
+
+**Found, not changed**
+- **Pointing accuracy dropped with the diagram and process-map prompt.** The same benchmark at `f28d978`
+  gives 20% ground / 50% zoom hits (`diagram_pointing_at-f28d978_*`, matching the 01:24 run). At HEAD it
+  gives 12% / 40%, with median zoom error 2 → 10 pt.
+- **Grounding often times out in real use**: `brain.log` has repeated "grounding failed ... TimeoutError"
+  (6 s), when it competes with the reply's decoding, zooms and speech. Pipelined decoding helps, but the
+  scheduling (grounding ties with decoding at talk priority) is unchanged.
+- **Cleanup's 1.2 s timeout doesn't cover its system-prompt prefill**, which is how cleanups took up to
+  5.7 s. The warm-up removes the usual cause; the timeout itself is unchanged, so no transcript is
+  inserted raw that wasn't before.
+- **The first sentence to its audio** takes about 640 ms in your metrics against about 100 ms + 14 ms per
+  word for Kokoro alone. The new `t_tts0_*` metrics will show whether the rest is waiting for the GPU.
+- **Swap.** Model weights aren't wired (`mx.set_wired_limit`), so macOS can page them out under pressure.
+  That would explain the slow outliers after long sessions. Wiring them would keep Clack fast at the cost
+  of other apps, so it's your call.

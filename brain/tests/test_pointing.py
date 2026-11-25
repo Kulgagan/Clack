@@ -132,6 +132,64 @@ def test_late_zoom_is_dropped_once_the_speech_has_moved_on():
     assert not [m for m in run(go()) if isinstance(m, P.OverlayPoint)]
 
 
+def test_late_zoom_stops_working_when_the_next_sentence_starts():
+    """A zoom whose point could no longer be shown is cancelled, so it stops using the model."""
+    async def go():
+        gate = asyncio.Event()
+        stopped = asyncio.Event()
+        o, t, b, calls = setup(grounded=(500, 500), zoom=(760.0, 500.0), zoom_wait=gate)
+
+        async def zoom_refine(_t, _x, _y, _label):
+            try:
+                await gate.wait()
+            except asyncio.CancelledError:
+                stopped.set()
+                raise
+            return (760.0, 500.0)
+
+        o.zoom_refine = zoom_refine
+        t.tags_log.append({})
+        task = asyncio.create_task(o._visual(t, point("the warm liquid arrow"), idx=2))
+        await asyncio.sleep(0.01)
+        t.sentence_started(2)
+        await asyncio.wait_for(task, 1)
+        t.sentence_started(3)
+        await asyncio.wait_for(stopped.wait(), 1)
+        return b.sent
+
+    assert not [m for m in run(go()) if isinstance(m, P.OverlayPoint)]
+
+
+def test_interrupt_stops_grounding_still_in_progress():
+    async def go():
+        o, t, b, calls = setup(grounded=None)
+        stopped = asyncio.Event()
+
+        async def ground(_t, _label, _kind):
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                stopped.set()
+                raise
+
+        o._ground = ground
+
+        class MM:
+            player = type("P", (), {"clear": lambda self: None})()
+
+        o.b.models = MM()
+        o.replying = t
+        t.tags_log.append({})
+        task = asyncio.create_task(o._visual(t, point(), idx=0))
+        t.model_work.append(task)
+        await asyncio.sleep(0.01)
+        await o.interrupt("escape", quiet=True)
+        await asyncio.wait_for(stopped.wait(), 1)
+        return task
+
+    assert run(go()).cancelled()
+
+
 def test_no_zoom_for_a_sentence_already_spoken_or_when_turned_off():
     async def go(spoken, **settings):
         o, t, b, calls = setup(grounded=(500, 500), zoom=(760.0, 500.0), **settings)

@@ -22,7 +22,8 @@ import time
 from typing import TYPE_CHECKING
 
 from .. import protocol as P
-from .cleanup import clean_text
+from ..llm.engine import ChatMessage
+from .cleanup import clean_text, cleanup_system_prompt
 from .guards import choose, words
 
 if TYPE_CHECKING:
@@ -42,6 +43,7 @@ class DictationFlow:
         """Keep a reference to the Brain. Calls: nothing. Needs: the Brain."""
         self.b = brain
         self.recent: dict[str, dict] = {}
+        self._warming: set[asyncio.Task] = set()  # cleanup prompt warm-ups in flight
 
     async def begin(self, t: "Turn") -> None:
         """Start recording: refuse secure fields, open an STT session with live partials.
@@ -70,6 +72,14 @@ class DictationFlow:
 
         t.stt = stt.start_session(on_partial=partial, partial_interval_s=0.8)
         await self.b.send(P.Status(state="listening"))
+        # Warm the cleanup prompt for this app while the user talks, so cleanup only reads the transcript.
+        eng = self.b.models.engine("cleanup")
+        if self.b.settings.get("dictation.cleanup", True) and hasattr(eng, "prewarm"):
+            system = cleanup_system_prompt(self.b.dictionary.prompt_words(100),
+                                           t.begin.frontmost_app.name or "a text field")
+            task = asyncio.create_task(eng.prewarm(ChatMessage("system", system)))
+            self._warming.add(task)
+            task.add_done_callback(self._warming.discard)
 
     async def audio(self, t: "Turn", data: bytes) -> None:
         """Feed a PCM16 audio frame from the shell into the STT session.

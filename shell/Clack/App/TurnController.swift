@@ -149,11 +149,19 @@ final class TurnController {
 
     // MARK: - turns
 
-    /// New turn context on the display under the mouse. Calls: Displays, FocusedElement.capture. Needs: nothing.
-    private func newTurnContext(mode: String) -> ShellTurn {
-        let display = Displays.displayUnderMouse() ?? Displays.geometry().first!
+    /// New turn context on the display under the mouse (or the given one). Calls: Displays, FocusedElement.capture. Needs: nothing.
+    private func newTurnContext(mode: String, display: DisplayGeometry? = nil) -> ShellTurn {
+        let display = display ?? Displays.displayUnderMouse() ?? Displays.geometry().first!
         let focused = FocusedElement.capture(display: display)
         return ShellTurn(id: UUID().uuidString, mode: mode, display: display, focused: focused, start: ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// Start the turn's screenshot right away. The Accessibility reads at the start of a turn (focused
+    /// element, caret, window title) go to the frontmost app and can take tens of milliseconds, and the
+    /// brain's screenshot prefill is what the reply waits for; captureScreen sends the result after
+    /// turn.begin. Calls: ScreenCapture.capture. Needs: Screen Recording permission.
+    private func startScreenshot(display: DisplayGeometry) -> Task<ScreenCapture.Shot, Error> {
+        Task { try await ScreenCapture.capture(displayId: display.id) }
     }
 
     /// Start a talk or dictation turn: interrupt any reply, refuse password fields for dictation,
@@ -163,7 +171,9 @@ final class TurnController {
     private func beginTurn(mode: String, handsFree: Bool = false) {
         if ["speaking", "thinking"].contains(brainState) { client.send(Interrupt(reason: "new_turn")) }
         if let t = turn, t.mode != "type" { endTurn(reason: "cancelled") }
-        let t = newTurnContext(mode: mode)
+        let display = Displays.displayUnderMouse() ?? Displays.geometry().first!
+        let shot = mode == "talk" ? startScreenshot(display: display) : nil
+        let t = newTurnContext(mode: mode, display: display)
         if mode == "dictate" && t.focused.info.isSecure {
             showNotice("Not in password fields", near: t)
             if handsFree { tap.stopHandsFree() }
@@ -176,7 +186,7 @@ final class TurnController {
         mic.startStreaming()
         if mode == "talk" {
             overlay.beginTurn(t.id, display: t.display.id)
-            captureScreen(for: t)
+            captureScreen(for: t, shot: shot)
             startTrail(t)
         } else {
             showNotice(handsFree ? "Listening (hands-free)..." : "Listening...", near: t, autoHide: nil)
@@ -198,10 +208,11 @@ final class TurnController {
     }
 
     /// Take the AX snapshot (background queue) and the screenshot (async) and send both, then the text
-    /// read off the screenshot. Calls: AXSnapshot.capture, ScreenCapture.capture, ScreenText.recognize,
+    /// read off the screenshot. `shot` is a screenshot already started (startScreenshot); it is only sent
+    /// from here, after turn.begin. Calls: AXSnapshot.capture, ScreenCapture.capture, ScreenText.recognize,
     /// BrainClient.send, showError.
     /// Needs: Accessibility and Screen Recording permission.
-    private func captureScreen(for t: ShellTurn) {
+    private func captureScreen(for t: ShellTurn, shot started: Task<ScreenCapture.Shot, Error>? = nil) {
         let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
         axQueue.async { [weak self] in
             let (els, refs) = AXSnapshot.capture(pid: pid, display: t.display)
@@ -211,9 +222,10 @@ final class TurnController {
             }
         }
         let client = self.client
+        let pending = started ?? startScreenshot(display: t.display)
         Task { [weak self] in
             do {
-                let shot = try await ScreenCapture.capture(displayId: t.display.id)
+                let shot = try await pending.value
                 let msg = TurnScreenshot(turnId: t.id, full: ScreenImage(jpegB64: shot.jpeg.base64EncodedString(), wPx: shot.wPx, hPx: shot.hPx))
                 client.send(msg)
                 // then the text on it, so points can land on the words of diagrams and PDFs
@@ -265,12 +277,14 @@ final class TurnController {
 
     /// Double-tap Control: start a typed turn (screenshot taken now) and show the text box. Calls: newTurnContext, sendBegin, captureScreen, TextBoxPanel.present. Needs: nothing.
     private func openTypedBox() {
-        let t = newTurnContext(mode: "type")
+        let display = Displays.displayUnderMouse() ?? Displays.geometry().first!
+        let shot = startScreenshot(display: display)
+        let t = newTurnContext(mode: "type", display: display)
         turn = t
         focusedByTurn[t.id] = t.focused
         sendBegin(t)
         overlay.beginTurn(t.id, display: t.display.id)
-        captureScreen(for: t)
+        captureScreen(for: t, shot: shot)
         textBox.present(onDisplay: t.display)
     }
 

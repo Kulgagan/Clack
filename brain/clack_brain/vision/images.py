@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import io
+from concurrent.futures import ThreadPoolExecutor
 
 from PIL import Image, ImageDraw
 
@@ -61,12 +62,44 @@ def encode_jpeg(img: Image.Image, quality: int = 85) -> bytes:
 def make_model_image(full: Image.Image, max_side: int = 1280, multiple: int = 32) -> Image.Image:
     """Downscale the full screenshot to the model image size (returns it unchanged if equal).
 
-    Calls: model_image_size, Pillow resize (Lanczos). Needs: max_side / multiple from the model spec.
+    Calls: model_image_size, resize_lanczos. Needs: max_side / multiple from the model spec.
     """
     wi, hi = model_image_size(full.width, full.height, max_side, multiple)
     if (wi, hi) == full.size:
         return full
-    return full.resize((wi, hi), Image.Resampling.LANCZOS)
+    return resize_lanczos(full, (wi, hi))
+
+
+RESIZE_BANDS = 4  # threads for big resizes (the M3 has 4 performance cores)
+_resize_pool: ThreadPoolExecutor | None = None
+
+
+def resize_lanczos(img: Image.Image, size: tuple[int, int], bands: int = RESIZE_BANDS) -> Image.Image:
+    """Lanczos resize, split into horizontal bands resized on threads (Pillow releases the GIL while it
+    resamples). Each band reads its own rows of the source through `box`, at the same scale, so the
+    result is pixel-for-pixel what a single resize gives (tests/test_vision.py checks this on noise),
+    in about a third of the time: 13 ms instead of 44 for a Retina screenshot, on every turn.
+
+    Calls: Pillow resize / paste, a shared ThreadPoolExecutor. Needs: nothing from other files.
+    """
+    global _resize_pool
+    w, h = size
+    if bands < 2 or h < bands * 16 or img.width * img.height < 1_000_000:
+        return img.resize(size, Image.Resampling.LANCZOS)
+    if _resize_pool is None:
+        _resize_pool = ThreadPoolExecutor(RESIZE_BANDS, thread_name_prefix="resize")
+    sy = img.height / h
+    edges = [round(h * i / bands) for i in range(bands + 1)]
+
+    def band(i: int) -> Image.Image:
+        """Rows edges[i]..edges[i+1] of the output. Calls: Pillow resize."""
+        y0, y1 = edges[i], edges[i + 1]
+        return img.resize((w, y1 - y0), Image.Resampling.LANCZOS, box=(0, y0 * sy, img.width, y1 * sy))
+
+    out = Image.new(img.mode, size)
+    for i, part in enumerate(_resize_pool.map(band, range(bands))):
+        out.paste(part, (0, edges[i]))
+    return out
 
 
 def crop_box_for_region(

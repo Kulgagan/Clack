@@ -143,8 +143,9 @@ class OpenAICompatEngine:
         self.stop_managed()
 
     # ---------------------------------------------------------- Engine API
-    async def open_conversation(self, l1: list[ChatMessage]) -> ConvHandle:
-        """New conversation holding the L1 messages. Calls: nothing. Needs: L1 from prompt/builder.py."""
+    async def open_conversation(self, l1: list[ChatMessage], stable_prefix: str | None = None) -> ConvHandle:
+        """New conversation holding the L1 messages (stable_prefix is an MLX cache hint, unused here).
+        Calls: nothing. Needs: L1 from prompt/builder.py."""
         return ConvHandle(id=uuid.uuid4().hex[:12], messages=list(l1))
 
     async def extend(self, conv: ConvHandle, fragment: Fragment) -> None:

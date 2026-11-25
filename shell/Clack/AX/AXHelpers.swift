@@ -107,6 +107,8 @@ enum AX {
     /// Title of an app's focused window (sent as turn.begin.window_title). Calls: AXUIElementCreateApplication, element, string. Needs: nothing.
     static func focusedWindowTitle(pid: pid_t) -> String {
         let app = AXUIElementCreateApplication(pid)
+        // Read on the main thread as a turn starts: a hung app must not hold it for the 6 s default.
+        AXUIElementSetMessagingTimeout(app, 0.5)
         guard let w = element(app, kAXFocusedWindowAttribute as String) else { return "" }
         return string(w, kAXTitleAttribute as String)
     }

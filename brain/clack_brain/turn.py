@@ -84,6 +84,14 @@ def sentence_for_tag(pending_idx: int, last: tuple[int, str] | None, unspoken: s
     return last[0]
 
 
+def task_msgs(task: asyncio.Future) -> list:
+    """The overlay messages a finished visual task returned; none if it failed or was cancelled (an
+    interrupt cancels grounding). Calls: nothing. Needs: a done task."""
+    if task.cancelled() or task.exception() is not None:
+        return []
+    return task.result()
+
+
 def now_ms() -> float:
     """Monotonic clock in milliseconds (turn metrics). Calls: nothing. Needs: nothing."""
     return time.monotonic() * 1000
@@ -136,6 +144,8 @@ class Turn:
     l3_mark: MarkId | None = None  # right after the screenshot; grounding forks from here
     reply_complete: bool = False  # generation ended and speech finished
     screen_text: str = ""  # "[screen] App: ... | Image 1 is WxH | HH:MM", sent after the image
+    speech_done: asyncio.Event | None = None  # set when the reply's speech ends, or by interrupt()
+    model_work: list[asyncio.Task] = field(default_factory=list)  # grounding / zoom tasks, cancelled on interrupt
 
     def started(self, idx: int) -> asyncio.Event:
         """An event set once sentence idx has started playing (or speech has ended).
@@ -246,7 +256,7 @@ class TurnOrchestrator:
             ax_in_prompt=bool(self.settings("pointing.ax_in_prompt", False)),
             models_3d=bool(self.settings("visuals.models_3d", False)),
         )
-        self.conv = await eng.open_conversation([l1])
+        self.conv = await eng.open_conversation([l1], stable_prefix=builder.stable_prefix(l1.text()))
         self.conv_engine = eng
         self.conv_image_size = image_size
         self.l1_mark = await eng.mark(self.conv)
@@ -329,12 +339,10 @@ class TurnOrchestrator:
             await self.send(P.ErrorMsg(code="models_loading", message="Models are still loading.", turn_id=t.id))
         if m.mode == "talk":
             if self.mm.stt:
-                async def partial(text: str, t=t) -> None:
-                    """Forward a partial transcript while this turn is current. Calls: send(SttPartial)."""
-                    if self.turn is t and not t.finished:
-                        await self.send(P.SttPartial(turn_id=t.id, text=text))
-
-                t.stt = self.mm.stt.start_session(on_partial=partial, partial_interval_s=2.0)
+                # No live partials for talk turns: the shell only shows them while dictating, and each
+                # re-transcription took the GPU from the screenshot prefill running at the same time
+                # (about 0.2 s every 2 s of speech), which delayed the reply. Dictation keeps them.
+                t.stt = self.mm.stt.start_session(on_partial=None)
             await self.status("listening")
         t.prep_task = asyncio.create_task(self._prepare_for_turn(t))
 
@@ -396,7 +404,11 @@ class TurnOrchestrator:
             await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
             if hasattr(self.conv_engine, "fork"):
                 t.l3_mark = await self.conv_engine.mark(self.conv, keep=True)
-        t.mark("t_warm_done")
+            t.mark("t_warm_done")
+            # The screen line comes next in the final prompt (_reply), so read it now while the user is
+            # still talking (about 30 tokens, 0.2 s on the 9B). Skipped when a stroke crop will go first.
+            if not t.strokes and not t.cancelled and hasattr(self.conv_engine, "prefill_ahead"):
+                await self.conv_engine.prefill_ahead(self.conv, [TextPart("\n" + t.screen_text)])
 
     def _ax_prompt_lines(self, t: Turn) -> str:
         """The optional element list for the prompt (pointing.ax_in_prompt), in model coordinates.
@@ -501,6 +513,13 @@ class TurnOrchestrator:
         r.interrupted = True
         if r.speech:
             r.speech.cancel()
+        # A cancelled speech pipeline never reports done, so wake the reply here; and stop its grounding
+        # and zoom work, whose points would be cleared anyway. Without this a reply interrupted while
+        # speaking held the next turn for the full 3 s below, and committed its history minutes later.
+        if r.speech_done is not None:
+            r.speech_done.set()
+        for task in r.model_work:
+            task.cancel()
         self.mm.player.clear()
         if self.conv_engine and self.conv:
             await self.conv_engine.cancel(self.conv)
@@ -716,6 +735,10 @@ class TurnOrchestrator:
             """Sentence idx started playing: mark first audio and send speech.sentence_start. Calls: send, status."""
             if idx == 0:
                 t.mark("t_first_audio")
+                synth = sp.synth_times.get(0)
+                if synth is not None:  # where the time between the first sentence and its audio goes
+                    t.metrics["t_tts0_asked"] = round(synth[0] * 1000 - t.t0, 1)
+                    t.metrics["t_tts0_done"] = round(synth[1] * 1000 - t.t0, 1)
                 asyncio.ensure_future(self.status("speaking"))
             t.sentence_started(idx)
             marks, dur = sp.timings.get(idx, (None, None))
@@ -737,6 +760,7 @@ class TurnOrchestrator:
                             voice=self.settings("voice.voice"), speed=float(self.settings("voice.speed", 1.0)),
                             on_error=on_error)
         t.speech = sp
+        t.speech_done = done
         return sp
 
     async def _speech_done(self, t: Turn) -> None:
@@ -789,10 +813,9 @@ class TurnOrchestrator:
                     keep.append((idx, item))
                 elif isinstance(item, asyncio.Task):
                     if item.done():
-                        await send_msgs(item.result() if not item.exception() else [])
+                        await send_msgs(task_msgs(item))
                     else:  # still grounding: send as soon as it is ready
-                        item.add_done_callback(
-                            lambda f: asyncio.ensure_future(send_msgs(f.result() if not f.exception() else [])))
+                        item.add_done_callback(lambda f: asyncio.ensure_future(send_msgs(task_msgs(f))))
                 else:
                     await send_msgs([item])
             pending = keep
@@ -855,6 +878,7 @@ class TurnOrchestrator:
                         pointed.add(idx)
                     task = asyncio.create_task(self._visual(t, p, idx, len(t.tags_log) - 1))
                     visual_tasks.append(task)
+                    t.model_work.append(task)
                     pending.append((idx, task))
                 elif p.name == "CARD":
                     cid = "card_" + uuid.uuid4().hex[:8]
@@ -1010,8 +1034,13 @@ class TurnOrchestrator:
                     # never later than it would be without zoom.
                     zoom = asyncio.create_task(self.zoom_refine(t, x, y, label))
                     began = asyncio.create_task(t.started(idx).wait())
-                    await asyncio.wait({zoom, began}, return_when=asyncio.FIRST_COMPLETED)
-                    began.cancel()
+                    try:
+                        await asyncio.wait({zoom, began}, return_when=asyncio.FIRST_COMPLETED)
+                    except asyncio.CancelledError:  # interrupted: the zoom is a task of its own, stop it too
+                        zoom.cancel()
+                        raise
+                    finally:
+                        began.cancel()
                     if zoom.done():
                         ref = zoom.result() if zoom.exception() is None else None
                         if ref is not None:
@@ -1028,7 +1057,8 @@ class TurnOrchestrator:
                 msg = P.OverlayPoint(turn_id=t.id, idx=idx, display_id=t.display_id, x=x, y=y, label=label, snapped=snapped)
                 out.append(msg)
                 if late_zoom is not None:
-                    asyncio.create_task(self._refine_later(t, late_zoom, msg, disp))
+                    t.model_work.append(late_zoom)
+                    t.model_work.append(asyncio.create_task(self._refine_later(t, late_zoom, msg, disp)))
             else:
                 out.append(P.OverlayDraw(turn_id=t.id, idx=idx, display_id=t.display_id,
                                          shape=P.Shape(kind="arrow", x=x, y=y), label=label or None))
@@ -1063,10 +1093,24 @@ class TurnOrchestrator:
         """The sentence began before the zoom finished, so the grounded point went first. When the zoom
         lands, send the better point for the same sentence, if that sentence is still playing and the
         point moved enough to matter.
+        If the next sentence starts first, the zoom is stopped: its point could no longer be shown, and it
+        would keep the model busy (at talk priority) while the reply needs it for later points and speech.
+
         Calls: _zoomed, send(OverlayPoint). Needs: the point message already sent (its idx may be clamped).
         """
+        moved_on = asyncio.ensure_future(t.started(msg.idx + 1).wait())
         try:
-            ref = await zoom
+            await asyncio.wait({zoom, moved_on}, return_when=asyncio.FIRST_COMPLETED)
+        except asyncio.CancelledError:
+            zoom.cancel()
+            raise
+        finally:
+            moved_on.cancel()
+        if not zoom.done():
+            zoom.cancel()
+            return
+        try:
+            ref = zoom.result()
         except (asyncio.CancelledError, Exception):  # noqa: BLE001
             return
         if ref is None or t.interrupted or t.spoken_idx != msg.idx:

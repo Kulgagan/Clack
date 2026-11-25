@@ -137,6 +137,19 @@ def build_l1(
     return ChatMessage("system", text)
 
 
+MEMORY_HEADING = "About the user:"  # system_prompt.md: everything from here on is the user's memory
+
+
+def stable_prefix(l1_text: str) -> str | None:
+    """The part of a built L1 before the user's memory (PROFILE, VOLATILE, daily summaries). It only
+    changes with the model, the prompt files and a few settings, so MLXEngine keeps its prefilled cache
+    for the next conversation and launch. None if the prompt has no memory section.
+    Calls: nothing. Needs: L1 text from build_l1.
+    """
+    i = l1_text.find(MEMORY_HEADING)
+    return l1_text[:i] if i > 0 else None
+
+
 @dataclass
 class HistoryTurn:
     """One past turn kept in L2 as text: what the user said, the reply, what was seen.

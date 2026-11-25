@@ -169,3 +169,18 @@ def test_plain_name_or_part_of_a_title_does_not_pull_from_afar():
     assert not snap_point((230, 700), "Mitochondrion", [name], (1512, 982)).snapped
     title = Element(id=1_000_001, role="AXStaticText", frame=(470, 72, 380, 30), title="Linear vs exponential growth (2026)")
     assert not snap_point((700, 200), "exponential (red)", [title], (1512, 982)).snapped
+
+
+def test_banded_resize_is_pixel_for_pixel_a_single_resize():
+    """The model image is resized on threads in bands; it must be exactly what one Lanczos resize gives."""
+    import numpy as np
+    from PIL import Image
+
+    from clack_brain.vision.images import model_image_size, resize_lanczos
+
+    rng = np.random.default_rng(7)
+    for w, h in [(2880, 1864), (3024, 1964), (2880, 1800), (3840, 2160), (2560, 1600)]:
+        img = Image.fromarray(rng.integers(0, 256, (h, w, 3), dtype=np.uint8))  # noise: any coefficient change shows
+        size = model_image_size(w, h, 1024, 32)
+        one = np.asarray(img.resize(size, Image.Resampling.LANCZOS))
+        assert np.array_equal(one, np.asarray(resize_lanczos(img, size))), (w, h)

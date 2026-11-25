@@ -194,6 +194,7 @@ class SpeechPipeline:
         self._enqueued: list[tuple[int, str]] = []
         self._started: set[int] = set()
         self.timings: dict[int, tuple[list[int], int]] = {}  # idx -> (word start ms, duration ms)
+        self.synth_times: dict[int, tuple[float, float]] = {}  # idx -> (synthesis asked, done), monotonic s (metrics)
         self._task = asyncio.create_task(self._worker())
         self._watch = asyncio.create_task(self._watchdog()) if player is not None else None
         self.t_first_audio: float | None = None
@@ -303,6 +304,7 @@ class SpeechPipeline:
                     self.on_start(idx)
                     await asyncio.sleep(len(text.split()) * self.ms_per_word / 1000)
                     continue
+                t_asked = time.monotonic()
                 try:
                     timed = getattr(self.tts, "synthesize_timed", None)
                     if timed is not None:
@@ -312,6 +314,7 @@ class SpeechPipeline:
                         audio = await self.tts.synthesize(text, self.voice, self.speed)
                 finally:
                     self._outstanding -= 1
+                self.synth_times[idx] = (t_asked, time.monotonic())
                 if self._cancelled:
                     return
                 if self.player is None:  # the watchdog switched to captions only

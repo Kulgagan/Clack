@@ -77,6 +77,7 @@ class ModelManager:
         self.progress = StartupProgress(on_progress)
         self._lock = asyncio.Lock()
         self.listeners: list[Callable[[], Awaitable[None]]] = []
+        self.prefix_dir = None  # server.Brain sets <app support>/cache: MLX engines keep the prompt's start there
 
     # ------------------------------------------------------------ queries
     def spec(self, role: str) -> ModelSpec:
@@ -192,14 +193,14 @@ class ModelManager:
                 self.stt = ParakeetSTT(runner=self._run_audio)
                 await self._fetch("stt", self.stt.model_id, ParakeetSTT.files())
                 await self._step("stt", "loading")
-                await self.stt.load()
+                await self._load_cached(self.stt)
             await self._step("stt", "ready")
             if self.tts is None or self.tts.model is None:
                 self.tts = KokoroTTS(voice=self.settings.get("voice.voice", "af_heart"),
                                      speed=float(self.settings.get("voice.speed", 1.0)), runner=self._run_audio)
                 await self._fetch("tts", self.tts.model_id, KokoroTTS.files())
                 await self._step("tts", "loading")
-                await self.tts.load()
+                await self._load_cached(self.tts)
                 self.player.sample_rate = self.tts.sample_rate
             await self._step("tts", "ready")
             for key in self._load_order():
@@ -208,6 +209,19 @@ class ModelManager:
             await self._step("warmup", "loading")
         for fn in self.listeners:
             await fn()
+
+    @staticmethod
+    async def _load_cached(model) -> None:
+        """Load a speech model whose files _fetch just made sure are cached, without asking the Hub
+        about them again; if that fails (a file the loader wants is missing), load it as before.
+        Calls: hub.offline, model.load. Needs: a ParakeetSTT or KokoroTTS."""
+        try:
+            with hub.offline():
+                await model.load()
+        except Exception:  # noqa: BLE001
+            log.info("offline load of %s failed, loading with network", getattr(model, "model_id", model), exc_info=True)
+            model.model = None
+            await model.load()
 
     async def _load_model(self, key: str) -> None:
         """Create and load one LLM engine (no-op if already loaded), moving its step along.
@@ -221,6 +235,8 @@ class ModelManager:
         self.loading = key
         await self._step(key, "loading")
         eng = make_engine(spec, self.worker)
+        if hasattr(eng, "prefix_dir") and self.prefix_dir is not None:
+            eng.prefix_dir = self.prefix_dir  # keeps the system prompt's prefilled start between launches
         await eng.load()
         self.engines[key] = eng
         self.loading = None

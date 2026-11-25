@@ -69,6 +69,7 @@ class Brain:
         self.dictionary = Dictionary(self.root / "dictionary.json")
         self.worker = default_worker()
         self.models = ModelManager(self.settings, self.worker, self._status, on_progress=self._send_progress)
+        self.models.prefix_dir = self.root / "cache"
         self.turns = TurnOrchestrator(self)
         self.dictation = DictationFlow(self)
         self.scenes = SceneManager(self)

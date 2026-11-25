@@ -165,7 +165,19 @@ class ParakeetSession:
                 and self.n - self.committed_n > self.sr // 2 and self.vad.speech_ms > 200):
             self._last_partial_t = now
             self._partial_task = asyncio.create_task(self._partial())
+        elif not self.on_partial and not busy and self.n - self.committed_n > SEGMENT_MAX_S * self.sr:
+            # no live partials wanted (talk turns): still commit very long audio as it comes in,
+            # so finalize has only the tail left to transcribe
+            self._partial_task = asyncio.create_task(self._commit_in_background())
         return None
+
+    async def _commit_in_background(self) -> None:
+        """Commit long audio without producing a partial (sessions without on_partial).
+        Calls: _commit_long. Needs: nothing else; finalize redoes anything left uncommitted."""
+        try:
+            await self._commit_long()
+        except Exception:  # noqa: BLE001
+            log.exception("background segment commit failed")
 
     def _pause_cut(self, start: int, end: int) -> int:
         """Pick a quiet 20 ms frame between start+60% and end to cut a long segment.

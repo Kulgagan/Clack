@@ -216,8 +216,9 @@ class Engine(Protocol):
     supports_staged_prefill: bool
     supports_json_schema: bool
 
-    async def open_conversation(self, l1: list[ChatMessage]) -> ConvHandle:
-        """Start a conversation with the L1 system prompt. Calls/Needs: implementation-defined."""
+    async def open_conversation(self, l1: list[ChatMessage], stable_prefix: str | None = None) -> ConvHandle:
+        """Start a conversation with the L1 system prompt; stable_prefix is the start of the system
+        prompt that rarely changes (MLX keeps its cache). Calls/Needs: implementation-defined."""
         ...
 
     async def extend(self, conv: ConvHandle, fragment: Fragment) -> None:

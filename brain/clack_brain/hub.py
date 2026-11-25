@@ -16,6 +16,7 @@ Used by: runtime.ModelManager.load_all (speech recognition and voice).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import fnmatch
 import logging
 import os
@@ -61,6 +62,23 @@ def total_bytes(repo_id: str, patterns: list[str]) -> int | None:
         return None
     sizes = [s.size or 0 for s in info.siblings or [] if any(fnmatch.fnmatch(s.rfilename, p) for p in patterns)]
     return sum(sizes) or None
+
+
+@contextlib.contextmanager
+def offline():
+    """No Hub requests inside: for loaders whose files are already cached (ensure just checked).
+    parakeet_mlx and mlx_audio otherwise ask the Hub whether each cached file is current on every
+    start, about 1.5 s of network on each launch (and a wait when the network is slow).
+    Calls: huggingface_hub.constants. Needs: nothing; the previous setting is restored.
+    """
+    from huggingface_hub import constants
+
+    before = constants.HF_HUB_OFFLINE
+    constants.HF_HUB_OFFLINE = True
+    try:
+        yield
+    finally:
+        constants.HF_HUB_OFFLINE = before
 
 
 def cache_folder(repo_id: str) -> Path:
