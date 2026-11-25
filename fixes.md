@@ -732,3 +732,73 @@ Later replies were fine because the speakers stay open once opened.
 - The first reply of a session is still about a second slower to its first word than later ones (4.4 to
   5.0 s against 3.2 to 4.2 s here). It is not the speakers, which are already open by then; I have not
   measured where it goes (likely the session's first screenshot and grounding).
+
+## 14. The buddy points while it explains
+
+*2026-11-25, not committed yet*
+
+**What was wrong.** Pointing is the main feature, but when asked to explain something on screen the buddy
+often just talked. In the conversation logs (2026-11-24/25) about half of the "explain this" turns had no
+visual tag at all ("the first column of circles is the input..."), and "explain it with a diagram" drew a
+new [DIAGRAM] instead of using the one on screen. The new bench reproduced it: 38% of explanations had no
+point, the first point came in the third sentence, and "with a diagram" never pointed on screen.
+
+**Why.** The prompt asked for only 2 to 5 parts and at most 6 tags, had no example of an on-screen
+explanation (the diagram rule next to it has a long one), and its diagram rule ("when they ask how
+something works ... answer with a quick diagram") also matched questions about things on screen. The 9B
+also simply forgets tags, and nothing caught a sentence that named a visible part without one.
+
+**What changed**
+- **Prompt** (`prompt/system_prompt.md`, `prompt/builder.py`). Whenever a reply talks about something
+  visible, it points at it. An explanation points from its first sentence, covers 3 to 7 parts with one
+  point per sentence, points at unlabelled parts too (with a short name), starts from what the user
+  circled, and uses the diagram on screen even when they say "diagram" (a new [DIAGRAM] only when they ask
+  to draw or make one). A worked example (a heart diagram) shows the shape. "What's on my screen" points at
+  each thing it names. The example's points are written as `{@x,y}` per mille and shown in the model's own
+  coordinate format (`builder.example_xy`).
+- **Cap** 6 -> 8 visual tags (`turn.MAX_VISUAL_TAGS`).
+- **Auto-points** (`pointing.named_element`, `turn._generate`). In a reply about the screen (the user
+  circled or pointed, the model already pointed, or the reply talks about the screen), a sentence that got
+  no tag but names on-screen text (OCR lines and AX titles: "the positional encoding", "the compressor")
+  points at that text, with no model call. It waits until the next sentence begins, so a tag written just
+  after its sentence still wins. Skipped: replies that draw a diagram, labels on screen more than once
+  (unless one is inside the user's stroke), single short or common words, long lines such as window
+  titles, and the label the buddy is already on. Logged as `AUTO_POINT` tags and the `points_auto` metric.
+- **Corner guard** (`pointing.corner_answer`). After the prompt change the 9B sometimes answered grounding
+  on a code screen with a line and column, `[POINT:11,10]`, which would send the buddy to the top-left
+  corner. A grounding answer in the corner while the reply pointed elsewhere now keeps the reply's guess
+  (`points_ground_corner` metric). A real corner target (the Apple menu) still works.
+
+**Checked**
+- New bench `bench/explain_pointing_eval.py`: the questions from the logs (how does this work, explain it
+  with a diagram, what is this right here with a circle, walk me through it, what's on my screen) on 7
+  screens, including a neural network and a transformer like the ones in the logs, 2 samples each, A/B
+  against a worktree of HEAD. `--rescore` replays saved replies through the real reply loop with OCR.
+
+  | | Before | Prompt | Prompt + auto-points |
+  |---|---|---|---|
+  | Points per explanation | 2.8 | 5.0 | 5.7 |
+  | Explanations with no point | 38% | 13% | 9% |
+  | Sentences with a point | 28% | 52% | 59% |
+  | First point (median sentence) | 2 | 1 | 0 |
+  | "What's on my screen": no point | 71% | 14% | 7% |
+  | "Explain it with a diagram": drew a new one | 100% | 79% | 79% |
+
+  Controls unchanged: "what app am I in" gets at most one point, and how something works that is not on
+  screen still gets a [DIAGRAM] and no [POINT].
+- Auto-points: all 52 in the replay land on text their sentence names; 29 are on the part itself, the
+  rest on its written name (a leader-line label, an axis label, the figure's title).
+- Grounding accuracy (`diagram_pointing_eval.py --stages ground,zoom640@384`, greedy, 40 fixed parts):
+  hits 12% -> 18% grounded and 40% -> 48% after zoom, but mean error 66 -> 80 pt, from the corner answers
+  above (now guarded) and two chart lines. Any prompt edit moves this model's grounding; see entry 11.
+- Timing (`--race --ocr`, same day): 20/24 points shown within 0.25 s of their sentence against 20/22
+  before; worst 0.9 s against 3.4 s.
+- 283 brain tests pass (7 new: label matching, auto-points through the real reply loop, a tag after its
+  sentence not doubled, no auto-points off-screen, the corner guard, example coordinates per format).
+
+**Found, not changed**
+- "Explain it with a diagram" still draws a new diagram 79% of the time when one is on screen; the 9B
+  follows the word "diagram" over the rule. It then walks its own diagram with [FOCUS], so the cursor
+  still moves, just not on the screen.
+- Point accuracy is still the weak part, not the number of points: about half land on the part after zoom
+  on diagrams, and code lines are worst. Not yet tried on real screens with a person at the Mac.

@@ -38,7 +38,7 @@ from . import protocol as P
 from .llm.engine import ConvHandle, Fragment, GenParams, ImagePart, MarkId, TextPart
 from .parse.tags import (LABEL_TAGS, VISUAL_TAGS, InlineLabels, Tag, TagParser, Text, TypeBlock, parse_tag,
                          sanitize_for_speech, strip_tags)
-from .pointing import Pointing
+from .pointing import SCREEN_TALK, Pointing, named_element, words_key
 from .prompt import builder
 from .tts.chunker import SentenceChunker
 from .tts.player import SpeechPipeline
@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-MAX_VISUAL_TAGS = 6  # the prompt asks for 4, or 6 when walking the user through something on screen
+MAX_VISUAL_TAGS = 8  # the prompt asks for 4, or 8 when explaining something on screen
 PART_CLICK_SCREENSHOT_MAX_AGE_S = 10.0
 OCR_ID_BASE = 1_000_000  # ids for on-screen text elements, clear of the shell's AX ids
 ANNOUNCES_DIAGRAM = re.compile(r"\b(diagram|map|chart|flowchart|sketch|picture)\b", re.IGNORECASE)
@@ -791,6 +791,12 @@ class TurnOrchestrator:
         last_pointed: list[tuple[int, str] | None] = [None]  # (sentence, label) of the latest POINT
         chunks_emitted = 0
         last_chunk: list = [None]  # (idx, text) of the most recent chunk
+        tagged: set[int] = set()  # sentences with a visual tag or [FOCUS] of the model's (auto-points skip them)
+        auto_due: list[tuple[int, str] | None] = [None]  # the last sentence, until the model has moved past it
+        auto_used: set[str] = set()  # on-screen labels already auto-pointed at in this reply
+        n_auto = 0
+        auto_on = t.mode in ("talk", "type") and t.geom is not None and bool(t.screen_words or t.ax)
+        stroke_box = tuple(t.strokes[-1].bbox) if t.strokes else None
 
         async def send_msgs(msgs: list[P.Msg]) -> None:
             """Send overlay messages, clamping idx to the last sentence once it is known. Calls: send."""
@@ -825,11 +831,45 @@ class TurnOrchestrator:
             if chunks_emitted == 0:
                 t.mark("t_first_sentence")
             chunks_emitted += 1
+            await auto_point()  # two sentences in one piece: the earlier one is over
             last_chunk[0] = (c.idx, text)
             t.said.append(text)
             await self.send(P.AssistantSentence(turn_id=t.id, idx=c.idx, text=text))
             speech.say(c.idx, text)
             await release(c.idx)
+            auto_due[0] = (c.idx, text)
+
+        async def auto_point() -> None:
+            """The sentence in auto_due is over, and so are any tags the model writes after it. If it got no
+            visual tag, the reply is about the screen and the sentence names on-screen text, point at that text.
+            About the screen: the user circled or pointed, the model has pointed in this reply, or the reply
+            talks about the screen (SCREEN_TALK). Never in a reply that draws a diagram (the cursor is on it).
+
+            Calls: pointing.named_element, send_msgs. Needs: the turn's OCR lines and AX elements.
+            """
+            nonlocal n_auto
+            due, auto_due[0] = auto_due[0], None
+            if due is None or not auto_on:
+                return
+            idx, text = due
+            if (idx in tagged or t.diagram_id or t.spoken_idx > idx or n_visual + n_auto >= MAX_VISUAL_TAGS
+                    or not (t.strokes or n_visual or SCREEN_TALK.search(" ".join(t.said)))):
+                return
+            skip = set(auto_used)
+            if last_pointed[0] is not None:
+                skip.add(words_key(last_pointed[0][1]))  # the buddy is there already
+            hit = named_element(text, t.screen_words + t.ax, skip, stroke_box)
+            if hit is None:
+                return
+            el, key = hit
+            n_auto += 1
+            auto_used.add(key)
+            last_pointed[0] = (idx, el.title.strip().lower())
+            t.last_point = el.center
+            t.tags_log.append({"name": "AUTO_POINT", "args": el.title})
+            t.metrics["points_auto"] = t.metrics.get("points_auto", 0) + 1
+            await send_msgs([P.OverlayPoint(turn_id=t.id, idx=idx, display_id=t.display_id, x=el.center[0],
+                                            y=el.center[1], label=el.title, snapped=True)])
 
         async def say(text: str) -> None:
             """Add spoken text and emit the sentences it completes. Calls: SentenceChunker.push, emit_chunk."""
@@ -845,6 +885,8 @@ class TurnOrchestrator:
             """
             nonlocal n_visual
             if isinstance(ev, Text):
+                if ev.text.strip():
+                    await auto_point()  # the next sentence has begun, so the last one has all its tags
                 await say(labels.text(ev.text))
             elif isinstance(ev, TypeBlock):
                 await say(labels.flush())
@@ -871,6 +913,7 @@ class TurnOrchestrator:
                         return
                     if p.name == "POINT":
                         pointed.add(idx)
+                    tagged.add(idx)
                     task = asyncio.create_task(self.pointing.overlays(t, p, idx, len(t.tags_log) - 1))
                     visual_tasks.append(task)
                     t.model_work.append(task)
@@ -907,6 +950,7 @@ class TurnOrchestrator:
                     msg = self.b.diagrams.focus_msg(p.text, t.id, idx)
                     if msg is not None:
                         pointed.add(idx)
+                        tagged.add(idx)
                         pending.append((idx, msg))
                 elif p.name == "AGENT":
                     t.agent_tasks.append(p.text)
@@ -928,6 +972,7 @@ class TurnOrchestrator:
                 await say(labels.flush())
                 for c in chunker.flush():
                     await emit_chunk(c)
+                await auto_point()
                 last = max(0, chunker.next_idx - 1)
                 final_last[0] = last  # tags after all text belong to the last sentence
                 for _, m in pending:

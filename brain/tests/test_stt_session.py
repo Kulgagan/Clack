@@ -96,3 +96,14 @@ def test_stable_prefix_is_the_prompt_before_the_memory():
     assert p and l1.startswith(p) and other.startswith(p)
     assert "likes tea" not in p and builder.MEMORY_HEADING not in p
     assert builder.stable_prefix("no memory section here") is None
+
+
+def test_the_prompts_example_points_are_written_in_the_models_coordinate_format():
+    def heart(fmt, size=None):
+        l1 = builder.build_l1(coord_format=fmt, image_size=size, profile_md="", volatile_md="", daily=[]).text()
+        assert "{@" not in l1
+        return l1[l1.rfind("[POINT:", 0, l1.find(":Heart]")):l1.find(":Heart]")]
+
+    assert heart("norm1000") == "[POINT:500,130"
+    assert heart("norm1") == "[POINT:0.500,0.130"
+    assert heart("image_px", (1024, 672)) == "[POINT:512,87"

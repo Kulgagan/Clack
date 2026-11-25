@@ -15,6 +15,7 @@ Used by: turn.py (most functions), dictation/cleanup.py and scene3d/generate.py
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -41,6 +42,7 @@ DIAGRAM_RULE = (
     "- When they ask how something works, or about a process, cycle, flow or structure that is not on\n"
     "  screen, answer with a quick diagram: one sentence that answers, then \"Here's a quick diagram.\",\n"
     "  then the [DIAGRAM] tag, then walk through it with a [FOCUS] right before the words about each box.\n"
+    "  If image 1 already shows it, point at it on screen instead.\n"
     "- [DIAGRAM:title; A -> B: label; B -> C]  draws a simple flowchart in a panel. 3 to 8 boxes named\n"
     "  in 1 to 3 words; arrow labels are optional. A box may have a short note in parentheses:\n"
     "  Compressor (squeezes the gas). Write the whole tag on one line.\n"
@@ -71,6 +73,28 @@ SCENE3D_RULE = (
     "  something like \"I'll pull up a 3D model\".\n"
     "- [FOCUS3D:part_id]  highlights a part of the open 3D model.\n"
 )
+
+# {@x,y} in system_prompt.md: an example point, written per mille of image 1 and shown in the model's format.
+EXAMPLE_XY = re.compile(r"\{@(\d+),(\d+)\}")
+
+
+def example_xy(text: str, fmt: str, wi: int | None, hi: int | None) -> str:
+    """Write the prompt's example points ({@500,130}, per mille) in the model's coordinate format.
+
+    Calls: vision.coords.format_model_number. Needs: the coord format (and image size for image_px).
+    """
+    def one(m: re.Match) -> str:
+        x, y = int(m.group(1)) / 1000, int(m.group(2)) / 1000
+        if fmt == "norm1":
+            sx, sy = x, y
+        elif fmt == "image_px" and wi and hi:
+            sx, sy = x * wi, y * hi
+        else:
+            sx, sy = x * 1000, y * 1000
+        return f"{format_model_number(sx, fmt)},{format_model_number(sy, fmt)}"
+
+    return EXAMPLE_XY.sub(one, text)
+
 
 # Rough token budget for L2 in a 16K context (BUILD.md 7.2).
 L2_BUDGET = 6000
@@ -115,9 +139,10 @@ def build_l1(
     ax_in_prompt: bool = False,
     models_3d: bool = False,
 ) -> ChatMessage:
-    """Fill system_prompt.md: coordinate spec, optional AX / agent rules, diagram (or 3D) rule, memory, daily summaries.
+    """Fill system_prompt.md: example points, coordinate spec, optional AX / agent rules, diagram (or 3D) rule,
+    memory, daily summaries.
 
-    Calls: load_prompt("system_prompt.md"), vision.coords.coord_spec, clip_chars.
+    Calls: load_prompt("system_prompt.md"), example_xy, vision.coords.coord_spec, clip_chars.
     Needs: PROFILE.md / VOLATILE.md / daily summaries (memory/store.py), the
         coord format (llm/profiles.py) and the agents.enabled / pointing.ax_in_prompt / visuals.models_3d settings.
     """
@@ -125,7 +150,7 @@ def build_l1(
     wi, hi = image_size or (None, None)
     spec = coord_spec(coord_format, wi, hi)
     text = (
-        tpl.replace("{COORD_SPEC}", spec)
+        example_xy(tpl, coord_format, wi, hi).replace("{COORD_SPEC}", spec)
         .replace("{AX_RULE}", AX_RULE if ax_in_prompt else "")
         .replace("{AGENT_RULE}", AGENT_RULE if agents_enabled else "")
         .replace("{VISUAL_RULE}", SCENE3D_RULE if models_3d else DIAGRAM_RULE)

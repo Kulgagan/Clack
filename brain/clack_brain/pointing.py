@@ -6,6 +6,9 @@ when nothing is there to snap to, look again on a close-up (zoom). The zoom race
 the sentence starts first, the grounded point shows at once and the zoomed one follows as a small
 correction. [CIRCLE], [HIGHLIGHT] and [UNDERLINE] become drawings; a labelled circle is grounded too.
 
+Auto-points (named_element): in a reply about the screen, a sentence that names a piece of on-screen
+text (a diagram's label, a button) but got no tag from the model points at that text anyway.
+
 Calls: vision.coords (model <-> display), vision.ground.ground, vision.snap (snap_point, snap_box),
     vision.images.centered_crop, vision.zoom.zoomed_point, protocol (OverlayPoint, OverlayDraw, Shape),
     and through the TurnOrchestrator: settings, the talk engine and conversation, send.
@@ -17,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import TYPE_CHECKING
 
 from . import protocol as P
@@ -37,6 +41,87 @@ ZOOM_CROP_F = 640    # full-capture pixels around the point (about 320 pt on a R
 ZOOM_IMAGE = 384     # pixels the crop is shrunk to before the model reads it
 ZOOM_ACCEPT_F = 288  # a zoomed answer further than this from the point it started from is ignored
 REFINE_MIN_PT = 8.0  # a late zoom moves the buddy only if it lands at least this far from the first point
+
+# A grounding answer in the very top-left corner while the reply's own guess was elsewhere is not a
+# point: on a code screen the 9B sometimes answers with a line and column, [POINT:11,10] (seen after
+# the 2026-11-25 prompt change, bench/results/explain_pointing_*). The reply's guess is kept instead.
+CORNER_PT = 40.0       # display points from the top-left corner
+CORNER_GUESS_PT = 120.0  # how far the reply's own guess must be from the corner for it to win
+
+
+def corner_answer(grounded: tuple[float, float], guess: tuple[float, float]) -> bool:
+    """True when grounding answered the top-left corner but the reply pointed somewhere else.
+    Calls: nothing. Needs: both points in display points.
+    """
+    return grounded[0] <= CORNER_PT and grounded[1] <= CORNER_PT and (guess[0] ** 2 + guess[1] ** 2) ** 0.5 > CORNER_GUESS_PT
+
+
+# Auto-points. In the conversation logs (2026-11-24/25) about half of the explanations of something on
+# screen had no visual tag at all: the model described "the first column of circles" or "the positional
+# encoding" without pointing. A reply counts as being about the screen when the user circled or pointed,
+# when the model has already pointed in it, or when it talks about the screen in words like these.
+SCREEN_TALK = re.compile(
+    r"\b(?:on (?:your|the) screen|you(?:'re|’re| are) (?:looking at|watching|reading)|you (?:circled|pointed|drew|marked)"
+    r"|(?:this|that|the) (?:diagram|chart|graph|figure|picture|image|page|window|code|video|map|screen|plot|table|schematic)"
+    r"|right here|over here|on the (?:left|right)|at the (?:top|bottom))\b", re.IGNORECASE)
+_KEY_WORDS = re.compile(r"[a-z0-9]+")
+_PAREN = re.compile(r"\([^)]*\)")
+# Single words too common in speech to be taken for an on-screen label on their own.
+COMMON_WORDS = frozenset("""
+about above after again along among another around being below between could every first going great
+having might never other right since small still their there these thing things think those three through
+today under using where which while would years video image images screen search share window layer
+layers point points number numbers value values model models second
+""".split())
+
+
+def words_key(text: str) -> str:
+    """Lowercase words only: "Multi-Head Attention" -> "multi head attention". Calls: nothing."""
+    return " ".join(_KEY_WORDS.findall(text.lower()))
+
+
+def label_key(text: str) -> str | None:
+    """The lowercase words an on-screen label is named by in a sentence, or None when it is too long
+    (a sentence, a window title), too short or too common to be matched safely.
+    Calls: nothing. Needs: nothing.
+    """
+    key = words_key(text)
+    words = key.split()
+    if not words or len(words) > 5 or len(key) > 40:
+        return None
+    if len(words) == 1:
+        w = words[0]
+        if w.isdigit():
+            return key if len(w) >= 3 else None
+        return key if len(w) >= 5 and w not in COMMON_WORDS else None
+    if all(len(w) < 4 or w in COMMON_WORDS for w in words):  # "of the", "on the left"
+        return None
+    return key
+
+
+def named_element(sentence: str, elements: list[Element], skip: set[str] = frozenset(),
+                  inside: tuple[float, float, float, float] | None = None) -> tuple[Element, str] | None:
+    """The on-screen text a sentence names: the earliest (then longest) label found in it as whole words.
+    A label that more than one element carries is ambiguous and skipped, unless exactly one of them is
+    inside the user's stroke (inside: x1, y1, x2, y2 display points). Labels in skip are not used.
+
+    Calls: label_key. Needs: the turn's OCR lines and AX elements.
+    """
+    said = f" {words_key(sentence)} "
+    found: dict[str, list[Element]] = {}
+    for e in elements:
+        short = _PAREN.sub(" ", e.title)  # "Condenser (indoor coil)" is also named "the condenser"
+        for key in dict.fromkeys(k for k in (label_key(e.title), label_key(short) if short != e.title else None) if k):
+            if key not in skip and f" {key} " in said:
+                found.setdefault(key, []).append(e)
+                break
+    for key in sorted(found, key=lambda k: (said.find(f" {k} "), -len(k))):
+        els = found[key]
+        if len(els) > 1 and inside is not None:
+            els = [e for e in els if inside[0] <= e.center[0] <= inside[2] and inside[1] <= e.center[1] <= inside[3]]
+        if len(els) == 1:
+            return els[0], key
+    return None
 
 
 class Pointing:
@@ -89,11 +174,14 @@ class Pointing:
                 x, y = C.model_point_to_display(p.numbers[0], p.numbers[1], g)
                 label = p.label
                 gp = await self.ground(t, label, "point")
-                if gp is not None:
+                gd = C.model_point_to_display(gp[0], gp[1], g) if gp is not None else None
+                if gd is not None and corner_answer(gd, (x, y)):
+                    t.metrics["points_ground_corner"] = t.metrics.get("points_ground_corner", 0) + 1
+                elif gd is not None:
                     # Trusted even when it is far from the reply's own guess: on diagrams that guess is the
                     # worst signal (median 118 pt off), and a 400 pt gate threw away better groundings 4
                     # times out of 6 (bench/diagram_pointing_eval.py --tour, 2026-11-25).
-                    x, y = C.model_point_to_display(gp[0], gp[1], g)
+                    x, y = gd
                     t.metrics["points_grounded"] = t.metrics.get("points_grounded", 0) + 1
                 targets = t.ax + t.screen_words  # on-screen text covers what Accessibility does not (diagrams, PDFs)
                 if snap_on and targets:
