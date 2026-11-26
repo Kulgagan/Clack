@@ -1,0 +1,201 @@
+<template>
+  <style>
+    @font-face { font-family: "NY"; src: url("assets/fonts/NewYork.ttf") format("truetype"); font-weight: 1 1000; }
+    @font-face { font-family: "SF"; src: url("assets/fonts/SFNS.ttf") format("truetype"); font-weight: 1 1000; }
+    #root { position: absolute; inset: 0; overflow: hidden; background: #f4efe6; }
+    #p-title { left: 0; width: 1920px; top: 140px; font-size: 88px; text-align: center; }
+    #p-keys { left: 834px; top: 296px; }
+    #p-bub { left: 1100px; top: 680px; width: 180px; transform-origin: 0% 100%; opacity: 0; }
+    #p-bt2, #p-bt3 { opacity: 0; }
+    /* real Clack screens, rendered from diagram.html and home.html (see REVIEW.md) */
+    .shot { position: absolute; border-radius: 18px; overflow: hidden; background: #f4efe6;
+      box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.08), 0 30px 80px rgba(17, 17, 17, 0.16), 0 6px 18px rgba(17, 17, 17, 0.08); }
+    .shot img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+    #p-panel { left: 435px; top: 508px; width: 1050px; height: 705px; opacity: 0; }
+    #p-panel img.f { opacity: 0; }
+    #p-home { left: 1800px; top: 410px; width: 1300px; height: 900px; }
+    #p-home img { opacity: 0; }
+    #p-home img.h-ember { opacity: 1; }
+  </style>
+  <div id="root" data-composition-id="point" data-width="1920" data-height="1080">
+    <div id="p-cam" class="cam">
+      <div class="paper" data-layout-ignore></div>
+      <div id="p-title" class="title">Ask, and it shows you</div>
+      <div id="p-keys" class="keys">
+        <div class="key glass"><span>⌃</span></div>
+        <div class="key glass"><span>⌥</span></div>
+      </div>
+
+      <!-- Clack's diagram panel: the plain diagram and one frame per [FOCUS] box, in Clack's colour -->
+      <div id="p-panel" class="shot" data-layout-ignore>
+        <img src="assets/clack/dia-base.png" alt="Clack diagram: Water cycle" />
+        <img class="f" id="f-sun" src="assets/clack/dia-sun.png" alt="" />
+        <img class="f" id="f-evaporation" src="assets/clack/dia-evaporation.png" alt="" />
+        <img class="f" id="f-condensation" src="assets/clack/dia-condensation.png" alt="" />
+        <img class="f" id="f-precipitation" src="assets/clack/dia-precipitation.png" alt="" />
+        <img class="f" id="f-collection" src="assets/clack/dia-collection.png" alt="" />
+      </div>
+
+      <!-- Clack's Home window, Settings: one frame per colour swatch -->
+      <div id="p-home" class="shot" data-layout-ignore>
+        <img class="h-ember" src="assets/clack/home-ember.png" alt="Clack Home: Settings" />
+        <img class="h-amber" src="assets/clack/home-amber.png" alt="" />
+        <img class="h-lime" src="assets/clack/home-lime.png" alt="" />
+        <img class="h-mint" src="assets/clack/home-mint.png" alt="" />
+        <img class="h-sky" src="assets/clack/home-sky.png" alt="" />
+        <img class="h-iris" src="assets/clack/home-iris.png" alt="" />
+        <img class="h-rose" src="assets/clack/home-rose.png" alt="" />
+      </div>
+
+      <div id="p-bub" class="glass bubble">
+        <div id="p-bt1" class="bt">Listening...</div>
+        <div id="p-bt2" class="bt">how does rain actually form?</div>
+        <div id="p-bt3" class="bt">Transcribing...</div>
+      </div>
+      <div id="p-ink" class="ink">
+        <svg viewBox="0 0 20 28"><path d="M1.5 1.5 L1.5 22.5 L6.6 17.6 L10.1 25.6 L13.6 24.1 L10.2 16.3 L17.2 16.3 Z" /></svg>
+      </div>
+      <div id="p-buddy" class="buddy">
+        <div class="b-wave"></div><div class="b-wave"></div>
+        <div class="b-aura"></div>
+        <div class="b-sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="b-wig">
+          <svg class="b-bloom" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z" /></svg>
+          <svg class="b-arrow" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z" /></svg>
+          <svg class="b-trace" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z" /></svg>
+          <div class="b-dots"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- screen space: Clack's live caption, one sentence at a time -->
+    <div class="capwrap">
+      <div id="p-c1" class="caption glass"><i class="dot"></i><span class="ct">The sun heats the water,</span></div>
+      <div id="p-c2" class="caption glass"><i class="dot"></i><span class="ct">it rises as vapor,</span></div>
+      <div id="p-c3" class="caption glass"><i class="dot"></i><span class="ct">cools into clouds,</span></div>
+      <div id="p-c4" class="caption glass"><i class="dot"></i><span class="ct">falls back as rain,</span></div>
+      <div id="p-c5" class="caption glass"><i class="dot"></i><span class="ct">and gathers to start over.</span></div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const T = CK.TINT;
+      const tl = gsap.timeline({ paused: true });
+      const cam = $("p-cam"), ink = $("p-ink"), bud = $("p-buddy"), bub = $("p-bub");
+      const keys = Array.from(document.querySelectorAll("#p-keys .key"));
+      const est = (s) => Array.from(s).reduce((a, ch) => a + (ch === " " ? 6.6 : "mw".includes(ch) ? 19 : "iltfj.,'?".includes(ch) ? 6.8 : 12.4), 0);
+      const off = (p) => ({ x: p.x + 36, y: p.y + 36 });
+
+      // 0.0  whip in from above (content travels down, as the dictate scene left it)
+      CK.camSet(tl, cam, 0, 960, 540 - 1600, 1);
+      tl.fromTo(cam, { filter: "blur(14px)" }, { filter: "blur(0px)", duration: 0.5, ease: "power2.out" }, 0);
+      CK.camTo(tl, cam, 0, 960, 540, 1, 0.55, "power2.out");
+      CK.wordsIn(tl, CK.split($("p-title")), 0.14, 0.07);
+      tl.fromTo(keys, { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out", stagger: 0.07 }, 0.5);
+
+      // 0.6  your cursor settles; hold ctrl + option and ask
+      const ask = { x: 1180, y: 760 };
+      CK.at(tl, ink, 0, { x: 1560, y: 380 });
+      CK.at(tl, bud, 0, off({ x: 1560, y: 380 }));
+      CK.path(tl, ink, [{ x: 1560, y: 380 }, { x: 1350, y: 620 }, ask], 0.6, 0.75, "power2.inOut");
+      CK.path(tl, bud, [off({ x: 1560, y: 380 }), off({ x: 1350, y: 620 }), off(ask)], 0.68, 0.77, "power2.inOut");
+      tl.to(keys, { y: 7, scale: 0.955, duration: 0.08, ease: "power2.out" }, 1.45);
+      CK.glow(tl, bud, 1.48, true, 0.2);
+      CK.voice(tl, bud, 1.6, 3.3, 13);
+      CK.camTo(tl, cam, 1.6, 1000, 800, 1.15, 0.9, "power2.inOut");
+      tl.set(bub, { width: est("Listening...") + 52 }, 0);
+      tl.fromTo(bub, { opacity: 0, scale: 0.94, filter: "blur(6px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 1.6);
+      tl.to($("p-bt1"), { opacity: 0, filter: "blur(4px)", duration: 0.12 }, 1.95);
+      tl.set($("p-bt2"), { opacity: 1 }, 2.0);
+      const q = CK.split($("p-bt2"));
+      q.forEach((w, i) => {
+        const t = 1.98 + i * 0.16;
+        tl.fromTo(w, { opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.12, ease: "power2.out" }, t);
+        tl.to(bub, { width: est(q.slice(0, i + 1).map((x) => x.textContent).join(" ")) + 54, duration: 0.16, ease: "power2.out" }, t - 0.02);
+      });
+
+      // 3.3  let go: Transcribing..., the buddy thinks, your cursor drifts aside
+      tl.to(keys, { y: 0, scale: 1, duration: 0.1 }, 3.3);
+      CK.glow(tl, bud, 3.3, false, 0.18);
+      CK.release(tl, bud, 3.31, 17);
+      tl.to($("p-bt2"), { opacity: 0, filter: "blur(4px)", duration: 0.12 }, 3.32);
+      tl.fromTo($("p-bt3"), { opacity: 0, filter: "blur(4px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.14 }, 3.39);
+      tl.to(bub, { width: est("Transcribing...") + 52, duration: 0.18, ease: "power3.out" }, 3.35);
+      tl.to(bub, { opacity: 0, scale: 0.96, filter: "blur(6px)", duration: 0.2, ease: "power2.in" }, 3.7);
+      CK.think(tl, bud, 3.55, 4.05);
+      tl.set([$("p-title"), $("p-keys")], { opacity: 0 }, 3.8);
+      const inkAside = { x: 1560, y: 1180 };
+      CK.path(tl, ink, [ask, { x: 1400, y: 1000 }, inkAside], 3.45, 0.8, "power2.inOut");
+
+      // 4.0  Clack opens its diagram panel, unfolding from the buddy
+      const panel = $("p-panel"), P0 = { x: 435, y: 508 }, K = 1.5;
+      const bAt = off(ask);
+      tl.fromTo(panel, { opacity: 0, scale: 0.94, clipPath: `circle(0px at ${bAt.x - P0.x}px ${bAt.y - P0.y}px)` },
+        { opacity: 1, scale: 1, clipPath: `circle(1400px at ${bAt.x - P0.x}px ${bAt.y - P0.y}px)`, duration: 0.75, ease: "power2.inOut" }, 4.0);
+      tl.set(panel, { transformOrigin: `${bAt.x - P0.x}px ${bAt.y - P0.y}px` }, 0);
+      CK.camTo(tl, cam, 4.0, 960, 860, 1.3, 0.85, "power2.inOut");
+
+      // 4.6  it explains out loud and points at each box as it says it ([FOCUS] lights the box in its colour)
+      // the cursor tip positions come from diagram.focus() in the real page, at 1.5x
+      const tip = { sun: [406.3, 133.5], evaporation: [643.5, 239.0], condensation: [561.5, 409.6], precipitation: [282.8, 409.6], collection: [177.5, 239.0] };
+      const W = (id) => ({ x: P0.x + tip[id][0] * K, y: P0.y + tip[id][1] * K });
+      CK.speak(tl, bud, 4.6, 12.8);
+      const steps = [["p-c1", 4.6, 6.2, "sun"], ["p-c2", 6.25, 7.85, "evaporation"], ["p-c3", 7.9, 9.4, "condensation"], ["p-c4", 9.45, 10.95, "precipitation"], ["p-c5", 11.0, 12.8, "collection"]];
+      tl.set(steps.map((s) => $(s[0])), { xPercent: -50 }, 0);
+      let from = bAt, lit = null;
+      steps.forEach(([cid, a, b, id]) => {
+        const cp = $(cid), ws = CK.split(cp.querySelector(".ct"), "cw");
+        tl.fromTo(cp, { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power2.out" }, a);
+        tl.to(ws, { opacity: 1, duration: 0.12, stagger: Math.min(0.24, (b - a - 0.5) / ws.length) }, a + 0.08);
+        tl.to(cp, { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, b - 0.13);
+        const to = W(id);
+        // flights bow outward along the cycle; the bottom hop stays nearly flat so it never slips under the caption
+        CK.arc(tl, bud, from, to, a + 0.02, 0.5, id === "precipitation" ? 0.04 : 0.2, "power2.inOut");
+        if (lit) tl.to($("f-" + lit), { opacity: 0, duration: 0.28, ease: "power1.inOut" }, a + 0.3);
+        tl.to($("f-" + id), { opacity: 1, duration: 0.28, ease: "power1.inOut" }, a + 0.3);
+        CK.camTo(tl, cam, a, 960 + 0.22 * (to.x - 960), 860 + 0.22 * (to.y - 860), 1.3, 0.8, "power2.inOut");
+        from = to; lit = id;
+      });
+      // "...to start over": it rides the arrow from Collection back up to the Sun, then the focus clears
+      const loop = [from, { x: P0.x + 230 * K, y: P0.y + 210 * K }, { x: P0.x + 300 * K, y: P0.y + 160 * K }, { x: P0.x + 380 * K, y: P0.y + 128 * K }, W("sun")];
+      CK.path(tl, bud, loop, 12.05, 0.7, "power1.inOut");
+      tl.to($("f-collection"), { opacity: 0, duration: 0.3 }, 12.4);
+      tl.to($("f-sun"), { opacity: 1, duration: 0.25 }, 12.45);
+      tl.to($("f-sun"), { opacity: 0, duration: 0.35 }, 12.85);
+      CK.camTo(tl, cam, 12.0, 960, 860, 1.3, 0.8, "power2.inOut");
+
+      // 12.95  glide over to Clack's Home window; your cursor goes to Clack's color
+      const H0 = { x: 1800, y: 410 }, HK = 1.25;
+      const chip = (i) => ({ x: H0.x + (398 + 44 * i) * HK, y: H0.y + 302.4 * HK });
+      const names = ["ember", "amber", "lime", "mint", "sky", "iris", "rose"];
+      CK.camTo(tl, cam, 12.95, 2450, 860, 1.0, 1.0, "power2.inOut");
+      CK.path(tl, ink, [inkAside, { x: 1900, y: 1060 }, chip(1)], 12.95, 1.1, "power2.inOut");
+      CK.path(tl, bud, [W("sun"), { x: 1720, y: 740 }, off(chip(1))], 13.0, 1.15, "power2.inOut");
+      CK.camTo(tl, cam, 13.9, 2450, 760, 1.55, 0.8, "power2.inOut");
+
+      // 14.6  click through the swatches: Home and the buddy change together
+      const order = [1, 2, 3, 4, 5, 6, 0];
+      const clicks = [14.6, 14.95, 15.3, 15.65, 16.0, 16.35, 16.85];
+      let cur = 0, pos = chip(1);
+      order.forEach((i, k) => {
+        const t = clicks[k], next = chip(i);
+        if (k) {
+          CK.path(tl, ink, [pos, { x: (pos.x + next.x) / 2, y: pos.y - (i === 0 ? 40 : 10) }, next], t - (i === 0 ? 0.42 : 0.26), i === 0 ? 0.38 : 0.22, "power2.inOut");
+          CK.path(tl, bud, [off(pos), { x: (pos.x + next.x) / 2 + 36, y: pos.y + 26 - (i === 0 ? 40 : 10) }, off(next)], t - (i === 0 ? 0.38 : 0.22), i === 0 ? 0.4 : 0.24, "power2.inOut");
+        }
+        tl.fromTo(ink, { scale: 1 }, { keyframes: { scale: [1, 0.86, 1] }, duration: 0.14 }, t);
+        tl.to(document.querySelector("#p-home .h-" + names[i]), { opacity: 1, duration: 0.12, ease: "none" }, t + 0.02);
+        tl.to(document.querySelector("#p-home .h-" + names[cur]), { opacity: 0, duration: 0.12, ease: "none" }, t + 0.06);
+        CK.tint(tl, bud, t + 0.02, T[names[i]], 0.16);
+        cur = i; pos = next;
+      });
+
+      // 16.95  the buddy takes off to the left and the desk dissolves into paper
+      CK.arc(tl, bud, off(pos), { x: 1650, y: 683 }, 16.98, 0.5, 0.14, "power3.in");
+      tl.to(cam, { opacity: 0, filter: "blur(16px)", duration: 0.5, ease: "power2.in" }, 17.0);
+
+      window.__timelines["point"] = tl;
+    })();
+  </script>
+</template>

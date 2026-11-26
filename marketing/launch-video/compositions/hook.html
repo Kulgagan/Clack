@@ -1,0 +1,76 @@
+<template>
+  <style>
+    @font-face { font-family: "NY"; src: url("assets/fonts/NewYork.ttf") format("truetype"); font-weight: 1 1000; }
+    #root { position: absolute; inset: 0; overflow: hidden; background: #f4efe6; }
+    #h-title { left: 170px; top: 318px; font-size: 104px; }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080">
+    <div id="h-cam" class="cam">
+      <div class="paper" data-layout-ignore></div>
+      <div id="h-title" class="title">
+        <div id="h-l1">Your cursor</div>
+        <div id="h-l2">just got a buddy</div>
+      </div>
+      <svg id="h-marks" class="marks"></svg>
+      <div id="h-ink" class="ink">
+        <svg viewBox="0 0 20 28"><path d="M1.5 1.5 L1.5 22.5 L6.6 17.6 L10.1 25.6 L13.6 24.1 L10.2 16.3 L17.2 16.3 Z" /></svg>
+      </div>
+      <div id="h-buddy" class="buddy">
+        <div class="b-wave"></div><div class="b-wave"></div>
+        <div class="b-aura"></div>
+        <div class="b-sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="b-wig">
+          <svg class="b-bloom" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z" /></svg>
+          <svg class="b-arrow" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z" /></svg>
+          <svg class="b-trace" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z" /></svg>
+          <div class="b-dots"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const T = CK.TINT;
+      const tl = gsap.timeline({ paused: true });
+      const cam = $("h-cam"), ink = $("h-ink"), bud = $("h-buddy");
+
+      CK.camSet(tl, cam, 0, 960, 540, 1);
+      tl.set(cam, { filter: "blur(0px)" }, 0);
+
+      // 0.0  your cursor glides in under "Your cursor" (already moving on frame 0)
+      CK.at(tl, ink, 0, { x: 300, y: 900 });
+      CK.path(tl, ink, [{ x: 300, y: 900 }, { x: 700, y: 720 }, { x: 1080, y: 560 }, { x: 1340, y: 470 }], 0, 0.95, "power2.out");
+
+      // 0.92  the buddy pops in beside it (+36, +36, as BuddyPanel follows the cursor)
+      const rest = { x: 1376, y: 506 };
+      CK.at(tl, bud, 0, rest);
+      tl.fromTo(bud, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.42, ease: "back.out(2.2)" }, 0.92);
+      CK.release(tl, bud, 0.95, 11);
+      const l2 = CK.split($("h-l2"));
+      CK.wordsIn(tl, l2, 1.0, 0.08);
+
+      // 1.35  it loops your cursor, trying on all seven colours
+      CK.glow(tl, bud, 1.32, true, 0.2);
+      const c = { x: 1340, y: 470 };
+      const ring = [45, -20, -90, -160, 160, 90, 30].map((a) => ({ x: c.x + 132 * Math.cos((a * Math.PI) / 180), y: c.y + 132 * Math.sin((a * Math.PI) / 180) }));
+      CK.path(tl, bud, [rest, ...ring, rest], 1.38, 1.1, "power1.inOut");
+      [T.amber, T.lime, T.mint, T.sky, T.iris, T.rose, T.ember].forEach((col, i) => CK.tint(tl, bud, 1.42 + i * 0.145, col, 0.12));
+      CK.glow(tl, bud, 2.45, false, 0.25);
+
+      // 2.6  it underlines "buddy" in rough Ember, the way it marks your screen
+      const svg = $("h-marks");
+      const u0 = { x: 522, y: 562 }, u1 = { x: 892, y: 568 };
+      const ul = CK.roughLine(svg, u0.x, u0.y, u1.x, u1.y, T.ember, 7, 21, 1.4);
+      CK.arc(tl, bud, rest, u0, 2.58, 0.42, 0.22, "power2.inOut");
+      CK.drawOn(tl, ul, 3.02, 0.42, "power1.inOut");
+      CK.path(tl, bud, [u0, { x: (u0.x + u1.x) / 2, y: u0.y + 4 }, u1], 3.02, 0.42, "power1.inOut");
+
+      // 3.55  it shoots off to the right and the camera whips after it
+      CK.arc(tl, bud, u1, { x: 2350, y: 420 }, 3.55, 0.42, 0.12, "power3.in");
+      tl.to(cam, { x: -1500, filter: "blur(14px)", duration: 0.5, ease: "power2.in" }, 3.7);
+
+      window.__timelines["hook"] = tl;
+    })();
+  </script>
+</template>

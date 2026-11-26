@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/vendor/rough.min.js"></script>
+    <style>
+      /* Clack brand tokens (shell/Clack/App/Brand.swift, brain/clack_brain/home/home.html). */
+      @font-face { font-family: "NY"; src: url("assets/fonts/NewYork.ttf") format("truetype"); font-weight: 1 1000; }
+      @font-face { font-family: "SF"; src: url("assets/fonts/SFNS.ttf") format("truetype"); font-weight: 1 1000; }
+      @font-face { font-family: "ClackHand"; src: url("assets/fonts/Caveat.ttf") format("truetype"); font-weight: 400 700; }
+      :root {
+        --paper: #f4efe6;
+        --paper-hi: #faf7f1;
+        --ink: #111111;
+        --ink-2: #3d3934;
+        --muted: #6b655c;
+        --ember: #ff5a36;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); }
+      #root { width: 100%; height: 100%; position: relative; overflow: hidden; background: var(--paper); }
+
+      /* ---------- shared look, used by every scene ---------- */
+      .cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+      .paper {
+        position: absolute; left: -3000px; top: -3000px; width: 8000px; height: 8000px;
+        background-color: var(--paper);
+        background-image: radial-gradient(circle, rgba(110, 106, 100, 0.34) 1.7px, transparent 2.2px);
+        background-size: 32px 32px; background-position: 16px 16px;
+      }
+      .title { position: absolute; font-family: "NY", serif; font-weight: 500; color: var(--ink); letter-spacing: -0.012em; line-height: 1.06; white-space: nowrap; }
+      .title .w, .line .w { display: inline-block; }
+
+      /* the user's own cursor: black macOS arrow, white rim; tip at the element's origin */
+      .ink { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+      .ink svg { position: absolute; left: -3.45px; top: -3.45px; width: 46px; height: 64px; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28)); }
+      .ink svg path { fill: #111; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
+      .ink .ibeam { left: -11px; top: -26px; width: 22px; height: 52px; opacity: 0; }
+      .ink .ibeam path { fill: none; stroke: #111; stroke-width: 2.4; stroke-linecap: round; }
+
+      /* the Clack buddy (BuddyCursorView.swift: arrow 0,0 18,7 9,9 7,18 at 3x), tip at the origin */
+      .buddy { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0;
+        --c: #ff5a36; --core: color-mix(in srgb, var(--c) 57%, white); --wave: color-mix(in srgb, var(--c) 78%, white); }
+      .buddy .b-wig { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+      .buddy .b-aura, .buddy .b-wave { position: absolute; left: -58px; top: -58px; width: 168px; height: 168px; border-radius: 50%; opacity: 0; }
+      .buddy .b-aura { background: radial-gradient(circle closest-side, var(--core) 0%, color-mix(in srgb, var(--core) 55%, transparent) 38%, color-mix(in srgb, var(--core) 18%, transparent) 70%, transparent 100%); }
+      .buddy .b-wave { left: -118px; top: -118px; width: 288px; height: 288px; background: radial-gradient(circle closest-side, transparent 52%, color-mix(in srgb, var(--wave) 42%, transparent) 72%, transparent 100%); }
+      .buddy svg { position: absolute; left: -12px; top: -12px; width: 84px; height: 84px; overflow: visible; }
+      .buddy .b-bloom { filter: blur(9px); opacity: 0; }
+      .buddy .b-bloom path { fill: var(--c); }
+      .buddy .b-arrow { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3)); }
+      .buddy .b-arrow path { fill: var(--c); stroke: rgba(255, 255, 255, 0.92); stroke-width: 1.5; stroke-linejoin: round; }
+      .buddy .b-trace path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 9.5 47.5; opacity: 0; }
+      .buddy .b-dots { position: absolute; left: 62px; top: 56px; width: 60px; height: 14px; }
+      .buddy .b-dots i { position: absolute; top: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--c); opacity: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+      .buddy .b-dots i:nth-child(1) { left: 0; } .buddy .b-dots i:nth-child(2) { left: 20px; } .buddy .b-dots i:nth-child(3) { left: 40px; }
+      .buddy .b-sparks { position: absolute; left: 25px; top: 25px; width: 0; height: 0; }
+      .buddy .b-sparks i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--core); opacity: 0; }
+
+      /* Liquid Glass (LiquidGlass.swift: clear lens rim, frosted middle) */
+      .glass {
+        position: absolute; border-radius: 22px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.66), rgba(255, 255, 255, 0.32));
+        backdrop-filter: blur(16px) saturate(1.6); -webkit-backdrop-filter: blur(16px) saturate(1.6);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+          inset 0 -2px 3px rgba(17, 17, 17, 0.05), 0 14px 34px rgba(17, 17, 17, 0.13), 0 2px 6px rgba(17, 17, 17, 0.08);
+      }
+      .glass::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+        background: linear-gradient(160deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.12) 38%, rgba(255, 255, 255, 0.04) 62%, rgba(255, 255, 255, 0.75));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      .keys { position: absolute; display: flex; gap: 20px; }
+      .key { position: relative; width: 116px; height: 116px; border-radius: 28px; display: grid; place-items: center; font-family: "SF", sans-serif; font-weight: 500; color: var(--ink); }
+      .key span { position: relative; font-size: 50px; line-height: 1; }
+      .key span.sm { font-size: 38px; letter-spacing: 0.01em; }
+
+      /* the dictation / notice bubble by the caret (BubblePanel.swift), in world space */
+      .bubble { height: 54px; border-radius: 27px; overflow: hidden; font-family: "SF", sans-serif; font-weight: 500; font-size: 23px; color: var(--ink); white-space: nowrap; }
+      .bubble .bt { position: absolute; left: 24px; top: 0; height: 54px; line-height: 54px; }
+      .bubble .bt .w { display: inline-block; }
+
+      /* the live caption (CaptionView.swift): glass, serif, a dot in the buddy's colour; screen space */
+      .capwrap { position: absolute; left: 0; right: 0; bottom: 78px; height: 84px; }
+      .caption { left: 50%; top: 0; height: 84px; border-radius: 26px; padding: 0 34px 0 64px; display: flex; align-items: center; font-family: "NY", serif; font-size: 38px; color: var(--ink); white-space: nowrap; opacity: 0; }
+      .caption .dot { position: absolute; left: 28px; top: 36px; width: 13px; height: 13px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 8px rgba(255, 90, 54, 0.7); }
+      .caption .cw { opacity: 0.32; }
+
+      /* macOS-style app window on the paper */
+      .win { position: absolute; background: #fff; border-radius: 22px; overflow: hidden;
+        box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.08), 0 30px 80px rgba(17, 17, 17, 0.14), 0 6px 18px rgba(17, 17, 17, 0.08); }
+      .win .bar { position: relative; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 22px; background: #fbfaf8; border-bottom: 1px solid rgba(17, 17, 17, 0.07); }
+      .win .bar i { width: 15px; height: 15px; border-radius: 50%; display: block; }
+      .win .bar i:nth-child(1) { background: #ff5f57; } .win .bar i:nth-child(2) { background: #febc2e; } .win .bar i:nth-child(3) { background: #28c840; }
+      .win .bar b { position: absolute; left: 0; right: 0; text-align: center; font-family: "SF", sans-serif; font-weight: 600; font-size: 21px; color: var(--ink-2); opacity: 0.8; }
+      .marks { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; }
+      .hand { font-family: "ClackHand", cursive; font-weight: 600; paint-order: stroke; stroke: rgba(255, 255, 255, 0.92); stroke-linejoin: round; }
+    </style>
+    <script>
+      /* Shared helpers for the scenes. Everything is a pure function of timeline time. */
+      window.CK = (() => {
+        const TINT = { ember: "#FF5A36", amber: "#FFB020", lime: "#8BD13A", mint: "#22D3A6", sky: "#2EA8FF", iris: "#6E6BFF", rose: "#FF4F9A" };
+        function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return (s % 100000) / 100000; }; }
+        // camera: put world point (cx, cy) at the frame centre, at scale s
+        const camVars = (cx, cy, s) => ({ x: 960 - s * cx, y: 540 - s * cy, scale: s });
+        function camSet(tl, cam, t, cx, cy, s) { tl.set(cam, Object.assign({ transformOrigin: "0 0" }, camVars(cx, cy, s)), t); }
+        function camTo(tl, cam, t, cx, cy, s, dur, ease) { tl.to(cam, Object.assign({ duration: dur, ease: ease || "power2.inOut" }, camVars(cx, cy, s)), t); }
+        // Catmull-Rom through points, re-timed by arc length so speed follows the ease only
+        function cr(p, u) {
+          const n = p.length - 1, f = Math.min(u * n, n - 1e-9), i = Math.floor(f), t = f - i;
+          const p0 = p[Math.max(i - 1, 0)], p1 = p[i], p2 = p[i + 1], p3 = p[Math.min(i + 2, n)];
+          const t2 = t * t, t3 = t2 * t;
+          const c = (a, b, c2, d) => 0.5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t2 + (-a + 3 * b - 3 * c2 + d) * t3);
+          return { x: c(p0.x, p1.x, p2.x, p3.x), y: c(p0.y, p1.y, p2.y, p3.y) };
+        }
+        function makePath(pts) {
+          const N = 300, S = [], L = [0];
+          for (let k = 0; k <= N; k++) { S.push(cr(pts, k / N)); if (k) L.push(L[k - 1] + Math.hypot(S[k].x - S[k - 1].x, S[k].y - S[k - 1].y)); }
+          const tot = L[N] || 1;
+          return (u) => {
+            const d = Math.max(0, Math.min(1, u)) * tot; let lo = 0, hi = N;
+            while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] < d) lo = m; else hi = m; }
+            const seg = L[hi] - L[lo] || 1, f = (d - L[lo]) / seg;
+            return { x: S[lo].x + (S[hi].x - S[lo].x) * f, y: S[lo].y + (S[hi].y - S[lo].y) * f };
+          };
+        }
+        // A path is a real tween property on the element (the ckPath plugin below), so the position is drawn on
+        // every render, including seeks with callbacks suppressed. Driving it from onUpdate left the cursor at a
+        // stale spot whenever the preview re-synced the timeline (it jumped to its scene-start spot, top right).
+        const PATHS = [];
+        gsap.registerPlugin({
+          name: "ckPath",
+          init(target, id) {
+            this.P = PATHS[id];
+            this.sx = gsap.quickSetter(target, "x", "px");
+            this.sy = gsap.quickSetter(target, "y", "px");
+          },
+          render(ratio, d) { const p = d.P(ratio); d.sx(p.x); d.sy(p.y); },
+        });
+        function path(tl, el, pts, t, dur, ease) {
+          const id = PATHS.push(makePath(pts)) - 1;
+          tl.to(el, { ckPath: id, duration: dur, ease: ease || "power2.inOut", immediateRender: false }, t);
+        }
+        // a curved flight like BuddyPanel's Bezier flights; bend > 0 arcs to the left of travel
+        function arc(tl, el, a, b, t, dur, bend, ease) {
+          const k = bend == null ? 0.18 : bend, dx = b.x - a.x, dy = b.y - a.y;
+          const c = { x: (a.x + b.x) / 2 + dy * k, y: (a.y + b.y) / 2 - dx * k };
+          path(tl, el, [a, c, b], t, dur, ease);
+        }
+        function at(tl, el, t, p) { tl.set(el, { x: p.x, y: p.y }, t); }
+        function split(el, cls) {
+          const ws = el.textContent.trim().split(/\s+/);
+          el.innerHTML = ws.map((w) => `<span class="${cls || "w"}">${w}</span>`).join(" ");
+          return Array.from(el.querySelectorAll("." + (cls || "w")));
+        }
+        function wordsIn(tl, ws, t, gap) {
+          tl.fromTo(ws, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power2.out", stagger: gap == null ? 0.07 : gap }, t);
+        }
+        function blurOut(tl, el, t, dur) { tl.to(el, { opacity: 0, filter: "blur(8px)", duration: dur || 0.2, ease: "power2.in" }, t); }
+        // rough.js marks, the same library and settings as overlay.html (strokeWidth scaled for the camera)
+        function rc(svg) { return rough.svg(svg); }
+        function roughEllipse(svg, cx, cy, w, h, color, sw, seed) {
+          const g = rc(svg).ellipse(cx, cy, w, h, { stroke: color, strokeWidth: sw, roughness: 1.2, bowing: 1, seed });
+          svg.appendChild(g); return g;
+        }
+        function roughLine(svg, x1, y1, x2, y2, color, sw, seed, roughness) {
+          const g = rc(svg).line(x1, y1, x2, y2, { stroke: color, strokeWidth: sw, roughness: roughness || 1.6, bowing: 1, seed });
+          svg.appendChild(g); return g;
+        }
+        function roughArrow(svg, sx, sy, x, y, color, sw, seed) {
+          const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          const a = Math.atan2(y - sy, x - sx), h = 34;
+          const r = rc(svg), o = { stroke: color, strokeWidth: sw, roughness: 1.2, bowing: 1, seed };
+          g.appendChild(r.line(sx, sy, x, y, o));
+          g.appendChild(r.line(x, y, x - h * Math.cos(a - 0.5), y - h * Math.sin(a - 0.5), Object.assign({}, o, { seed: seed + 1 })));
+          g.appendChild(r.line(x, y, x - h * Math.cos(a + 0.5), y - h * Math.sin(a + 0.5), Object.assign({}, o, { seed: seed + 2 })));
+          svg.appendChild(g); return g;
+        }
+        function drawOn(tl, g, t, dur, ease) {
+          const ps = Array.from(g.querySelectorAll("path"));
+          ps.forEach((p) => { const L = p.getTotalLength() + 2; p.style.strokeDasharray = `${L} ${L}`; p.style.strokeDashoffset = `${L}`; });
+          tl.fromTo(ps, { strokeDashoffset: (i, p) => p.getTotalLength() + 2 }, { strokeDashoffset: 0, duration: dur, ease: ease || "power2.out", stagger: ps.length > 1 ? (dur * 0.3) / (ps.length - 1) : 0, immediateRender: true }, t);
+        }
+        // buddy states (BuddyCursorView): listening glow, thinking dots + outline spinner, speaking waves
+        function q(b, s) { return b.querySelector(s); }
+        function glow(tl, b, t, on, dur) {
+          tl.to([q(b, ".b-aura"), q(b, ".b-bloom")], { opacity: (i) => (on ? (i ? 0.85 : 0.9) : 0), duration: dur || 0.2, ease: "power1.inOut" }, t);
+        }
+        function voice(tl, b, t0, t1, seed) { // the glow follows the voice
+          const r = rng(seed || 7), a = q(b, ".b-aura");
+          for (let t = t0; t < t1 - 0.01; t += 0.11) tl.to(a, { scale: 0.85 + 0.5 * r(), duration: 0.11, ease: "sine.inOut" }, t);
+          tl.to(a, { scale: 1, duration: 0.15 }, t1);
+        }
+        function think(tl, b, t0, t1) {
+          const ds = b.querySelectorAll(".b-dots i"), tr = q(b, ".b-trace path");
+          tl.set(tr, { opacity: 1, strokeDashoffset: 0 }, t0);
+          tl.to(tr, { strokeDashoffset: -57 * Math.ceil((t1 - t0) / 1.1), duration: Math.ceil((t1 - t0) / 1.1) * 1.1, ease: "none" }, t0);
+          // one shimmer up and back per dot, finished by t1 so nothing outlives the state
+          const d = Math.max(0.08, (t1 - t0 - 0.3) / 2);
+          tl.fromTo(ds, { opacity: 0.25 }, { opacity: 1, duration: d, ease: "sine.inOut", stagger: 0.15, yoyo: true, repeat: 1 }, t0);
+          tl.set(ds, { opacity: 0 }, t1 + 0.02);
+          tl.set(tr, { opacity: 0 }, t1 + 0.01);
+        }
+        function speak(tl, b, t0, t1) {
+          const ws = b.querySelectorAll(".b-wave"), n = Math.max(1, Math.floor((t1 - t0) / 1.2));
+          ws.forEach((w, i) => tl.fromTo(w, { scale: 0.45, opacity: 0.75 }, { scale: 1.25, opacity: 0, duration: 1.2, ease: "sine.out", repeat: n - 1 }, t0 + i * 0.6));
+          tl.to(q(b, ".b-bloom"), { opacity: 0.55, duration: 0.25 }, t0);
+          tl.to(q(b, ".b-bloom"), { opacity: 0, duration: 0.25 }, t1);
+        }
+        // release: the arrow swings about its tip and throws a small burst of sparks (celebrate)
+        function release(tl, b, t, seed) {
+          tl.to(q(b, ".b-wig"), { keyframes: { rotation: [0, -16, 11, -6, 3, 0], ease: "sine.inOut" }, duration: 0.55 }, t);
+          const r = rng(seed || 3);
+          b.querySelectorAll(".b-sparks i").forEach((s, i) => {
+            const a = (i / 12) * Math.PI * 2 + r() * 0.4, v = 70 + 50 * r();
+            tl.fromTo(s, { x: 0, y: 0, opacity: 1, scale: 0.9 + 0.5 * r() },
+              { x: Math.cos(a) * v, y: Math.sin(a) * v + 26, opacity: 0, scale: 0.2, duration: 0.5 + 0.15 * r(), ease: "power2.out" }, t);
+          });
+        }
+        function tint(tl, b, t, c, dur) { tl.to(b, { "--c": c, duration: dur == null ? 0.18 : dur, ease: "none" }, t); }
+        return { TINT, rng, camSet, camTo, makePath, path, arc, at, split, wordsIn, blurOut, roughEllipse, roughLine, roughArrow, drawOn, glow, voice, think, speak, release, tint };
+      })();
+    </script>
+  </head>
+  <body>
+    <div data-hf-id="hf-55wy" id="root" data-composition-id="main" data-motion-blur="on" data-start="0" data-duration="36" data-width="1920" data-height="1080">
+      <div data-hf-id="hf-i2id" id="hook" data-composition-id="hook" data-composition-src="compositions/hook.html" data-start="0" data-duration="4.2" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div data-hf-id="hf-ws6e" id="dictate" data-composition-id="dictate" data-composition-src="compositions/dictate.html" data-start="4.2" data-duration="7.7" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div data-hf-id="hf-505i" id="point" data-composition-id="point" data-composition-src="compositions/point.html" data-start="11.9" data-duration="17.5" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div data-hf-id="hf-pyjd" id="card" data-composition-id="card" data-composition-src="compositions/card.html" data-start="29.4" data-duration="6.6" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+
+      <!-- bed: a soft pad under the whole film, three chords crossfading (generated, see REVIEW.md) -->
+      
+      
+      
+      <!-- sound on the actions: every hit lands one frame after its picture -->
+      <!-- sparkle-soft.wav: sparkle.mp3 with an 85 ms swell, top end rolled off and a short tail; it blooms with the
+           buddy's scale-in and sparks instead of snapping, and sits ~2-3 dB over the pad -->
+      
+      <audio data-hf-id="hf-eb65" id="sfx-whip-1" class="clip" src="assets/sfx/whoosh-short.mp3" data-start="3.84" data-duration="0.57" data-track-index="2" data-volume="0.45" data-fade-out="0.1"></audio>
+      <audio data-hf-id="hf-tsjj" id="sfx-click-1" class="clip" src="assets/sfx/click-soft.mp3" data-start="5.58" data-duration="0.37" data-track-index="2" data-volume="0.8"></audio>
+      <audio data-hf-id="hf-rsne" id="sfx-keys-1" class="clip" src="assets/sfx/key-press.mp3" data-start="5.88" data-duration="0.4" data-track-index="3" data-volume="2.5"></audio>
+      
+      <audio data-hf-id="hf-v41e" id="sfx-type" class="clip" src="assets/sfx/typing.mp3" data-start="9.08" data-duration="0.55" data-track-index="3" data-volume="1" data-media-start="0.43" data-fade-out="0.1"></audio>
+      
+      <audio data-hf-id="hf-obx8" id="sfx-keys-2" class="clip" src="assets/sfx/key-press.mp3" data-start="13.27" data-duration="0.4" data-track-index="2" data-volume="2.5"></audio>
+      <audio data-hf-id="hf-krim" id="sfx-chime" class="clip" src="assets/sfx/chime.mp3" data-start="15.88" data-duration="2.5" data-track-index="3" data-volume="0.3" data-fade-out="0.6"></audio>
+      <audio data-hf-id="hf-8y61" id="sfx-glide" class="clip" src="assets/sfx/whoosh-short.mp3" data-start="25.19" data-duration="0.57" data-track-index="2" data-volume="0.28" data-fade-out="0.1"></audio>
+      <audio data-hf-id="hf-igus" id="sfx-swatch-1" class="clip" src="assets/sfx/click-soft.mp3" data-start="26.43" data-duration="0.37" data-track-index="2" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-sspr" id="sfx-swatch-2" class="clip" src="assets/sfx/click-soft.mp3" data-start="26.78" data-duration="0.37" data-track-index="3" data-volume="0.5"></audio>
+      <audio data-hf-id="hf-zv7u" id="sfx-swatch-3" class="clip" src="assets/sfx/click-soft.mp3" data-start="27.13" data-duration="0.37" data-track-index="2" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-dbgn" id="sfx-swatch-4" class="clip" src="assets/sfx/click-soft.mp3" data-start="27.48" data-duration="0.37" data-track-index="3" data-volume="0.5"></audio>
+      <audio data-hf-id="hf-nwap" id="sfx-swatch-5" class="clip" src="assets/sfx/click-soft.mp3" data-start="27.83" data-duration="0.37" data-track-index="2" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-ghvf" id="sfx-swatch-6" class="clip" src="assets/sfx/click-soft.mp3" data-start="28.18" data-duration="0.37" data-track-index="3" data-volume="0.5"></audio>
+      <audio data-hf-id="hf-cv3z" id="sfx-swatch-7" class="clip" src="assets/sfx/click-soft.mp3" data-start="28.68" data-duration="0.37" data-track-index="2" data-volume="0.6"></audio>
+      <audio data-hf-id="hf-6u4r" id="sfx-exit" class="clip" src="assets/sfx/whoosh-short.mp3" data-start="29.14" data-duration="0.57" data-track-index="4" data-volume="0.35" data-fade-out="0.1"></audio>
+      <audio data-hf-id="hf-cbik" id="sfx-logo" class="clip" src="assets/sfx/logo-sting.wav" data-start="30.04" data-duration="3.9" data-track-index="4" data-volume="1" data-media-start="1.2"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,58 @@
+<template>
+  <style>
+    @font-face { font-family: "NY"; src: url("assets/fonts/NewYork.ttf") format("truetype"); font-weight: 1 1000; }
+    #root { position: absolute; inset: 0; overflow: hidden; background: #f4efe6; }
+    #c-ground { position: absolute; inset: 0; background: #f4efe6; }
+    /* the same dot grid, aligned with where the point scene's camera leaves it */
+    #c-dots { position: absolute; inset: 0; background-image: radial-gradient(circle, rgba(110, 106, 100, 0.34) 1.7px, transparent 2.2px); background-size: 32px 32px; background-position: 4px 20px; }
+    #c-group { position: absolute; inset: 0; }
+    /* the lockup, cut from assets/Logo with wordmark@2x.png at 0.45x, centred */
+    #c-cur { position: absolute; left: 598.4px; top: 356.4px; width: 165.6px; height: 226.35px; transform-origin: 50% 100%; }
+    #c-word { position: absolute; left: 814px; top: 428.4px; width: 507.6px; height: 155.25px; }
+    .cline { position: absolute; left: 0; width: 1920px; text-align: center; font-family: "NY", serif; white-space: nowrap; }
+    #c-l1 { top: 640px; font-size: 40px; color: #3d3934; letter-spacing: 0.002em; }
+    #c-l2 { top: 708px; font-size: 28px; color: #6b655c; letter-spacing: 0.03em; }
+    .cline .w { display: inline-block; }
+  </style>
+  <div id="root" data-composition-id="card" data-width="1920" data-height="1080">
+    <div id="c-ground"></div>
+    <div id="c-dots"></div>
+    <div id="c-group">
+      <img id="c-word" src="assets/logo-word.png" alt="Clack" />
+      <img id="c-cur" src="assets/logo-cursor.png" alt="" />
+      <div id="c-l1" class="cline">completely free, local, and private</div>
+      <div id="c-l2" class="cline">coming to macOS</div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const tl = gsap.timeline({ paused: true });
+      const word = $("c-word"), cur = $("c-cur");
+
+      // 0.0  the dot grid comes back as the paper settles
+      tl.fromTo($("c-dots"), { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out" }, 0);
+      // 0.1  the wordmark arrives alone (as in clack-logo-animation.mp4)
+      tl.fromTo(word, { x: -50, opacity: 0, filter: "blur(10px)" }, { x: -50, opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "power2.out" }, 0.1);
+
+      // 0.72  the haloed cursor flies in from the left and clacks into it
+      tl.fromTo(cur, { x: -760, y: 26, rotation: -9 }, { x: 0, y: 0, rotation: 0, duration: 0.43, ease: "power3.in" }, 0.72);
+      tl.to(word, { x: 14, duration: 0.16, ease: "power3.out" }, 1.15);
+      tl.to(word, { x: 0, duration: 0.42, ease: "power2.inOut" }, 1.31);
+      tl.to(cur, { x: -12, rotation: -5, duration: 0.13, ease: "power2.out" }, 1.15);
+      tl.to(cur, { x: 0, rotation: 0, duration: 0.4, ease: "power2.inOut" }, 1.28);
+
+      // 1.55  the promise, then where it is coming
+      CK.wordsIn(tl, CK.split($("c-l1")), 1.55, 0.08);
+      tl.fromTo($("c-l2"), { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, 2.3);
+
+      // 4.7  everything blurs away and the paper goes to black
+      tl.to($("c-group"), { filter: "blur(24px)", opacity: 0, duration: 1.0, ease: "power2.in" }, 4.7);
+      tl.to($("c-ground"), { backgroundColor: "#000000", duration: 1.05, ease: "power2.inOut" }, 4.75);
+      tl.to($("c-dots"), { opacity: 0, duration: 0.8, ease: "power2.in" }, 4.75);
+      tl.set($("c-group"), { opacity: 0 }, 6.0);
+
+      window.__timelines["card"] = tl;
+    })();
+  </script>
+</template>
