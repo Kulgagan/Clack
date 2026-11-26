@@ -491,3 +491,22 @@ def test_a_big_circle_sends_only_its_coordinates_and_a_small_one_a_sharp_close_u
 
     calls, t = run(go())
     assert calls == [("extend", ["TextPart"])] and t.metrics["stroke_crop"] is False  # no image, no screen line ahead
+
+
+def test_a_note_card_in_a_reply_is_not_shown_or_spoken():
+    # 19:22 on 2026-11-25 in the logs: the card only repeated what was said
+    reply = ("I help you with your Mac. I can explain what's on screen or guide you through a task. "
+             "[CARD:What I do|I help you with your Mac app. I can explain what's on screen, write code for you, "
+             "or guide you through a task step by step.]")
+    sent, t = reply_loop(reply, [], transcript="what do you do?")
+    assert not [m for m in sent if isinstance(m, P.CardShow)]
+    said = " ".join(m.text for m in sent if isinstance(m, P.AssistantSentence))
+    assert said == "I help you with your Mac. I can explain what's on screen or guide you through a task."
+    assert t.metrics["cards_dropped"] == 1
+
+
+def test_the_prompt_no_longer_offers_note_cards():
+    from clack_brain.prompt import builder
+
+    l1 = builder.build_l1(coord_format="norm1000", image_size=None, profile_md="", volatile_md="", daily=[]).text()
+    assert "[CARD" not in l1 and "[DIAGRAM" in l1

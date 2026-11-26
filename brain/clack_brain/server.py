@@ -74,7 +74,6 @@ class Brain:
         self.diagrams = DiagramManager()
         self.summarizer = DailySummarizer(self)
         self.agents = None  # Phase 6, created on demand
-        self.cards: dict[str, dict] = {}
         self.ws: WebSocket | None = None
         self._send_lock = asyncio.Lock()
         self.displays: list[P.DisplayInfo] = []
@@ -306,7 +305,7 @@ class Brain:
             else:
                 self.scenes.closed(msg.scene_id)
         elif t == "ui.card_closed":
-            self.cards.pop(msg.card_id, None)
+            pass  # agent and 3D cards keep nothing here; talk replies show no cards
         elif t == "interrupt":
             await o.interrupt(msg.reason)
         elif t == "dictation.edit_observed":

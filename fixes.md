@@ -989,3 +989,27 @@ playfully, with small sparks coming out of it in the user's buddy color.
   at rest by 600 ms. The first twinkle tint (the glow's 43% tint) all but vanished on beige; they now use
   the 22% tint. The burst stays inside the buddy panel's 48 pt margin.
 - `swift build` clean, 34 Swift tests pass, `build/Clack.app` rebuilt and signed.
+
+## 19. No note cards in spoken replies
+
+*2026-11-25, not committed yet*
+
+**What was wrong.** Now and then a plain spoken reply also opened a block of text at the top right: a
+[CARD] note card that repeated what Clack had just said ("What I do: I help you with your Mac app...").
+The captions already show the words, so it was redundant. In the logs, 4 of 61 talk replies had one.
+
+**Why.** The system prompt offered `[CARD:title|body]` "for shortcuts, formulas, or anything easier to
+read than to hear", and with nothing pointed at, the card opened in the top right corner.
+
+**What changed**
+- The prompt no longer offers [CARD]. In a talk reply, a [CARD] the model writes anyway (earlier turns
+  in the history have them) is dropped: not shown, not spoken (metric `cards_dropped`). The only panel a
+  reply opens is a diagram. Agent results and the 3D model notice (both off by default) still use cards,
+  and History can still replay the cards of older turns.
+- Removed what only talk cards used: `Turn.card_ids`, the `cards` / `card_ids` fields of new turn logs
+  (Home reads `t.cards || []`) and `Brain.cards`.
+
+**Checked**
+- The 19:22 reply from the logs, replayed through the real reply loop: no card, and the spoken words are
+  exactly the reply without it. The prompt test checks [CARD] is gone and [DIAGRAM] is still there.
+  297 brain tests pass.

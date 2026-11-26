@@ -4,7 +4,7 @@
 
 A local, screen-aware voice buddy for macOS that lives next to your cursor. Hold
 Control+Option and talk: Clack looks at the display under your cursor, answers out
-loud, points at things with a buddy cursor, draws on the screen, shows cards, builds
+loud, points at things with a buddy cursor, draws on the screen and in quick diagrams, builds
 3D models you can click, drafts text into the app you are in, does system-wide
 dictation, remembers you in plain markdown files and (opt-in) runs agent tasks with
 permission prompts.

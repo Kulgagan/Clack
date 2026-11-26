@@ -143,7 +143,6 @@ class Turn:
     diagram_id: str | None = None  # the diagram this reply drew ([DIAGRAM])
     seen: str = ""
     tags_log: list[dict] = field(default_factory=list)
-    card_ids: list[str] = field(default_factory=list)
     scene_id: str | None = None
     full_text: str = ""
     said: list[str] = field(default_factory=list)  # the sentences as spoken (tags out, inline labels in)
@@ -960,7 +959,7 @@ class TurnOrchestrator:
                 await emit_chunk(c)
 
         async def handle(ev) -> None:
-            """Handle one parser event: text -> sentences, [TYPE] -> draft, tags -> overlays / cards / memory / 3D / agents.
+            """Handle one parser event: text -> sentences, [TYPE] -> draft, tags -> overlays / diagrams / memory / 3D / agents.
             A labelled visual tag that stands in for the words has its label spoken (InlineLabels).
 
             Calls: say, InlineLabels, _draft, parse_tag, sentence_for_tag, _tag_label, Pointing.overlays,
@@ -1004,12 +1003,10 @@ class TurnOrchestrator:
                     t.model_work.append(task)
                     pending.append((idx, task))
                 elif p.name == "CARD":
-                    cid = "card_" + uuid.uuid4().hex[:8]
-                    t.card_ids.append(cid)
-                    anchor = P.Anchor(display_id=t.display_id, x=t.last_point[0], y=t.last_point[1]) if t.last_point else None
-                    body = " ".join(p.body.split()[:40])
-                    pending.append((idx, P.CardShow(turn_id=t.id, idx=idx, card_id=cid, title=p.title, body=body, anchor=anchor)))
-                    self.b.cards[cid] = {"title": p.title, "body": body, "turn_id": t.id, "conv_id": self.conv_id}
+                    # Not shown: a note card only repeated what the reply says and the captions show
+                    # (owner, 2026-11-25). Only a diagram opens a panel. The prompt no longer offers
+                    # [CARD]; one written anyway (earlier turns in the history have them) is dropped.
+                    t.metrics["cards_dropped"] = t.metrics.get("cards_dropped", 0) + 1
                 elif p.name == "SEEN":
                     t.seen = p.text
                 elif p.name in ("REMEMBER", "FORGET"):
@@ -1155,8 +1152,7 @@ class TurnOrchestrator:
             "window": window, "user": t.transcript,
             "stroke": {"kind": t.strokes[-1].kind, "bbox": t.strokes[-1].bbox} if t.strokes else None,
             "assistant": t.full_text, "spoken": spoken, "seen": t.seen, "tags": t.tags_log,
-            "scene_id": t.scene_id, "diagram_id": t.diagram_id, "card_ids": t.card_ids,
-            "cards": [{"id": c, **{k: v for k, v in self.b.cards.get(c, {}).items() if k in ("title", "body")}} for c in t.card_ids],
+            "scene_id": t.scene_id, "diagram_id": t.diagram_id,
             "interrupted": t.interrupted, "metrics_ref": metrics_id,
         }
         self.b.memory.log_turn(self.conv_id, rec)
