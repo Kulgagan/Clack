@@ -147,6 +147,30 @@ def crop_image(
     return crop, tf
 
 
+# The user's circle as image 2 (turn.py _stroke_parts). Reading it is prefill on the 9B: a 768 px crop was
+# up to about 450 image tokens and 3.5 s, and it was read after release, so circled turns started late.
+# A big circle shown at 768 px is barely sharper than image 1 already is (a 920 pt circle: 0.8 px per pt
+# against 0.68), so it is only sent when it adds real detail, and at most 512 px (about 250 tokens).
+CIRCLE_CROP_MAX = 512
+CIRCLE_MIN_DETAIL = 1.5  # times sharper than image 1, or no image 2 (the circle's coordinates are still given)
+
+
+def circle_crop(full: Image.Image, box_f: tuple[float, float, float, float], image_w: int,
+                outline_f: list[tuple[float, float]] | None = None) -> Image.Image | None:
+    """The close-up of a circled region for the model, or None when it would not be at least
+    CIRCLE_MIN_DETAIL times sharper than the same region in image 1 (image_w pixels wide).
+
+    Calls: crop_box_for_region, crop_image. Needs: the full screenshot and the region in F pixels.
+    """
+    l, t, r, b = crop_box_for_region(box_f, full.width, full.height)
+    side_f = max(r - l, b - t, 1)
+    detail = min(CIRCLE_CROP_MAX, side_f) / (side_f * image_w / full.width)
+    if detail < CIRCLE_MIN_DETAIL:
+        return None
+    crop, _ = crop_image(full, box_f, outline_f=outline_f, max_side=CIRCLE_CROP_MAX)
+    return crop
+
+
 def centered_crop(
     full: Image.Image, cx_f: float, cy_f: float, side: int = 512
 ) -> tuple[Image.Image, CropTransform]:

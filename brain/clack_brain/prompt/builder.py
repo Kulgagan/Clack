@@ -230,8 +230,9 @@ def screen_line(app: str, window: str, wi: int, hi: int, now: datetime | None = 
 
 
 def stroke_text(kind: str, model_box: tuple[float, float, float, float] | None, model_pt: tuple[float, float] | None,
-                fmt: str) -> str:
-    """Describe the user's point or circle in model coordinates, introducing image 2 (the crop).
+                fmt: str, with_crop: bool = True) -> str:
+    """Describe the user's point or circle in model coordinates, introducing image 2 (the crop) when
+    there is one (with_crop; a big circle has none).
 
     Calls: vision.coords.format_model_number. Needs: the stroke converted by turn.py.
     """
@@ -241,7 +242,8 @@ def stroke_text(kind: str, model_box: tuple[float, float, float, float] | None, 
         return f"\n[user pointed] at {f(model_pt[0])},{f(model_pt[1])} in image 1. Image 2 is a zoomed view around it.{show}\n"
     if model_box:
         x1, y1, x2, y2 = model_box
-        return f"\n[user circled] region {f(x1)},{f(y1)},{f(x2)},{f(y2)} in image 1. Image 2 is a zoomed view of it.{show}\n"
+        zoom = " Image 2 is a zoomed view of it." if with_crop else ""
+        return f"\n[user circled] region {f(x1)},{f(y1)},{f(x2)},{f(y2)} in image 1.{zoom}{show}\n"
     return ""
 
 

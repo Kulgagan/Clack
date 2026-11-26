@@ -6,7 +6,7 @@ latency from chord-up to the first speech.sentence_start.
 
 Usage:
   uv run --project brain python bench/fake_shell.py --url ws://127.0.0.1:8765/ws --token dev \
-      --say "where is the export button" [--image shot.png] [--turns 3]
+      --say "where is the export button" [--image shot.png] [--turns 3] [--circle 300,200,900,800]
 """
 
 from __future__ import annotations
@@ -102,9 +102,14 @@ async def run(a) -> None:
                         for i, b in enumerate(buttons)] if a.ax else []
             await ws.send(json.dumps({"type": "turn.ax_snapshot", "turn_id": tid, "elements": elements}))
             t_start = time.monotonic()
-            for f in frames:  # real-time pacing: the user is talking
+            circle = [float(v) for v in a.circle.split(",")] if a.circle else None
+            for k, f in enumerate(frames):  # real-time pacing: the user is talking
                 await ws.send(f)
                 await asyncio.sleep(0.02)
+                if circle and k == int(a.circle_at / 0.02):  # the shell sends a stroke 0.32 s after the mouse stops
+                    x1, y1, x2, y2 = circle
+                    await ws.send(json.dumps({"type": "turn.stroke", "turn_id": tid, "kind": "circle", "bbox": circle,
+                                              "points": [[x1, y1, 0], [x2, y1, 100], [x2, y2, 200], [x1, y2, 300], [x1, y1, 400]]}))
             await asyncio.sleep(a.hold_extra)
             await ws.send(json.dumps({"type": "turn.end", "turn_id": tid, "reason": "released"}))
             t_up = time.monotonic()
@@ -183,6 +188,8 @@ def main():
     ap.add_argument("--turns", type=int, default=2)
     ap.add_argument("--ax", action="store_true", help="send AX elements for the synthetic buttons")
     ap.add_argument("--hold-extra", type=float, default=0.2)
+    ap.add_argument("--circle", default=None, help="x1,y1,x2,y2 in display points: circle it while talking")
+    ap.add_argument("--circle-at", type=float, default=1.0, help="seconds into the question when the circle is sent")
     ap.add_argument("--barge", action="store_true", help="start every second turn while the previous one is speaking")
     asyncio.run(run(ap.parse_args()))
 

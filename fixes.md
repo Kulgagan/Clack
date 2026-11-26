@@ -919,3 +919,73 @@ to 0.43), and the sharp sample jumps are ordinary fricatives.
   `bench/make_pointing_set.py` and `bench/pointing_eval.py`.
 - A circled turn waits 3 to 5 s from the end of speech to the first token (the circle's zoomed crop is a
   second image read after release); seen in the metrics, not looked into.
+
+## 17. A circled question starts as fast as any other
+
+*2026-11-25, not committed yet*
+
+**What was wrong.** When the user circled something while talking, the reply started seconds late: in the
+metrics, a median of 4.8 s from "transcript and screenshot ready" to the first token over 41 circled
+turns, against 0.45 s over 19 turns without a circle.
+
+**Why.** The circle's close-up (image 2) was cut and read only after release, in `_reply`, although the
+shell sends the stroke 0.32 s after the mouse stops, usually while the user is still talking. Reading it
+was expensive: up to 768 px, about 450 image tokens, 3.5 s or more on the 9B. And for a big circle (the
+usual "this whole network") the close-up was barely sharper than image 1 (a 920 pt circle came out at
+0.8 px per pt, against image 1's 0.68), so those seconds bought almost nothing.
+
+**What changed**
+- **The crop is read as soon as the stroke arrives** (`turn.on_stroke` -> `_read_stroke_crop`), right after
+  the screenshot's own prefill, followed by the screen line (as for turns without a circle). A newer
+  stroke replaces it (rollback to the screenshot mark, then the new crop); two strokes in a row read
+  only the latest. At release `_reply` only waits for it, or reads a stroke that came with the release.
+  An abandoned turn reads nothing. Metric `t_crop_done`.
+- **The close-up is sent only when it adds detail** (`vision.images.circle_crop`): at least 1.5x sharper
+  than image 1, and at most 512 px (about 250 tokens). A big circle gets its coordinates only, and the
+  "[user circled]" line then leaves out "Image 2 is a zoomed view of it". Metric `stroke_crop`.
+
+**Checked**
+- `bench/fake_shell.py` has a new `--circle x1,y1,x2,y2` (sent `--circle-at` seconds into the question).
+  Three circled questions on the neural network screen, real brain, before -> after:
+  chord-up -> first token 6.1, 7.8, 8.6 s -> 1.1, 3.9, 1.8 s; ready -> first token 5.8, 4.0, 4.0 s ->
+  0.78, 0.77, 0.76 s; chord-up -> first audio 9.0, 10.3, 9.6 s -> 2.8, 5.4, 3.5 s. Reading the crop early
+  but at 768 px helped only the 12 s question (0.7 s) and not the shorter ones (6.0, 7.5 s): the read
+  could not finish before release. The buddy still pointed at the layers on screen in all three.
+- 295 brain tests pass (new: the crop is read while talking and not again at release, a second circle
+  replaces the first, quick circles read only the latest, an abandoned turn reads none, the big and small
+  circle sizes).
+
+**Found, not changed**
+- The second question's 3.9 s is the transcript: speech-to-text finished about 3 s after release in that
+  turn, before and after this change alike (the turn began right after the previous reply's speech).
+- The screenshot itself still takes about 5.2 s to read after chord down, so a question shorter than that
+  waits for it (no circle needed).
+
+## 18. The buddy wiggles and sparks when you let go
+
+*2026-11-25, not committed yet*
+
+**What was asked.** The moment the talk or dictation keys are let go, the buddy should shake a little,
+playfully, with small sparks coming out of it in the user's buddy color.
+
+**What changed**
+- **`BuddyCursorView.celebrate()`**: the arrow swings about its tip like a damped spring (about 16
+  degrees, two or three swings, 0.55 s) with a quick springy pop in size (1.16 -> 1), and a burst of about
+  20 sparks (soft dots in buddy.color, a few four-point twinkles slightly paler) flies out, arcs down a
+  little and fades within about half a second. The swing is a rotation, not a sideways shake: macOS
+  shakes sideways to say "wrong" (a rejected password). The arrow and everything drawn on it (glow,
+  spinner, dots) sit in one container anchored at the tip, so the tip keeps pointing where it was. A
+  second release mid-way restarts it; nothing waits for it. Reduce Motion: nothing moves, the sparks
+  appear around the arrow and fade in place. The spark colors follow buddy.color changes (paint).
+- **The curve lives in ClackCore** (`ReleaseWiggle`), sampled into keyframes, and is unit tested (starts
+  and ends at rest, peak 8 to 16 degrees, 3 to 7 zero crossings, under a quarter of the peak in its
+  last third).
+- **`TurnController.endTurn`** plays it for `released` (talk, dictation, stopping hands-free), not for a
+  cancelled chord. It runs in the shell at the release, before anything is heard back from the brain.
+
+**Checked**
+- Frames rendered offscreen with CARenderer at 60 Hz, on the Home beige and on a dark background, in the
+  owner's color (#22D3A6): the pop at 30 ms, the swing at 80 to 180 ms, sparks spreading at 180 to 380 ms,
+  at rest by 600 ms. The first twinkle tint (the glow's 43% tint) all but vanished on beige; they now use
+  the 22% tint. The burst stays inside the buddy panel's 48 pt margin.
+- `swift build` clean, 34 Swift tests pass, `build/Clack.app` rebuilt and signed.

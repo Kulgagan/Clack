@@ -284,3 +284,26 @@ import Testing
         }
     }
 }
+
+// MARK: - ReleaseWiggle
+
+@Suite struct ReleaseWiggleTests {
+    @Test func startsAndEndsAtRest() {
+        let k = ReleaseWiggle.keyframes()
+        #expect(k.values.first == 0)
+        #expect(k.values.last == 0)
+        #expect(k.times.first == 0 && k.times.last == 1)
+        #expect(zip(k.times, k.times.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
+    @Test func aFewSwingsThatDieAway() {
+        let k = ReleaseWiggle.keyframes(count: 200)
+        let degrees = k.values.map { $0 * 180 / Double.pi }
+        let peak = degrees.map(abs).max() ?? 0
+        #expect(peak > 8 && peak <= 16)  // playful, never a spin
+        let crossings = zip(degrees, degrees.dropFirst()).filter { $0 * $1 < 0 }.count
+        #expect(crossings >= 3 && crossings <= 7)  // two or three swings each way, not a buzz
+        let lastThird = degrees.suffix(degrees.count / 3).map(abs).max() ?? 0
+        #expect(lastThird < peak * 0.25)  // settles instead of wobbling on
+    }
+}

@@ -397,3 +397,97 @@ def test_this_diagram_without_a_circle_is_shown_on_screen():
     assert not [m for m in sent if isinstance(m, P.DiagramShow)]
     assert [m.label for m in sorted((m for m in sent if isinstance(m, P.OverlayPoint)), key=lambda m: m.idx)] == [
         "Input layer", "Hidden layers", "Output layer"]
+
+
+# ------------------------------------------------------------------ the circle's crop is read while the user talks
+def crop_setup():
+    """An orchestrator whose engine records what is prefilled, and a talk turn whose screenshot is in."""
+    from PIL import Image
+
+    calls = []
+
+    class Engine:
+        async def extend(self, conv, frag):
+            calls.append(("extend", [type(p).__name__ for p in frag.open_parts]))
+
+        async def rollback(self, conv, mark):
+            calls.append(("rollback", mark))
+
+        async def prefill_ahead(self, conv, parts):
+            calls.append(("ahead", parts[0].text.strip()[:8]))
+
+    o, t, b, _ = setup()
+    o.conv_engine, o.conv = Engine(), object()
+    t.full_image = Image.new("RGB", (2880, 1864), "white")
+    t.l3_mark = "after-screenshot"
+    t.screen_text = "[screen] App: Preview"
+    return o, t, calls
+
+
+def stroke(t, box):
+    return P.TurnStroke.model_validate({"turn_id": t.id, "kind": "circle", "bbox": box,
+                                        "points": [[box[0], box[1]], [box[2], box[3]]]})
+
+
+def test_a_circle_is_read_as_soon_as_it_is_drawn_and_not_again_at_release():
+    async def go():
+        o, t, calls = crop_setup()
+        await o.on_stroke(stroke(t, [600, 400, 750, 520]))  # a small circle: it gets a close-up
+        await t.crop_task
+        before_release = list(calls)
+        await o._read_stroke_crop(t)  # what _reply does at release: nothing left to read
+        return before_release, calls, t
+
+    before, after, t = run(go())
+    assert before == [("extend", ["TextPart", "ImagePart"]), ("ahead", "[screen]")]
+    assert after == before and t.crop_for == 1 and "t_crop_done" in t.metrics
+
+
+def test_a_second_circle_replaces_the_first_crop():
+    async def go(wait_between):
+        o, t, calls = crop_setup()
+        await o.on_stroke(stroke(t, [600, 400, 750, 520]))
+        if wait_between:
+            await t.crop_task
+        await o.on_stroke(stroke(t, [800, 300, 950, 420]))
+        await t.crop_task
+        await o._read_stroke_crop(t)
+        return calls, t
+
+    calls, t = run(go(wait_between=True))  # the first crop was already in: back to the screenshot, then the new one
+    assert t.crop_for == 2 and [c[0] for c in calls] == ["extend", "ahead", "rollback", "extend", "ahead"]
+    assert calls[2] == ("rollback", "after-screenshot")
+    calls, t = run(go(wait_between=False))  # two circles in a row: only the latest is read
+    assert t.crop_for == 2 and [c[0] for c in calls] == ["extend", "ahead"]
+
+
+def test_a_cancelled_turn_reads_no_crop():
+    async def go():
+        o, t, calls = crop_setup()
+        await o.on_stroke(stroke(t, [300, 200, 700, 600]))
+        t.cancelled = True
+        await t.crop_task
+        return calls
+
+    assert run(go()) == []
+
+
+
+def test_a_big_circle_sends_only_its_coordinates_and_a_small_one_a_sharp_close_up():
+    from PIL import Image
+
+    from clack_brain.vision.images import CIRCLE_CROP_MAX, circle_crop
+
+    full = Image.new("RGB", (3024, 1964), "white")  # a 1512 x 982 pt Retina screen; image 1 is 1024 px wide
+    assert circle_crop(full, (760, 280, 2600, 1720), 1024) is None  # the whole network (920 x 720 pt)
+    small = circle_crop(full, (1200, 800, 1500, 1040), 1024)  # 150 x 120 pt
+    assert small is not None and max(small.size) <= CIRCLE_CROP_MAX
+
+    async def go():
+        o, t, calls = crop_setup()
+        await o.on_stroke(stroke(t, [300, 200, 1100, 800]))
+        await t.crop_task
+        return calls, t
+
+    calls, t = run(go())
+    assert calls == [("extend", ["TextPart"])] and t.metrics["stroke_crop"] is False  # no image, no screen line ahead

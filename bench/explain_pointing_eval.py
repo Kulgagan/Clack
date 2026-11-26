@@ -156,14 +156,20 @@ def region(s: Screen) -> tuple[float, float, float, float]:
 
 
 def stroke_parts(full: Image.Image, g: C.TurnGeometry, box_d) -> list:
-    """turn._stroke_parts for a circle drawn around box_d (display points)."""
+    """turn._stroke_parts for a circle drawn around box_d (display points): text, and the close-up when it adds detail."""
     x1f, y1f = C.display_to_full(box_d[0], box_d[1], g.full, g.display)
     x2f, y2f = C.display_to_full(box_d[2], box_d[3], g.full, g.display)
     cx, cy, rx, ry = (x1f + x2f) / 2, (y1f + y2f) / 2, (x2f - x1f) / 2, (y2f - y1f) / 2
     outline = [(cx + rx * math.cos(a / 24 * math.tau), cy + ry * math.sin(a / 24 * math.tau)) for a in range(25)]
-    crop, _ = crop_image(full, (x1f, y1f, x2f, y2f), outline_f=outline)
+    try:
+        from clack_brain.vision.images import circle_crop
+        crop = circle_crop(full, (x1f, y1f, x2f, y2f), g.image.w, outline_f=outline)
+    except ImportError:  # a checkout from before 2026-11-25's circle change (A/B against HEAD)
+        crop, _ = crop_image(full, (x1f, y1f, x2f, y2f), outline_f=outline)
     a = C.display_point_to_model(box_d[0], box_d[1], g)
     b = C.display_point_to_model(box_d[2], box_d[3], g)
+    if crop is None:
+        return [TextPart(builder.stroke_text("circle", (a[0], a[1], b[0], b[1]), None, g.coord_format, with_crop=False))]
     return [TextPart(builder.stroke_text("circle", (a[0], a[1], b[0], b[1]), None, g.coord_format)),
             ImagePart.from_pil(crop)]
 

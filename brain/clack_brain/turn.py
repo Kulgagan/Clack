@@ -43,7 +43,7 @@ from .prompt import builder
 from .tts.chunker import SentenceChunker
 from .tts.player import SpeechPipeline
 from .vision import coords as C
-from .vision.images import crop_image, decode_jpeg_b64, make_model_image, model_image_size
+from .vision.images import circle_crop, crop_image, decode_jpeg_b64, make_model_image, model_image_size
 from .vision.snap import Element
 
 if TYPE_CHECKING:
@@ -157,6 +157,9 @@ class Turn:
     screen_text: str = ""  # "[screen] App: ... | Image 1 is WxH | HH:MM", sent after the image
     speech_done: asyncio.Event | None = None  # set when the reply's speech ends, or by interrupt()
     model_work: list[asyncio.Task] = field(default_factory=list)  # grounding / zoom tasks, cancelled on interrupt
+    crop_for: int = 0  # how many strokes there were when the crop now in the conversation was read (0: none)
+    crop_lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one crop read at a time (_read_stroke_crop)
+    crop_task: asyncio.Task | None = None  # reading the latest stroke's crop while the user talks
 
     def started(self, idx: int) -> asyncio.Event:
         """An event set once sentence idx has started playing (or speech has ended).
@@ -465,10 +468,53 @@ class TurnOrchestrator:
                          for i, it in enumerate(m.items) if it.text.strip() and len(it.frame) == 4]
 
     async def on_stroke(self, m: P.TurnStroke) -> None:
-        """turn.stroke: remember the user's point/circle. Calls: nothing. Needs: the open turn."""
+        """turn.stroke: remember the user's point/circle, and start reading its crop (image 2) now.
+
+        The shell sends a stroke 0.32 s after the mouse stops, usually while the user is still talking.
+        Its crop used to be read only after release, which put 2 to 5 s of prefill between the end of
+        speech and the first word of every circled turn (median 4.8 s after the transcript and the
+        screenshot were ready, against 0.45 s without a circle; metrics, 2026-11-25).
+
+        Calls: _read_stroke_crop (background). Needs: the open turn.
+        """
         t = self._turn(m.turn_id)
         if t is not None:
             t.strokes.append(m)
+            if t.mode == "talk":
+                t.crop_task = asyncio.create_task(self._read_stroke_crop(t))
+
+    async def _read_stroke_crop(self, t: Turn) -> None:
+        """Put the latest stroke's text and crop right after the screenshot and prefill them, then the
+        screen line that follows in the final prompt. A crop read for an earlier stroke is replaced. Waits
+        for the screenshot's own prefill (the crop goes after it). No-op if the crop is already in.
+
+        Calls: _stroke_parts, engine.rollback / extend / prefill_ahead. Needs: the screenshot ingested
+            and marked (t.l3_mark; engines without fork read the crop at release instead).
+        """
+        async with t.crop_lock:
+            if t.shot_task is not None:
+                try:
+                    await t.shot_task
+                except Exception:  # noqa: BLE001
+                    return
+            n = len(t.strokes)
+            if (n == 0 or n == t.crop_for or t.cancelled or t.full_image is None or t.geom is None
+                    or t.l3_mark is None):
+                return
+            parts = await asyncio.to_thread(self._stroke_parts, t)
+            if not parts:
+                return
+            async with self._conv_lock:
+                if t.cancelled or t.finished:
+                    return
+                if t.crop_for:  # an earlier stroke's crop is in: back to just after the screenshot
+                    await self.conv_engine.rollback(self.conv, t.l3_mark)
+                await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
+                t.crop_for = n
+                t.mark("t_crop_done")
+                if (t.screen_text and isinstance(parts[-1], ImagePart) and hasattr(self.conv_engine, "prefill_ahead")
+                        and not t.cancelled):
+                    await self.conv_engine.prefill_ahead(self.conv, [TextPart("\n" + t.screen_text)])
 
     async def on_text(self, m: P.TurnText) -> None:
         """turn.text: the typed question. Calls: nothing. Needs: the open turn."""
@@ -677,10 +723,15 @@ class TurnOrchestrator:
             if ax_txt:
                 final.append(TextPart(ax_txt))
         if t.strokes and t.full_image is not None and t.geom is not None:
-            crop_parts = await asyncio.to_thread(self._stroke_parts, t)
-            if crop_parts:
-                async with self._conv_lock:
-                    await self.conv_engine.extend(self.conv, Fragment(open_parts=crop_parts))
+            if t.l3_mark is not None:
+                # usually read while the user was talking (on_stroke); this only waits for it, or reads
+                # a stroke that came in at release
+                await self._read_stroke_crop(t)
+            else:
+                crop_parts = await asyncio.to_thread(self._stroke_parts, t)
+                if crop_parts:
+                    async with self._conv_lock:
+                        await self.conv_engine.extend(self.conv, Fragment(open_parts=crop_parts))
         scene_txt = self.b.scenes.open_scene_line()
         if scene_txt:
             final.append(TextPart(scene_txt))
@@ -691,10 +742,11 @@ class TurnOrchestrator:
         await self._generate(t, final)
 
     def _stroke_parts(self, t: Turn) -> list:
-        """Text + zoomed crop (image 2) describing the user's last point or circle.
+        """Text + zoomed crop (image 2) describing the user's last point or circle. A big circle gets the
+        text only (vision.images.circle_crop: the crop would be no sharper than image 1).
 
         Calls: vision.coords display_to_full / display_point_to_model,
-            vision.images.crop_image, builder.stroke_text, ImagePart.from_pil.
+            vision.images.crop_image / circle_crop, builder.stroke_text, ImagePart.from_pil.
         Needs: the full screenshot, geometry and the stroke from the shell.
         """
         s = t.strokes[-1]
@@ -712,10 +764,13 @@ class TurnOrchestrator:
             pm = C.display_point_to_model((bbox_d[0] + bbox_d[2]) / 2, (bbox_d[1] + bbox_d[3]) / 2, g)
             txt = builder.stroke_text("point", None, pm, g.coord_format)
         else:
-            crop, _ = crop_image(full, (x1f, y1f, x2f, y2f), outline_f=outline)
+            crop = circle_crop(full, (x1f, y1f, x2f, y2f), g.image.w, outline_f=outline)
             a = C.display_point_to_model(bbox_d[0], bbox_d[1], g)
             b = C.display_point_to_model(bbox_d[2], bbox_d[3], g)
-            txt = builder.stroke_text(s.kind, (a[0], a[1], b[0], b[1]), None, g.coord_format)
+            txt = builder.stroke_text(s.kind, (a[0], a[1], b[0], b[1]), None, g.coord_format, with_crop=crop is not None)
+            t.metrics["stroke_crop"] = crop is not None
+            if crop is None:  # a big circle: image 1 already shows it as sharply as a crop would
+                return [TextPart(txt)]
         return [TextPart(txt), ImagePart.from_pil(crop)]
 
     async def _say_line(self, t: Turn, text: str) -> None:

@@ -1,11 +1,13 @@
 // BuddyCursorView.swift: draws the buddy cursor and its states with Core Animation.
 //
-// Calls: CAShapeLayer / CAGradientLayer / CAReplicatorLayer / CATextLayer, CABasicAnimation,
-//     NSWorkspace (Reduce Motion), HexColor (ClackCore).
+// Calls: CAShapeLayer / CAGradientLayer / CAReplicatorLayer / CATextLayer / CAEmitterLayer,
+//     CABasicAnimation / CAKeyframeAnimation / CASpringAnimation, NSWorkspace (Reduce Motion),
+//     HexColor and ReleaseWiggle (ClackCore).
 // Needs: nothing else.
 // Used by: Overlay/BuddyPanel.swift (hosts it), Overlay/OverlayManager.swift and
 //     App/TurnController.swift (apply(state) from brain status messages, mic level, labels,
-//     red recording dot when debug.save_captures is on, setColor from settings buddy.color).
+//     red recording dot when debug.save_captures is on, setColor from settings buddy.color,
+//     celebrate when the talk or dictation keys are let go).
 
 import AppKit
 import ClackCore
@@ -54,6 +56,8 @@ final class BuddyCursorView: NSView {
     private let traceLayer = CALayer()         // loading: the outline as a spinner (holds the two strokes below)
     private let traceTail = CAShapeLayer()     // a softer stroke trailing the head
     private let traceHead = CAShapeLayer()     // the bright leading stroke
+    private let wiggle = CALayer()            // holds the arrow and its light; swings about the tip (celebrate)
+    private let sparks = CAEmitterLayer()     // the little burst on release, behind the arrow
     private let labelLayer = CATextLayer()
     private let labelBg = CALayer()
     private let debugDot = CALayer()
@@ -157,8 +161,140 @@ final class BuddyCursorView: NSView {
         debugDot.backgroundColor = NSColor.systemRed.cgColor
         debugDot.isHidden = true
 
-        [glowLayer, body, traceLayer, dots, labelBg, debugDot].forEach { root.addSublayer($0) }
+        // The arrow and everything drawn on it swing together. The container has no size and sits at
+        // the tip, so its anchor (where it turns and scales from) is the tip: the arrow keeps pointing
+        // where it pointed while its tail wags.
+        [glowLayer, body, traceLayer, dots].forEach { wiggle.addSublayer($0) }
+        setupSparks()
+        [sparks, wiggle, labelBg, debugDot].forEach { root.addSublayer($0) }
         apply(.idle)
+    }
+
+    // MARK: release (celebrate)
+
+    /// The two kinds of spark: soft round ones in the buddy's color, and a few four-point twinkles a
+    /// little paler (paint colors them, so they follow buddy.color). Both are white images tinted
+    /// by the cell color. Calls: sparkImage. Needs: nothing.
+    private func setupSparks() {
+        sparks.emitterPosition = Self.glowCentre
+        sparks.emitterShape = .circle
+        sparks.emitterMode = .outline
+        sparks.emitterSize = CGSize(width: 12, height: 12)
+        sparks.renderMode = .unordered
+        sparks.birthRate = 0
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        let dot = CAEmitterCell()
+        dot.name = "dot"
+        dot.contents = Self.sparkImage(star: false)
+        dot.contentsScale = scale
+        dot.birthRate = 220          // about 15 in the 0.07 s burst
+        dot.lifetime = 0.5
+        dot.lifetimeRange = 0.15
+        dot.velocity = 95
+        dot.velocityRange = 35
+        dot.emissionRange = .pi * 2
+        dot.yAcceleration = 120      // a little gravity (the layer is flipped: +y is down)
+        dot.scale = 0.55
+        dot.scaleRange = 0.2
+        dot.scaleSpeed = -0.9
+        dot.alphaSpeed = -1.7
+        let star = CAEmitterCell()
+        star.name = "star"
+        star.contents = Self.sparkImage(star: true)
+        star.contentsScale = scale
+        star.birthRate = 70          // about 5
+        star.lifetime = 0.6
+        star.lifetimeRange = 0.15
+        star.velocity = 70
+        star.velocityRange = 25
+        star.emissionRange = .pi * 2
+        star.yAcceleration = 80
+        star.scale = 0.6
+        star.scaleRange = 0.15
+        star.scaleSpeed = -0.7
+        star.spin = 4
+        star.spinRange = 4
+        star.alphaSpeed = -1.4
+        sparks.emitterCells = [dot, star]
+    }
+
+    /// A white spark image: a soft round dot, or a four-point twinkle. 24 px; the cells shrink it.
+    /// Calls: CGContext. Needs: nothing.
+    private static func sparkImage(star: Bool) -> CGImage? {
+        let n = 24
+        guard let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let c = CGFloat(n) / 2
+        if star {
+            let p = CGMutablePath()
+            let (r, w) = (c - 1, CGFloat(2.6))  // long points, narrow waist
+            p.move(to: CGPoint(x: c, y: c - r))
+            p.addQuadCurve(to: CGPoint(x: c + r, y: c), control: CGPoint(x: c + w, y: c - w))
+            p.addQuadCurve(to: CGPoint(x: c, y: c + r), control: CGPoint(x: c + w, y: c + w))
+            p.addQuadCurve(to: CGPoint(x: c - r, y: c), control: CGPoint(x: c - w, y: c + w))
+            p.addQuadCurve(to: CGPoint(x: c, y: c - r), control: CGPoint(x: c - w, y: c - w))
+            ctx.addPath(p)
+            ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+            ctx.fillPath()
+        } else {
+            let colours = [CGColor(red: 1, green: 1, blue: 1, alpha: 1), CGColor(red: 1, green: 1, blue: 1, alpha: 0.9),
+                           CGColor(red: 1, green: 1, blue: 1, alpha: 0)] as CFArray
+            guard let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colours,
+                                     locations: [0, 0.45, 1]) else { return nil }
+            ctx.drawRadialGradient(g, startCenter: CGPoint(x: c, y: c), startRadius: 0,
+                                   endCenter: CGPoint(x: c, y: c), endRadius: c, options: [])
+        }
+        return ctx.makeImage()
+    }
+
+    /// The keys were let go (a question or a dictation is done): the arrow wiggles about its tip with a
+    /// quick springy pop, and a little burst of sparks in the buddy's color flies out of it and fades.
+    /// About half a second, and nothing waits for it. Calling it again mid-way starts it over.
+    /// Reduce Motion: nothing moves; the sparks appear around the arrow where they are born and fade.
+    /// Calls: ReleaseWiggle.keyframes, CAKeyframeAnimation, CASpringAnimation, burst. Needs: nothing.
+    func celebrate() {
+        reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if !reduceMotion {
+            let k = ReleaseWiggle.keyframes()
+            let swing = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+            swing.values = k.values.map { NSNumber(value: $0) }
+            swing.keyTimes = k.times.map { NSNumber(value: $0) }
+            swing.duration = ReleaseWiggle.duration
+            swing.calculationMode = .linear
+            let pop = CASpringAnimation(keyPath: "transform.scale")
+            pop.fromValue = 1.16
+            pop.toValue = 1
+            pop.mass = 0.6
+            pop.stiffness = 420
+            pop.damping = 11
+            pop.duration = pop.settlingDuration
+            wiggle.add(swing, forKey: "wiggle")  // the same keys replace a wiggle still running
+            wiggle.add(pop, forKey: "pop")
+        }
+        burst(still: reduceMotion)
+    }
+
+    /// Emit about 20 sparks in 0.07 s. `still` (Reduce Motion): they keep their place and only fade.
+    /// Calls: CAEmitterLayer. Needs: setupSparks.
+    private func burst(still: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)  // the emitter's own properties must not fade in
+        for (cell, velocity, gravity, spin) in [("dot", 95.0, 120.0, 0.0), ("star", 70.0, 80.0, 4.0)] {
+            sparks.setValue(still ? 0 : velocity, forKeyPath: "emitterCells.\(cell).velocity")
+            sparks.setValue(still ? 0 : velocity * 0.37, forKeyPath: "emitterCells.\(cell).velocityRange")
+            sparks.setValue(still ? 0 : gravity, forKeyPath: "emitterCells.\(cell).yAcceleration")
+            sparks.setValue(still ? 0 : spin, forKeyPath: "emitterCells.\(cell).spin")
+        }
+        sparks.beginTime = CACurrentMediaTime()  // start the burst now, not as if it had been running
+        sparks.birthRate = 1
+        CATransaction.commit()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) { [weak self] in
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            self?.sparks.birthRate = 0
+            CATransaction.commit()
+        }
     }
 
     /// Show the red dot while captures are being saved. Calls: nothing. Needs: settings.update debug.save_captures.
@@ -189,6 +325,8 @@ final class BuddyCursorView: NSView {
         bloom.fillColor = a
         bloom.shadowColor = a
         dot.backgroundColor = loading ? grey : a
+        sparks.setValue(a, forKeyPath: "emitterCells.dot.color")
+        sparks.setValue(palette.wave.cgColor, forKeyPath: "emitterCells.star.color")  // core is too pale on light pages
         aura.colors = Self.glowColors(palette.core, peak: 0.8)
         wave.colors = Self.glowColors(palette.wave, peak: 0.3, profile: Self.wavefront)
     }

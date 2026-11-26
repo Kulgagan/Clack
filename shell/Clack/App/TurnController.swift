@@ -238,10 +238,14 @@ final class TurnController {
         }
     }
 
-    /// End the turn: stop the mic and trail, send turn.end, update the dictation bubble. Calls: MicCapture, stopTrail, BrainClient.send. Needs: nothing.
+    /// End the turn: the buddy's little wiggle and sparks when the keys were let go (talk, dictation,
+    /// stopping hands-free; not a cancelled chord), then stop the mic and trail, send turn.end and update
+    /// the dictation bubble. Calls: BuddyCursorView.celebrate, MicCapture, stopTrail, BrainClient.send.
+    /// Needs: nothing.
     private func endTurn(reason: String) {
         guard let t = turn else { return }
         turn = nil
+        if reason == "released" { overlay.buddy.view.celebrate() }
         mic.stopStreaming()
         mic.disarm()
         stopTrail(final: true, turn: t)
