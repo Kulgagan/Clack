@@ -247,7 +247,7 @@ def test_named_element_takes_the_first_name_said_whole_words_and_one_of_a_kind()
     assert named_element("The condenser, the indoor coil, warms the room.", coil) is not None
 
 
-def reply_loop(reply: str, words: list[P.ScreenTextItem], stroke: bool = False):
+def reply_loop(reply: str, words: list[P.ScreenTextItem], stroke: bool = False, transcript: str = ""):
     """The real reply loop (TurnOrchestrator._generate) with a fake model streaming `reply`; the model's
     own tags come back as a point at their numbers, with no grounding."""
     class Engine:
@@ -260,14 +260,18 @@ def reply_loop(reply: str, words: list[P.ScreenTextItem], stroke: bool = False):
         def spec(self, role): return type("Spec", (), {"key": "fake"})()
         def sampling(self, role): return {}
 
+    from clack_brain.diagram.manager import DiagramManager
+
     class B:
         models = MM()
         settings = FakeSettings(**{"voice.tts_enabled": False})
+        diagrams = DiagramManager()
         sent: list = []
         async def send(self, m): self.sent.append(m)
 
     async def go():
         b = B()
+        b.sent = []
         o = TurnOrchestrator(b)
         o.conv_engine, o.conv = Engine(), type("Conv", (), {"last_stats": None})()
         async def finish(*a): pass
@@ -279,6 +283,7 @@ def reply_loop(reply: str, words: list[P.ScreenTextItem], stroke: bool = False):
         begin = P.TurnBegin.model_validate(json.loads((FIXTURES / "turn.begin.json").read_text()))
         t = Turn(id="t1", mode="talk", begin=begin)
         t.geom = GEOM
+        t.transcript = transcript
         o.turn = t
         await o.on_screen_text(P.TurnScreenText(turn_id=t.id, items=words))
         if stroke:
@@ -319,7 +324,8 @@ def test_a_tag_written_after_its_sentence_is_not_doubled_by_an_auto_point():
 
 
 def test_no_auto_points_when_the_reply_is_not_about_the_screen_or_draws_a_diagram():
-    sent, t = reply_loop("A compressor is a pump for gas. Fridges and heat pumps both use one.", HEAT_PUMP_WORDS)
+    sent, t = reply_loop("A compressor is a pump for gas. Fridges and heat pumps both use one.", HEAT_PUMP_WORDS,
+                         transcript="how do fridges stay cold?")
     assert not [m for m in sent if isinstance(m, P.OverlayPoint)]
     sent, t = reply_loop("On your screen is a heat pump. The compressor squeezes the gas.", HEAT_PUMP_WORDS)
     assert [m.label for m in sent if isinstance(m, P.OverlayPoint)] == ["Compressor"]  # the same, about the screen
@@ -336,3 +342,58 @@ def test_a_grounding_answer_in_the_corner_keeps_the_replys_own_guess():
     assert (round(xy[0]), round(xy[1])) == (691, 438) and m["points_ground_corner"] == 1  # the reply's guess, not (16, 9)
     (xy, m) = run(go((11, 10), (12, 12)))
     assert (round(xy[0]), round(xy[1])) == (16, 9) and "points_ground_corner" not in m  # the Apple menu really is up there
+
+
+
+# The 17:15 reply from the conversation logs: the user circled the network on screen and asked to be shown on it.
+NN_REPLY = ("[DIAGRAM:Neural network; Input -> Hidden -> Output: flows] Here's a quick diagram. [FOCUS:Input layer] This "
+            "part takes in the raw image data. [FOCUS:Hidden layers] These middle layers pass signals between neurons. "
+            "[FOCUS:Output layer] Finally, this part gives the answer.")
+
+
+def test_circled_thing_is_shown_on_screen_not_in_a_new_diagram():
+    sent, t = reply_loop(NN_REPLY, [], stroke=True, transcript="can you show me on this neural network how it works?")
+    assert not [m for m in sent if isinstance(m, (P.DiagramShow, P.DiagramFocus))]
+    points = sorted((m for m in sent if isinstance(m, P.OverlayPoint)), key=lambda m: m.idx)
+    assert [p.label for p in points] == ["Input layer", "Hidden layers", "Output layer"]
+    assert len({p.idx for p in points}) == 3 and t.metrics["diagrams_dropped"] == 1 and t.metrics["focus_to_point"] == 3
+    said = [m.text for m in sent if isinstance(m, P.AssistantSentence)]
+    assert "Here's a quick diagram." not in said and said[-1] == "Finally, this part gives the answer."
+
+
+def test_a_diagram_is_still_drawn_when_they_ask_for_one_or_did_not_circle_anything():
+    for kw in ({"stroke": True, "transcript": "can you explain this neural network in a diagram?"},
+               {"stroke": False, "transcript": "how does a neural network work?"}):
+        sent, t = reply_loop(NN_REPLY, [], **kw)
+        assert len([m for m in sent if isinstance(m, P.DiagramShow)]) == 1, kw
+        assert not [m for m in sent if isinstance(m, P.OverlayPoint)], kw
+        assert "Here's a quick diagram." in [m.text for m in sent if isinstance(m, P.AssistantSentence)]
+
+
+
+def test_a_question_that_names_on_screen_text_or_says_this_is_about_the_screen():
+    reply = "The expansion valve drops the pressure. That makes the liquid very cold."
+    for q in ("what does the expansion valve do?", "what does this part do?"):
+        sent, t = reply_loop(reply, HEAT_PUMP_WORDS, transcript=q)
+        assert [m.label for m in sent if isinstance(m, P.OverlayPoint)] == ["Expansion valve"], q
+
+
+
+def test_what_counts_as_asking_for_a_diagram_and_as_meaning_the_one_on_screen():
+    from clack_brain.turn import ASKS_FOR_DIAGRAM, REFERS_TO_VISUAL
+
+    for q in ("can you explain this neural network in a diagram?", "explain it to me with like maybe a diagram",
+              "Teach it to me in an even more complex diagram.", "draw me how this works", "can you sketch it"):
+        assert ASKS_FOR_DIAGRAM.search(q), q
+    for q in ("walk me through this diagram", "can you show me on this neural network how it works?",
+              "what does this chart mean", "how does the diagram work"):
+        assert not ASKS_FOR_DIAGRAM.search(q), q
+    assert REFERS_TO_VISUAL.search("walk me through this diagram") and REFERS_TO_VISUAL.search("explain this neural network")
+    assert not REFERS_TO_VISUAL.search("how does a fridge work?") and not REFERS_TO_VISUAL.search("how does this work?")
+
+
+def test_this_diagram_without_a_circle_is_shown_on_screen():
+    sent, t = reply_loop(NN_REPLY, [], stroke=False, transcript="walk me through this diagram")
+    assert not [m for m in sent if isinstance(m, P.DiagramShow)]
+    assert [m.label for m in sorted((m for m in sent if isinstance(m, P.OverlayPoint)), key=lambda m: m.idx)] == [
+        "Input layer", "Hidden layers", "Output layer"]

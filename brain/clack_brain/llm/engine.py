@@ -143,6 +143,7 @@ class GenParams:
     reasoning_effort: str | None = None  # Qwen3.8 only, agent role
     enable_thinking: bool = False
     urgent: bool = False  # MLX complete(): run at talk priority, alongside a reply (pointing zoom)
+    answer_prefix: str = ""  # MLX: the reply starts with this text (not yielded); grounding's JSON box
 
     @classmethod
     def from_sampling(cls, sampling: dict[str, Any], **overrides: Any) -> "GenParams":

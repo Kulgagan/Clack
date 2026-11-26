@@ -1,0 +1,1510 @@
+[
+ {
+  "screen": "heat_pump",
+  "label": "Compressor",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 0.97,
+   "out": "[POINT:498,215:Compressor]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 3.599999999999966,
+   "s": 1.36,
+   "out": "350, 150, 650, 250],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.92,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 165, 535, 295],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Condenser (indoor coil)",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 1.31,
+   "out": "[POINT:815,455:Condenser (indoor coil)]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.37,
+   "out": "615, 385, 885, 550],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.02,
+   "out": "```json\n[\n\t{\"bbox_2d\": [666, 385, 885, 555],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Expansion valve",
+  "kind": "box",
+  "tag": {
+   "err": 41.69999999999993,
+   "s": 0.94,
+   "out": "[POINT:500,650:Expansion valve]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.36,
+   "out": "366, 656, 634, 810],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.87,
+   "out": "```json\n[\n\t{\"bbox_2d\": [381, 665, 617, 815],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Evaporator (outdoor coil)",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 1.37,
+   "out": "[POINT:160,450:Evaporator (outdoor coil)]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.37,
+   "out": "100, 400, 300, 550],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.01,
+   "out": "```json\n[\n\t{\"bbox_2d\": [105, 365, 275, 535],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the low-pressure gas arrow",
+  "kind": "line",
+  "tag": {
+   "err": 62.027461248666825,
+   "s": 1.26,
+   "out": "[POINT:310,310:the low-pressure gas arrow]",
+   "final_err": 11.815287710943934,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 16.86645715529376,
+   "s": 1.36,
+   "out": "100, 310, 450, 450],",
+   "final_err": 1.2709700337992569,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 19.759110576364655,
+   "s": 1.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [200, 315, 390, 415],",
+   "final_err": 11.815287710943934,
+   "how": "zoom+snap"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the hot high-pressure gas arrow",
+  "kind": "line",
+  "tag": {
+   "err": 0.7827584859392509,
+   "s": 1.33,
+   "out": "[POINT:650,350:the hot high-pressure gas arrow]",
+   "final_err": 17.66519416761224,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 73.68710174461887,
+   "s": 1.36,
+   "out": "516, 265, 850, 315],",
+   "final_err": 17.66519416761224,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 22.851356365531267,
+   "s": 1.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [515, 305, 765, 335],",
+   "final_err": 24.389222741290446,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the warm liquid arrow",
+  "kind": "line",
+  "tag": {
+   "err": 68.30294948276294,
+   "s": 1.04,
+   "out": "[POINT:650,550:the warm liquid arrow]",
+   "final_err": 12.207696581244736,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.37,
+   "out": "555, 555, 855, 655],",
+   "final_err": 12.207696581244736,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 18.36891213081143,
+   "s": 1.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [595, 585, 815, 685],",
+   "final_err": 12.207696581244736,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the cold liquid arrow",
+  "kind": "line",
+  "tag": {
+   "err": 59.74991525418852,
+   "s": 1.05,
+   "out": "[POINT:450,650:the cold liquid arrow]",
+   "final_err": 11.102013080544218,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.37,
+   "out": "350, 640, 450, 750],",
+   "final_err": 11.102013080544218,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 61.476580513485004,
+   "s": 1.86,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 595, 455, 625],",
+   "final_err": 11.102013080544218,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Outside air",
+  "kind": "box",
+  "tag": {
+   "err": 63.39999999999998,
+   "s": 0.97,
+   "out": "[POINT:100,550:Outside air]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 48.67000000000007,
+   "s": 1.34,
+   "out": "55, 555, 115, 575],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 19.210000000000036,
+   "s": 1.82,
+   "out": "```json\n[\n    {\"bbox_2d\": [55, 585, 115, 605],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Inside your home",
+  "kind": "box",
+  "tag": {
+   "err": 63.39999999999998,
+   "s": 1.0,
+   "out": "[POINT:900,550:Inside your home]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 43.75999999999999,
+   "s": 1.37,
+   "out": "815, 555, 950, 585],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 16.34424134060677,
+   "s": 1.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [785, 595, 915, 620],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the chart title",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 0.96,
+   "out": "[POINT:498,85:the chart title]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.31,
+   "out": "206, 56, 594, 100],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.83,
+   "out": "```json\n[\n\t{\"bbox_2d\": [290, 65, 508, 100],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the x-axis label",
+  "kind": "box",
+  "tag": {
+   "err": 48.079999999999814,
+   "s": 1.05,
+   "out": "[POINT:500,810:the x-axis label]",
+   "final_err": 48.60000000000002,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 50.226099042230956,
+   "s": 1.37,
+   "out": "369, 815, 531, 840],",
+   "final_err": 53.299999999999955,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 30.894999999999868,
+   "s": 1.89,
+   "out": "```json\n[\n\t{\"bbox_2d\": [402, 815, 596, 840],",
+   "final_err": 53.299999999999955,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the y-axis label",
+  "kind": "box",
+  "tag": {
+   "err": 61.59999999999991,
+   "s": 1.06,
+   "out": "[POINT:100,450:the y-axis label]",
+   "final_err": 38.92000000000007,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 51.486048838495975,
+   "s": 1.31,
+   "out": "65, 450, 100, 475],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 46.86999999999995,
+   "s": 1.81,
+   "out": "```json\n[\n\t{\"bbox_2d\": [85, 455, 120, 475],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the linear line",
+  "kind": "line",
+  "tag": {
+   "err": 148.178783785101,
+   "s": 1.0,
+   "out": "[POINT:500,500:the linear line]",
+   "final_err": 148.178783785101,
+   "how": "ground"
+  },
+  "bbox_pre": {
+   "err": 80.4649699370566,
+   "s": 1.39,
+   "out": "159, 515, 800, 650],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 40.55333127294184,
+   "s": 1.86,
+   "out": "```json\n[\n\t{\"bbox_2d\": [165, 550, 815, 690],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the exponential curve",
+  "kind": "line",
+  "tag": {
+   "err": 15.984682631603128,
+   "s": 0.99,
+   "out": "[POINT:850,250:the exponential curve]",
+   "final_err": 1.098888717303712,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 98.94286047697739,
+   "s": 1.37,
+   "out": "516, 165, 915, 555],",
+   "final_err": 8.863908080071614,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 142.940263756137,
+   "s": 1.86,
+   "out": "```json\n[\n\t{\"bbox_2d\": [485, 185, 855, 600],",
+   "final_err": 142.940263756137,
+   "how": "ground"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the crossover point",
+  "kind": "dot",
+  "tag": {
+   "err": 32.26542985858879,
+   "s": 0.99,
+   "out": "[POINT:750,550:the crossover point]",
+   "final_err": 43.90206927649029,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 83.67689339859253,
+   "s": 1.38,
+   "out": "755, 515, 812, 565],",
+   "final_err": 43.90206927649029,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 8.076084276882096,
+   "s": 1.86,
+   "out": "```json\n[\n\t{\"bbox_2d\": [716, 545, 755, 584],",
+   "final_err": 43.90206927649029,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the steepest part of the exponential curve",
+  "kind": "line",
+  "tag": {
+   "err": 91.43603970081595,
+   "s": 1.47,
+   "out": "[POINT:900,200:the steepest part of the exponential curve]",
+   "final_err": 91.43603970081595,
+   "how": "ground"
+  },
+  "bbox_pre": {
+   "err": 171.43265222242698,
+   "s": 1.42,
+   "out": "500, 400, 1000, 800],",
+   "final_err": 155.89775630417165,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 17.31677531596838,
+   "s": 2.03,
+   "out": "```json\n[\n\t{\"bbox_2d\": [712, 215, 855, 455],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the nucleus",
+  "kind": "ellipse",
+  "tag": {
+   "err": 0.5139195162984,
+   "s": 0.94,
+   "out": "[POINT:450,450:the nucleus]",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 0.5139195162984,
+   "s": 1.37,
+   "out": "400, 350, 500, 550],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.87,
+   "out": "```json\n[\n\t{\"bbox_2d\": [400, 365, 598, 635],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the nucleolus",
+  "kind": "ellipse",
+  "tag": {
+   "err": 51.800966016254165,
+   "s": 1.05,
+   "out": "[POINT:510,450:the nucleolus]",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 36.40201903000492,
+   "s": 1.38,
+   "out": "415, 455, 500, 515],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 0.8535467113218659,
+   "s": 1.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [455, 455, 545, 545],",
+   "final_err": 0.8535467113218659,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the mitochondrion at the bottom left",
+  "kind": "ellipse",
+  "tag": {
+   "err": 44.924276662350806,
+   "s": 1.42,
+   "out": "[POINT:250,650:the mitochondrion at the bottom left]",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 41.58601961193697,
+   "s": 1.38,
+   "out": "195, 615, 315, 685],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 16.7645122163824,
+   "s": 2.01,
+   "out": "```json\n[\n\t{\"bbox_2d\": [220, 615, 355, 700],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the vacuole",
+  "kind": "box",
+  "tag": {
+   "err": 164.72000000000003,
+   "s": 1.06,
+   "out": "[POINT:810,750:the vacuole]",
+   "final_err": 228.22480124379237,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 36.200000000000045,
+   "s": 1.36,
+   "out": "600, 650, 850, 850],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 36.200000000000045,
+   "s": 1.87,
+   "out": "```json\n[\n\t{\"bbox_2d\": [595, 715, 855, 855],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the ribosomes near the top left",
+  "kind": "box",
+  "tag": {
+   "err": 315.09734622811413,
+   "s": 1.39,
+   "out": "[POINT:150,180:the ribosomes near the top left]",
+   "final_err": 420.9214007622153,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 312.442988444292,
+   "s": 1.37,
+   "out": "156, 156, 166, 166],",
+   "final_err": 420.9214007622153,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 70.13,
+   "s": 2.04,
+   "out": "```json\n[\n\t{\"bbox_2d\": [315, 255, 385, 315],",
+   "final_err": 39.39999999999998,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the cell membrane on the left edge",
+  "kind": "dot",
+  "tag": {
+   "err": 79.16061184857033,
+   "s": 1.1,
+   "out": "[POINT:220,450:Cell membrane]",
+   "final_err": 63.19857511638409,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 405.2910499593331,
+   "s": 1.36,
+   "out": "196, 125, 800, 875],",
+   "final_err": 296.19645968321424,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 404.50826045372145,
+   "s": 2.03,
+   "out": "```json\n[\n\t{\"bbox_2d\": [216, 140, 782, 958],",
+   "final_err": 277.3485884640597,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Browser",
+  "kind": "box",
+  "tag": {
+   "err": 13.200000000000017,
+   "s": 0.89,
+   "out": "[POINT:150,150:Browser]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.36,
+   "out": "116, 116, 260, 260],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [125, 105, 300, 195],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "CDN",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 0.94,
+   "out": "[POINT:450,150:CDN]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 19.73599999999999,
+   "s": 1.36,
+   "out": "312, 115, 482, 215],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.94,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 105, 525, 195],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Load balancer",
+  "kind": "box",
+  "tag": {
+   "err": 17.199999999999932,
+   "s": 0.99,
+   "out": "[POINT:650,150:Load balancer]",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.36,
+   "out": "552, 119, 852, 215],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.87,
+   "out": "```json\n[\n\t{\"bbox_2d\": [605, 105, 815, 185],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "API server",
+  "kind": "box",
+  "tag": {
+   "err": 28.785003039777546,
+   "s": 0.93,
+   "out": "[POINT:150,310:API server]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 25.58000000000004,
+   "s": 1.38,
+   "out": "116, 260, 316, 360],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 35.400000000000034,
+   "s": 1.87,
+   "out": "```json\n[\n\t{\"bbox_2d\": [115, 250, 315, 350],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Auth service",
+  "kind": "box",
+  "tag": {
+   "err": 29.755275162565713,
+   "s": 0.94,
+   "out": "[POINT:400,310:Auth service]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 35.400000000000034,
+   "s": 1.38,
+   "out": "350, 250, 650, 350],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 35.400000000000034,
+   "s": 1.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 250, 550, 350],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Rate limiter",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 0.95,
+   "out": "[POINT:680,350:Rate limiter]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.39,
+   "out": "552, 356, 842, 456],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 20.66999999999996,
+   "s": 1.86,
+   "out": "```json\n[\n    {\"bbox_2d\": [615, 265, 815, 365],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Cache (Redis)",
+  "kind": "box",
+  "tag": {
+   "err": 89.08338790144875,
+   "s": 1.0,
+   "out": "[POINT:150,450:Cache (Redis)]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 34.089999999999975,
+   "s": 1.36,
+   "out": "116, 455, 312, 555],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 31.635000000000048,
+   "s": 1.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [125, 450, 312, 565],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Database (Postgres)",
+  "kind": "box",
+  "tag": {
+   "err": 88.09999999999991,
+   "s": 1.04,
+   "out": "[POINT:450,450:Database (Postgres)]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 39.0,
+   "s": 1.42,
+   "out": "350, 450, 550, 550],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 29.17999999999995,
+   "s": 1.86,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 455, 565, 565],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Job queue",
+  "kind": "box",
+  "tag": {
+   "err": 88.09999999999991,
+   "s": 0.94,
+   "out": "[POINT:750,450:Job queue]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 39.0,
+   "s": 1.37,
+   "out": "650, 450, 850, 550],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 39.0,
+   "s": 1.85,
+   "out": "```json\n[\n\t{\"bbox_2d\": [650, 450, 810, 550],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Worker",
+  "kind": "box",
+  "tag": {
+   "err": 13.200000000000017,
+   "s": 0.89,
+   "out": "[POINT:150,750:Worker]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.36,
+   "out": "112, 715, 250, 815],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.86,
+   "out": "```json\n[\n\t{\"bbox_2d\": [135, 715, 295, 855],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Email service",
+  "kind": "box",
+  "tag": {
+   "err": 24.699999999999818,
+   "s": 0.94,
+   "out": "[POINT:450,850:Email service]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.4,
+   "out": "350, 750, 650, 850],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.86,
+   "out": "```json\n[\n    {\"bbox_2d\": [375, 750, 550, 850],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Metrics",
+  "kind": "box",
+  "tag": {
+   "err": 24.787424230847197,
+   "s": 0.88,
+   "out": "[POINT:660,850:Metrics]",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.35,
+   "out": "650, 750, 850, 850],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.85,
+   "out": "```json\n[\n\t{\"bbox_2d\": [650, 750, 810, 860],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "tags.py in the sidebar",
+  "kind": "box",
+  "tag": {
+   "err": 12.430000000000007,
+   "s": 1.2,
+   "out": "[POINT:20,115:tags.py in the sidebar]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 22.25,
+   "s": 1.25,
+   "out": "13, 115, 50, 135],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.71,
+   "out": "```json\n[\n    {\"bbox_2d\": [10, 85, 55, 105],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "the for loop",
+  "kind": "box",
+  "tag": {
+   "err": 177.0112990743811,
+   "s": 1.03,
+   "out": "[POINT:450,100:the for loop]",
+   "final_err": 177.0112990743811,
+   "how": "ground"
+  },
+  "bbox_pre": {
+   "err": 255.3646468562161,
+   "s": 1.28,
+   "out": "151, 65, 856, 95],",
+   "final_err": 225.73657213663896,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 136.03831160375373,
+   "s": 1.82,
+   "out": "```json\n[\n\t{\"bbox_2d\": [195, 68, 555, 80],",
+   "final_err": 136.03831160375373,
+   "how": "ground"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "the return statement in strip_tags",
+  "kind": "box",
+  "tag": {
+   "err": 407.0215913486654,
+   "s": 1.21,
+   "out": "[POINT:11,10:the return statement in strip_tags]",
+   "final_err": 407.0215913486654,
+   "how": "ground"
+  },
+  "bbox_pre": {
+   "err": 193.98,
+   "s": 1.41,
+   "out": "151, 100, 356, 120],",
+   "final_err": 161.34395968309946,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 192.507,
+   "s": 1.89,
+   "out": "```json\n[\n\t{\"bbox_2d\": [155, 105, 455, 118],",
+   "final_err": 161.34395968309946,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "the sanitize_for_speech function definition",
+  "kind": "box",
+  "tag": {
+   "err": 455.5532764979306,
+   "s": 1.3,
+   "out": "[POINT:14,14:the sanitize_for_speech function definition]",
+   "final_err": 455.5532764979306,
+   "how": "ground"
+  },
+  "bbox_pre": {
+   "err": 256.5012475603189,
+   "s": 1.4,
+   "out": "150, 135, 850, 165],",
+   "final_err": 245.34873140083687,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 257.03996875194326,
+   "s": 2.03,
+   "out": "```json\n[\n    {\"bbox_2d\": [195, 425, 981, 455],",
+   "final_err": 256.9708154635464,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "the URL replacement line",
+  "kind": "box",
+  "tag": {
+   "err": 301.78550329662954,
+   "s": 1.06,
+   "out": "[POINT:500,150:the URL replacement line]",
+   "final_err": 301.78550329662954,
+   "how": "ground"
+  },
+  "bbox_pre": {
+   "err": 245.79000000000002,
+   "s": 1.37,
+   "out": "150, 145, 450, 165],",
+   "final_err": 245.79000000000002,
+   "how": "ground"
+  },
+  "bbox_clean": {
+   "err": 235.97,
+   "s": 1.9,
+   "out": "```json\n[\n\t{\"bbox_2d\": [195, 155, 355, 175],",
+   "final_err": 234.26118545965053,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the image of the number nine",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 1.3,
+   "out": "[POINT:100,400:the image of the number nine]",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.31,
+   "out": "45, 350, 155, 550],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 1.79,
+   "out": "```json\n[\n\t{\"bbox_2d\": [45, 345, 150, 535],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the input layer",
+  "kind": "box",
+  "tag": {
+   "err": 177.20000000000002,
+   "s": 0.98,
+   "out": "[POINT:150,200:the input layer]",
+   "final_err": 177.5,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 36.584,
+   "s": 1.35,
+   "out": "226, 115, 260, 885],",
+   "final_err": 36.584,
+   "how": "ground"
+  },
+  "bbox_clean": {
+   "err": 10.039999999999964,
+   "s": 1.85,
+   "out": "```json\n[\n\t{\"bbox_2d\": [235, 130, 355, 869],",
+   "final_err": 4.399999999999977,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the first hidden layer",
+  "kind": "box",
+  "tag": {
+   "err": 185.7600527562371,
+   "s": 1.06,
+   "out": "[POINT:330,130:the first hidden layer]",
+   "final_err": 185.7600527562371,
+   "how": "ground"
+  },
+  "bbox_pre": {
+   "err": 141.192,
+   "s": 1.35,
+   "out": "226, 114, 492, 914],",
+   "final_err": 141.5,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 198.64799999999997,
+   "s": 1.86,
+   "out": "```json\n[\n    {\"bbox_2d\": [226, 130, 416, 869],",
+   "final_err": 181.39999999999998,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the second hidden layer",
+  "kind": "box",
+  "tag": {
+   "err": 208.0,
+   "s": 1.05,
+   "out": "[POINT:500,500:the second hidden layer]",
+   "final_err": 190.39999999999998,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 421.192,
+   "s": 1.35,
+   "out": "226, 114, 492, 914],",
+   "final_err": 421.5,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 132.39999999999998,
+   "s": 1.84,
+   "out": "```json\n[\n    {\"bbox_2d\": [415, 130, 685, 868],",
+   "final_err": 132.5,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the output layer",
+  "kind": "box",
+  "tag": {
+   "err": 9.200000000000045,
+   "s": 0.99,
+   "out": "[POINT:850,350:the output layer]",
+   "final_err": 58.59999999999991,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 9.200000000000045,
+   "s": 1.38,
+   "out": "750, 150, 950, 950],",
+   "final_err": 26.920000000000073,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 88.83199999999988,
+   "s": 1.85,
+   "out": "```json\n[\n    {\"bbox_2d\": [716, 196, 812, 896],",
+   "final_err": 0.0,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the output neuron for 9",
+  "kind": "dot",
+  "tag": {
+   "err": 162.55098413772706,
+   "s": 1.3,
+   "out": "[POINT:950,850:the output neuron for 9]",
+   "final_err": 162.55098413772706,
+   "how": "ground"
+  },
+  "bbox_pre": {
+   "err": 34.453062854684305,
+   "s": 1.36,
+   "out": "850, 850, 880, 880]}",
+   "final_err": 16.979018706214678,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 89.58681045384101,
+   "s": 1.86,
+   "out": "```json\n[\n    {\"bbox_2d\": [750, 850, 780, 880],",
+   "final_err": 22.554753452868482,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "784",
+  "kind": "box",
+  "tag": {
+   "err": 107.16179356468412,
+   "s": 0.99,
+   "out": "[POINT:350,950:784]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 44.52502452554077,
+   "s": 1.37,
+   "out": "227, 930, 260, 955],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 12.295000000000186,
+   "s": 1.85,
+   "out": "```json\n[\n\t{\"bbox_2d\": [250, 865, 275, 890],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Output Probabilities",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 1.0,
+   "out": "[POINT:498,100:Output Probabilities]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 20.35000000000001,
+   "s": 1.31,
+   "out": "350, 50, 650, 100],",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 17.89500000000001,
+   "s": 1.79,
+   "out": "```json\n[\n    {\"bbox_2d\": [355, 55, 644, 100],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Softmax",
+  "kind": "box",
+  "tag": {
+   "err": 55.49518537675144,
+   "s": 0.93,
+   "out": "[POINT:350,130:Softmax]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 12.519999999999982,
+   "s": 1.35,
+   "out": "156, 115, 842, 165],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 128.3590105913878,
+   "s": 1.84,
+   "out": "```json\n[\n\t{\"bbox_2d\": [155, 105, 445, 155],",
+   "final_err": 128.3590105913878,
+   "how": "ground"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Linear",
+  "kind": "box",
+  "tag": {
+   "err": 67.70000000000002,
+   "s": 0.88,
+   "out": "[POINT:400,150:Linear]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 43.150000000000006,
+   "s": 1.37,
+   "out": "206, 150, 794, 200],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 35.785,
+   "s": 1.85,
+   "out": "```json\n[\n    {\"bbox_2d\": [155, 155, 845, 210],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Add & Norm",
+  "kind": "box",
+  "tag": {
+   "err": 15.580000000000041,
+   "s": 0.93,
+   "out": "[POINT:400,310:Add & Norm]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 0.0,
+   "s": 1.36,
+   "out": "350, 310, 650, 350],",
+   "final_err": 0.0,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 3.160000000000025,
+   "s": 1.85,
+   "out": "```json\n[\n    {\"bbox_2d\": [255, 355, 744, 405],",
+   "final_err": 56.120000000000005,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Feed Forward",
+  "kind": "box",
+  "tag": {
+   "err": 80.58000000000004,
+   "s": 0.93,
+   "out": "[POINT:450,310:Feed Forward]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 60.94,
+   "s": 1.36,
+   "out": "350, 310, 650, 350],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 6.92999999999995,
+   "s": 1.85,
+   "out": "```json\n[\n    {\"bbox_2d\": [205, 355, 795, 415],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Add & Norm",
+  "kind": "box",
+  "tag": {
+   "err": 175.58000000000004,
+   "s": 0.94,
+   "out": "[POINT:400,310:Add & Norm]",
+   "final_err": 133.9999996883048,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 155.94,
+   "s": 1.36,
+   "out": "350, 310, 650, 350],",
+   "final_err": 156.64,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 106.83999999999997,
+   "s": 1.85,
+   "out": "```json\n[\n    {\"bbox_2d\": [255, 355, 744, 405],",
+   "final_err": 53.879999999999995,
+   "how": "zoom"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Masked Multi-Head Attention",
+  "kind": "box",
+  "tag": {
+   "err": 103.09999999999991,
+   "s": 1.29,
+   "out": "[POINT:450,450:Masked Multi-Head Attention]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 78.55000000000007,
+   "s": 1.35,
+   "out": "250, 450, 750, 500],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_clean": {
+   "err": 68.73000000000002,
+   "s": 1.84,
+   "out": "```json\n[\n    {\"bbox_2d\": [205, 455, 795, 515],",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Positional Encoding",
+  "kind": "box",
+  "tag": {
+   "err": 143.89999999999998,
+   "s": 0.98,
+   "out": "[POINT:498,550:Positional Encoding]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 119.35000000000002,
+   "s": 1.36,
+   "out": "350, 550, 650, 600],",
+   "final_err": 114.00000038850135,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 21.149999999999977,
+   "s": 1.85,
+   "out": "```json\n[\n    {\"bbox_2d\": [250, 655, 750, 695],",
+   "final_err": 0.0,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Input Embedding",
+  "kind": "box",
+  "tag": {
+   "err": 23.5,
+   "s": 1.01,
+   "out": "[POINT:490,750:Input Embedding]",
+   "final_err": 0.0,
+   "how": "zoom+snap"
+  },
+  "bbox_pre": {
+   "err": 72.60000000000002,
+   "s": 1.37,
+   "out": "250, 650, 750, 750],",
+   "final_err": 65.74999981744884,
+   "how": "snap"
+  },
+  "bbox_clean": {
+   "err": 72.60000000000002,
+   "s": 2.6,
+   "out": "```json\n[\n    {\n        \"bbox_2d\": [\n            225,\n            655,\n            775,\n            745\n        ]",
+   "final_err": 65.74999981744884,
+   "how": "snap"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Inputs",
+  "kind": "box",
+  "tag": {
+   "err": 47.0,
+   "s": 0.88,
+   "out": "[POINT:500,900:Inputs]",
+   "final_err": 0.0,
+   "how": "snap"
+  },
+  "bbox_pre": {
+   "err": 201.27493857904918,
+   "s": 1.36,
+   "out": "250, 815, 350, 855],",
+   "final_err": 201.27493857904918,
+   "how": "ground"
+  },
+  "bbox_clean": {
+   "err": 219.41472062056368,
+   "s": 1.85,
+   "out": "```json\n[\n    {\"bbox_2d\": [255, 855, 315, 880],",
+   "final_err": 219.41472062056368,
+   "how": "ground"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Nx",
+  "kind": "box",
+  "tag": {
+   "err": 270.99308109248847,
+   "s": 0.89,
+   "out": "[POINT:850,450:Nx]",
+   "final_err": 270.81220430401584,
+   "how": "zoom"
+  },
+  "bbox_pre": {
+   "err": 304.2381190054921,
+   "s": 1.35,
+   "out": "856, 350, 880, 450]}",
+   "final_err": 303.8918393112918,
+   "how": "zoom"
+  },
+  "bbox_clean": {
+   "err": 302.53788142974764,
+   "s": 1.85,
+   "out": "```json\n[\n    {\"bbox_2d\": [855, 355, 880, 455],",
+   "final_err": 302.42023741806696,
+   "how": "zoom"
+  }
+ }
+]

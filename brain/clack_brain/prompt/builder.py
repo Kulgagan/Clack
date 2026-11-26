@@ -236,11 +236,12 @@ def stroke_text(kind: str, model_box: tuple[float, float, float, float] | None, 
     Calls: vision.coords.format_model_number. Needs: the stroke converted by turn.py.
     """
     f = lambda v: format_model_number(v, fmt)  # noqa: E731
+    show = " When you talk about it or its parts, point at them in image 1."
     if kind == "point" and model_pt:
-        return f"\n[user pointed] at {f(model_pt[0])},{f(model_pt[1])} in image 1. Image 2 is a zoomed view around it.\n"
+        return f"\n[user pointed] at {f(model_pt[0])},{f(model_pt[1])} in image 1. Image 2 is a zoomed view around it.{show}\n"
     if model_box:
         x1, y1, x2, y2 = model_box
-        return f"\n[user circled] region {f(x1)},{f(y1)},{f(x2)},{f(y2)} in image 1. Image 2 is a zoomed view of it.\n"
+        return f"\n[user circled] region {f(x1)},{f(y1)},{f(x2)},{f(y2)} in image 1. Image 2 is a zoomed view of it.{show}\n"
     return ""
 
 

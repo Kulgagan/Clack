@@ -735,7 +735,7 @@ Later replies were fine because the speakers stay open once opened.
 
 ## 14. The buddy points while it explains
 
-*2026-11-25, not committed yet*
+*2026-11-25, committed as 4718aec*
 
 **What was wrong.** Pointing is the main feature, but when asked to explain something on screen the buddy
 often just talked. In the conversation logs (2026-11-24/25) about half of the "explain this" turns had no
@@ -802,3 +802,120 @@ also simply forgets tags, and nothing caught a sentence that named a visible par
   still moves, just not on the screen.
 - Point accuracy is still the weak part, not the number of points: about half land on the part after zoom
   on diagrams, and code lines are worst. Not yet tried on real screens with a person at the Mac.
+
+## 15. The voice no longer crackles while the brain works
+
+*2026-11-25, not committed yet*
+
+**What was wrong.** While Clack spoke, the voice crackled and dropped out for moments, mostly while the
+reply was still being written and the buddy was pointing.
+
+**Why.** The speaker was fed from a Python callback (sounddevice) inside the brain process, asking for
+20 ms of audio at a time with about 30 ms of device buffer. The callback needs the GIL, which it shares
+with token decoding, Kokoro synthesizing the next sentence, grounding, zoom crops and the event loop.
+A probe that played silence through the same stream while the real models did that work
+(`audio_probe.py`, scratchpad) measured gaps between callbacks of up to 401 ms with decoding and
+synthesis together, and 340 ms with grounding and zoom added, against 20 ms when idle. Every gap longer
+than the buffer is a moment the speaker runs dry. PortAudio's underflow flag stayed at 0 throughout
+(on CoreAudio a late callback holds up the IO thread instead), which is why nothing ever logged it.
+The worst gaps came with the Mac at a load of 100+ and 2.7 GB of swap (Clack's models plus a second
+copy of the 9B), which is the brain's real situation next to a browser and an editor. MLX is not the
+holder: `mx.eval`, `.item()` and `np.asarray` all release the GIL while the GPU works (checked: another
+thread waited at most 29 ms during a 2.4 s GPU wait). The audio itself is clean: no clipping (peaks 0.3
+to 0.43), and the sharp sample jumps are ordinary fricatives.
+
+**What changed**
+- **The speaker runs in its own small process** (`tts/audio_out.py`), started by `AudioPlayer`
+  (`tts/player.py`) as a plain subprocess with two pipes. Its callback shares a GIL only with a pipe
+  reader and an event sender, and its few MB of memory stay resident. `AudioPlayer` keeps its interface
+  (enqueue, clear, busy, callbacks, on_segment_start, on_drained, open, restart, close), so the speech
+  pipeline, the stall watchdog and interrupts work as before. A segment counter and a generation number
+  (bumped by every clear) make `busy` exact and keep a cleared sentence from ever being reported.
+- The speaker process's threads ask macOS for user-interactive scheduling, and the device buffer is
+  150 ms instead of about 30, so a busy Mac pausing it for a moment is not heard. "start" and "drained"
+  are timed from CoreAudio's output clock so the buddy and captions stay in step with the voice.
+- A late callback is now logged: `audio callback N ms late (dropout)` in brain.log.
+
+**Checked**
+- The probe next to a busy 9B (the same load that made the old player drop out), worst gap between
+  callbacks per scenario (idle / synthesis / decoding / decoding + synthesis / all of that + grounding
+  and zoom): old player 20, 98, 62, 166 and 369 ms in one run (25 to 38 ms in a luckier run); new player
+  20 ms in four of five, and one 116 ms gap in the heaviest scenario. On a quiet Mac both stay at 20 ms.
+  The device buffer was then raised from 80 to 150 ms to cover a gap like that one.
+- With a bigger buffer the sentence-start event would come a buffer's length before the sentence is
+  heard, putting the buddy and the captions ahead of the voice. The speaker process now times "start"
+  and "drained" from CoreAudio's output clock (outputBufferDacTime), so they arrive when the audio is
+  heard (checked: a 0.1 s segment then a 0.2 s one start 100 ms apart, drained 300 ms after the first).
+  The first sound of a reply comes about 80 ms later than before.
+- New tests in `test_speech.py` on the real output device (they play silence): segments start in order
+  and drain, clear drops queued audio and its late events, and a killed speaker process stops the tick
+  count (what the watchdog looks for) and a restart plays again. That last test caught a bug before it
+  shipped: a restarted process started at generation 0 and silently dropped all audio.
+- End to end with the real brain (`bench/fake_shell.py`, a scratch CLACK_HOME, 5 spoken turns with
+  pointing, grounding and zoom): the speaker process starts with the voice, every reply played, and
+  brain.log has no late-callback or stall warning.
+
+**Found, not changed**
+- Under synthetic CPU load alone (10 busy processes) the old player held up too; the dropouts need the
+  brain's own threads to be busy or paging, which is why they came and went.
+- The 116 ms gap shows the Mac itself can pause even a small process under that much load; 150 ms of
+  buffer covers what was measured, not every possible stall. If it still crackles, brain.log will now
+  say so with the gap length.
+
+
+## 16. Pointing lands on the screen, not on a diagram of its own
+
+*2026-11-25, not committed yet*
+
+**What was wrong.** The buddy often pointed at the wrong thing, or not at the screen at all.
+
+**Why (root causes, in the order they cost the most).**
+- **It pointed at a diagram it drew instead of the screen.** In the logs (17:14 to 17:24) the user
+  circled a neural network and asked "can you show me on, like, this neural network how it works?", and
+  the reply drew a new [DIAGRAM] and walked its own boxes with [FOCUS]; its words described the real
+  screen ("the input layer on the left, the pixel grid of the 9"). End to end, "walk me through this
+  diagram" did the same on a heat pump diagram. The rule against it sat in the system prompt, and the
+  diagram rule next to it ("how something works -> a quick diagram") won.
+- **The reply's own coordinates are not looked up.** On the neural network the reply wrote (100,200),
+  (300,300), (500,400), (700,500): a diagonal, not the screen. Every point rests on grounding, snapping
+  and zoom.
+- **Grounding inside the persona conversation is weaker** than the model can do: asked in Qwen's own box
+  format in a fresh conversation holding only the screenshot, the median grounding error fell from 58 to
+  22 pt (`bench/grounding_formats_eval.py`, 58 parts on 7 screens; inside the conversation the model
+  answers "I can't output bounding boxes"). But after snapping and zoom every variant lands the same
+  34/58 parts (box format inside the conversation with the answer started for it, a fresh conversation,
+  and a box-format zoom: 27 to 34). So the question format is not what limits the final point.
+- **What is left is the 9B's eyesight at a third of Retina resolution**: after the whole pipeline it
+  misses code described in words (4 of 5), which of several identical columns is "the first hidden
+  layer" (one column off, about 180 pt), and lines on charts; on diagrams with leader lines it lands
+  on the part's printed name rather than the part.
+
+**What changed**
+- **A circled thing, or "this diagram" / "this network", is shown on screen** (`turn.py`). Unless the
+  user asks for a drawing ("draw", "sketch", "a diagram", "an even more complex diagram"; not "this
+  diagram"), a [DIAGRAM] in the reply is dropped, its [FOCUS] steps become [POINT]s at the same names on
+  the screenshot (grounded by name, starting from the middle of the circle), and a bare "Here's a quick
+  diagram." is not spoken. Metrics `diagrams_dropped`, `focus_to_point`.
+- **The instruction sits next to the circle**: the "[user circled]" line now ends "When you talk about
+  it or its parts, point at them in image 1." The system prompt's rule says the same as the code.
+- **Auto-points (entry 14) also count a question that names on-screen text or says "this" / "here"** as
+  being about the screen ("what does the expansion valve do?" now points at it).
+- Tried and not adopted: Qwen's box format for grounding (in the conversation, with the answer started,
+  or in a fresh conversation at about 3 s more GPU per turn) and for zoom. `GenParams.answer_prefix`
+  (MLX) stays for the bench.
+
+**Checked**
+- End to end with the real brain on the heat pump diagram: "walk me through this diagram" now moves the
+  buddy Compressor -> Condenser -> Expansion valve -> Evaporator -> Compressor, all five inside their
+  boxes, where before it drew its own diagram. The 17:15 reply from the logs, replayed through the real
+  reply loop, points at the three layers on screen and draws nothing.
+- 291 brain tests pass (new: the dropped diagram and its focus steps, a diagram still drawn when asked for
+  or when nothing on screen is meant, what counts as asking for one, questions that name on-screen text).
+
+**Found, not changed**
+- The remaining misses above need better eyes than the 9B at 1024 px: a dedicated grounding model, or
+  sending the OCR lines to the model so it can pick code lines by their text. Real screens have not been
+  measured: turn on Debug > "Capture eval sample" (or `debug.save_captures`) while using Clack, then
+  `bench/make_pointing_set.py` and `bench/pointing_eval.py`.
+- A circled turn waits 3 to 5 s from the end of speech to the first token (the circle's zoomed crop is a
+  second image read after release); seen in the metrics, not looked into.

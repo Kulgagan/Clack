@@ -1,13 +1,13 @@
 """Audio playback and the streaming speech pipeline (BUILD.md 9.4).
 
 Pipeline: chunk queue -> synth worker (synthesizes chunk k+1 while k plays)
--> player (sounddevice OutputStream). On the first sample of chunk k the
+-> player (a sounddevice OutputStream in its own process, tts/audio_out.py). On the first sample of chunk k the
 `on_start(k)` callback fires. When the queue is empty and the producer has
 called `end()`, `on_done()` fires once.
 
 No Clack-specific imports (reusable).
 
-Calls: sounddevice (CoreAudio output on macOS), numpy, a TTSEngine's synthesize
+Calls: tts/audio_out.py (CoreAudio output on macOS, in a spawned process), numpy, a TTSEngine's synthesize
     (tts/kokoro.py in practice).
 Needs: nothing from other Clack files; callers pass the TTS engine, the
     player and the start/done callbacks.
@@ -19,7 +19,6 @@ Used by: runtime.ModelManager (owns the single AudioPlayer), turn.py
 from __future__ import annotations
 
 import asyncio
-import collections
 import logging
 import threading
 import time
@@ -33,84 +32,122 @@ log = logging.getLogger(__name__)
 
 
 class AudioPlayer:
-    """Callback-driven output stream with tagged segments.
+    """Tagged audio segments played by the speaker process (tts/audio_out.py).
 
-    Calls: sounddevice.OutputStream. Needs: the sample rate of the TTS engine (24 kHz).
+    The output stream lives in a process of its own so that its callback never waits for this
+    process's GIL (fixes.md entry 15). Here: send segments, and turn the process's events back into
+    on_segment_start / on_drained calls, `busy` and the `callbacks` count the stall watchdog reads.
+
+    Calls: a subprocess running tts.audio_out.main. Needs: the TTS engine's sample rate (24 kHz).
     """
 
+    BLOCKSIZE = 480  # 20 ms at 24 kHz
+    LATENCY = 0.15   # s of device buffer: covers a busy Mac pausing the speaker process (116 ms seen)
+    LATE_MS = 60.0   # a gap between audio callbacks longer than this is logged (an audible dropout)
+
     def __init__(self, sample_rate: int = 24000) -> None:
-        """Set up the queue; the output stream opens on the first enqueue.
+        """Set up; the speaker process starts on open() or the first enqueue.
 
         Calls: nothing. Needs: nothing; SpeechPipeline installs the segment-start and drained callbacks.
         """
         self.sample_rate = sample_rate
         self.on_segment_start: Callable[[Any], None] | None = None
         self.on_drained: Callable[[], None] | None = None
-        self._q: collections.deque[list] = collections.deque()  # [tag, audio, pos]
         self._lock = threading.Lock()
-        self._stream = None
-        self._playing = False
-        self.callbacks = 0  # incremented by the audio thread; a stalled device stops counting
+        self._proc = None
+        self._cmd = None
+        self._evt = None
+        self._gen = 0       # bumped by clear(); events from an older gen are ignored
+        self._sent_seq = 0  # segments sent
+        self._done_seq = 0  # segments played (or dropped by clear)
+        self.callbacks = 0  # the speaker process's callback count (ticks); a stalled device stops counting
+        self.worst_gap_ms = 0.0  # longest gap between audio callbacks seen while playing
 
     def open(self) -> None:
-        """Open the output stream now rather than on the first enqueue (runtime.ModelManager does this as
-        soon as the voice is loaded), so the first reply plays like every later one. No-op if open.
+        """Start the speaker process now rather than on the first enqueue (runtime.ModelManager does this as
+        soon as the voice is loaded), so the first reply plays like every later one. No-op if running.
         Calls: _ensure_stream. Needs: an output device; raises if it cannot be opened.
         """
         self._ensure_stream()
 
     def _ensure_stream(self) -> None:
-        """Open and start the low-latency output stream (20 ms blocks) if needed.
+        """Start the speaker process and wait (up to 10 s) until its output stream is open.
 
-        Calls: sounddevice.OutputStream. Needs: an output device.
+        Calls: subprocess running tts.audio_out.main, a reader thread (_read). Needs: an output device.
         """
-        if self._stream is not None:
+        if self._proc is not None and self._proc.poll() is None:
             return
-        import sounddevice as sd
+        import os
+        import subprocess
+        import sys
+        from multiprocessing.connection import Connection
 
-        self._stream = sd.OutputStream(
-            samplerate=self.sample_rate, channels=1, dtype="float32", callback=self._callback,
-            blocksize=480, latency="low",
-        )
-        self._stream.start()
-
-    def _callback(self, outdata, frames, time_info, status) -> None:  # audio thread
-        """Audio-thread callback: copy queued audio out, report segment starts and drain.
-
-        Calls: on_segment_start(tag), on_drained(). Needs: nothing from other files.
-        """
-        self.callbacks += 1
-        out = outdata[:, 0]
-        filled = 0
-        started = []
-        drained = False
+        self.close()
+        cmd_r, cmd_w = os.pipe()
+        evt_r, evt_w = os.pipe()
+        code = "from clack_brain.tts.audio_out import main; main()"
+        proc = subprocess.Popen(
+            [sys.executable, "-c", code, str(cmd_r), str(evt_w), str(self.sample_rate), str(self.BLOCKSIZE), str(self.LATENCY)],
+            pass_fds=(cmd_r, evt_w), stdin=subprocess.DEVNULL, close_fds=True)
+        os.close(cmd_r)
+        os.close(evt_w)
+        cmd_w, evt_r = Connection(cmd_w, readable=False), Connection(evt_r, writable=False)
+        if not evt_r.poll(10):
+            proc.kill()
+            raise RuntimeError("the audio output process did not start")
+        try:
+            first = evt_r.recv()
+        except EOFError:
+            first = ("error", f"exited with code {proc.wait(1)}")
+        if first[0] != "ready":
+            proc.wait(1)
+            raise RuntimeError(f"could not open the audio output: {first[1] if len(first) > 1 else first}")
+        self._proc, self._cmd, self._evt = proc, cmd_w, evt_r
         with self._lock:
-            while filled < frames and self._q:
-                item = self._q[0]
-                tag, audio, pos = item
-                if pos == 0:
-                    started.append(tag)
-                n = min(frames - filled, len(audio) - pos)
-                out[filled : filled + n] = audio[pos : pos + n]
-                filled += n
-                item[2] = pos + n
-                if item[2] >= len(audio):
-                    self._q.popleft()
-            if filled < frames:
-                out[filled:] = 0
-            if self._playing and not self._q:
-                self._playing = False
-                drained = True
-        for tag in started:
-            if self.on_segment_start:
-                self.on_segment_start(tag)
-        if drained and self.on_drained:
-            self.on_drained()
+            self._done_seq = self._sent_seq  # whatever an earlier process held is gone
+            gen = self._gen
+        self._send(("clear", gen))  # a new process starts at gen 0; bring it to ours, or it drops everything
+        threading.Thread(target=self._read, args=(evt_r,), name="clack-audio-reader", daemon=True).start()
+
+    def _read(self, evt) -> None:  # reader thread
+        """Turn the speaker process's events into callbacks, `busy` and the tick count.
+
+        Calls: on_segment_start(tag), on_drained(). Needs: the event pipe from _ensure_stream.
+        """
+        while True:
+            try:
+                ev = evt.recv()
+            except (EOFError, OSError):
+                return  # the process ended: ticks stop and the watchdog notices if audio is queued
+            kind = ev[0]
+            if kind == "tick":
+                self.callbacks = ev[1]
+                if ev[2] > self.LATE_MS and self.busy:
+                    self.worst_gap_ms = max(self.worst_gap_ms, ev[2])
+                    log.warning("audio callback %.0f ms late (dropout)", ev[2])
+            elif kind == "start":
+                if ev[1] == self._gen and self.on_segment_start:
+                    self.on_segment_start(ev[2])
+            elif kind == "drained":
+                with self._lock:
+                    if ev[1] != self._gen:
+                        continue
+                    self._done_seq = max(self._done_seq, ev[2])
+                if self.on_drained:
+                    self.on_drained()
+
+    def _send(self, msg) -> None:
+        """Send a command to the speaker process; a dead process is noticed by the watchdog. Calls: Connection.send."""
+        try:
+            if self._cmd is not None:
+                self._cmd.send(msg)
+        except (OSError, BrokenPipeError, ValueError):
+            log.warning("audio output process is gone")
 
     def enqueue(self, tag: Any, audio: np.ndarray) -> None:
         """Queue a tagged audio segment (empty audio still reports its start).
 
-        Calls: _ensure_stream, on_segment_start. Needs: float32 audio at sample_rate.
+        Calls: _ensure_stream, _send, on_segment_start. Needs: float32 audio at sample_rate.
         """
         if len(audio) == 0:
             # still report the segment so captions advance
@@ -118,27 +155,31 @@ class AudioPlayer:
                 self.on_segment_start(tag)
             return
         self._ensure_stream()
+        data = np.ascontiguousarray(audio, dtype=np.float32).tobytes()
         with self._lock:
-            self._q.append([tag, audio.astype(np.float32), 0])
-            self._playing = True
+            self._sent_seq += 1
+            msg = ("enqueue", self._gen, self._sent_seq, tag, data)
+        self._send(msg)
 
     def clear(self) -> None:
         """Stop immediately and drop everything queued.
 
-        Calls: nothing. Needs: nothing; used for interrupts (Esc / new chord).
+        Calls: _send. Needs: nothing; used for interrupts (Esc / new chord).
         """
         with self._lock:
-            self._q.clear()
-            self._playing = False
+            self._gen += 1
+            self._done_seq = self._sent_seq
+            gen = self._gen
+        self._send(("clear", gen))
 
     @property
     def busy(self) -> bool:
-        """True while audio is queued. Calls: nothing. Needs: nothing."""
+        """True while audio is queued or playing. Calls: nothing. Needs: nothing."""
         with self._lock:
-            return bool(self._q)
+            return self._sent_seq > self._done_seq
 
     def restart(self) -> None:
-        """Drop the stream so the next enqueue opens a fresh one (after a device stall).
+        """Drop the speaker process so the next enqueue starts a fresh one (after a device stall).
 
         Calls: clear, close. Needs: nothing.
         """
@@ -146,14 +187,21 @@ class AudioPlayer:
         self.close()
 
     def close(self) -> None:
-        """Stop and close the output stream. Calls: sounddevice stream stop/close. Needs: nothing."""
-        if self._stream is not None:
+        """Stop the speaker process. Calls: _send("close"), Popen.wait / kill. Needs: nothing."""
+        proc, self._proc = self._proc, None
+        if proc is None:
+            return
+        self._send(("close",))
+        try:
+            proc.wait(1.0)
+        except Exception:  # noqa: BLE001
+            proc.kill()
+        for c in (self._cmd, self._evt):
             try:
-                self._stream.stop()
-                self._stream.close()
+                c.close()
             except Exception:  # noqa: BLE001
                 pass
-            self._stream = None
+        self._cmd = self._evt = None
 
 
 class SpeechPipeline:

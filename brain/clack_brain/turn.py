@@ -55,6 +55,24 @@ MAX_VISUAL_TAGS = 8  # the prompt asks for 4, or 8 when explaining something on 
 PART_CLICK_SCREENSHOT_MAX_AGE_S = 10.0
 OCR_ID_BASE = 1_000_000  # ids for on-screen text elements, clear of the shell's AX ids
 ANNOUNCES_DIAGRAM = re.compile(r"\b(diagram|map|chart|flowchart|sketch|picture)\b", re.IGNORECASE)
+# The user circled or pointed at something, or said "this diagram" / "this network", and did not ask for a
+# drawing: they want it shown on screen.
+# The model still drew a new [DIAGRAM] then (conversation logs, 2026-11-25: "can you show me on this
+# neural network how it works?" got one), so such a diagram is dropped and its [FOCUS] steps point at
+# the same names on the screenshot.
+ASKED_DEICTIC = re.compile(r"\b(?:this|these|here)\b", re.IGNORECASE)  # "what is this?", "explain these"
+ASKS_FOR_DIAGRAM = re.compile(  # "draw it", "explain it in a diagram", "an even more complex diagram"; not "this diagram"
+    r"\b(?:draw|sketch|visuali[sz]e)\b|\b(?:a|an|another|your own)\b(?:\s+[\w-]+){0,3}?\s+(?:diagrams?|charts?|flow ?charts?|maps?|drawings?)\b",
+    re.IGNORECASE)
+REFERS_TO_VISUAL = re.compile(  # "walk me through this diagram", "this neural network": the one on screen
+    r"\b(?:this|that|these)\s+(?:[\w-]+\s+)?(?:diagrams?|charts?|graphs?|figures?|pictures?|images?|illustrations?"
+    r"|schematics?|flow ?charts?|maps?|plots?|drawings?|networks?)\b", re.IGNORECASE)
+DIAGRAM_ANNOUNCEMENT = re.compile(  # "Here's a quick diagram.", "Let me draw a simpler diagram to show how it flows."
+    r"^(?:(?:okay|ok|sure|so|alright)[,.!]? )?(?:"
+    r"here(?:'s|’s| is) (?:a|an|the) (?:(?:quick|simple|simpler|little|small|rough) )?(?:diagram|map|sketch|flowchart|chart)"
+    r"(?: (?:of (?:it|this|that|the (?:process|flow|idea))|(?:of|showing|to show) how\b[^.!?]*))?"
+    r"|(?:let me|i'll|i will|i can) (?:draw|make|sketch|put together|pull up)\b[^.!?]*\b(?:diagram|map|sketch|flowchart|chart)\b[^.!?]*"
+    r")[.!]?$", re.IGNORECASE)
 SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
 
@@ -796,7 +814,15 @@ class TurnOrchestrator:
         auto_used: set[str] = set()  # on-screen labels already auto-pointed at in this reply
         n_auto = 0
         auto_on = t.mode in ("talk", "type") and t.geom is not None and bool(t.screen_words or t.ax)
+        # The question itself is about the screen when it names on-screen text ("what does the expansion
+        # valve do?") or points with its words ("what is this?", "explain these").
+        asked_about_screen = auto_on and bool(
+            ASKED_DEICTIC.search(t.transcript or "") or SCREEN_TALK.search(t.transcript or "")
+            or named_element(t.transcript or "", t.screen_words + t.ax) is not None)
         stroke_box = tuple(t.strokes[-1].bbox) if t.strokes else None
+        on_screen_only = (t.geom is not None and t.mode in ("talk", "type") and not ASKS_FOR_DIAGRAM.search(t.transcript or "")
+                          and (stroke_box is not None or bool(REFERS_TO_VISUAL.search(t.transcript or ""))))
+        dropped_diagram = [False]  # this reply's [DIAGRAM] was dropped: its [FOCUS] steps point on screen
 
         async def send_msgs(msgs: list[P.Msg]) -> None:
             """Send overlay messages, clamping idx to the last sentence once it is known. Calls: send."""
@@ -828,6 +854,8 @@ class TurnOrchestrator:
             """
             nonlocal chunks_emitted
             text = sanitize_for_speech(c.text)
+            if on_screen_only and DIAGRAM_ANNOUNCEMENT.match(text.strip()):
+                text = ""  # "Here's a quick diagram." with no diagram coming: say nothing, keep the index
             if chunks_emitted == 0:
                 t.mark("t_first_sentence")
             chunks_emitted += 1
@@ -842,8 +870,8 @@ class TurnOrchestrator:
         async def auto_point() -> None:
             """The sentence in auto_due is over, and so are any tags the model writes after it. If it got no
             visual tag, the reply is about the screen and the sentence names on-screen text, point at that text.
-            About the screen: the user circled or pointed, the model has pointed in this reply, or the reply
-            talks about the screen (SCREEN_TALK). Never in a reply that draws a diagram (the cursor is on it).
+            About the screen: the user circled or pointed, the question names on-screen text or says
+            "this" / "here", the model has pointed in this reply, or the reply talks about the screen (SCREEN_TALK). Never in a reply that draws a diagram (the cursor is on it).
 
             Calls: pointing.named_element, send_msgs. Needs: the turn's OCR lines and AX elements.
             """
@@ -853,7 +881,7 @@ class TurnOrchestrator:
                 return
             idx, text = due
             if (idx in tagged or t.diagram_id or t.spoken_idx > idx or n_visual + n_auto >= MAX_VISUAL_TAGS
-                    or not (t.strokes or n_visual or SCREEN_TALK.search(" ".join(t.said)))):
+                    or not (t.strokes or n_visual or asked_about_screen or SCREEN_TALK.search(" ".join(t.said)))):
                 return
             skip = set(auto_used)
             if last_pointed[0] is not None:
@@ -896,6 +924,8 @@ class TurnOrchestrator:
                 t.tags_log.append({"name": ev.name, "args": ev.args})
                 if p is None:
                     return
+                if p.name == "FOCUS" and dropped_diagram[0] and p.label:
+                    p = self._focus_on_screen(t, p, stroke_box)
                 if p.name in LABEL_TAGS:
                     await say(labels.flush())  # an earlier tag's label is settled before this one's sentence is chosen
                 idx = sentence_for_tag(chunker.pending_idx, last_chunk[0], chunker.buf, p.name, p.label, pointed)
@@ -935,6 +965,9 @@ class TurnOrchestrator:
                     msg = self.b.scenes.focus_msg(p.text)
                     if msg is not None:
                         pending.append((idx, msg))
+                elif p.name in ("DIAGRAM", "MAP") and on_screen_only:
+                    dropped_diagram[0] = True
+                    t.metrics["diagrams_dropped"] = t.metrics.get("diagrams_dropped", 0) + 1
                 elif p.name in ("DIAGRAM", "MAP"):
                     # laid out right here, no model call. It belongs to the sentence that announces it
                     # ("Here's a quick diagram."), which is spoken while the tag is still being written,
@@ -993,6 +1026,23 @@ class TurnOrchestrator:
         if visual_tasks:
             await asyncio.gather(*visual_tasks, return_exceptions=True)
         await self._finish(t, gen_stats, spec)
+
+    @staticmethod
+    def _focus_on_screen(t: Turn, p, stroke_box) -> Any:
+        """A [FOCUS:name] of a dropped diagram as a [POINT] at that name on the screenshot. Grounding finds
+        it by name; until then (or if it cannot) the buddy goes to the middle of what the user circled
+        (or of the screen).
+        Calls: vision.coords.display_point_to_model, parse.tags.ParsedTag. Needs: the turn's geometry.
+        """
+        from .parse.tags import ParsedTag
+
+        if stroke_box is not None:
+            cx, cy = (stroke_box[0] + stroke_box[2]) / 2, (stroke_box[1] + stroke_box[3]) / 2
+        else:  # "this diagram" without a circle: start from the middle of the screen
+            cx, cy = t.geom.display.w / 2, t.geom.display.h / 2
+        mx, my = C.display_point_to_model(cx, cy, t.geom)
+        t.metrics["focus_to_point"] = t.metrics.get("focus_to_point", 0) + 1
+        return ParsedTag(name="POINT", numbers=[mx, my], label=p.label, raw=p.raw)
 
     @staticmethod
     def _tag_label(t: Turn, p) -> str:

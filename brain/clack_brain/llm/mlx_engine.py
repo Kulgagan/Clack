@@ -336,12 +336,15 @@ class MLXEngine:
         images = self._images_in(msgs)[:n_img]
         return self._tokenize(head, images)
 
-    def _render_full(self, messages: list[ChatMessage], enable_thinking: bool = False, tools: list[dict] | None = None) -> _Rendered:
-        """Render and tokenize the complete prompt with the generation prompt appended.
+    def _render_full(self, messages: list[ChatMessage], enable_thinking: bool = False, tools: list[dict] | None = None,
+                     answer_prefix: str = "") -> _Rendered:
+        """Render and tokenize the complete prompt with the generation prompt appended, then the start of
+        the answer if one is given (the model continues from it).
 
         Calls: _render_text, _tokenize, _images_in. Needs: nothing else.
         """
         text = self._render_text(messages, add_generation_prompt=True, enable_thinking=enable_thinking, tools=tools)
+        text += answer_prefix
         return self._tokenize(text, self._images_in(messages))
 
     # --------------------------------------------------------------- cache ops
@@ -844,7 +847,7 @@ class MLXEngine:
         t0 = time.monotonic()
         async with st.lock:
             st.cancel.clear()
-            r = await self.worker.run(lambda: self._render_full(msgs, params.enable_thinking, tools), prio)
+            r = await self.worker.run(lambda: self._render_full(msgs, params.enable_thinking, tools, params.answer_prefix), prio)
             logits = await self._prefill(st, r, stats, min(prio + 1, PRIO_BACKGROUND), need_logits=True)
             if logits is None:
                 raise RuntimeError("no logits after prefill")

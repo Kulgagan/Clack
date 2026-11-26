@@ -167,3 +167,88 @@ async def test_device_that_stops_calling_back_mid_reply_is_still_caught():
     started, errors = await run_pipeline(p)
     assert sorted(started) == [0, 1, 2]
     assert p.restarted and errors
+
+
+# ------------------------------------------------------------------ the speaker process (tts/audio_out.py)
+import time as _time  # noqa: E402
+
+import numpy as _np  # noqa: E402
+import pytest  # noqa: E402
+
+
+def _speaker():
+    """A real AudioPlayer (it plays silence), or skip where there is no output device."""
+    from clack_brain.tts.player import AudioPlayer
+
+    try:
+        import sounddevice as sd
+
+        sd.query_devices(kind="output")
+    except Exception:  # noqa: BLE001
+        pytest.skip("no audio output device")
+    p = AudioPlayer()
+    p.open()
+    return p
+
+
+def _wait(cond, timeout=3.0):
+    end = _time.monotonic() + timeout
+    while not cond() and _time.monotonic() < end:
+        _time.sleep(0.01)
+    return cond()
+
+
+def test_speaker_process_plays_segments_in_order_and_reports_them():
+    p = _speaker()
+    try:
+        events = []
+        p.on_segment_start = lambda tag: events.append(("start", tag))
+        p.on_drained = lambda: events.append(("drained",))
+        p.enqueue(0, _np.zeros(2400, _np.float32))  # 0.1 s
+        p.enqueue(1, _np.zeros(4800, _np.float32))  # 0.2 s
+        assert p.busy
+        assert _wait(lambda: ("drained",) in events)
+        assert events[:2] == [("start", 0), ("start", 1)] and not p.busy
+        ticks = p.callbacks
+        assert ticks > 0 and _wait(lambda: p.callbacks > ticks)  # the watchdog's count keeps moving
+        p.enqueue(2, _np.zeros(0, _np.float32))  # empty audio still reports its start, at once
+        assert events[-1] == ("start", 2)
+    finally:
+        p.close()
+
+
+def test_clear_drops_queued_audio_and_its_late_events():
+    p = _speaker()
+    try:
+        events = []
+        p.on_segment_start = lambda tag: events.append(tag)
+        p.enqueue("long", _np.zeros(24000 * 5, _np.float32))
+        p.enqueue("next", _np.zeros(2400, _np.float32))
+        assert _wait(lambda: "long" in events)
+        p.clear()
+        assert not p.busy
+        _time.sleep(0.3)
+        assert "next" not in events  # dropped, and never reported
+        p.enqueue("after", _np.zeros(2400, _np.float32))
+        assert _wait(lambda: "after" in events) and _wait(lambda: not p.busy)
+    finally:
+        p.close()
+
+
+def test_a_dead_speaker_process_stops_the_tick_count_and_restart_starts_a_new_one():
+    p = _speaker()
+    try:
+        p.enqueue("x", _np.zeros(24000 * 5, _np.float32))
+        p._proc.kill()
+        _time.sleep(0.5)
+        frozen = p.callbacks
+        _time.sleep(0.5)
+        assert p.callbacks == frozen and p.busy  # what SpeechPipeline's watchdog looks for
+        p.restart()
+        started = []
+        p.on_segment_start = started.append
+        p.enqueue("y", _np.zeros(2400, _np.float32))  # starts a fresh process
+        assert _wait(lambda: started == ["y"])
+    finally:
+        p.close()
+    assert p._proc is None

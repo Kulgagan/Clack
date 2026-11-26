@@ -1,0 +1,1452 @@
+[
+ {
+  "screen": "heat_pump",
+  "label": "Compressor",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 0.95,
+   "out": "[POINT:498,215:Compressor]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.42,
+   "out": "I can\u2019t output bounding boxes from the image. I can help locate the Compressor visually though.\n\n[POINT:498,208:Compress"
+  },
+  "point2d": {
+   "err": 72.33999999999999,
+   "s": 3.45,
+   "out": "[POINT:500,130:Compressor] This is the Compressor box at the top of the diagram.\n\n```json\n[\n    [500, 130, 500, 130]\n]\n`"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.49,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 165, 535, 295], \"label\": \"Compressor\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Condenser (indoor coil)",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 1.31,
+   "out": "[POINT:815,455:Condenser (indoor coil)]"
+  },
+  "bbox": {
+   "err": 0.0,
+   "s": 3.62,
+   "out": "I can locate the Condenser (indoor coil) box in the diagram.\n\n```json\n[\n  {\"bbox_2d\": [602, 415, 882, 550], \"label\": \"Co"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.48,
+   "out": "[POINT:815,465:Condenser (indoor coil)] This is the indoor coil where the heat pump releases warmth into your home.\n\n```"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 3.12,
+   "out": "```json\n[\n\t{\"bbox_2d\": [666, 385, 885, 555], \"label\": \"Condenser (indoor coil)\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Expansion valve",
+  "kind": "box",
+  "tag": {
+   "err": 41.69999999999993,
+   "s": 1.07,
+   "out": "[POINT:500,650:Expansion valve]"
+  },
+  "bbox": {
+   "err": 322.55199999999996,
+   "s": 3.49,
+   "out": "I can locate the Expansion valve in the diagram. Here are the bounding box coordinates:\n\n```json\n[\n  {\n    \"bbox_2d\": [\n"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.0,
+   "out": "[POINT:500,650:Expansion valve]"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.53,
+   "out": "```json\n[\n\t{\"bbox_2d\": [381, 665, 617, 815], \"label\": \"Expansion valve\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Evaporator (outdoor coil)",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 1.39,
+   "out": "[POINT:160,450:Evaporator (outdoor coil)]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.56,
+   "out": "I can\u2019t output bounding boxes from the image. I can help locate the Evaporator (outdoor coil) by pointing to it in the d"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.61,
+   "out": "[POINT:160,450:Evaporator (outdoor coil)] This is the outdoor coil where the heat pump picks up heat from the outside ai"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 3.05,
+   "out": "```json\n[\n\t{\"bbox_2d\": [105, 365, 275, 535], \"label\": \"Evaporator (outdoor coil)\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the low-pressure gas arrow",
+  "kind": "line",
+  "tag": {
+   "err": 62.027461248666825,
+   "s": 1.28,
+   "out": "[POINT:310,310:the low-pressure gas arrow]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.47,
+   "out": "I can locate the low-pressure gas arrow in the diagram. Here are the bounding box coordinates for the arrow labeled \"low"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.49,
+   "out": "[POINT:310,350:low-pressure gas] This arrow shows the low-pressure gas moving from the evaporator to the compressor.\n\n[S"
+  },
+  "bbox_clean": {
+   "err": 19.759110576364655,
+   "s": 2.63,
+   "out": "```json\n[\n\t{\"bbox_2d\": [200, 315, 390, 415], \"label\": \"low-pressure gas arrow\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the hot high-pressure gas arrow",
+  "kind": "line",
+  "tag": {
+   "err": 0.7827584859392509,
+   "s": 1.36,
+   "out": "[POINT:650,350:the hot high-pressure gas arrow]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.49,
+   "out": "I can locate that arrow for you. Based on the image, the bounding box for the \"hot high-pressure gas\" arrow is approxima"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.48,
+   "out": "[POINT:650,350:hot high-pressure gas] This arrow shows the hot high-pressure gas moving from the compressor to the conde"
+  },
+  "bbox_clean": {
+   "err": 22.851356365531267,
+   "s": 2.71,
+   "out": "```json\n[\n\t{\"bbox_2d\": [515, 305, 765, 335], \"label\": \"hot high-pressure gas arrow\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the warm liquid arrow",
+  "kind": "line",
+  "tag": {
+   "err": 68.30294948276294,
+   "s": 1.06,
+   "out": "[POINT:650,550:the warm liquid arrow]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.44,
+   "out": "I can locate the warm liquid arrow in the diagram. Here are the bounding box coordinates for the arrow labeled \"warm liq"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.42,
+   "out": "[POINT:650,550:warm liquid arrow] This is the warm liquid arrow.\n\n```json\n[\n  [POINT:650,550:warm liquid arrow]\n]\n```\n[S"
+  },
+  "bbox_clean": {
+   "err": 18.36891213081143,
+   "s": 2.56,
+   "out": "```json\n[\n\t{\"bbox_2d\": [595, 585, 815, 685], \"label\": \"warm liquid arrow\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "the cold liquid arrow",
+  "kind": "line",
+  "tag": {
+   "err": 118.26384682777976,
+   "s": 1.05,
+   "out": "[POINT:450,580:the cold liquid arrow]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.44,
+   "out": "I can locate the \"cold liquid\" arrow in the diagram. Here are the bounding box coordinates for the arrow labeled \"cold l"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.42,
+   "out": "[POINT:450,650:cold liquid] This arrow shows the cold liquid returning to the evaporator.\n\n```json\n[\n  [POINT:450,650:co"
+  },
+  "bbox_clean": {
+   "err": 61.476580513485004,
+   "s": 2.55,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 595, 455, 625], \"label\": \"cold liquid arrow\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Outside air",
+  "kind": "box",
+  "tag": {
+   "err": 63.39999999999998,
+   "s": 0.94,
+   "out": "[POINT:100,550:Outside air]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.42,
+   "out": "I can\u2019t output bounding boxes from the image. I can help locate \u201cOutside air\u201d by pointing to it in the diagram instead.\n"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.0,
+   "out": "[POINT:100,550:Outside air]"
+  },
+  "bbox_clean": {
+   "err": 19.210000000000036,
+   "s": 2.46,
+   "out": "```json\n[\n    {\"bbox_2d\": [55, 585, 115, 605], \"label\": \"Outside air\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "heat_pump",
+  "label": "Inside your home",
+  "kind": "box",
+  "tag": {
+   "err": 63.39999999999998,
+   "s": 0.99,
+   "out": "[POINT:900,550:Inside your home]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.42,
+   "out": "I can\u2019t output bounding boxes from the image. I can help you locate \u201cInside your home\u201d by pointing to it in the diagram,"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.06,
+   "out": "[POINT:900,550:Inside your home]"
+  },
+  "bbox_clean": {
+   "err": 16.34424134060677,
+   "s": 2.54,
+   "out": "```json\n[\n\t{\"bbox_2d\": [785, 595, 915, 620], \"label\": \"Inside your home\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the chart title",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 0.94,
+   "out": "[POINT:498,85:the chart title]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.42,
+   "out": "I can\u2019t output coordinates for the chart title since I don\u2019t have the image\u2019s pixel dimensions. If you tell me the image"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.45,
+   "out": "I can\u2019t output coordinates for the chart title since I don\u2019t have the image\u2019s pixel dimensions. I can point to it on scr"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.44,
+   "out": "```json\n[\n\t{\"bbox_2d\": [290, 65, 508, 100], \"label\": \"chart title\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the x-axis label",
+  "kind": "box",
+  "tag": {
+   "err": 8.800000000000182,
+   "s": 1.06,
+   "out": "[POINT:500,850:the x-axis label]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.46,
+   "out": "I can locate the x-axis label for you.\n\n[POINT:500,850:Time (years)]\n\nHere is the bounding box for the x-axis label:\n```"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.08,
+   "out": "[POINT:500,850:Time (years)]"
+  },
+  "bbox_clean": {
+   "err": 30.894999999999868,
+   "s": 2.6,
+   "out": "```json\n[\n\t{\"bbox_2d\": [402, 815, 596, 840], \"label\": \"x-axis label\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the y-axis label",
+  "kind": "box",
+  "tag": {
+   "err": 61.59999999999991,
+   "s": 1.06,
+   "out": "[POINT:100,450:the y-axis label]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.43,
+   "out": "I can locate the y-axis label for you.\n\n[POINT:100,400:Amount]\n\nHere is the bounding box for the \"Amount\" label:\n```json"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.42,
+   "out": "I can\u2019t output coordinates in JSON, but I can point to the y-axis label on your screen.\n\n[POINT:100,400:Amount] This is "
+  },
+  "bbox_clean": {
+   "err": 46.86999999999995,
+   "s": 2.51,
+   "out": "```json\n[\n\t{\"bbox_2d\": [85, 455, 120, 475], \"label\": \"y-axis label\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the linear line",
+  "kind": "line",
+  "tag": {
+   "err": 148.178783785101,
+   "s": 1.02,
+   "out": "[POINT:500,500:the linear line]"
+  },
+  "bbox": {
+   "err": 458.3071345961448,
+   "s": 3.44,
+   "out": "I can locate the linear line on your screen. Here are the bounding box coordinates:\n\n```json\n[\n  {\n    \"bbox_2d\": [\n    "
+  },
+  "point2d": {
+   "err": 148.178783785101,
+   "s": 3.44,
+   "out": "I can point to the linear line for you.\n\n[POINT:500,500:linear]\n\n```json\n[\n  {\n    \"point_2d\": [\n      500,\n      500\n  "
+  },
+  "bbox_clean": {
+   "err": 40.55333127294184,
+   "s": 2.76,
+   "out": "```json\n[\n\t{\"bbox_2d\": [165, 550, 815, 690], \"label\": \"linear line\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the exponential curve",
+  "kind": "line",
+  "tag": {
+   "err": 15.984682631603128,
+   "s": 1.61,
+   "out": "[POINT:850,250:the exponential curve]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 7.14,
+   "out": "I can\u2019t output bounding boxes from the image. I can help you locate the exponential curve visually or tell you how to se"
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.03,
+   "out": "I can point to the exponential curve for you.\n\n[POINT:500,130:exponential] This is the exponential curve.\n\n[SEEN:A PDF d"
+  },
+  "bbox_clean": {
+   "err": 142.940263756137,
+   "s": 2.68,
+   "out": "```json\n[\n\t{\"bbox_2d\": [485, 185, 855, 600], \"label\": \"exponential curve\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the crossover point",
+  "kind": "dot",
+  "tag": {
+   "err": 32.26542985858879,
+   "s": 1.27,
+   "out": "[POINT:750,550:the crossover point]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.88,
+   "out": "I can find the crossover point for you.\n\n[POINT:750,550:crossover]\n\nHere is the bounding box for the crossover point:\n``"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.19,
+   "out": "[POINT:750,550:crossover]"
+  },
+  "bbox_clean": {
+   "err": 8.076084276882096,
+   "s": 2.79,
+   "out": "```json\n[\n\t{\"bbox_2d\": [716, 545, 755, 584], \"label\": \"crossover point\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "growth_chart",
+  "label": "the steepest part of the exponential curve",
+  "kind": "line",
+  "tag": {
+   "err": 91.43603970081595,
+   "s": 1.89,
+   "out": "[POINT:900,200:the steepest part of the exponential curve]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.01,
+   "out": "I can\u2019t output coordinates for the steepest part of the exponential curve since I don\u2019t have the image\u2019s pixel dimension"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.99,
+   "out": "I can point to the steepest part of the exponential curve for you.\n\n[POINT:900,200:exponential curve]\n\nHere are the coor"
+  },
+  "bbox_clean": {
+   "err": 17.31677531596838,
+   "s": 3.39,
+   "out": "```json\n[\n\t{\"bbox_2d\": [712, 215, 855, 455], \"label\": \"steepest part of the exponential curve\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the nucleus",
+  "kind": "ellipse",
+  "tag": {
+   "err": 0.0,
+   "s": 0.97,
+   "out": "[POINT:460,460:the nucleus]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.11,
+   "out": "I can locate the nucleus in the diagram. Here are the bounding box coordinates for the nucleus:\n\n```json\n[\n  {\n    \"bbox"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.9,
+   "out": "[POINT:460,450:Nucleus] This is the nucleus, which controls the cell's activities.\n\n```json\n[\n  [POINT:460,450:Nucleus]\n"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.84,
+   "out": "```json\n[\n\t{\"bbox_2d\": [400, 365, 598, 635], \"label\": \"nucleus\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the nucleolus",
+  "kind": "ellipse",
+  "tag": {
+   "err": 82.12241381720757,
+   "s": 1.35,
+   "out": "[POINT:550,450:the nucleolus]"
+  },
+  "bbox": {
+   "err": 251.28876162986043,
+   "s": 3.9,
+   "out": "[POINT:650,350:Nucleolus] The nucleolus is the small dark purple circle inside the larger purple nucleus.\n\n```json\n[\n  ["
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.92,
+   "out": "[POINT:550,450:Nucleolus] This is the nucleolus, a small, dense structure inside the nucleus.\n\n```json\n[\n  [\n    [550, 4"
+  },
+  "bbox_clean": {
+   "err": 0.8535467113218659,
+   "s": 2.86,
+   "out": "```json\n[\n\t{\"bbox_2d\": [455, 455, 545, 545], \"label\": \"nucleolus\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the mitochondrion at the bottom left",
+  "kind": "ellipse",
+  "tag": {
+   "err": 44.924276662350806,
+   "s": 1.81,
+   "out": "[POINT:250,650:the mitochondrion at the bottom left]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.13,
+   "out": "[POINT:200,650:Mitochondrion] This is the mitochondrion you asked about.\n\nHere is the bounding box in JSON:\n```json\n[\n  "
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.02,
+   "out": "[POINT:210,610:Mitochondrion] This is the mitochondrion you asked about.\n\n```json\n[\n  [210, 610]\n]\n```\n\n[SEEN: A diagram"
+  },
+  "bbox_clean": {
+   "err": 16.7645122163824,
+   "s": 3.19,
+   "out": "```json\n[\n\t{\"bbox_2d\": [220, 615, 355, 700], \"label\": \"mitochondrion\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the vacuole",
+  "kind": "box",
+  "tag": {
+   "err": 164.72000000000003,
+   "s": 1.19,
+   "out": "[POINT:810,750:the vacuole]"
+  },
+  "bbox": {
+   "err": 225.20000000000005,
+   "s": 3.79,
+   "out": "[POINT:800,750:Vacuole] This is the vacuole, a small storage area in the cell.\n\n```json\n[\n  [800, 750, 900, 850]\n]\n"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.64,
+   "out": "[POINT:800,750:Vacuole] This is the vacuole.\n\n```json\n[\n  [POINT:800,750:Vacuole]\n]\n```\n\n[SEEN:A diagram of an animal ce"
+  },
+  "bbox_clean": {
+   "err": 36.200000000000045,
+   "s": 2.73,
+   "out": "```json\n[\n\t{\"bbox_2d\": [595, 715, 855, 855], \"label\": \"vacuole\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the ribosomes near the top left",
+  "kind": "box",
+  "tag": {
+   "err": 315.09734622811413,
+   "s": 1.57,
+   "out": "[POINT:150,180:the ribosomes near the top left]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.68,
+   "out": "[POINT:100,150:Ribosomes] I found the ribosomes near the top left. Here are the coordinates in JSON format:\n\n```json\n{\n "
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.54,
+   "out": "[POINT:150,180:Ribosomes] These are the ribosomes near the top left.\n\n```json\n[\n  [POINT:150,180:Ribosomes]\n]\n```\n\n[SEEN"
+  },
+  "bbox_clean": {
+   "err": 70.13,
+   "s": 2.84,
+   "out": "```json\n[\n\t{\"bbox_2d\": [315, 255, 385, 315], \"label\": \"ribosomes\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "cell",
+  "label": "the cell membrane on the left edge",
+  "kind": "dot",
+  "tag": {
+   "err": 30.128104423371738,
+   "s": 1.5,
+   "out": "[POINT:220,500:the cell membrane on the left edge]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.64,
+   "out": "I can locate the cell membrane on the left edge for you.\n\n[POINT:220,500:Cell membrane]\n\nHere are the coordinates in JSO"
+  },
+  "point2d": {
+   "err": 79.16061184857033,
+   "s": 3.45,
+   "out": "[POINT:220,450:Cell membrane] This is the cell membrane on the left edge.\n\n```json\n[\n  [\n    [220, 450, 220, 450]\n  ]\n]\n"
+  },
+  "bbox_clean": {
+   "err": 404.50826045372145,
+   "s": 2.87,
+   "out": "```json\n[\n\t{\"bbox_2d\": [216, 140, 782, 958], \"label\": \"cell membrane\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Browser",
+  "kind": "box",
+  "tag": {
+   "err": 13.200000000000017,
+   "s": 0.87,
+   "out": "[POINT:150,150:Browser]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 0.94,
+   "out": "[POINT:150,150:Browser]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 0.94,
+   "out": "[POINT:150,150:Browser]"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.79,
+   "out": "```json\n[\n\t{\"bbox_2d\": [125, 105, 300, 195], \"label\": \"Browser\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "CDN",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 1.2,
+   "out": "[POINT:450,150:CDN]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.52,
+   "out": "[POINT:350,150:CDN]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.09,
+   "out": "[POINT:400,150:CDN]"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.71,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 105, 525, 195], \"label\": \"CDN\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Load balancer",
+  "kind": "box",
+  "tag": {
+   "err": 17.199999999999932,
+   "s": 2.23,
+   "out": "[POINT:650,150:Load balancer]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.24,
+   "out": "[POINT:650,150:Load balancer]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 2.42,
+   "out": "[POINT:750,150:Load balancer]"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 7.17,
+   "out": "```json\n[\n\t{\"bbox_2d\": [605, 105, 815, 185], \"label\": \"Load balancer\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "API server",
+  "kind": "box",
+  "tag": {
+   "err": 28.785003039777546,
+   "s": 1.02,
+   "out": "[POINT:150,310:API server]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.14,
+   "out": "[POINT:150,310:API server]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.14,
+   "out": "[POINT:150,310:API server]"
+  },
+  "bbox_clean": {
+   "err": 35.400000000000034,
+   "s": 2.66,
+   "out": "```json\n[\n\t{\"bbox_2d\": [115, 250, 315, 350], \"label\": \"API server\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Auth service",
+  "kind": "box",
+  "tag": {
+   "err": 29.755275162565713,
+   "s": 1.73,
+   "out": "[POINT:400,310:Auth service]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.78,
+   "out": "[POINT:350,310:Auth service]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.55,
+   "out": "[POINT:380,310:Auth service]"
+  },
+  "bbox_clean": {
+   "err": 35.400000000000034,
+   "s": 3.24,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 250, 550, 350], \"label\": \"Auth service\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Rate limiter",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 1.38,
+   "out": "[POINT:680,350:Rate limiter]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.25,
+   "out": "[POINT:650,310:Rate limiter]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.22,
+   "out": "[POINT:653,350:Rate limiter]"
+  },
+  "bbox_clean": {
+   "err": 20.66999999999996,
+   "s": 5.51,
+   "out": "```json\n[\n    {\"bbox_2d\": [615, 265, 815, 365], \"label\": \"Rate limiter\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Cache (Redis)",
+  "kind": "box",
+  "tag": {
+   "err": 89.08338790144875,
+   "s": 2.81,
+   "out": "[POINT:150,450:Cache (Redis)]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 2.44,
+   "out": "[POINT:150,420:Cache (Redis)]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 2.38,
+   "out": "[POINT:150,420:Cache (Redis)]"
+  },
+  "bbox_clean": {
+   "err": 31.635000000000048,
+   "s": 4.77,
+   "out": "```json\n[\n\t{\"bbox_2d\": [125, 450, 312, 565], \"label\": \"Cache (Redis)\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Database (Postgres)",
+  "kind": "box",
+  "tag": {
+   "err": 88.09999999999991,
+   "s": 2.4,
+   "out": "[POINT:450,450:Database (Postgres)]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 2.11,
+   "out": "[POINT:450,450:Database (Postgres)]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 6.24,
+   "out": "[POINT:450,450:Database (Postgres)] This is the PostgreSQL database component in your request flow diagram.\n\n[SEEN:A sys"
+  },
+  "bbox_clean": {
+   "err": 29.17999999999995,
+   "s": 5.79,
+   "out": "```json\n[\n\t{\"bbox_2d\": [365, 455, 565, 565], \"label\": \"Database (Postgres)\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Job queue",
+  "kind": "box",
+  "tag": {
+   "err": 88.09999999999991,
+   "s": 1.93,
+   "out": "[POINT:750,450:Job queue]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 2.12,
+   "out": "[POINT:750,450:Job queue]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.57,
+   "out": "[POINT:750,450:Job queue]"
+  },
+  "bbox_clean": {
+   "err": 39.0,
+   "s": 4.26,
+   "out": "```json\n[\n\t{\"bbox_2d\": [650, 450, 810, 550], \"label\": \"Job queue\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Worker",
+  "kind": "box",
+  "tag": {
+   "err": 13.200000000000017,
+   "s": 1.55,
+   "out": "[POINT:150,750:Worker]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.08,
+   "out": "[POINT:150,750:Worker]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.84,
+   "out": "[POINT:150,750:Worker]"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.97,
+   "out": "```json\n[\n\t{\"bbox_2d\": [135, 715, 295, 855], \"label\": \"Worker\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Email service",
+  "kind": "box",
+  "tag": {
+   "err": 24.699999999999818,
+   "s": 1.21,
+   "out": "[POINT:450,850:Email service]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.07,
+   "out": "[POINT:250,850:Email service]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.08,
+   "out": "[POINT:400,850:Email service]"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.91,
+   "out": "```json\n[\n    {\"bbox_2d\": [375, 750, 550, 850], \"label\": \"Email service\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "flowchart",
+  "label": "Metrics",
+  "kind": "box",
+  "tag": {
+   "err": 24.787424230847197,
+   "s": 1.15,
+   "out": "[POINT:660,850:Metrics]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.07,
+   "out": "[POINT:750,850:Metrics]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.04,
+   "out": "[POINT:660,850:Metrics]"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.74,
+   "out": "```json\n[\n\t{\"bbox_2d\": [650, 750, 810, 860], \"label\": \"Metrics\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "tags.py in the sidebar",
+  "kind": "box",
+  "tag": {
+   "err": 46.79999999999998,
+   "s": 2.56,
+   "out": "[POINT:20,150:tags.py in the sidebar]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 6.88,
+   "out": "I can see `tags.py` listed in the file tree on the left side of the screen. Here are the bounding box coordinates for th"
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.61,
+   "out": "I can't provide coordinates for elements in the sidebar, as the instructions specify that coordinates should be for elem"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 2.41,
+   "out": "```json\n[\n    {\"bbox_2d\": [10, 85, 55, 105], \"label\": \"tags.py\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "the for loop",
+  "kind": "box",
+  "tag": {
+   "err": 177.0112990743811,
+   "s": 1.48,
+   "out": "[POINT:450,100:the for loop]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.38,
+   "out": "I can see the for loop in the code editor. Here are the bounding box coordinates for the entire loop block:\n\n```json\n[\n "
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.2,
+   "out": "I can\u2019t output coordinates in JSON. I can point to the for loop on screen with a tag, or I can give you the line number."
+  },
+  "bbox_clean": {
+   "err": 136.03831160375373,
+   "s": 5.57,
+   "out": "```json\n[\n\t{\"bbox_2d\": [195, 68, 555, 80], \"label\": \"for loop\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "the return statement in strip_tags",
+  "kind": "box",
+  "tag": {
+   "err": 407.0215913486654,
+   "s": 4.02,
+   "out": "[POINT:11,10:the return statement in strip_tags]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.47,
+   "out": "I can see the `strip_tags` function in the code editor. The return statement is on line 11, right after the `return` key"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.69,
+   "out": "I can see the `strip_tags` function in the code editor. The return statement is on line 11, right after the `return` key"
+  },
+  "bbox_clean": {
+   "err": 192.507,
+   "s": 4.88,
+   "out": "```json\n[\n\t{\"bbox_2d\": [155, 105, 455, 118], \"label\": \"return statement in strip_tags\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "the sanitize_for_speech function definition",
+  "kind": "box",
+  "tag": {
+   "err": 455.5532764979306,
+   "s": 2.66,
+   "out": "[POINT:14,14:the sanitize_for_speech function definition]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.95,
+   "out": "I found the `sanitize_for_speech` function definition for you. It starts on line 14.\n\n[POINT:14,14:sanitize_for_speech]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.98,
+   "out": "[POINT:14,14:sanitize_for_speech]"
+  },
+  "bbox_clean": {
+   "err": 257.03996875194326,
+   "s": 7.32,
+   "out": "```json\n[\n    {\"bbox_2d\": [195, 425, 981, 455], \"label\": \"sanitize_for_speech function definition\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "code",
+  "label": "the URL replacement line",
+  "kind": "box",
+  "tag": {
+   "err": 301.78550329662954,
+   "s": 2.92,
+   "out": "[POINT:500,150:the URL replacement line]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 6.63,
+   "out": "I can see the `sanitize_for_speech` function in the code editor, which contains the URL replacement logic. Let me locate"
+  },
+  "point2d": {
+   "err": null,
+   "s": 2.3,
+   "out": "[POINT:150,155:URL replacement line]"
+  },
+  "bbox_clean": {
+   "err": 235.97,
+   "s": 4.09,
+   "out": "```json\n[\n\t{\"bbox_2d\": [195, 155, 355, 175], \"label\": \"URL replacement line\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the image of the number nine",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 7.09,
+   "out": "[POINT:100,400:the image of the number nine]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.86,
+   "out": "[POINT:100,400:9] This is the image of the number nine.\n[SEEN: A diagram of a neural network with an input image of the "
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.62,
+   "out": "[POINT:100,350:9]"
+  },
+  "bbox_clean": {
+   "err": 0.0,
+   "s": 3.35,
+   "out": "```json\n[\n\t{\"bbox_2d\": [45, 345, 150, 535], \"label\": \"image of the number nine\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the input layer",
+  "kind": "box",
+  "tag": {
+   "err": 252.79999999999998,
+   "s": 2.43,
+   "out": "[POINT:100,200:the input layer]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.52,
+   "out": "[POINT:100,350:Input layer] The input layer is the column of 28 circles on the far left, representing the 784 pixels of "
+  },
+  "point2d": {
+   "err": null,
+   "s": 5.34,
+   "out": "[POINT:150,200:Input layer] This is the input layer, which takes the image of the digit 9 as input.\n\n```json\n[\n    [\n   "
+  },
+  "bbox_clean": {
+   "err": 10.039999999999964,
+   "s": 3.59,
+   "out": "```json\n[\n\t{\"bbox_2d\": [235, 130, 355, 869], \"label\": \"input layer\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the first hidden layer",
+  "kind": "box",
+  "tag": {
+   "err": 185.7600527562371,
+   "s": 5.28,
+   "out": "[POINT:330,130:the first hidden layer]"
+  },
+  "bbox": {
+   "err": 253.08000000000004,
+   "s": 8.18,
+   "out": "[POINT:220,130:First hidden layer] This is the first hidden layer in the neural network diagram.\n\n```json\n[\n  [220, 130,"
+  },
+  "point2d": {
+   "err": 185.7600527562371,
+   "s": 5.06,
+   "out": "[POINT:330,130:First hidden layer] This is the first hidden layer in the neural network diagram.\n\n```json\n[\n  {\n    \"poi"
+  },
+  "bbox_clean": {
+   "err": 198.64799999999997,
+   "s": 4.01,
+   "out": "```json\n[\n    {\"bbox_2d\": [226, 130, 416, 869], \"label\": \"first hidden layer\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the second hidden layer",
+  "kind": "box",
+  "tag": {
+   "err": 208.0,
+   "s": 1.49,
+   "out": "[POINT:500,500:the second hidden layer]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.56,
+   "out": "[POINT:330,130:Second hidden layer] This is the second hidden layer in the neural network diagram. It sits between the f"
+  },
+  "point2d": {
+   "err": 208.64082917780019,
+   "s": 4.26,
+   "out": "[POINT:500,130:Second hidden layer] This is the second hidden layer in the neural network diagram.\n\n```json\n[\n  {\n    \"p"
+  },
+  "bbox_clean": {
+   "err": 132.39999999999998,
+   "s": 3.39,
+   "out": "```json\n[\n    {\"bbox_2d\": [415, 130, 685, 868], \"label\": \"second hidden layer\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the output layer",
+  "kind": "box",
+  "tag": {
+   "err": 9.200000000000045,
+   "s": 1.66,
+   "out": "[POINT:850,350:the output layer]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 7.33,
+   "out": "[POINT:900,250:Output layer] The output layer is the column of nodes on the far right side of the diagram.\n\n[SEEN: A dia"
+  },
+  "point2d": {
+   "err": null,
+   "s": 9.06,
+   "out": "[POINT:850,250:Output layer] This is the output layer, which contains the final predictions for each digit from 0 to 9.\n"
+  },
+  "bbox_clean": {
+   "err": 88.83199999999988,
+   "s": 6.71,
+   "out": "```json\n[\n    {\"bbox_2d\": [716, 196, 812, 896], \"label\": \"output layer\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "the output neuron for 9",
+  "kind": "dot",
+  "tag": {
+   "err": 162.55098413772706,
+   "s": 3.32,
+   "out": "[POINT:950,850:the output neuron for 9]"
+  },
+  "bbox": {
+   "err": 80.32841565509291,
+   "s": 4.78,
+   "out": "[POINT:950,850:9] This is the output neuron for the number 9.\n\n```json\n[\n  [850, 950, 850, 950]\n]\n```\n\n[SEEN:"
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.09,
+   "out": "[POINT:950,850:9] This is the output neuron for the number 9.\n\n```json\n[\n  [950, 850]\n]\n```\n\n[SEEN: A diagram of a neura"
+  },
+  "bbox_clean": {
+   "err": 89.58681045384101,
+   "s": 3.1,
+   "out": "```json\n[\n    {\"bbox_2d\": [750, 850, 780, 880], \"label\": \"output neuron for 9\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "neural_net",
+  "label": "784",
+  "kind": "box",
+  "tag": {
+   "err": 107.16179356468412,
+   "s": 1.33,
+   "out": "[POINT:350,950:784]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.32,
+   "out": "[POINT:250,950:784]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.91,
+   "out": "[POINT:250,930:784]"
+  },
+  "bbox_clean": {
+   "err": 12.295000000000186,
+   "s": 3.18,
+   "out": "```json\n[\n\t{\"bbox_2d\": [250, 865, 275, 890], \"label\": \"784\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Output Probabilities",
+  "kind": "box",
+  "tag": {
+   "err": 0.0,
+   "s": 14.07,
+   "out": "[POINT:500,100:Output Probabilities]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 2.31,
+   "out": "[POINT:500,100:Output Probabilities]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 3.85,
+   "out": "[POINT:500,100:Output Probabilities]"
+  },
+  "bbox_clean": {
+   "err": 17.89500000000001,
+   "s": 6.47,
+   "out": "```json\n[\n    {\"bbox_2d\": [355, 55, 644, 100], \"label\": \"Output Probabilities\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Softmax",
+  "kind": "box",
+  "tag": {
+   "err": 55.49518537675144,
+   "s": 2.33,
+   "out": "[POINT:350,130:Softmax]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 5.38,
+   "out": "I can\u2019t output bounding boxes from the image. I can help locate Softmax by pointing to it in the diagram instead.\n\n[POIN"
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.71,
+   "out": "[POINT:350,130:Softmax] This is the Softmax layer, which converts the model's output into probabilities.\n\n[SEEN:A flowch"
+  },
+  "bbox_clean": {
+   "err": 128.3590105913878,
+   "s": 4.24,
+   "out": "```json\n[\n\t{\"bbox_2d\": [155, 105, 445, 155], \"label\": \"Softmax\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Linear",
+  "kind": "box",
+  "tag": {
+   "err": 67.70000000000002,
+   "s": 2.25,
+   "out": "[POINT:400,150:Linear]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 6.63,
+   "out": "I can locate Linear for you.\n\n[POINT:400,150:Linear]\n\n```json\n[\n    {\n        \"bbox_2d\": [\n            200,\n            "
+  },
+  "point2d": {
+   "err": null,
+   "s": 2.1,
+   "out": "[POINT:400,150:Linear]"
+  },
+  "bbox_clean": {
+   "err": 35.785,
+   "s": 4.04,
+   "out": "```json\n[\n    {\"bbox_2d\": [155, 155, 845, 210], \"label\": \"Linear\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Add & Norm",
+  "kind": "box",
+  "tag": {
+   "err": 15.580000000000041,
+   "s": 1.62,
+   "out": "[POINT:400,310:Add & Norm]"
+  },
+  "bbox": {
+   "err": 47.34999999999991,
+   "s": 8.8,
+   "out": "I can locate the Add & Norm blocks in the diagram. Here are the bounding box coordinates for each one:\n\n```json\n[\n  {\"bb"
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.65,
+   "out": "[POINT:400,350:Add & Norm] This is the first Add & Norm block in the diagram.\n\n[SEEN:A flowchart of an LLM transformer m"
+  },
+  "bbox_clean": {
+   "err": 3.160000000000025,
+   "s": 3.96,
+   "out": "```json\n[\n    {\"bbox_2d\": [255, 355, 744, 405], \"label\": \"Add & Norm\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Feed Forward",
+  "kind": "box",
+  "tag": {
+   "err": 80.58000000000004,
+   "s": 1.5,
+   "out": "[POINT:450,310:Feed Forward]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.36,
+   "out": "I can locate Feed Forward for you.\n\n[POINT:400,350:Feed Forward]\n\n[SEEN:Diagram of an LLM transformer model showing laye"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.23,
+   "out": "[POINT:420,350:Feed Forward]"
+  },
+  "bbox_clean": {
+   "err": 6.92999999999995,
+   "s": 3.18,
+   "out": "```json\n[\n    {\"bbox_2d\": [205, 355, 795, 415], \"label\": \"Feed Forward\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Add & Norm",
+  "kind": "box",
+  "tag": {
+   "err": 175.58000000000004,
+   "s": 1.45,
+   "out": "[POINT:400,310:Add & Norm]"
+  },
+  "bbox": {
+   "err": 62.65000000000009,
+   "s": 4.91,
+   "out": "I can locate the Add & Norm blocks in the diagram. Here are the bounding box coordinates for each one:\n\n```json\n[\n  {\"bb"
+  },
+  "point2d": {
+   "err": null,
+   "s": 5.39,
+   "out": "[POINT:400,350:Add & Norm] This is the first Add & Norm block in the diagram.\n\n[SEEN:A flowchart of an LLM transformer m"
+  },
+  "bbox_clean": {
+   "err": 106.83999999999997,
+   "s": 5.5,
+   "out": "```json\n[\n    {\"bbox_2d\": [255, 355, 744, 405], \"label\": \"Add & Norm\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Masked Multi-Head Attention",
+  "kind": "box",
+  "tag": {
+   "err": 103.09999999999991,
+   "s": 4.0,
+   "out": "[POINT:450,450:Masked Multi-Head Attention]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.38,
+   "out": "I can locate that for you.\n\n[POINT:450,450:Masked Multi-Head Attention]\n\nHere is the bounding box in JSON:\n```json\n{\n  \""
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.63,
+   "out": "[POINT:450,450:Masked Multi-Head Attention] This is the Masked Multi-Head Attention layer, which is part of the transfor"
+  },
+  "bbox_clean": {
+   "err": 68.73000000000002,
+   "s": 3.95,
+   "out": "```json\n[\n    {\"bbox_2d\": [205, 455, 795, 515], \"label\": \"Masked Multi-Head Attention\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Positional Encoding",
+  "kind": "box",
+  "tag": {
+   "err": 143.89999999999998,
+   "s": 1.48,
+   "out": "[POINT:498,550:Positional Encoding]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 1.46,
+   "out": "[POINT:500,550:Positional Encoding]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.47,
+   "out": "[POINT:500,550:Positional Encoding]"
+  },
+  "bbox_clean": {
+   "err": 21.149999999999977,
+   "s": 3.38,
+   "out": "```json\n[\n    {\"bbox_2d\": [250, 655, 750, 695], \"label\": \"Positional Encoding\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Input Embedding",
+  "kind": "box",
+  "tag": {
+   "err": 23.5,
+   "s": 1.23,
+   "out": "[POINT:490,750:Input Embedding]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.71,
+   "out": "[POINT:350,850:Input Embedding] This is the Input Embedding block.\n\n[SEEN:A flowchart of an LLM transformer model showin"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.51,
+   "out": "[POINT:490,750:Input Embedding]"
+  },
+  "bbox_clean": {
+   "err": 72.60000000000002,
+   "s": 4.28,
+   "out": "```json\n[\n    {\n        \"bbox_2d\": [\n            225,\n            655,\n            775,\n            745\n        ]\n    }\n"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Inputs",
+  "kind": "box",
+  "tag": {
+   "err": 47.0,
+   "s": 2.32,
+   "out": "[POINT:500,900:Inputs]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 3.14,
+   "out": "I can locate Inputs for you.\n\n[POINT:500,850:Inputs]"
+  },
+  "point2d": {
+   "err": null,
+   "s": 4.35,
+   "out": "[POINT:500,850:Inputs]"
+  },
+  "bbox_clean": {
+   "err": 219.41472062056368,
+   "s": 4.82,
+   "out": "```json\n[\n    {\"bbox_2d\": [255, 855, 315, 880], \"label\": \"Inputs\"}\n]\n```"
+  }
+ },
+ {
+  "screen": "transformer",
+  "label": "Nx",
+  "kind": "box",
+  "tag": {
+   "err": 270.99308109248847,
+   "s": 1.71,
+   "out": "[POINT:850,450:Nx]"
+  },
+  "bbox": {
+   "err": null,
+   "s": 4.55,
+   "out": "I can\u2019t output image coordinates or run code. I can help you locate Nx visually or guide you to it on screen.\n\nNx is the"
+  },
+  "point2d": {
+   "err": null,
+   "s": 1.15,
+   "out": "[POINT:850,400:Nx]"
+  },
+  "bbox_clean": {
+   "err": 302.53788142974764,
+   "s": 2.55,
+   "out": "```json\n[\n    {\"bbox_2d\": [855, 355, 880, 455], \"label\": \"Nx\"}\n]\n```"
+  }
+ }
+]
