@@ -41,9 +41,10 @@ enum Displays {
         CGEvent(source: nil)?.location ?? .zero
     }
 
-    /// The display a new turn uses: the one under the mouse, else the first. Calls: displayUnderMouse, geometry.
-    /// Needs: at least one display.
-    static func forTurn() -> DisplayGeometry { displayUnderMouse() ?? geometry().first! }
+    /// The display a new turn uses: the one under the mouse, else the first; nil for the moment there is no
+    /// screen at all (lid closing with no external monitor), when callers start nothing.
+    /// Calls: displayUnderMouse, geometry. Needs: nothing.
+    static func forTurn() -> DisplayGeometry? { displayUnderMouse() ?? geometry().first }
 
     /// The display under the mouse (the one Clack captures). Calls: mouseGlobal, map. Needs: nothing.
     static func displayUnderMouse() -> DisplayGeometry? {

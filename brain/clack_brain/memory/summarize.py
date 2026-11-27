@@ -1,7 +1,8 @@
 """Daily summaries (BUILD.md 16.3): summarize a day's turn records into daily/<date>.md.
 
-Runs in the background when the first turn of a new day arrives or after 30
-minutes idle, never during an active turn.
+Runs in the background when the first turn of a new day arrives, after 30
+minutes idle, or once after startup when the models are ready and nothing has
+happened for a minute; never during an active turn.
 
 Calls: llm.engine.ChatMessage / GenParams, the summary engine's complete,
     MemoryStore (turns_for_day, days_needing_summary, write_daily).
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 IDLE_S = 30 * 60
+STARTUP_IDLE_S = 60  # the check once after startup waits for a quiet minute (frequent restarts never reached IDLE_S)
 PROMPT = (
     "Summarize what this person did and talked about with their assistant on {day}, in at most "
     "120 words of plain prose. Mention apps, projects and open questions. No lists, no markdown, "
@@ -88,18 +90,19 @@ class DailySummarizer:
         log.info("daily summary written for %s", day)
         return text
 
-    async def maybe_run(self, force: bool = False) -> None:
-        """Summarize every past day lacking a summary if it is a new day or 30 min idle.
+    async def maybe_run(self, force: bool = False) -> bool:
+        """Summarize every past day lacking a summary if it is a new day or 30 min idle (or forced).
+        Returns whether it ran (False: busy, models not ready, or not due).
 
         Calls: TurnOrchestrator.busy, MemoryStore.days_needing_summary, summarize_day.
         Needs: models ready (ModelManager.ready) and TurnOrchestrator.last_activity.
         """
         if self._running or self.b.turns.busy or not self.b.models.ready.is_set():
-            return
+            return False
         idle = time.monotonic() - self.b.turns.last_activity
         new_day = date.today() != self._day
         if not (force or new_day or idle >= IDLE_S):
-            return
+            return False
         self._running = True
         try:
             for d in self.b.memory.days_needing_summary():
@@ -112,15 +115,21 @@ class DailySummarizer:
             self._day = date.today()
         finally:
             self._running = False
+        return True
 
     async def run_forever(self) -> None:
-        """Check every 2 minutes whether a summary run is due.
+        """Check every 2 minutes whether a summary run is due. The first run after startup only needs the
+        models ready and a quiet minute: summaries used to wait for 30 idle minutes or midnight within one
+        brain run, and with frequent restarts none was ever written.
 
         Calls: maybe_run. Needs: nothing else.
         """
+        startup_check = True
         while True:
             await asyncio.sleep(120)
             try:
-                await self.maybe_run()
+                quiet = time.monotonic() - self.b.turns.last_activity >= STARTUP_IDLE_S
+                if await self.maybe_run(force=startup_check and quiet):
+                    startup_check = False
             except Exception:  # noqa: BLE001
                 log.exception("summarizer loop")

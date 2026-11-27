@@ -77,3 +77,77 @@ def test_applescript_helpers():
     lines = as_date_lines("d", "2026-11-24T10:00")
     assert "set year of d to 2026" in lines and "set hours of d to 10" in lines and "set day of d to 24" in lines
     assert strip_html("<p>Hello <b>there</b></p><script>x()</script>") == "Hello there"
+
+
+def test_kill_switch_answers_only_the_drive_requests(tmp_path):
+    """drive.killed resolves pending drive actions with a DriveResult; a screenshot request waiting for its
+    CaptureResult is left alone (cancelling the job ends that wait)."""
+    import asyncio
+
+    from clack_brain import protocol as P
+    from clack_brain.agents.loop import AgentManager
+
+    class Brain:
+        root = tmp_path
+        settings = type("S", (), {"get": lambda self, k, d=None: d})()
+        sent: list = []
+        spoken: list = []
+
+        async def send(self, m):
+            self.sent.append(m)
+
+        async def speak(self, text):
+            self.spoken.append(text)
+
+    class DrivingJob:
+        drive_active, state, killed, task_handle, result = True, "running", False, None, ""
+
+        async def update(self, state, detail):
+            self.state = state
+
+    async def go():
+        m = AgentManager(Brain())
+        m.jobs["j1"] = DrivingJob()
+        cap = asyncio.create_task(m.shell_request(P.CaptureRequest(request_id="cap_1", want_image=True), timeout=5))
+        drive = asyncio.create_task(m.shell_request(P.DriveAction(request_id="drv_1", action="click", x=1, y=1), timeout=5))
+        await asyncio.sleep(0.01)
+        await m._killed("mouse moved")
+        res = await asyncio.wait_for(drive, 1)
+        await asyncio.sleep(0.01)
+        still_waiting = not cap.done()
+        cap.cancel()
+        return res, still_waiting, m
+
+    res, still_waiting, m = asyncio.run(go())
+    assert isinstance(res, P.DriveResult) and res.error == "killed" and res.request_id == "drv_1"
+    assert still_waiting
+    assert m._pending_drive == set() and m._pending_shell == {}
+
+
+def test_idle_swap_to_quality_finishes_the_warm_up(tmp_path):
+    """switch_profile leaves the warm-up step to its caller; the agents' swap now finishes it (the menu bar
+    stayed on "Warming up"), without opening a talk conversation on the model the job is about to use."""
+    import asyncio
+
+    from clack_brain.agents.loop import AgentManager
+
+    calls = []
+
+    class Models:
+        profile = "balanced"
+
+        async def switch_profile(self, new):
+            calls.append(("switch", new))
+            self.profile = new
+
+    class Brain:
+        root = tmp_path
+        settings = type("S", (), {"get": lambda self, k, d=None: True if k == "agents.quality_when_idle" else d})()
+        models = Models()
+        turns = type("T", (), {"last_activity": -1e9})()
+
+        async def finish_profile_switch(self, open_conversation=True):
+            calls.append(("finish", open_conversation))
+
+    assert asyncio.run(AgentManager(Brain())._maybe_quality()) is True
+    assert calls == [("switch", "quality"), ("finish", False)]

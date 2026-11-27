@@ -252,3 +252,13 @@ def test_a_dead_speaker_process_stops_the_tick_count_and_restart_starts_a_new_on
     finally:
         p.close()
     assert p._proc is None
+
+
+async def test_a_line_spoken_after_the_reply_is_not_one_of_its_sentences():
+    """The player keeps the last reply's callback; Brain.speak's "speak" segment must not reach that reply's
+    on_start (it raised TypeError in Turn.sentence_started)."""
+    p = FakePlayer(working=True)
+    started, errors = await run_pipeline(p)
+    p.on_segment_start("speak")  # what the speaker process reports for Brain.speak's line
+    await asyncio.sleep(0.05)
+    assert started == [0, 1, 2]

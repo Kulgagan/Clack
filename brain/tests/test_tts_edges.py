@@ -84,3 +84,11 @@ def test_pipeline_keeps_each_sentence_timing_for_the_captions():
 
     started = asyncio.run(go())
     assert started == [(0, ([0, 120, 300], 100))]
+
+
+def test_british_voices_get_british_pronunciation():
+    from clack_brain.tts.kokoro import KokoroTTS
+
+    k = KokoroTTS()
+    assert [k.lang_for(v) for v in ("bf_emma", "bf_isabella", "bm_george", "bm_lewis")] == ["b"] * 4
+    assert [k.lang_for(v) for v in ("af_heart", "am_adam", "af_bella")] == ["a"] * 3

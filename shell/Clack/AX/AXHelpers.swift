@@ -99,9 +99,16 @@ enum AX {
     /// The system-wide AX element. Calls: AXUIElementCreateSystemWide. Needs: nothing.
     static var systemWide: AXUIElement { AXUIElementCreateSystemWide() }
 
-    /// The focused UI element across all apps. Calls: element(systemWide, ...). Needs: nothing.
+    /// The focused UI element across all apps: the focused app, then that app's focused element, asked with
+    /// a 0.25 s timeout. This runs on the main thread at every turn start and
+    /// as TextInserter's fallback; asking the system-wide element directly waited the 6 s default when the
+    /// front app was hung, freezing the shell and its hotkeys. Only this question gets the short timeout:
+    /// the process-wide default (other AX calls, drive presses, pastes into slow apps) stays as it was.
+    /// Calls: element, AXUIElementSetMessagingTimeout. Needs: nothing.
     static func focusedElement() -> AXUIElement? {
-        element(systemWide, kAXFocusedUIElementAttribute as String)
+        guard let app = element(systemWide, kAXFocusedApplicationAttribute as String) else { return nil }
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        return element(app, kAXFocusedUIElementAttribute as String)
     }
 
     /// Title of an app's focused window (sent as turn.begin.window_title). Calls: AXUIElementCreateApplication, element, string. Needs: nothing.

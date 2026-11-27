@@ -14,6 +14,7 @@ Used by: server.create_app.
 from __future__ import annotations
 
 import statistics
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -140,13 +141,21 @@ def mount(app: FastAPI, brain: "Brain") -> None:
         """A day's conversations and its daily summary (History tab).
 
         Calls: check, MemoryStore.conversation_days / conversations / daily_path.
-        Needs: an optional ?day=YYYY-MM-DD (default: most recent day).
+        Needs: an optional ?day=YYYY-MM-DD (default: most recent day); anything else is a 400, checked
+            before it goes into a path.
         """
         check(request)
         days = brain.memory.conversation_days()
         d = day or (days[0] if days else None)
+        when = None
+        if d:
+            try:
+                when = date.fromisoformat(d)
+            except ValueError:
+                raise HTTPException(400, "day must be YYYY-MM-DD") from None
+            d = when.isoformat()  # the canonical form names the folder
         convs = brain.memory.conversations(d) if d else []
-        daily = brain.memory.daily_path(__import__("datetime").date.fromisoformat(d)) if d else None
+        daily = brain.memory.daily_path(when) if when else None
         return {"days": days, "day": d, "conversations": convs,
                 "daily_summary": daily.read_text() if daily and daily.exists() else None}
 

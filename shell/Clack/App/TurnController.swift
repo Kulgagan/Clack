@@ -39,6 +39,7 @@ final class TurnController {
 
     private var turn: ShellTurn?
     private var focusedByTurn: [String: FocusedElement] = [:]
+    private var focusedOrder: [String] = []  // focusedByTurn's keys, oldest first (rememberFocused)
     private var brainState = "idle"
     private let textBox = TextBoxPanel()
     private var prompts: [String: PromptPanel] = [:]
@@ -145,9 +146,10 @@ final class TurnController {
 
     // MARK: - turns
 
-    /// New turn context on the display under the mouse (or the given one). Calls: Displays, FocusedElement.capture. Needs: nothing.
-    private func newTurnContext(mode: String, display: DisplayGeometry? = nil) -> ShellTurn {
-        let display = display ?? Displays.forTurn()
+    /// New turn context on the display under the mouse (or the given one); nil if there is no display.
+    /// Calls: Displays, FocusedElement.capture. Needs: nothing.
+    private func newTurnContext(mode: String, display: DisplayGeometry? = nil) -> ShellTurn? {
+        guard let display = display ?? Displays.forTurn() else { return nil }
         let focused = FocusedElement.capture(display: display)
         return ShellTurn(id: UUID().uuidString, mode: mode, display: display, focused: focused, start: ProcessInfo.processInfo.systemUptime)
     }
@@ -167,17 +169,16 @@ final class TurnController {
     private func beginTurn(mode: String, handsFree: Bool = false) {
         if ["speaking", "thinking"].contains(brainState) { client.send(Interrupt(reason: "new_turn")) }
         if let t = turn, t.mode != "type" { endTurn(reason: "cancelled") }
-        let display = Displays.forTurn()
+        guard let display = Displays.forTurn() else { return }
         let shot = mode == "talk" ? startScreenshot(display: display) : nil
-        let t = newTurnContext(mode: mode, display: display)
+        guard let t = newTurnContext(mode: mode, display: display) else { return }
         if mode == "dictate" && t.focused.info.isSecure {
             showNotice("Not in password fields", near: t)
             if handsFree { tap.stopHandsFree() }
             return
         }
         turn = t
-        focusedByTurn[t.id] = t.focused
-        trimFocusedCache()
+        rememberFocused(t)
         sendBegin(t)
         mic.startStreaming()
         if mode == "talk" {
@@ -277,11 +278,11 @@ final class TurnController {
 
     /// Double-tap Control: start a typed turn (screenshot taken now) and show the text box. Calls: newTurnContext, sendBegin, captureScreen, TextBoxPanel.present. Needs: nothing.
     private func openTypedBox() {
-        let display = Displays.forTurn()
+        guard let display = Displays.forTurn() else { return }
         let shot = startScreenshot(display: display)
-        let t = newTurnContext(mode: "type", display: display)
+        guard let t = newTurnContext(mode: "type", display: display) else { return }
         turn = t
-        focusedByTurn[t.id] = t.focused
+        rememberFocused(t)
         sendBegin(t)
         overlay.beginTurn(t.id, display: t.display.id)
         captureScreen(for: t, shot: shot)
@@ -298,16 +299,20 @@ final class TurnController {
 
     /// A 3D part was clicked: start a part_click turn. Calls: newTurnContext, sendBegin, BrainClient.send(PartClicked). Needs: nothing.
     private func partClicked(sceneId: String, partId: String) {
-        let t = newTurnContext(mode: "part_click")
-        focusedByTurn[t.id] = t.focused
+        guard let t = newTurnContext(mode: "part_click") else { return }
+        rememberFocused(t)
         sendBegin(t)
         overlay.beginTurn(t.id, display: t.display.id)
         client.send(PartClicked(turnId: t.id, sceneId: sceneId, partId: partId))
     }
 
-    /// Bound the turn -> focused element cache. Calls: nothing. Needs: nothing.
-    private func trimFocusedCache() {
-        if focusedByTurn.count > 30 { focusedByTurn.removeAll() }
+    /// Remember the element focused when turn t began (drafts are inserted there), keeping the last 30 turns.
+    /// Only the oldest go: clearing the whole cache past 30 used to drop the turn just added too.
+    /// Calls: nothing. Needs: nothing.
+    private func rememberFocused(_ t: ShellTurn) {
+        focusedByTurn[t.id] = t.focused
+        focusedOrder.append(t.id)
+        while focusedOrder.count > 30 { focusedByTurn.removeValue(forKey: focusedOrder.removeFirst()) }
     }
 
     // MARK: - stroke trail (BUILD.md 12)
@@ -425,9 +430,13 @@ final class TurnController {
     /// sent back as capture.result. Calls: AXSnapshot.capture, ScreenCapture.capture, AX.focusedWindowTitle,
     /// BrainClient.send. Needs: Accessibility and Screen Recording permission.
     private func captureForAgent(_ r: CaptureRequest) {
-        let display = Displays.forTurn()
         let front = NSWorkspace.shared.frontmostApplication
         let pid = front?.processIdentifier ?? 0
+        guard let display = Displays.forTurn() else {
+            client.send(CaptureResult(requestId: r.requestId, display: nil, full: nil, elements: [],
+                                      frontmostApp: FrontApp(front), windowTitle: "", error: "no display"))
+            return
+        }
         axQueue.async { [weak self] in
             let (els, refs) = AXSnapshot.capture(pid: pid, display: display, budget: 0.3)
             Task {

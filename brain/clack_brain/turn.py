@@ -35,11 +35,12 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from . import protocol as P
-from .llm.engine import ConvHandle, Fragment, GenParams, ImagePart, MarkId, TextPart
+from .llm.engine import ConvHandle, Fragment, GenerationCancelled, GenParams, ImagePart, MarkId, TextPart
 from .parse.tags import (LABEL_TAGS, VISUAL_TAGS, InlineLabels, Tag, TagParser, Text, TypeBlock, parse_tag,
                          sanitize_for_speech, strip_tags)
 from .pointing import SCREEN_TALK, Pointing, named_element, words_key
 from .prompt import builder
+from .tasks import spawn
 from .tts.chunker import SentenceChunker
 from .tts.player import SpeechPipeline
 from .vision import coords as C
@@ -75,6 +76,10 @@ DIAGRAM_ANNOUNCEMENT = re.compile(  # "Here's a quick diagram.", "Let me draw a 
     r")[.!]?$", re.IGNORECASE)
 SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
+AGENTS_OFF_LINE = "Agents are turned off. You can turn them on in Settings."  # also agents/loop.py handle_request
+# Dropping old turns re-reads all of L2 (every remaining turn) from the end of L1. When turns have to go,
+# drop this share of the limits more, so the next few turns only append (fixes.md entry 20).
+HISTORY_TRIM_HEADROOM = 0.25
 
 
 def sentence_for_tag(pending_idx: int, last: tuple[int, str] | None, unspoken: str,
@@ -159,6 +164,7 @@ class Turn:
     crop_for: int = 0  # how many strokes there were when the crop now in the conversation was read (0: none)
     crop_lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one crop read at a time (_read_stroke_crop)
     crop_task: asyncio.Task | None = None  # reading the latest stroke's crop while the user talks
+    prefilling: bool = False  # this turn's screenshot / crop / screen line is being read now (_abandon cancels it)
 
     def started(self, idx: int) -> asyncio.Event:
         """An event set once sentence idx has started playing (or speech has ended).
@@ -244,10 +250,12 @@ class TurnOrchestrator:
         """Open a new conversation if none exists, it went idle, the engine changed, or forced.
 
         Calls: ModelManager.engine("talk"), _open_conversation.
-        Needs: conversation.idle_reset_min setting.
+        Needs: conversation.idle_reset_min setting; does nothing until the talk engine is loaded.
         """
         async with self._conv_lock:
             eng = self.mm.engine("talk")
+            if eng is None:  # models still loading (or switching profile)
+                return
             idle_min = float(self.settings("conversation.idle_reset_min", 10))
             stale = time.monotonic() - self.last_activity > idle_min * 60
             fmt = self.coord_format()
@@ -307,7 +315,8 @@ class TurnOrchestrator:
                 return
             before = len(self.history)
             self.history.append(ht)
-            self.history = builder.trim_history(self.history, int(self.settings("conversation.history_turns", 20)))
+            self.history = builder.trim_history(self.history, int(self.settings("conversation.history_turns", 20)),
+                                                headroom=HISTORY_TRIM_HEADROOM)
             if len(self.history) <= before:  # oldest turns dropped: rebuild L2 from L1
                 await eng.rollback(conv, self.l1_mark)
                 msgs = [m for h in self.history for m in h.messages()]
@@ -332,6 +341,9 @@ class TurnOrchestrator:
         spec = self.mm.spec("talk")
         img_size = model_image_size(int(d.size_pt[0] * d.scale), int(d.size_pt[1] * d.scale), spec.max_image_side, spec.image_multiple)
         await self.ensure_conversation(img_size)
+        if self.conv is None or self.conv_engine is not self.mm.engine("talk"):
+            # no talk engine: on_turn_begin refuses turns while loading; this covers a profile switch mid-turn
+            raise RuntimeError("Models are still loading.")
         async with self._conv_lock:
             await self.conv_engine.rollback(self.conv, self.l2_mark)
 
@@ -353,7 +365,11 @@ class TurnOrchestrator:
             await self.b.dictation.begin(t)
             return
         if not self.mm.ready.is_set():
+            # Nothing can answer yet, so the turn ends here. It used to go on and fail on the missing
+            # conversation, and that raw AttributeError replaced this message in the error bubble.
             await self.send(P.ErrorMsg(code="models_loading", message="Models are still loading.", turn_id=t.id))
+            t.cancelled = t.finished = True
+            return
         if m.mode == "talk":
             if self.mm.stt:
                 # No live partials for talk turns: the shell only shows them while dictating, and each
@@ -418,14 +434,22 @@ class TurnOrchestrator:
         if t.cancelled:
             return
         async with self._conv_lock:
-            await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
-            if hasattr(self.conv_engine, "fork"):
-                t.l3_mark = await self.conv_engine.mark(self.conv, keep=True)
-            t.mark("t_warm_done")
-            # The screen line comes next in the final prompt (_reply), so read it now while the user is
-            # still talking (about 30 tokens, 0.2 s on the 9B). Skipped when a stroke crop will go first.
-            if not t.strokes and not t.cancelled and hasattr(self.conv_engine, "prefill_ahead"):
-                await self.conv_engine.prefill_ahead(self.conv, [TextPart("\n" + t.screen_text)])
+            if t.cancelled:  # dropped while waiting: the conversation may already be the next turn's
+                return
+            t.prefilling = True
+            try:
+                await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
+                if t.cancelled:  # _abandon cancelled the read; nothing of this turn is used
+                    return
+                if hasattr(self.conv_engine, "fork"):
+                    t.l3_mark = await self.conv_engine.mark(self.conv, keep=True)
+                t.mark("t_warm_done")
+                # The screen line comes next in the final prompt (_reply), so read it now while the user is
+                # still talking (about 30 tokens, 0.2 s on the 9B). Skipped when a stroke crop will go first.
+                if not t.strokes and not t.cancelled and hasattr(self.conv_engine, "prefill_ahead"):
+                    await self.conv_engine.prefill_ahead(self.conv, [TextPart("\n" + t.screen_text)])
+            finally:
+                t.prefilling = False
 
     def _ax_prompt_lines(self, t: Turn) -> str:
         """The optional element list for the prompt (pointing.ax_in_prompt), in model coordinates.
@@ -506,14 +530,18 @@ class TurnOrchestrator:
             async with self._conv_lock:
                 if t.cancelled or t.finished:
                     return
-                if t.crop_for:  # an earlier stroke's crop is in: back to just after the screenshot
-                    await self.conv_engine.rollback(self.conv, t.l3_mark)
-                await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
-                t.crop_for = n
-                t.mark("t_crop_done")
-                if (t.screen_text and isinstance(parts[-1], ImagePart) and hasattr(self.conv_engine, "prefill_ahead")
-                        and not t.cancelled):
-                    await self.conv_engine.prefill_ahead(self.conv, [TextPart("\n" + t.screen_text)])
+                t.prefilling = True
+                try:
+                    if t.crop_for:  # an earlier stroke's crop is in: back to just after the screenshot
+                        await self.conv_engine.rollback(self.conv, t.l3_mark)
+                    await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
+                    t.crop_for = n
+                    t.mark("t_crop_done")
+                    if (t.screen_text and isinstance(parts[-1], ImagePart) and hasattr(self.conv_engine, "prefill_ahead")
+                            and not t.cancelled):
+                        await self.conv_engine.prefill_ahead(self.conv, [TextPart("\n" + t.screen_text)])
+                finally:
+                    t.prefilling = False
 
     async def on_text(self, m: P.TurnText) -> None:
         """turn.text: the typed question. Calls: nothing. Needs: the open turn."""
@@ -555,9 +583,16 @@ class TurnOrchestrator:
     async def interrupt(self, reason: str = "escape", quiet: bool = False) -> None:
         """Stop the current reply now: speech, generation, overlays; wait up to 3 s for it to wind down.
 
-        Calls: SpeechPipeline.cancel, AudioPlayer.clear, engine.cancel, send(OverlayClear), status.
+        Before the reply starts (keys let go, transcript or screenshot not ready yet, the spinner showing)
+        nothing is "replying" yet: that turn is dropped instead, and _reply stops at its next step.
+
+        Calls: _abandon, SpeechPipeline.cancel, AudioPlayer.clear, engine.cancel, send(OverlayClear), status.
         Needs: an interrupt message (Esc / new chord) or a new turn.begin.
         """
+        t = self.turn
+        if (t is not None and t is not self.replying and not t.finished
+                and t.gen_task is not None and not t.gen_task.done()):
+            await self._abandon(t)  # let go, still thinking; sends idle
         r = self.replying
         if r is None or r.finished:
             return
@@ -593,12 +628,15 @@ class TurnOrchestrator:
             await self.status("idle")
 
     async def _abandon(self, t: Turn) -> None:
-        """Cancel quietly: no reply, nothing added to history.
+        """Cancel quietly: no reply, nothing added to history. A screenshot, crop or screen line of this
+        turn still being read is stopped (at the next 128-token chunk), so the next turn does not wait for it.
 
-        Calls: STT session cancel / aclose, status. Needs: nothing else.
+        Calls: engine.cancel, STT session cancel / aclose, status. Needs: nothing else.
         """
         t.cancelled = True
         t.finished = True
+        if t.prefilling and self.conv_engine is not None and self.conv is not None:
+            await self.conv_engine.cancel(self.conv)
         if t.stt is not None:
             t.stt.cancel()
             if hasattr(t.stt, "aclose"):
@@ -625,7 +663,9 @@ class TurnOrchestrator:
             t.full_image = None  # screenshots live only for the turn
             if self.replying is t:  # an error mid-reply must not leave the turn "speaking" forever
                 self.replying = None
-                t.finished = True
+            # nor an error before the reply leave it open: `busy` stayed true until the next turn, holding
+            # back daily summaries and agent work
+            t.finished = True
 
     async def _transcript(self, t: Turn) -> str | None:
         """The user's words: typed text, a synthetic part-click question, or the final STT result.
@@ -661,10 +701,17 @@ class TurnOrchestrator:
             new_chat, _say_line, engine.extend, _ax_prompt_lines, _stroke_parts,
             SceneManager.open_scene_line, builder.user_said, _generate.
         Needs: the prepared conversation and (usually) the ingested screenshot.
+
+        Esc or a new chord while this waits drops the turn (interrupt -> _abandon sets t.cancelled), so it
+        stops after every wait: before, the reply was generated and spoken anyway.
         """
+        if t.cancelled:
+            return
         # Busy from the moment the user lets go: the cursor's spinner covers transcribing too.
         await self.status("thinking")
         user_text = await self._transcript(t)
+        if t.cancelled:
+            return
         is_stroke = bool(t.strokes)
         agents = self.b.agents
         if agents is not None and user_text and agents.pending_question() and t.mode in ("talk", "type"):
@@ -675,6 +722,11 @@ class TurnOrchestrator:
                 return
         if t.mode == "type" and user_text and user_text.lower().startswith(("agent,", "agent:", "agent ")):
             task = user_text.split(None, 1)[1] if " " in user_text else ""
+            if task.strip() and not self.settings("agents.enabled", False):
+                # Answered as a reply, without starting the agents (routine scheduler, MCP servers) they're off for.
+                t.transcript = user_text
+                await self._say_line(t, AGENTS_OFF_LINE)
+                return
             await self._abandon(t)
             if task.strip():
                 await self.b._ensure_agents().handle_request(task.strip(), source="typed")
@@ -691,10 +743,14 @@ class TurnOrchestrator:
             await self.send(P.SttFinal(turn_id=t.id, text=t.transcript))
         if t.transcript.lower().strip(" .!?") in NEW_CHAT_PHRASES:
             await self.new_chat()
+            if t.cancelled:
+                return
             await self._say_line(t, "Okay, starting fresh.")
             return
         if t.prep_task:
             await t.prep_task
+        if t.cancelled:
+            return
         if t.mode == "part_click" and t.model_image is None and self.last_screenshot:
             ts, img, geom, app, win = self.last_screenshot
             if time.monotonic() - ts < PART_CLICK_SCREENSHOT_MAX_AGE_S:
@@ -702,17 +758,23 @@ class TurnOrchestrator:
                 t.l3 = [img]
                 t.screen_text = builder.screen_line(app, win, int(geom.image.w), int(geom.image.h))
                 async with self._conv_lock:
+                    if t.cancelled:
+                        return
                     await self.conv_engine.extend(self.conv, Fragment(open_parts=t.l3))
         if t.shot_task is not None:
             try:
                 await t.shot_task
             except Exception:  # noqa: BLE001
                 log.exception("screenshot ingest failed")
+        if t.cancelled:
+            return
         if not t.l3:
             # no screenshot (capture failed or typed turn without one): text-only turn
             app, window = t.begin.frontmost_app.name, t.begin.window_title
             t.l3 = [TextPart(f"[screen] App: {app or 'unknown'} | Window: {window} | no screenshot available\n")]
             async with self._conv_lock:
+                if t.cancelled:
+                    return
                 await self.conv_engine.extend(self.conv, Fragment(open_parts=t.l3))
         final: list = []
         if t.screen_text:
@@ -730,7 +792,11 @@ class TurnOrchestrator:
                 crop_parts = await asyncio.to_thread(self._stroke_parts, t)
                 if crop_parts:
                     async with self._conv_lock:
+                        if t.cancelled:
+                            return
                         await self.conv_engine.extend(self.conv, Fragment(open_parts=crop_parts))
+        if t.cancelled:  # the last wait is over; from _generate on, interrupt() stops the reply itself
+            return
         scene_txt = self.b.scenes.open_scene_line()
         if scene_txt:
             final.append(TextPart(scene_txt))
@@ -806,22 +872,22 @@ class TurnOrchestrator:
                 if synth is not None:  # where the time between the first sentence and its audio goes
                     t.metrics["t_tts0_asked"] = round(synth[0] * 1000 - t.t0, 1)
                     t.metrics["t_tts0_done"] = round(synth[1] * 1000 - t.t0, 1)
-                asyncio.ensure_future(self.status("speaking"))
+                spawn(self.status("speaking"))
             t.sentence_started(idx)
             marks, dur = sp.timings.get(idx, (None, None))
-            asyncio.ensure_future(self.send(P.SpeechSentenceStart(turn_id=t.id, idx=idx, word_ms=marks, duration_ms=dur)))
+            spawn(self.send(P.SpeechSentenceStart(turn_id=t.id, idx=idx, word_ms=marks, duration_ms=dur)))
 
         def on_done() -> None:
             """All speech finished: mark it and send speech.done. Calls: _speech_done."""
             t.reply_complete = True
             t.mark("t_done")
             t.sentence_started(SPEECH_DONE_IDX)
-            asyncio.ensure_future(self._speech_done(t))
+            spawn(self._speech_done(t))
             loop.call_soon(done.set)
 
         def on_error(message: str) -> None:
             """Audio output failed: tell the shell. Calls: send(ErrorMsg)."""
-            asyncio.ensure_future(self.send(P.ErrorMsg(code="audio_output", message=message, turn_id=t.id)))
+            spawn(self.send(P.ErrorMsg(code="audio_output", message=message, turn_id=t.id)))
 
         sp = SpeechPipeline(tts, self.mm.player if tts else None, on_start, on_done,
                             voice=self.settings("voice.voice"), speed=float(self.settings("voice.speed", 1.0)),
@@ -896,7 +962,7 @@ class TurnOrchestrator:
                     if item.done():
                         await send_msgs(task_msgs(item))
                     else:  # still grounding: send as soon as it is ready
-                        item.add_done_callback(lambda f: asyncio.ensure_future(send_msgs(task_msgs(f))))
+                        item.add_done_callback(lambda f: spawn(send_msgs(task_msgs(f))))
                 else:
                     await send_msgs([item])
             pending = keep
@@ -1042,13 +1108,21 @@ class TurnOrchestrator:
 
         gen_stats = None
         try:
-            async for piece in eng.generate(conv, Fragment(open_parts=final), params):
-                t.mark("t_first_token")
-                t.full_text += piece
-                for ev in parser.feed(piece):
-                    await handle(ev)
-                if t.interrupted:
-                    break
+            try:
+                async for piece in eng.generate(conv, Fragment(open_parts=final), params):
+                    t.mark("t_first_token")
+                    t.full_text += piece
+                    for ev in parser.feed(piece):
+                        await handle(ev)
+                    if t.interrupted:
+                        break
+            except GenerationCancelled:
+                # Cancelled while the prompt was still being read, before the first word (Esc or a new chord at
+                # the last moment): an interrupt like any other. It used to reach _run_reply as an error and
+                # show a red buddy with an empty error bubble.
+                if not t.interrupted:  # interrupt() has already stopped the speech; nothing else should cancel
+                    speech.cancel()
+                t.interrupted = True
             gen_stats = conv.last_stats
         finally:
             if not t.interrupted:
@@ -1165,6 +1239,9 @@ class TurnOrchestrator:
             m.update(prefill_tokens_new=stats.prefill_tokens_new, prefill_tokens_cached=stats.prefill_tokens_cached,
                      image_tokens=stats.image_tokens, gen_tokens=stats.gen_tokens, decode_tps=stats.decode_tps)
         self.b.memory.log_metrics(m)
+        if t.agent_tasks and not self.settings("agents.enabled", False):
+            await self.b.speak(AGENTS_OFF_LINE)  # what handle_request says, without starting the agents
+            return
         for task in t.agent_tasks:
             try:
                 await self.b._ensure_agents().handle_request(task, source="talk")

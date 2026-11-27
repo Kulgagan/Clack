@@ -260,6 +260,7 @@ class AgentManager:
         self.mcp = MCPHub()
         self.routines = Routines(self, brain.root / "routines.json")
         self._pending_shell: dict[str, asyncio.Future] = {}
+        self._pending_drive: set[str] = set()  # the request ids in _pending_shell that are drive actions
         self._permission_waits: dict[str, tuple[asyncio.Future, Job]] = {}
         self._routine_confirm: dict[str, str] | None = None
         self._started = False
@@ -295,6 +296,8 @@ class AgentManager:
         """
         fut: asyncio.Future = asyncio.get_running_loop().create_future()
         self._pending_shell[msg.request_id] = fut
+        if isinstance(msg, P.DriveAction):
+            self._pending_drive.add(msg.request_id)
         await self.b.send(msg)
         try:
             return await asyncio.wait_for(fut, timeout)
@@ -302,6 +305,7 @@ class AgentManager:
             raise ToolError("the Clack app did not answer (is it running with permissions?)") from None
         finally:
             self._pending_shell.pop(msg.request_id, None)
+            self._pending_drive.discard(msg.request_id)
 
     async def on_shell_message(self, msg: P.Msg) -> None:
         """Route capture/drive replies, permission answers, kill switch and job-card buttons.
@@ -328,9 +332,12 @@ class AgentManager:
             if j.drive_active and j.state == "running":
                 j.killed = True
                 j.drive_active = False
-                for fut in self._pending_shell.values():
-                    if not fut.done():
-                        fut.set_result(P.DriveResult(request_id="", ok=False, error="killed"))
+                # Only drive actions get a DriveResult: a screenshot request waits for a CaptureResult, and
+                # cancelling the job below ends that wait.
+                for rid in list(self._pending_drive):
+                    fut = self._pending_shell.get(rid)
+                    if fut is not None and not fut.done():
+                        fut.set_result(P.DriveResult(request_id=rid, ok=False, error="killed"))
                 if j.task_handle:
                     j.task_handle.cancel()
                 j.result = "Stopped because you took over."
@@ -481,7 +488,8 @@ class AgentManager:
     async def _maybe_quality(self) -> bool:
         """agents.quality_when_idle: swap to the 27B when the user is idle (BUILD.md 17.1).
 
-        Calls: ModelManager.switch_profile("quality") (refused under memory pressure).
+        Calls: ModelManager.switch_profile("quality") (refused under memory pressure),
+            Brain.finish_profile_switch (else the menu bar stays on "Warming up").
         Needs: the setting, the Balanced profile, and 2 minutes without a turn.
         """
         if not self.b.settings.get("agents.quality_when_idle", False) or self.b.models.profile != "balanced":
@@ -490,10 +498,14 @@ class AgentManager:
             return False
         try:
             await self.b.models.switch_profile("quality")
-            return True
         except Exception as exc:  # noqa: BLE001
             log.info("quality_when_idle not possible: %s", exc)
             return False
+        try:  # the talk conversation opens on the next turn, not now: the job is about to use the model
+            await self.b.finish_profile_switch(open_conversation=False)
+        except Exception:  # noqa: BLE001
+            log.exception("could not finish the switch to quality")
+        return True
 
     async def _run(self, job: Job) -> None:
         """The tool loop: ask the model, run its tool calls, repeat until it answers without a call.
@@ -556,6 +568,7 @@ class AgentManager:
             if swapped:
                 try:
                     await self.b.models.switch_profile("balanced")
+                    await self.b.finish_profile_switch(open_conversation=False)
                 except Exception:  # noqa: BLE001
                     log.exception("could not swap back to balanced")
             job.done.set()

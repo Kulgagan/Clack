@@ -49,7 +49,8 @@ class KokoroTTS:
 
     def __init__(self, model_id: str = DEFAULT_MODEL, voice: str = "af_heart", speed: float = 1.0,
                  runner: Runner | None = None, lang_code: str = "a") -> None:
-        """Store options; nothing is loaded until `load`.
+        """Store options; nothing is loaded until `load`. lang_code is the pronunciation for voices that
+        do not name one (see lang_for).
 
         Calls: nothing. Needs: voice and speed from settings (voice.voice / voice.speed)
             and the MLX runner from runtime.ModelManager.
@@ -84,6 +85,20 @@ class KokoroTTS:
 
         await self.runner(_load)
 
+    def lang_for(self, voice: str) -> str:
+        """Kokoro's pronunciation code for a voice: "b" (British English) for the bf_ / bm_ voices, else
+        lang_code ("a", American English). The British voices used to be read with American pronunciation.
+        Calls: nothing. Needs: a Kokoro voice name (af_heart, bm_lewis, ...)."""
+        return "b" if voice[:1] == "b" and voice[1:3] in ("f_", "m_") else self.lang_code
+
+    async def prepare(self, voice: str) -> None:
+        """Build the pronunciation pipeline a newly chosen voice needs, if it is not built yet (switching to a
+        British voice loads the British lexicon and spaCy once), so its first real sentence is not late.
+        Calls: _synth_sync on the runner. Needs: a loaded model; ModelManager.set_voice calls it."""
+        if self.model is None or self.lang_for(voice) in getattr(self.model, "_pipelines", {}):
+            return
+        await self.runner(lambda: self._synth_sync("Ready.", voice, self.speed))
+
     def _synth_sync(self, text: str, voice: str, speed: float) -> np.ndarray:
         """Blocking synthesis: join every audio segment Kokoro yields into one array.
 
@@ -91,7 +106,7 @@ class KokoroTTS:
             called on the MLX worker thread.
         """
         parts = []
-        for res in self.model.generate(text=text, voice=voice, speed=speed, lang_code=self.lang_code, verbose=False):
+        for res in self.model.generate(text=text, voice=voice, speed=speed, lang_code=self.lang_for(voice), verbose=False):
             parts.append(np.asarray(res.audio, dtype=np.float32).reshape(-1))
         if not parts:
             return np.zeros(0, dtype=np.float32)
@@ -104,7 +119,7 @@ class KokoroTTS:
         Needs: `load` to have run; must be called on the MLX worker thread."""
         from . import edges
 
-        pipeline = self.model._get_pipeline(self.lang_code)
+        pipeline = self.model._get_pipeline(self.lang_for(voice))
         parts, tokens, offset = [], [], 0.0
         for res in pipeline(text, voice=voice, speed=speed, split_pattern=r"\n+"):
             if res.audio is None:

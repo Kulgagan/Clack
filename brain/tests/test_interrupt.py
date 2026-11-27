@@ -1,4 +1,6 @@
-"""Interrupting a reply while it is still being spoken (barge-in with a new chord, or Esc).
+"""Interrupting a reply while it is still being spoken (barge-in with a new chord, or Esc), and stopping
+a turn before its reply starts: while it is "thinking", while the prompt is being read, while models load,
+and while a dropped turn's screenshot is still being read.
 
 The real TurnOrchestrator reply loop with a fake model, a fake voice and a fake speaker that keeps
 "playing" until it is cleared, so the reply is in its speaking phase when the interrupt arrives.
@@ -12,7 +14,8 @@ from pathlib import Path
 import numpy as np
 
 from clack_brain import protocol as P
-from clack_brain.turn import Turn, TurnOrchestrator
+from clack_brain.llm.engine import GenerationCancelled, MarkId
+from clack_brain.turn import AGENTS_OFF_LINE, Turn, TurnOrchestrator
 
 FIXTURES = Path(__file__).parents[2] / "protocol" / "fixtures"
 REPLY = "Open the Displays settings. Then turn on Night Shift at the bottom. It warms the colors at night."
@@ -125,3 +128,276 @@ def test_interrupt_while_speaking_returns_at_once_and_commits_the_turn():
     assert t.interrupted
     assert waited < 0.5, f"a new turn waited {waited:.1f}s for the interrupted reply"
     assert finished == [t]  # its history (with "(interrupted)") is committed now, not minutes later
+
+
+# ------------------------------------------------- before the reply starts (fixes.md entry 20)
+
+class Engine2(Engine):
+    """Counts generate() calls; extend / mark / rollback do nothing. With prefill_s, generate first "reads
+    the prompt" for that long and stops with GenerationCancelled once cancel() is called (as MLXEngine does);
+    with extend_s, extend reads for that long and returns early on cancel (as MLXEngine.extend does)."""
+
+    def __init__(self, prefill_s=0.0, extend_s=0.0):
+        super().__init__()
+        self.generated = 0
+        self.prefill_s = prefill_s
+        self.extend_s = extend_s
+        self.extending = False
+
+    async def generate(self, conv, frag, params):
+        self.generated += 1
+        t_end = time.monotonic() + self.prefill_s
+        while time.monotonic() < t_end:
+            if self.cancelled:
+                raise GenerationCancelled()
+            await asyncio.sleep(0.01)
+        async for piece in super().generate(conv, frag, params):
+            yield piece
+
+    async def extend(self, conv, frag):
+        n0 = self.cancelled
+        t_end = time.monotonic() + self.extend_s
+        self.extending = True
+        while time.monotonic() < t_end and self.cancelled == n0:
+            await asyncio.sleep(0.01)
+        self.extending = False
+
+    async def prefill_ahead(self, conv, parts):
+        pass
+
+    async def mark(self, conv, keep=False):
+        return MarkId((), (), 0)
+
+    async def rollback(self, conv, mark):
+        pass
+
+
+class Brain2(Brain):
+    """Adds what _reply reads besides the reply loop: open 3D / diagram lines, agents, readiness."""
+
+    def __init__(self, settings=None):
+        super().__init__()
+        vals = settings or {}
+        self.settings = type("S", (), {"get": lambda self, k, d=None: vals.get(k, d)})()
+        self.scenes = type("Sc", (), {"open_scene_line": lambda self: ""})()
+        self.diagrams = type("D", (), {"open_line": lambda self: "", "owns": lambda self, sid: False})()
+        self.models.ready = asyncio.Event()
+        self.models.ready.set()
+        self.models.stt = None
+        self.spoken: list[str] = []
+        self.agents_started = 0
+
+    async def speak(self, text):
+        self.spoken.append(text)
+
+    def _ensure_agents(self):
+        self.agents_started += 1
+        raise AssertionError("agents must not start while they are off")
+
+
+def begin_msg(turn_id="t1", mode="type"):
+    m = P.TurnBegin.model_validate(json.loads((FIXTURES / "turn.begin.json").read_text()))
+    return m.model_copy(update={"turn_id": turn_id, "mode": mode})
+
+
+def setup(engine, settings=None):
+    b = Brain2(settings)
+    o = TurnOrchestrator(b)
+    o.conv_engine, o.conv = engine, Conv()
+    finished: list[Turn] = []
+
+    async def finish(t, *a):
+        finished.append(t)
+        t.finished = True
+        if o.replying is t:
+            o.replying = None
+
+    o._finish = finish
+    return b, o, finished
+
+
+def typed_turn(o, text="what does this button do?", turn_id="t1"):
+    t = Turn(id=turn_id, mode="type", begin=begin_msg(turn_id))
+    t.text = text
+    o.turn = t
+    return t
+
+
+def statuses(b):
+    return [m.state for m in b.sent if isinstance(m, P.Status)]
+
+
+def test_esc_while_thinking_drops_the_turn_before_it_replies():
+    """Let go, the screenshot is still being read (spinner), Esc: no reply is generated or spoken."""
+    async def go():
+        eng = Engine2()
+        b, o, finished = setup(eng)
+        t = typed_turn(o)
+        gate = asyncio.Event()
+
+        async def screenshot_still_loading():
+            await gate.wait()
+
+        t.shot_task = asyncio.create_task(screenshot_still_loading())
+        t.gen_task = asyncio.create_task(o._run_reply(t))
+        await asyncio.sleep(0.05)
+        assert o.replying is None and not t.gen_task.done()  # thinking: nothing is "replying" yet
+        await o.interrupt("escape")
+        gate.set()
+        await asyncio.wait_for(t.gen_task, 2)
+        return b, eng, t, finished
+
+    b, eng, t, finished = asyncio.run(go())
+    assert eng.generated == 0
+    assert t.cancelled and t.finished and finished == []
+    assert not [m for m in b.sent if isinstance(m, (P.AssistantSentence, P.ErrorMsg))]
+    assert statuses(b) == ["thinking", "idle"]
+
+
+def test_new_chord_while_thinking_drops_the_old_turn():
+    """Let go, press again before the old reply starts: only the new turn goes on."""
+    async def go():
+        eng = Engine2()
+        b, o, finished = setup(eng)
+
+        async def prepared(t):
+            return None
+
+        o._prepare_for_turn = prepared
+        t = typed_turn(o)
+        gate = asyncio.Event()
+
+        async def screenshot_still_loading():
+            await gate.wait()
+
+        t.shot_task = asyncio.create_task(screenshot_still_loading())
+        t.gen_task = asyncio.create_task(o._run_reply(t))
+        await asyncio.sleep(0.05)
+        await o.on_turn_begin(begin_msg("t2", mode="talk"))
+        gate.set()
+        await asyncio.wait_for(t.gen_task, 2)
+        await asyncio.sleep(0.05)
+        return b, o, eng, t
+
+    b, o, eng, t = asyncio.run(go())
+    assert eng.generated == 0
+    assert t.cancelled
+    assert o.turn.id == "t2" and not o.turn.finished
+    assert not [m for m in b.sent if isinstance(m, P.AssistantSentence)]
+    assert statuses(b)[-1] == "listening"
+
+
+def test_esc_while_the_prompt_is_read_is_an_interrupt_not_an_error():
+    """Esc lands while the final prompt is being read (before the first word): no red buddy, no empty
+    error bubble; the turn ends as interrupted."""
+    async def go():
+        eng = Engine2(prefill_s=2.0)
+        b, o, finished = setup(eng)
+        t = typed_turn(o)
+        t.gen_task = asyncio.create_task(o._run_reply(t))
+        for _ in range(100):
+            await asyncio.sleep(0.01)
+            if o.replying is t:
+                break
+        await asyncio.sleep(0.05)
+        await o.interrupt("escape")
+        await asyncio.wait_for(t.gen_task, 2)
+        return b, t, finished
+
+    b, t, finished = asyncio.run(go())
+    assert not [m for m in b.sent if isinstance(m, P.ErrorMsg)]
+    assert "error" not in statuses(b)
+    assert statuses(b) == ["thinking", "idle"]
+    assert t.interrupted and finished == [t]
+
+
+def test_a_turn_while_models_load_says_so_and_ends():
+    """The turn ends with the "still loading" message; it no longer goes on to fail with a raw error."""
+    async def go():
+        b, o, _ = setup(Engine2())
+        b.models.ready.clear()
+        await o.on_turn_begin(begin_msg("t1", mode="talk"))
+        await o.on_turn_end(P.TurnEnd(turn_id="t1", reason="released"))
+        await asyncio.sleep(0.05)
+        return b, o
+
+    b, o = asyncio.run(go())
+    errors = [(m.code, m.message) for m in b.sent if isinstance(m, P.ErrorMsg)]
+    assert errors == [("models_loading", "Models are still loading.")]
+    assert o.turn.finished and o.turn.prep_task is None and o.turn.gen_task is None
+    assert "listening" not in statuses(b)
+
+
+def test_a_dropped_turns_screenshot_stops_being_read():
+    """Press, let go without a question, press again: the next turn gets the conversation at once instead of
+    waiting for the old screenshot's read (up to ~5 s)."""
+    async def go():
+        eng = Engine2(extend_s=5.0)
+        b, o, _ = setup(eng)
+        spec = type("Spec", (), {"key": "fake", "max_image_side": 1024, "image_multiple": 32,
+                                 "resolved_coord_format": "norm1000"})()
+        b.models.spec = lambda role: spec
+        t = Turn(id="t1", mode="talk", begin=begin_msg("t1", mode="talk"))
+        o.turn = t
+        t.prep_task = asyncio.create_task(asyncio.sleep(0))
+        shot = P.TurnScreenshot.model_validate(json.loads((FIXTURES / "turn.screenshot.json").read_text()))
+        await o.on_screenshot(shot.model_copy(update={"turn_id": "t1"}))
+        for _ in range(200):
+            await asyncio.sleep(0.01)
+            if eng.extending:
+                break
+        assert eng.extending  # the screenshot is being read
+        await o._abandon(t)
+        t0 = time.monotonic()
+        async with o._conv_lock:  # what the next turn's _prepare_for_turn needs
+            waited = time.monotonic() - t0
+        await asyncio.wait_for(t.shot_task, 1)
+        return eng, t, waited
+
+    eng, t, waited = asyncio.run(go())
+    assert waited < 0.5, f"the next turn waited {waited:.1f}s for the dropped screenshot"
+    assert eng.cancelled == 1 and t.l3_mark is None
+
+
+def test_abandon_cancels_nothing_when_the_turn_reads_nothing():
+    async def go():
+        eng = Engine2()
+        b, o, _ = setup(eng)
+        t = typed_turn(o)
+        await o._abandon(t)
+        return eng
+
+    assert asyncio.run(go()).cancelled == 0
+
+
+def test_typed_agent_request_while_agents_are_off_is_answered_without_starting_them():
+    async def go():
+        eng = Engine2()
+        b, o, finished = setup(eng, {"voice.tts_enabled": False})  # captions only: the fake speaker never drains
+        t = typed_turn(o, text="agent, book a table for two")
+        t.gen_task = asyncio.create_task(o._run_reply(t))
+        await asyncio.wait_for(t.gen_task, 3)
+        return b, eng
+
+    b, eng = asyncio.run(go())
+    assert b.agents_started == 0 and eng.generated == 0
+    assert [m.text for m in b.sent if isinstance(m, P.AssistantSentence)] == [AGENTS_OFF_LINE]
+    assert statuses(b)[-1] == "idle"
+
+
+def test_agent_tag_while_agents_are_off_does_not_start_them():
+    async def go():
+        b, o, _ = setup(Engine2())
+        del o._finish  # the real one
+        t = typed_turn(o)
+        t.agent_tasks = ["remind me at 5"]
+        b.memory = type("M", (), {"log_turn": lambda *a: None, "log_metrics": lambda *a: None,
+                                  "log_screen": lambda *a: None})()
+        b.models.profile = "balanced"
+        await o._finish(t, None, b.models.spec("talk"))
+        if o._history_task:
+            o._history_task.cancel()
+        return b
+
+    b = asyncio.run(go())
+    assert b.agents_started == 0 and b.spoken == [AGENTS_OFF_LINE]

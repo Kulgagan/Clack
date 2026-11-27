@@ -23,6 +23,11 @@ from typing import Any, AsyncIterator, Protocol, runtime_checkable
 from PIL import Image
 
 
+class GenerationCancelled(Exception):
+    """An engine's cancel() stopped a prefill before the first token (MLXEngine raises it from generate();
+    extend() and prefill_ahead() swallow it). turn.py treats it as an interrupt. Calls: nothing. Needs: nothing."""
+
+
 @dataclass
 class TextPart:
     """A piece of text in a prompt. Calls: nothing. Needs: nothing."""

@@ -309,9 +309,12 @@ class SpeechPipeline:
     def _segment_started(self, tag: Any) -> None:
         """Audio thread: first sample of a sentence played; hop to the event loop for on_start.
 
+        Only this pipeline's sentence indexes count: the player keeps the last reply's callback, so a line
+        spoken outside a reply (Brain.speak, tag "speak") also lands here and is not a sentence of it.
+
         Calls: loop.call_soon_threadsafe(on_start). Needs: nothing else.
         """
-        if self._cancelled or self.player is None:
+        if self._cancelled or self.player is None or not isinstance(tag, int):
             return
         self._started.add(tag)
         self.loop.call_soon_threadsafe(self.on_start, tag)

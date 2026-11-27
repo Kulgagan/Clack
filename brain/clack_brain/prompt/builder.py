@@ -204,11 +204,19 @@ class HistoryTurn:
         return (len(self.user) + len(self.assistant) + len(self.seen) + 40) // CHARS_PER_TOKEN
 
 
-def trim_history(turns: list[HistoryTurn], max_turns: int = 20, budget: int = L2_BUDGET) -> list[HistoryTurn]:
+def trim_history(turns: list[HistoryTurn], max_turns: int = 20, budget: int = L2_BUDGET,
+                 headroom: float = 0.0) -> list[HistoryTurn]:
     """Drop the oldest turns until L2 fits the turn count and token budget.
+
+    With headroom (0 to 1), turns that have to go are dropped down to (1 - headroom) of both limits: dropping
+    any turn means re-reading all of L2, so with 0.25 and 20 turns that happens every 5 turns instead of on
+    every turn once the conversation is full (turn.py _commit_history).
 
     Calls: HistoryTurn.approx_tokens. Needs: max_turns from conversation.history_turns.
     """
+    if headroom > 0 and (len(turns) > max_turns or sum(t.approx_tokens() for t in turns) > budget):
+        max_turns = max(1, int(max_turns * (1 - headroom)))
+        budget = int(budget * (1 - headroom))
     out = list(turns[-max_turns:])
     while out and sum(t.approx_tokens() for t in out) > budget:
         out.pop(0)

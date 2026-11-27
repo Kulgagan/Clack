@@ -296,10 +296,16 @@ class ModelManager:
     async def set_voice(self, voice: str | None = None, speed: float | None = None) -> None:
         """Change the Kokoro voice and/or speed; applies from the next sentence.
 
-        Calls: nothing. Needs: a loaded KokoroTTS; called when voice settings change (server.py).
+        Calls: KokoroTTS.prepare (a voice with another pronunciation). Needs: a loaded KokoroTTS; called
+            when voice settings change (server.py).
         """
         if self.tts:
             if voice:
                 self.tts.voice = voice
             if speed:
                 self.tts.speed = float(speed)
+            if voice:
+                try:
+                    await self.tts.prepare(voice)
+                except Exception:  # noqa: BLE001
+                    log.warning("could not prepare voice %s", voice, exc_info=True)

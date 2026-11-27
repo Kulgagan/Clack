@@ -1013,3 +1013,114 @@ read than to hear", and with nothing pointed at, the card opened in the top righ
 - The 19:22 reply from the logs, replayed through the real reply loop: no card, and the spoken words are
   exactly the reply without it. The prompt test checks [CARD] is gone and [DIAGRAM] is still there.
   297 brain tests pass.
+
+## 20. The audit's bugs: Esc while thinking, quick re-presses, loading, and the rest
+
+*2026-11-27, not committed yet*
+
+**What was asked.** Fix every bug in `audit.md` (the read-only audit of 2026-11-25 at `5f898c2`). Its
+speed table (D1, D4 to D11) and its code-simplification list were left alone; D2 and D3 are bugs 4 and 5.
+
+**What changed**
+- **1. Esc, or the talk keys again, while the spinner shows now stops the reply.** Before the reply starts
+  nothing is "replying", so `interrupt()` did nothing and the turn was answered anyway, over the new
+  question, and could leave the new question without its screenshot. Now `interrupt()` drops a turn that
+  was let go but has not started replying (`_abandon`), and `_reply` returns quietly after every wait
+  (transcript, conversation, screenshot, crop) and inside each conversation lock, so a dropped turn never
+  writes into the next turn's conversation. A newer turn that is still thinking is dropped too when an
+  older reply is still winding down. (`turn.py`)
+- **2. Esc in the last moment before the first word is an interrupt, not an error.** A cancel during the
+  final prompt's prefill raised `GenerationCancelled` out of `generate()`, which reached `_run_reply` as
+  "turn failed": red buddy, empty error bubble. `_generate` now treats it as an interrupt (the turn ends
+  as interrupted, like Esc while speaking). `GenerationCancelled` moved to `llm/engine.py` so `turn.py`
+  can catch it without importing MLX. (`turn.py`, `llm/engine.py`, `llm/mlx_engine.py`)
+- **3. A turn while models load only says "Models are still loading."** The turn ends right there; it
+  used to go on and fail with `'NoneType' object has no attribute 'open_conversation'`, which replaced the
+  message in the error bubble. `ensure_conversation` also does nothing without a talk engine. Related: a
+  turn that failed before its reply started stayed open (`busy` stayed true until the next turn, holding
+  back daily summaries and agent work); `_run_reply` now always closes it. (`turn.py`)
+- **4. A dropped turn's screenshot stops being read.** `_abandon` now cancels the engine when that turn's
+  screenshot, crop or screen line is being read (`Turn.prefilling`). MLX stops at the next 128-token chunk
+  and `extend()` swallows the cancel, so the next turn no longer waits up to ~5 s for the old read.
+  (`turn.py`)
+- **5. A full history drops 5 turns at once.** Dropping any old turn re-reads all of L2 from the end of
+  L1 (10 to 25 s of background prefill once a conversation passes 20 turns or ~6,000 history tokens).
+  `trim_history(..., headroom=0.25)` now drops down to 15 turns / 4,500 tokens when it has to drop, so the
+  rebuild comes every 5 turns instead of every turn. **This changes what the model sees** in conversations
+  past 20 turns: between rebuilds it has 15 to 20 earlier turns instead of always 20. Your longest
+  conversation so far is 12 turns, so nothing you have used changes. (`prompt/builder.py`, `turn.py`)
+- **6. A hung app in front no longer freezes the shell for 6 s.** `AX.focusedElement()` (every turn start,
+  and TextInserter's fallback) asked the system-wide element with the default 6 s timeout. It now asks for
+  the focused app, gives that app element a 0.25 s timeout, and asks it for its focused element. The audit
+  suggested setting 0.25 s as the process-wide default; that would also cut every other AX call short
+  (snapshots, drive-mode presses that open a dialog, pastes into slow Electron apps), so only this question
+  gets it. (`shell/Clack/AX/AXHelpers.swift`)
+- **7. Spoken lines outside a reply no longer raise in the brain.** `SpeechPipeline._segment_started`
+  ignores tags that are not its sentence indexes (`Brain.speak` tags its audio `"speak"`, and the player
+  keeps the last reply's callback). Typing "agent, ..." while agents are off is answered as a reply
+  ("Agents are turned off. You can turn them on in Settings.", with a caption) without creating the
+  AgentManager (routine scheduler, MCP connections); an `[AGENT]` tag while they are off does the same
+  after the reply. (`tts/player.py`, `turn.py`)
+- **8. The British voices use British pronunciation.** `KokoroTTS.lang_for` picks Kokoro's `"b"` pipeline
+  for `bf_` / `bm_` voices. `bf_emma`, `bf_isabella`, `bm_george` and `bm_lewis` now sound different, which
+  is the point. Choosing one in Home builds the British pipeline right away (`KokoroTTS.prepare`), so its
+  first sentence isn't late. (`tts/kokoro.py`, `runtime.py`)
+- **9. The shell keeps the focused field on every turn.** The turn -> focused element cache was cleared
+  entirely past 30 entries, including the turn just added. `rememberFocused` keeps the 30 newest and drops
+  only the oldest; typed and 3D-click turns are now counted too. (`TurnController.swift`)
+- **10. Background tasks keep a reference.** New `tasks.spawn` holds each fire-and-forget task until it is
+  done; it replaces the bare `asyncio.ensure_future` calls in `turn.py` (speech callbacks, overlays waiting
+  for grounding) and `server.py` (live setting changes). ruff RUF006: 7 hits -> 0. (`tasks.py`)
+- **11. Daily summaries get written.** Besides the 30-idle-minutes and new-day triggers, the summarizer now
+  runs once after startup, as soon as the models are ready and nothing has happened for a minute. Only past
+  days without a summary are summarized (at most a week back), at background priority, and it stops between
+  days if a turn starts. (`memory/summarize.py`)
+- **12. Smaller ones.**
+  - *Agents, idle swap to Quality and back* (off by default): both now finish the switch
+    (`Brain.finish_profile_switch`: startup steps done, idle, HelloAck), so the menu bar no longer stays on
+    "Warming up". The talk conversation opens on the next turn, not while a job uses the model. Home's
+    profile switch uses the same helper, unchanged. (`server.py`, `agents/loop.py`)
+  - *Agents, drive kill switch*: only pending drive actions get a `DriveResult` (with their own request id);
+    a pending screenshot request is left to the job's cancellation. (`agents/loop.py`)
+  - *Home History*: `?day=` is parsed as a date before it names a folder; anything else is a 400, not a 500.
+    (`home_api.py`)
+  - *No display*: `Displays.forTurn()` returns nil instead of force-unwrapping; turns don't start and an
+    agent screenshot request gets an error reply. (`Displays.swift`, `TurnController.swift`)
+
+**Files**
+- Brain: `turn.py`, `tasks.py` (new), `llm/engine.py`, `llm/mlx_engine.py`, `prompt/builder.py`,
+  `tts/player.py`, `tts/kokoro.py`, `runtime.py`, `server.py`, `memory/summarize.py`, `home_api.py`,
+  `agents/loop.py`.
+- Shell: `AX/AXHelpers.swift`, `App/TurnController.swift`, `Capture/Displays.swift`.
+- Tests: `test_interrupt.py` (8 new), `test_memory.py` (3 new), `test_agents.py` (2 new), `test_speech.py`
+  (1 new), `test_tts_edges.py` (1 new).
+
+**Checked**
+- 312 brain tests pass (297 + 15 new); the shell builds with no warnings and its 34 tests pass. ruff
+  (F, E9, B) finds nothing new in the changed files.
+- The new interrupt tests run against unmodified HEAD fail exactly as the audit describes: a reply
+  generated after Esc or a new chord while thinking, `turn_failed` with an empty message, the prepare step
+  started while loading, the next turn waiting 5.0 s for a dropped screenshot (now under 0.5 s), agents
+  created while off.
+- End to end against real brains (9B, Kokoro, Parakeet; a scratch data folder, voice off), the same
+  scripted shell against this version and against unmodified HEAD:
+
+  | Scenario | HEAD | Now |
+  |---|---|---|
+  | Typed turn while models load | "still loading" **and** `turn_failed: 'NoneType' object has no attribute 'open_conversation'` | "still loading" only |
+  | Esc 0.4 s after letting go (screenshot still being read) | answered anyway: 4 sentences, status speaking | nothing said, status idle |
+  | New turn 0.6 s after letting go | old turn answered (2 sentences), then the new one | old turn silent, new one answered |
+  | Esc 0.4 s / 1.0 s into reading a long question | `turn_failed` with an empty message, status error (twice) | interrupted, status idle, no error (twice) |
+  | Next turn's screenshot read done, after a turn dropped mid-read | 9.5 s (baseline 5.2 s) | 6.2 s (baseline 5.3 s) |
+
+  The last row keeps about 0.9 s over the baseline: the cancel lands at the next 128-token chunk, and the
+  screenshot's vision-tower pass, if it is running, can't be stopped part way.
+- British voices on the real Kokoro model: "I can't find the schedule for the water tomato." reads
+  `kˈɑːnt ... ʃˈɛdjuːl fɔː ðə wˈɔːtə təmˈɑːtQ` with `bm_lewis` (American: `kˈænt ... skˈɛʤˌul fɔɹ ðə
+  wˈɔTəɹ təmˈATO`), word timings still come back for the captions, and the "Language mismatch" warning is
+  gone.
+- `build/Clack.app` rebuilt (release) and signed with "Clack Dev".
+
+**Not checked:** bug 6 needs a hung app in front; the change was made by reading the AX API, not
+reproduced. The British voices were checked by their phonemes, not listened to. Bugs 9, 10, 12 (agents,
+no display) are covered by tests or by reading only; they need conditions that weren't set up here.

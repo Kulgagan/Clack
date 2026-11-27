@@ -41,6 +41,7 @@ from .mlx_worker import default_worker
 from .runtime import ModelManager, ProfileSwitchRefused
 from .scene3d.manager import SceneManager
 from .settings import Settings, app_support_dir
+from .tasks import spawn
 from .turn import TurnOrchestrator
 
 log = logging.getLogger(__name__)
@@ -199,13 +200,13 @@ class Brain:
             MCPHub.connect, logging. Needs: registered with Settings.on_change in __init__.
         """
         if key in self.SHELL_KEYS:
-            asyncio.ensure_future(self.send_shell_settings())
+            spawn(self.send_shell_settings())
         if key in ("voice.voice", "voice.speed"):
-            asyncio.ensure_future(self.models.set_voice(self.settings.get("voice.voice"), self.settings.get("voice.speed")))
+            spawn(self.models.set_voice(self.settings.get("voice.voice"), self.settings.get("voice.speed")))
         elif key == "agents.enabled" and value:
             self._ensure_agents()
         elif key == "agents.mcp_servers" and self.agents is not None:
-            asyncio.ensure_future(self.agents.mcp.connect(value or []))
+            spawn(self.agents.mcp.connect(value or []))
         elif key == "debug.log_level":
             logging.getLogger().setLevel(getattr(logging, str(value).upper(), logging.INFO))
 
@@ -219,11 +220,7 @@ class Brain:
         if key == "profile":
             try:
                 await self.models.switch_profile(str(value))
-                await self.turns.ensure_conversation(force_new=True)
-                await self.models.progress.finish()
-                await self._status("idle", None)
-                await self.send(P.HelloAck(brain_version=__version__, profile=self.models.profile,
-                                           models_loaded=self.models.loaded_names(), engine=self.models.engine_name()))
+                await self.finish_profile_switch()
             except ProfileSwitchRefused as exc:
                 await self.send(P.ErrorMsg(code="profile_switch_refused", message=str(exc)))
             except Exception as exc:  # noqa: BLE001
@@ -234,6 +231,20 @@ class Brain:
         self.settings.set(key, value)
         if key in ("agents.enabled", "pointing.ax_in_prompt", "visuals.models_3d"):
             await self.turns.new_chat()  # the system prompt changes
+
+    async def finish_profile_switch(self, open_conversation: bool = True) -> None:
+        """What follows ModelManager.switch_profile, which leaves the warm-up step to its caller: open the
+        new conversation (or leave it to the next turn), mark the startup steps done, go idle, tell the shell.
+
+        Calls: TurnOrchestrator.ensure_conversation, StartupProgress.finish, _status, send(HelloAck).
+        Needs: a finished switch_profile; used by change_setting and agents/loop.py (quality_when_idle).
+        """
+        if open_conversation:
+            await self.turns.ensure_conversation(force_new=True)
+        await self.models.progress.finish()
+        await self._status("idle", None)
+        await self.send(P.HelloAck(brain_version=__version__, profile=self.models.profile,
+                                   models_loaded=self.models.loaded_names(), engine=self.models.engine_name()))
 
     # -------------------------------------------------------------- debug
     def save_debug_audio(self, turn_id: str, audio) -> None:

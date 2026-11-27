@@ -51,6 +51,7 @@ from .engine import (
     ChatMessage,
     ConvHandle,
     Fragment,
+    GenerationCancelled,
     GenParams,
     GenStats,
     ImagePart,
@@ -67,12 +68,6 @@ SENTINEL = "⁣SKSENTINEL⁣"
 IMAGE_PAD = "<|image_pad|>"
 VISION_END = "<|vision_end|>"
 IM_START = "<|im_start|>"
-
-
-class GenerationCancelled(Exception):
-    """Raised inside prefill when the conversation's cancel flag is set. Calls: nothing. Needs: nothing."""
-
-    pass
 
 
 @dataclass
