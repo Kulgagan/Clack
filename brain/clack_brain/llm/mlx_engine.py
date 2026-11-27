@@ -16,7 +16,8 @@ M-RoPE: image tokens get 3-axis (t, h, w) positions. Positions for new tokens
 are computed incrementally from the running `next_pos`, which mirrors
 `get_rope_index` in mlx-vlm's qwen3_5 implementation. They are passed to the
 language model explicitly, so staged prefill never re-derives them from a
-partial sequence. The vision tower runs only for images whose tokens are new.
+partial sequence. The vision tower runs only for images whose tokens are new, in pieces of a few blocks
+(separate worker jobs, bit-identical to one call) so a cancel or a speech job never waits for a whole pass.
 
 This is the main reason Clack is fast on Apple Silicon: the screenshot is
 prefilled while the user is still talking, so only the transcript is new on release.
@@ -68,6 +69,81 @@ SENTINEL = "⁣SKSENTINEL⁣"
 IMAGE_PAD = "<|image_pad|>"
 VISION_END = "<|vision_end|>"
 IM_START = "<|im_start|>"
+
+
+# The vision tower runs as several MLX worker jobs of this many blocks (the 9B's has 27 blocks of about 48 ms at
+# 1024 px), with the cancel check between them like prefill chunks. As one 1.3 to 1.8 s job, a turn dropped early
+# in its screenshot read held up the next turn for the rest of it, and speech jobs could not cut in.
+VISION_PIECE_BLOCKS = 4
+# sha256 (first 16 hex) of mlx_vlm 0.8.1's Qwen3-VL VisionModel.__call__, the code the vision_* helpers mirror.
+QWEN3_VL_VISION_CALL = "31a29bbfcf8c4158"
+
+
+def vision_split_supported(vt: Any) -> bool:
+    """True if `vt` is mlx_vlm's Qwen3-VL vision tower (Qwen3.5 uses it unchanged), whose forward pass
+    vision_begin / vision_blocks / vision_finish repeat step by step.
+    Calls: nothing. Needs: mlx_vlm."""
+    try:
+        from mlx_vlm.models.qwen3_vl.vision import VisionModel
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(vt, VisionModel) and type(vt).__call__ is VisionModel.__call__
+
+
+def vision_call_fingerprint() -> str:
+    """sha256 (first 16 hex) of the installed Qwen3-VL VisionModel.__call__ source; "" if unavailable.
+    Calls: inspect.getsource, hashlib. Needs: mlx_vlm."""
+    import hashlib
+    import inspect
+
+    try:
+        from mlx_vlm.models.qwen3_vl.vision import VisionModel
+
+        return hashlib.sha256(inspect.getsource(VisionModel.__call__).encode()).hexdigest()[:16]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def vision_begin(vt: Any, pv: Any, grid: Any) -> tuple[Any, Any, Any]:
+    """Qwen3-VL VisionModel.__call__ up to its blocks: patch and position embeddings, rotary embeddings and
+    cu_seqlens, evaluated. Returns the state for vision_blocks: (hidden states, rotary, cu_seqlens).
+    Calls: the tower's patch_embed / fast_pos_embed_interpolate / rot_pos_emb, mlx.core. Needs: the MLX worker."""
+    import mlx.core as mx
+
+    h = vt.patch_embed(pv)
+    h = h + vt.fast_pos_embed_interpolate(grid)
+    rot = vt.rot_pos_emb(grid)
+    n = h.shape[0]
+    h = h.reshape(n, -1)
+    rot = rot.reshape(n, -1)
+    cu = mx.concatenate([mx.repeat(grid[i, 1] * grid[i, 2], int(grid[i, 0])) for i in range(grid.shape[0])])
+    cu = mx.cumsum(cu.astype(mx.int32), axis=0)
+    cu = mx.pad(cu, (1, 0), mode="constant", constant_values=0)
+    mx.eval(h, rot, cu)
+    return h, rot, cu
+
+
+def vision_blocks(vt: Any, state: tuple[Any, Any, Any], i0: int, i1: int) -> tuple[Any, Any, Any]:
+    """Run blocks [i0, i1) of the tower on the state from vision_begin and evaluate them. The tower's
+    deepstack features are not computed: _vision_features drops them too.
+    Calls: the tower's blocks, mlx.core. Needs: the MLX worker."""
+    import mlx.core as mx
+
+    h, rot, cu = state
+    for blk in vt.blocks[i0:i1]:
+        h = blk(h, cu_seqlens=cu, rotary_pos_emb=rot)
+    mx.eval(h)
+    return h, rot, cu
+
+
+def vision_finish(vt: Any, state: tuple[Any, Any, Any]) -> Any:
+    """The tower's merger on the last block's output, evaluated: the image features.
+    Calls: the tower's merger, mlx.core. Needs: the MLX worker."""
+    import mlx.core as mx
+
+    feats = vt.merger(state[0])
+    mx.eval(feats)
+    return feats
 
 
 @dataclass
@@ -144,6 +220,7 @@ class MLXEngine:
         self.processor = None
         self.tokenizer = None
         self._vision_cache: OrderedDict[str, Any] = OrderedDict()
+        self._vision_split = False  # the vision tower runs in pieces (set at load by _vision_split_check)
         self._image_info: OrderedDict[str, tuple[Any, tuple[int, int, int]]] = OrderedDict()
         self._complete_state: _ConvState | None = None
         self._complete_lock = asyncio.Lock()
@@ -189,6 +266,7 @@ class MLXEngine:
                 image_processor(images=[Image.new("RGB", (64, 64))], return_tensors="np")
             except Exception:  # noqa: BLE001
                 log.debug("image processor warm-up failed", exc_info=True)
+        self._vision_split = self._vision_split_check()
         self.load_s = time.monotonic() - t
         log.info("loaded %s in %.1fs", path, self.load_s)
 
@@ -202,6 +280,7 @@ class MLXEngine:
         import mlx.core as mx
 
         self.model = self.processor = self.tokenizer = None
+        self._vision_split = False
         self._vision_cache.clear()
         self._image_info.clear()
         self._complete_state = None
@@ -450,10 +529,79 @@ class MLXEngine:
         dtype = self.model.vision_tower.patch_embed.proj.weight.dtype
         feats, *_ = self.model.vision_tower(mx.array(pv).astype(dtype), mx.array([list(grid)]))
         mx.eval(feats)
-        self._vision_cache[img.key] = feats
+        self._keep_vision(img.key, feats)
+        return feats, (time.monotonic() - t) * 1000
+
+    def _keep_vision(self, key: str, feats: Any) -> None:
+        """Cache an image's features, keeping the last 4. Calls: nothing. Needs: the MLX worker."""
+        self._vision_cache[key] = feats
         while len(self._vision_cache) > 4:
             self._vision_cache.popitem(last=False)
-        return feats, (time.monotonic() - t) * 1000
+
+    async def _vision_in_pieces(self, st: _ConvState, img: ImagePart, stats: GenStats, prio: int) -> Any | None:
+        """An image's features from the vision tower run as a series of worker jobs (the input stage, then
+        VISION_PIECE_BLOCKS blocks at a time, then the merger; MLXWorker.run_steps), checking the conversation's
+        cancel flag before each one; bit for bit the features of one call (see _vision_split_check). Cached
+        features are returned at once. None when the tower can't be split: _segment_inputs then runs it in one
+        job as before.
+
+        Calls: MLXWorker.run_steps, _image_inputs, vision_begin / vision_blocks / vision_finish, _keep_vision.
+        Needs: a loaded model; raises GenerationCancelled if cancelled.
+        """
+        if not self._vision_split:
+            return None
+        import mlx.core as mx
+
+        vt = self.model.vision_tower
+        spent = [0.0]
+
+        def steps():
+            """One job per piece (each `yield` ends one); runs on the worker thread."""
+            if st.cancel.is_set():
+                raise GenerationCancelled()
+            hit = self._vision_cache.get(img.key)
+            if hit is not None:
+                self._vision_cache.move_to_end(img.key)
+                return hit
+            t = time.monotonic()
+            pv, grid = self._image_inputs(img)
+            state = vision_begin(vt, mx.array(pv).astype(vt.patch_embed.proj.weight.dtype), mx.array([list(grid)]))
+            spent[0] += time.monotonic() - t
+            for i0 in range(0, len(vt.blocks), VISION_PIECE_BLOCKS):
+                yield
+                if st.cancel.is_set():
+                    raise GenerationCancelled()
+                t = time.monotonic()
+                state = vision_blocks(vt, state, i0, i0 + VISION_PIECE_BLOCKS)
+                spent[0] += time.monotonic() - t
+            yield
+            if st.cancel.is_set():
+                raise GenerationCancelled()
+            t = time.monotonic()
+            feats = vision_finish(vt, state)
+            self._keep_vision(img.key, feats)
+            spent[0] += time.monotonic() - t
+            return feats
+
+        feats = await self.worker.run_steps(steps(), prio)
+        stats.vision_ms += spent[0] * 1000
+        return feats
+
+    def _vision_split_check(self) -> bool:
+        """Whether the vision tower may run in pieces: it is the Qwen3-VL tower and its forward pass is the
+        exact code vision_begin / vision_blocks / vision_finish mirror (checked bit for bit on the 9B, and on a
+        tiny tower by tests/test_vision_split.py). After an mlx_vlm update that changes it, every image is read
+        in one job, as before, until the pieces are checked again. Run once at load; costs no model time.
+
+        Calls: vision_split_supported, vision_call_fingerprint. Needs: the loaded model.
+        """
+        vt = getattr(self.model, "vision_tower", None)
+        if vt is None or not vision_split_supported(vt):
+            return False
+        if vision_call_fingerprint() != QWEN3_VL_VISION_CALL:
+            log.warning("mlx_vlm's vision tower changed; images are read in one job (re-check the pieces)")
+            return False
+        return True
 
     def _common_prefix(self, a: list[Any], b: list[Any]) -> int:
         """Length of the shared prefix of two key lists (compares in 256-token steps first).
@@ -486,8 +634,10 @@ class MLXEngine:
             self._restore(st, cp)
         return len(st.keys), end
 
-    def _segment_inputs(self, st: _ConvState, r: _Rendered, start: int, end: int, stats: GenStats):
-        """Embeddings (with vision features spliced in) and positions for [start, end).
+    def _segment_inputs(self, st: _ConvState, r: _Rendered, start: int, end: int, stats: GenStats,
+                        feats_by_key: dict[str, Any] | None = None):
+        """Embeddings (with vision features spliced in) and positions for [start, end). Images in
+        feats_by_key (read in pieces by _prefill) use those features; others run the tower here.
 
         Calls: _segment_positions, lm.model.embed_tokens, _vision_features, mlx.core.
         Needs: nothing else; raises GenerationCancelled if cancelled.
@@ -504,7 +654,8 @@ class MLXEngine:
         for s, e, img in r.image_runs:
             if e <= start or s >= end:
                 continue
-            feats, vms = self._vision_features(img)
+            pre = feats_by_key.get(img.key) if feats_by_key else None
+            feats, vms = (pre, 0.0) if pre is not None else self._vision_features(img)
             stats.vision_ms += vms
             stats.image_tokens += e - s
             a, b = s - start, e - start
@@ -564,14 +715,24 @@ class MLXEngine:
                        need_logits: bool = False):
         """Feed only the new tokens of r, in 128-token chunks queued on the MLX worker.
 
-        Calls: _prepare, _segment_inputs, _lm_chunk_sync (each via MLXWorker.run).
+        Images are read first, the vision tower in pieces (_vision_in_pieces), so a cancel or a speech job
+        never waits for a whole tower pass.
+
+        Calls: _prepare, _vision_in_pieces, _segment_inputs, _lm_chunk_sync (each via MLXWorker.run).
         Needs: nothing else; returns the last logits when need_logits is set.
         """
         start, end = await self.worker.run(lambda: self._prepare(st, r, upto, need_logits), prio)
         stats.prefill_tokens_cached += start
         if start == end:
             return st.last_logits
-        emb, pos = await self.worker.run(lambda: self._segment_inputs(st, r, start, end, stats), prio)
+        feats: dict[str, Any] = {}
+        for s, e, img in r.image_runs:
+            if e <= start or s >= end or img.key in feats:
+                continue
+            f = await self._vision_in_pieces(st, img, stats, prio)
+            if f is not None:
+                feats[img.key] = f
+        emb, pos = await self.worker.run(lambda: self._segment_inputs(st, r, start, end, stats, feats), prio)
         n = end - start
         bounds = list(range(0, n, self.prefill_chunk)) + [n]
         logits = None

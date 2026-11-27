@@ -1113,8 +1113,12 @@ speed table (D1, D4 to D11) and its code-simplification list were left alone; D2
   | Esc 0.4 s / 1.0 s into reading a long question | `turn_failed` with an empty message, status error (twice) | interrupted, status idle, no error (twice) |
   | Next turn's screenshot read done, after a turn dropped mid-read | 9.5 s (baseline 5.2 s) | 6.2 s (baseline 5.3 s) |
 
-  The last row keeps about 0.9 s over the baseline: the cancel lands at the next 128-token chunk, and the
-  screenshot's vision-tower pass, if it is running, can't be stopped part way.
+  The last row keeps about 0.9 s over the baseline. Traced afterwards (10 drops at 0.3 to 4 s into the
+  read): the next turn starts reading the moment the dropped turn's running MLX job ends, and the rest of
+  its read matches the baseline. The cancel is only checked between jobs. A drop in the first ~1.5 s lands
+  in the vision tower, which runs as one 1.3 to 1.8 s job, and costs 0.5 to 1.6 s. A later drop lands in a
+  128-token chunk (~0.67 s) and costs 0.05 to 0.6 s. Evaluating the tower in pieces (27 blocks of ~48 ms)
+  gives bit-identical features at the same speed; splitting it into interruptible jobs is entry 21.
 - British voices on the real Kokoro model: "I can't find the schedule for the water tomato." reads
   `kˈɑːnt ... ʃˈɛdjuːl fɔː ðə wˈɔːtə təmˈɑːtQ` with `bm_lewis` (American: `kˈænt ... skˈɛʤˌul fɔɹ ðə
   wˈɔTəɹ təmˈATO`), word timings still come back for the captions, and the "Language mismatch" warning is
@@ -1124,3 +1128,67 @@ speed table (D1, D4 to D11) and its code-simplification list were left alone; D2
 **Not checked:** bug 6 needs a hung app in front; the change was made by reading the AX API, not
 reproduced. The British voices were checked by their phonemes, not listened to. Bugs 9, 10, 12 (agents,
 no display) are covered by tests or by reading only; they need conditions that weren't set up here.
+
+## 21. A dropped turn no longer holds up the next one for the rest of its vision pass
+
+*2026-11-27, not committed yet*
+
+**What was wrong.** After entry 20, pressing again right after letting go still made the next turn's
+screenshot read take about 0.9 s longer than normal. Traced on the real brain (10 drops at 0.3 to 4 s into
+the read): the next turn starts reading the moment the dropped turn's running MLX job ends, and the cancel is
+only checked between jobs. The vision tower ran as one job of 1.3 to 1.8 s, so a drop in the first ~1.5 s
+(let go almost at once, the common case) cost 0.5 to 1.6 s. A later drop lands in a 128-token prefill chunk
+(~0.67 s) and costs 0.05 to 0.6 s.
+
+**What changed**
+- **The vision tower runs in pieces** (`llm/mlx_engine.py`). `_prefill` reads each new image first, as a
+  series of worker jobs: the input stage, then 4 blocks at a time (27 blocks of ~48 ms on the 9B), then the
+  merger, with the conversation's cancel check before each one, like prefill chunks. The longest job drops
+  from 1.1 to 1.4 s to 0.16 to 0.2 s, so a cancel waits at most about that, and speech jobs (top priority)
+  can cut in between pieces too. The steps (`vision_begin` / `vision_blocks` / `vision_finish`) are mlx_vlm's
+  own Qwen3-VL forward pass evaluated in parts; the features are bit for bit the same. Cached images skip the
+  tower as before.
+- **The pieces queue each other on the worker thread** (`MLXWorker.run_steps`, `mlx_worker.py`). A first
+  version awaited each piece from the event loop; under memory pressure the brain's loop stalled once for
+  0.8 s with the GPU idle between two pieces (a stall a single long job used to hide). `run_steps` runs a
+  generator one `yield` per job and the worker queues the next step itself, at the same priority, so more
+  urgent jobs still cut in but the event loop is only involved at the start and the end.
+- **Only when it is the code the pieces mirror.** The split is used for mlx_vlm's Qwen3-VL vision tower
+  (which Qwen3.5 uses unchanged) when the installed `VisionModel.__call__` is exactly mlx_vlm 0.8.1's
+  (source fingerprint, checked at load at no model cost). Any other model or a changed mlx_vlm reads each
+  image in one job, as before, and logs it. A behavioural check at load (pieces against one call on a test
+  image) was tried first and dropped: the image processor's 256-patch minimum made it cost about 0.5 s of
+  every brain start.
+
+**Files**
+- `brain/clack_brain/llm/mlx_engine.py`, `brain/clack_brain/mlx_worker.py`.
+- Tests: `brain/tests/test_vision_split.py` (new, 13 tests). On a tiny random Qwen3-VL tower: bit-identical
+  for 1, 2, 4 and 6 blocks per piece; a cancel between pieces stops at the next piece and caches nothing; cache
+  hit; fallback; the installed mlx_vlm is the mirrored one; the load check. `run_steps`: each step is its own
+  job and urgent work cuts in between; an exception stops it; cancelling the awaiting task stops it.
+
+**Checked**
+- On the real 9B, through the engine: features from pieces and from one call are bit-identical for
+  1024x640, 1024x672, 640x1024 and 768x768 screenshots.
+- `bench/diagram_pointing_eval.py --stages ground,zoom640@384` (greedy, run with its results in a scratch
+  folder), against an untouched copy of the code before this change: all 40 grounded and all 40 zoomed points
+  identical. This covers the screenshot read and the zoom crops.
+- Cost: alternating the two paths on 24 screenshots, median 1364 vs 1349 ms and best 1355 vs 1340 ms. That
+  is about 15 ms per screenshot for the 9 evaluations instead of 1, about 0.3% of a 5.2 s screenshot read.
+  Brain start unchanged: 9B load 5.27 s vs 5.32 s (medians of 3, fresh processes).
+- The drop sweep again (instrumented real brain, memory pressure normal throughout). How long the next turn
+  waits for the dropped turn's running job:
+
+  | Drop lands in | Before | Now |
+  |---|---|---|
+  | the vision pass (drops at 0.3 / 0.8 s) | 1177, 1010, 1558, 636 ms | 124, 88, 21, 101 ms |
+  | a prefill chunk (1.5 to 4 s; unchanged) | 52 to 593 ms, mean 334 | 30 to 585 ms, mean 253 |
+
+  End to end, the re-press's extra time over its own baseline for the early drops went from 1007 to 1594 ms
+  to 84 to 442 ms. The rest of the extra is the re-pressed turn's own read running 0.1 to 0.4 s slower than its
+  baseline in some pairs, which the old code shows too (+114 and +213 ms on its 0.8 s drops).
+- 325 brain tests pass (312 + 13 new).
+
+**Not changed:** the 128-token prefill chunk. A drop during the chunk phase still waits for the rest of
+that chunk (~0.3 s on average). The chunk size was chosen in Phase 0, and smaller chunks would slow every
+screenshot read.

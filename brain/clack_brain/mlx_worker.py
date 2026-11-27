@@ -2,9 +2,10 @@
 
 MLX graph evaluation is not safe to drive from several Python threads at once,
 and the LLM, Parakeet and Kokoro all use MLX. Every MLX job goes through this
-worker. Jobs are small (one prefill chunk, one decode step, one TTS chunk), so a
-priority queue lets interactive work (speech-to-text, text-to-speech, talk
-decoding) cut in between the steps of slower work (prefill, background calls).
+worker. Jobs are small (one prefill chunk, one decode step, one TTS chunk, a few
+vision-tower blocks), so a priority queue lets interactive work (speech-to-text,
+text-to-speech, talk decoding) cut in between the steps of slower work (prefill,
+background calls). run_steps chains a series of such jobs on the worker thread itself.
 
 Calls: threading, heapq, concurrent.futures (no Clack imports).
 Needs: nothing from other Clack files.
@@ -15,11 +16,12 @@ Used by: server.py (default_worker), runtime.ModelManager (audio jobs at PRIO_AU
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import heapq
 import itertools
 import threading
-from concurrent.futures import Future
-from typing import Any, Callable
+from concurrent.futures import Future, InvalidStateError
+from typing import Any, Callable, Generator
 
 # Lower number runs first.
 PRIO_AUDIO = 0  # STT feed/finalize, TTS synthesis
@@ -79,6 +81,36 @@ class MLXWorker:
         Calls: submit, asyncio.wrap_future. Needs: a running event loop.
         """
         return await asyncio.wrap_future(self.submit(fn, prio))
+
+    async def run_steps(self, steps: Generator[None, None, Any], prio: int = PRIO_BACKGROUND) -> Any:
+        """Run a generator as a series of jobs and await its return value. Each job runs it up to its next
+        `yield`; the worker thread then queues the next job itself (same priority, so anything more urgent or
+        queued earlier goes first), with no round trip through the event loop: a busy or stalled loop never
+        leaves the GPU idle between steps. An exception in a step ends the series and is raised here;
+        cancelling the awaiting task stops it at the next step.
+
+        Calls: submit, asyncio.wrap_future. Needs: a running event loop; the generator runs on the worker thread.
+        """
+        result: Future = Future()
+
+        def step() -> None:
+            """Run the generator to its next yield, then queue the next step (or finish). Calls: submit."""
+            if result.cancelled():
+                steps.close()
+                return
+            try:
+                next(steps)
+            except StopIteration as done:
+                with contextlib.suppress(InvalidStateError):  # cancelled meanwhile
+                    result.set_result(done.value)
+            except BaseException as exc:  # noqa: BLE001 - forwarded to the awaiting coroutine
+                with contextlib.suppress(InvalidStateError):
+                    result.set_exception(exc)
+            else:
+                self.submit(step, prio)
+
+        self.submit(step, prio)
+        return await asyncio.wrap_future(result)
 
     def stop(self) -> None:
         """Ask the thread to exit once the queue is empty. Calls: nothing. Needs: nothing."""
