@@ -22,6 +22,8 @@ the cloud.
 **[Download Clack for Mac (Clack.dmg)](https://github.com/Kulgagan/assisty/releases/latest/download/Clack.dmg)**.
 The link always gets the latest release.
 
+[![Downloads](https://img.shields.io/github/downloads/Kulgagan/assisty/total?label=downloads)](https://github.com/Kulgagan/assisty/releases)
+
 ### System requirements
 
 - **macOS 14.2 (Sonoma) or later.**
