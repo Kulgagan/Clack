@@ -1,48 +1,142 @@
 <p align="center">
-  <img src="assets/Logo%20with%20wordmark%401x.png" alt="Clack" width="600">
+  <img src="assets/Logo%20with%20wordmark%402x.png" alt="Clack" width="440">
 </p>
 
-A local, screen-aware voice buddy for macOS that lives next to your cursor. Hold
-Control+Option and talk: Clack looks at the display under your cursor, answers out
-loud, points at things with a buddy cursor, draws on the screen and in quick diagrams, builds
-3D models you can click, drafts text into the app you are in, does system-wide
-dictation, remembers you in plain markdown files and (opt-in) runs agent tasks with
-permission prompts.
+<h3 align="center">Your cursor just got a buddy.</h3>
 
-Every model (speech-to-text, LLM, text-to-speech) runs on the Mac. Nothing is sent to
-the cloud.
+<p align="center">
+  Hold a key and ask about anything on your screen.<br>
+  Clack answers out loud and <b>points at what it's talking about</b>.<br>
+  Every model runs on your Mac. Free, private, and it works offline.
+</p>
 
-- Full design: [`clack-build-doc.md`](clack-build-doc.md)
-- What was built, measured and changed, phase by phase: [`docs/reports/`](docs/reports/)
+<p align="center">
+  <a href="https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-dark.svg">
+      <img src="assets/readme/download-light.svg" alt="Download Clack for Mac" width="300">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Kulgagan/Clack/releases"><img src="https://img.shields.io/github/downloads/Kulgagan/Clack/total?label=downloads&color=FF5A36&labelColor=111111" alt="Downloads"></a>
+  <a href="https://github.com/Kulgagan/Clack/releases/latest"><img src="https://img.shields.io/github/v/release/Kulgagan/Clack?label=release&color=FF5A36&labelColor=111111" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-14.2%2B%20%C2%B7%20Apple%20Silicon-F4EFE6?labelColor=111111" alt="macOS 14.2+ on Apple Silicon">
+  <img src="https://img.shields.io/badge/runs-100%25%20on%20device-22D3A6?labelColor=111111" alt="Runs 100% on device">
+</p>
+
+<p align="center">
+  <img src="assets/readme/demo.gif" alt="Clack's buddy cursor turning speech into clean text in Notes, then flying around a water cycle diagram and pointing at each stage as it explains" width="720">
+</p>
+
+<p align="center">
+  <sub>From the launch film. <a href="assets/clack-launch-video.mp4">Watch it with sound (36 s)</a>.</sub>
+</p>
 
 ---
 
-## Download
+## Meet Clack
 
-**[Download Clack for Mac (Clack.dmg)](https://github.com/Kulgagan/assisty/releases/latest/download/Clack.dmg)**.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/point.png" alt="The buddy cursor pointing at Precipitation in a water cycle diagram while the caption reads 'falls back as rain'">
+      <p><b>Ask, and it shows you.</b><br>
+      Hold <kbd>⌃</kbd> <kbd>⌥</kbd> and ask. Clack looks at your screen, explains out loud, and flies its buddy cursor to each part as it talks about it.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="assets/readme/dictate.png" alt="Left: the spoken words 'um move the demo to friday at ten and uh tell sam'. Right: the clean sentence 'Move the demo to Friday at ten and tell Sam.' typed into a note">
+      <p><b>Talk, and it types for you.</b><br>
+      Hold <kbd>fn</kbd> <kbd>⌃</kbd> in any text field. The "um"s go, the punctuation lands, and it learns your words from your corrections.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="assets/readme/home.png" alt="Clack's Home window on beige paper, showing Settings with eight buddy colors and the hotkeys">
+      <p><b>Make it yours.</b><br>
+      Pick its color, rebind every hotkey, and look through history, memory and dictation in the Home window. Changes apply instantly.</p>
+    </td>
+    <td width="50%" valign="top">
+      <p><b>And it can also:</b></p>
+      <ul>
+        <li><b>Draw on your screen:</b> circles, arrows, underlines and highlights in a hand-drawn style.</li>
+        <li><b>Sketch a diagram</b> when there's nothing on screen to point at, and walk you through a task one step at a time.</li>
+        <li><b>Build a 3D model</b> you can turn and click, then answer questions about the part you clicked.</li>
+        <li><b>Draft a reply</b> straight into the app you're in: "reply saying I can make Thursday".</li>
+        <li><b>Remember you</b> in plain markdown files you can read and edit.</li>
+        <li><b>Run tasks</b> (opt-in): reminders, notes, calendar, routines and MCP tools, asking before it changes anything.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## What it is
+
+Clack is a voice buddy for macOS that lives next to your cursor. It runs in the menu bar
+with no Dock icon and stays out of the way until you hold a key.
+
+When you do, it takes a screenshot of the display under your cursor, listens to your
+question, and answers out loud. While it talks, a small buddy cursor moves to whatever
+it's describing, so you never have to hunt for "the button at the top right". It can also
+type for you, draft replies, draw, build 3D models, remember things about you and, if you
+turn it on, do tasks on your Mac.
+
+**Speech recognition, the language model, vision and the voice all run on your Mac.**
+Your screen and your voice never leave it. After the first-launch download, Clack works
+with Wi-Fi off.
+
+## Why I built it
+
+Clack started from HeyClicky, a screen buddy that points at things
+as it talks. I loved the idea of an assistant that shows you instead of telling you, but I
+wanted it without anything leaving my Mac. Something that sees everything on your screen
+and hears your voice shouldn't need a server, an account or a subscription.
+
+So the real question was whether a 24 GB MacBook Air could run all of it at once (ears,
+eyes, a brain and a voice) fast enough to hold a conversation. It can. Clack is the result:
+free, local, and private.
+
+## What it runs on
+
+| Job | Model | Size |
+|---|---|---|
+| Hearing you | [Parakeet TDT 0.6B v2](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v2) (NVIDIA) | 2.5 GB |
+| Seeing the screen, thinking, pointing | [Qwen3.5-9B](https://huggingface.co/mlx-community/Qwen3.5-9B-4bit), 4-bit | 6.0 GB |
+| Cleaning up dictation | [Qwen3.5-2B](https://huggingface.co/mlx-community/Qwen3.5-2B-4bit), 4-bit | 1.8 GB |
+| Speaking | [Kokoro-82M](https://huggingface.co/mlx-community/Kokoro-82M-bf16) | 0.4 GB |
+
+All four run on the Apple GPU through Apple's [MLX](https://github.com/ml-explore/mlx)
+framework, and together they use about 10 to 12 GB of memory. The app itself is native Swift,
+and the "brain" that runs the models is Python. Clack sets all of it up on its own, so you
+don't need Python, Homebrew or anything else installed.
+
+## Hardware requirements
+
+| | Needs |
+|---|---|
+| **Mac** | Apple Silicon (M1 or later) |
+| **macOS** | 14.2 (Sonoma) or later |
+| **Memory** | 16 GB minimum, 24 GB recommended |
+| **Free disk** | About 13 GB for the engine and models |
+| **Internet** | Only for the first launch (about 11 GB to download) |
+
+Intel Macs, Windows and Linux are not supported: the models run on MLX, which needs Apple
+Silicon. Clack was built and measured on a MacBook Air M3 with 24 GB. On 16 GB it works,
+but it's tight next to a browser and other big apps.
+
+## Download and install
+
+**[Download Clack for Mac (Clack.dmg)](https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg)**.
 The link always gets the latest release.
 
-[![Downloads](https://img.shields.io/github/downloads/Kulgagan/assisty/total?label=downloads)](https://github.com/Kulgagan/assisty/releases)
-
-### System requirements
-
-- **macOS 14.2 (Sonoma) or later.**
-- **Apple Silicon (M1 or later).** Intel Macs are not supported, because the models run on
-  Apple's MLX framework, which needs Apple Silicon.
-- **16 GB of memory at minimum, 24 GB recommended.**
-- **About 13 GB of free disk** for Clack's engine and models.
-- **An internet connection for the first launch** (about 11 GB to download). After that,
-  Clack works offline.
-
-You don't need to install anything else. Python, the libraries, the tool that installs
-them (uv) and the models are all set up by Clack itself.
-
-### Install
+[![Downloads](https://img.shields.io/github/downloads/Kulgagan/Clack/total?label=downloads)](https://github.com/Kulgagan/Clack/releases)
 
 1. Open `Clack.dmg` and drag **Clack** onto the **Applications** folder.
-2. Open Clack from Applications. The first time, macOS asks you to confirm (see
-   [First launch](#first-launch-open-anyway) below). Clack runs in the menu bar and has no
-   Dock icon.
+2. Open Clack from Applications. The first time, macOS asks you to confirm it (see
+   [First launch](#first-launch-open-anyway) below). Clack runs in the menu bar.
 3. Grant the permissions the welcome window asks for (see [Permissions](#permissions)).
 
 While you do step 3, the welcome window shows Clack getting ready, with a progress bar for
@@ -63,8 +157,8 @@ they stopped.
 
 ### First launch: "Open Anyway"
 
-Clack isn't signed by an Apple-identified developer (there is no paid Developer ID or
-notarization), so macOS blocks it the first time you open it:
+Clack is free and isn't signed by an Apple-identified developer (there is no paid Developer
+ID or notarization), so macOS blocks it the first time you open it:
 
 1. Open Clack from Applications. macOS says it can't verify the app. Click **Done**.
 2. Open **System Settings > Privacy & Security** and scroll down to the **Security** section.
@@ -81,29 +175,32 @@ xattr -dr com.apple.quarantine /Applications/Clack.app
 
 ### Permissions
 
-On first launch, Clack's onboarding window asks for these. You grant each one in
-**System Settings > Privacy & Security**:
+The welcome window asks for these. You grant each one in **System Settings > Privacy & Security**:
 
-| Permission | Where in Privacy & Security | What Clack uses it for |
-|---|---|---|
-| Microphone | Microphone | Hearing you while you hold the talk or dictation hotkey |
-| Screen Recording | Screen Recording ("Screen & System Audio Recording" on macOS 15 and later) | Seeing the display under your cursor |
-| Accessibility | Accessibility | Reading on-screen controls, pointing at them, typing into the focused field |
-| Input Monitoring | Input Monitoring | Global hotkeys (Control+Option, Fn+Control) |
-| Automation | Automation | Only if you turn on agents: Reminders, Notes and Calendar |
+| Permission | What Clack uses it for |
+|---|---|
+| Microphone | Hearing you while you hold the talk or dictation hotkey |
+| Screen Recording ("Screen & System Audio Recording" on macOS 15+) | Seeing the display under your cursor |
+| Accessibility | Reading on-screen controls, pointing at them, typing into the focused field |
+| Input Monitoring | Global hotkeys (<kbd>⌃</kbd> <kbd>⌥</kbd>, <kbd>fn</kbd> <kbd>⌃</kbd>) |
+| Automation | Only if you turn on agents: Reminders, Notes and Calendar |
 
 If a switch is on but Clack still shows that permission as missing, quit Clack from the
 menu bar and open it again.
 
-**After updating to a new version you may have to grant the permissions again.** macOS
-ties each permission to the exact build of an app that isn't from an identified developer,
-so it may see a new version as a different app. If a permission looks switched on but
-Clack says it's missing, select Clack in that list, remove it with the **–** button, and
-grant it again.
+<details>
+<summary><b>Updating and uninstalling</b></summary>
+
+<br>
 
 **To update**, quit Clack from the menu bar, download the new `Clack.dmg`, and drag Clack
 to Applications, replacing the old copy. Your settings, memory and models are kept. If
 the new version needs new libraries, Clack fetches just those on its next launch.
+
+**You may have to grant the permissions again after an update.** macOS ties each permission
+to the exact build of an app that isn't from an identified developer, so it may see a new
+version as a different app. If a permission looks switched on but Clack says it's missing,
+select Clack in that list, remove it with the **–** button, and grant it again.
 
 **To uninstall**, quit Clack, delete it from Applications, and delete these folders to
 free the space (about 13 GB):
@@ -112,251 +209,235 @@ free the space (about 13 GB):
 - `~/Library/Caches/Clack`
 - the `models--mlx-community--*` folders in `~/.cache/huggingface/hub`: the models
 
----
+</details>
 
-## Status
+## Using it
 
-All six phases of the build doc are implemented. Each one was checked with unit tests
-and benchmarks (125 Python tests, 22 Swift tests). Numbers below were measured on the
-development machine: a MacBook Air M3 with 24 GB.
+| Do | How |
+|---|---|
+| Ask about the screen | Hold <kbd>⌃</kbd> <kbd>⌥</kbd>, talk, let go |
+| Point at or circle something while asking | Move the mouse around it while you hold the keys |
+| Type a question instead | Double-tap <kbd>⌃</kbd> |
+| Dictate into any text field | Hold <kbd>fn</kbd> <kbd>⌃</kbd>; double-tap it for hands-free |
+| Draft a reply into the focused field | Hold <kbd>⌃</kbd> <kbd>⌥</kbd>: "reply saying I can make Thursday" |
+| Stop it talking | <kbd>Esc</kbd>, or press the keys again |
+| Settings, history, memory, dictionary, routines | Menu bar > Open Home, or <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>A</kbd> |
+| Agents (off by default) | Home > Settings > Agents, then "add a reminder to..." |
 
-| Phase | Feature | State | Measured |
-|---|---|---|---|
-| 0 | Measure and decide (engine, image size, coordinate format) | Done | 0.29 s to first token once the screenshot is warm |
-| 1 | Talk + point: push-to-talk, buddy cursor, captions, interrupt | Done | Median 3.1 s from releasing the hotkey to first audio (about 1.3 s when the image is already warm) |
-| 2 | Pointing accuracy, circling, drawings, cards, typed questions, walkthroughs | Done | 78% of points on target after grounding + snapping, vs 50% raw (synthetic screens) |
-| 3 | Dictation, cleanup, learned vocabulary, drafting into the focused field | Done | 381 ms release to text ready; cleanup adds 0 words; word error rate 7.7% → 1.3% |
-| 4 | Memory (PROFILE / VOLATILE / screen log / daily summaries) and 3D models | Done | 93% of 3D scenes valid after repair; generation takes a median of about 2 minutes |
-| 5 | Home window, settings, error recovery | Done | Settings apply without restart; brain recovers 1.8 s after a crash |
-| 6 | Agents: jobs, tools, permission prompts, drive mode, routines, MCP | Done, off by default | 3 / 3 smoke scenarios pass (with simulated tool results) |
-| 6b | Personas | Not started | Optional in the build doc |
-
-### Not yet verified
-
-These need a person at the Mac with permissions granted. The list for each phase is at
-the end of its report.
-
-- **Pointing on real apps.** All pointing numbers so far come from synthetic screens.
-  Capture real samples with Debug > "Capture eval sample", then run
-  `bench/make_pointing_set.py` and `bench/pointing_eval.py`. Dense, small-text settings
-  screens are the known weak spot (56% after snapping).
-- **Dictation with a real voice.** The eval so far used Kokoro-generated speech. Record
-  20 utterances in `bench/fixtures/dictation/` and check insertion in Notes, Safari,
-  Chrome, Slack, VS Code and Terminal.
-- **Agents against real apps.** Reminders, Notes, Calendar, drive mode and its
-  mouse-move kill switch.
-- **Daily summaries** after leaving it running overnight.
-
-### Known limitations
-
-- **The Quality profile (27B) is not practical on 24 GB.** It pushed memory pressure to
-  "warn" on its own and reads prompts at about 27 tok/s, too slow for voice. It stays
-  opt-in, and switching to it is refused under memory pressure.
-- **Ollama limits the 27B to its default 4,096-token context**, because it ignores the
-  context size requested over its OpenAI-compatible API. Set `OLLAMA_CONTEXT_LENGTH`
-  or create a Modelfile alias with a larger `num_ctx`.
-- **3D models are slow and uneven** with the 9B: about 2 minutes each at 14 tok/s, and
-  complex subjects (molecules, cells, a DNA helix) come out weak.
-- **Long sessions can swap.** After hours of heavy use alongside a browser and editors,
-  swap reached 9 GB and the same prefill work ran about 55% slower.
+Every hotkey can be rebound in Home > Settings.
 
 ---
 
-## Platform: macOS on Apple Silicon only
+## How I built it
 
-Clack runs **only on Apple Silicon Macs (M1 or later) with macOS 14.2 or later**. It
-does not run on Windows, Linux or Intel Macs. Windows support is a non-goal of v1 (build
-doc, section 1.2).
+### The tools
 
-### Apple-only dependencies
+| Tool | What it did |
+|---|---|
+| **Claude Code** | Built it with me, phase by phase, against the build doc |
+| **Swift, AppKit, SwiftPM** | The menu bar app, overlays and Home window, built with only the Command Line Tools (no Xcode) |
+| **ScreenCaptureKit, Accessibility, CGEventTap, AVAudioEngine** | Seeing the screen, reading on-screen controls, global hotkeys, the microphone |
+| **Python 3.12, FastAPI, uv** | The brain, its local WebSocket server, and its packaging |
+| **MLX, mlx-lm, mlx-vlm, parakeet-mlx, mlx-audio** | Every model, on the Apple GPU |
+| **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
+| **pytest, Swift Testing, `bench/`** | 332 Python tests, 44 Swift tests and 14 benchmark scripts |
+| **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
+| **GitHub Actions** | Builds and publishes `Clack.dmg` for every version tag |
 
-| Layer | Depends on | Used for |
-|---|---|---|
-| Shell (`shell/`) | Swift, AppKit | Menu bar app, overlay panels, Home window |
-| | ScreenCaptureKit | Native-resolution capture of the display under the cursor, excluding Clack's own windows |
-| | Accessibility API (AXUIElement) | Element snapshots for snapping, text insertion, secure-field detection, edit watching, drive-mode presses |
-| | CGEventTap, CGEvent | Global hotkey chords, mouse trail, synthetic clicks and keys |
-| | AVAudioEngine | 16 kHz mic capture with a 300 ms pre-roll |
-| | WebKit (WKWebView) | rough.js drawings, the Three.js 3D panel, the Home UI |
-| | Text Input Sources (TIS) | Finding the layout-correct key code for Cmd+V |
-| Brain LLMs | `mlx`, `mlx-lm`, `mlx-vlm` | Running the Qwen models on the Apple GPU |
-| Speech | `parakeet-mlx`, `mlx-audio` | Parakeet speech-to-text and Kokoro text-to-speech on MLX |
-| System info | `sysctl` | Total RAM, memory pressure level, GPU wired-memory limit |
-| Agent tools | `osascript` (AppleScript) | Reminders, Notes, Calendar and general app scripting |
-| Data paths | `~/Library/Application Support/Clack/`, `~/Library/Logs/Clack/` | Settings, memory, history, logs |
+### The process
 
-The parts that are not tied to the Mac are the WebSocket protocol, tag parser, sentence
-chunker, memory store, 3D validation, Home UI and the OpenAI-compatible engine. A port
-to another OS would need a new shell (screen capture, UI Automation, input hooks) and
-new model backends, and would lose the staged-prefill speedups described below.
+1. **Plan first.** Before any code, I wrote [`clack-build-doc.md`](clack-build-doc.md): the
+   memory budget, the models, the protocol, the prompts, and seven phases, each with
+   acceptance criteria.
+2. **Measure, don't guess.** Phase 0 was a measurement spike on the MacBook Air: which engine,
+   what screenshot size, and what coordinate format the model really answers in.
+3. **Build in gated phases.** Talk and point, then drawings and pointing accuracy, then
+   dictation, then memory and 3D, then the Home window, then agents. A phase didn't start until
+   the one before it passed. Each has a report in [`docs/reports/`](docs/reports/) with
+   what was built, what was measured, and where reality differed from the plan.
+4. **Make it fast, then fix what's left.** A speed audit and a full bug audit
+   ([`audit.md`](audit.md)), with every change logged in [`fixes.md`](fixes.md).
+5. **Ship it.** A DMG that sets itself up on first launch, so nobody needs a terminal.
 
-### How it is optimized for the Mac
+### How it fits together
 
-- **Unified memory budget.** On Apple Silicon the CPU and GPU share RAM, and macOS lets
-  the GPU wire only about 75% of it (about 18 GB on a 24 GB Mac). The Balanced profile
-  is sized to about 10 to 12 GB in total, leaving room for macOS and your apps. Only one
-  big LLM is ever resident.
-- **In-process MLX engine with staged prefill** (`llm/mlx_engine.py`). The prompt is
-  built in layers that are prefilled at different times:
-  - **L1** (system prompt and memory) at startup.
-  - **L2** (conversation history) in idle time after each turn.
-  - **L3** (the screenshot, then the `[screen]` line after it) *while you are still talking*.
+```mermaid
+flowchart TB
+    you(["You hold ⌃⌥ and talk"])
 
-  On release only your transcript is new. Only new tokens are fed, by diffing against
-  the cached token list. Checkpoints store the 9B's small recurrent state plus KV-cache
-  offsets, so rolling back costs almost nothing. This took time to first token from
-  16.3 s cold to 0.29 s with a warm image (0.24 s since the screen line is read early
-  too). A generic llama.cpp/Ollama server cannot do this for Qwen3.5's hybrid architecture.
-- **Kept prompt start.** L1 takes 10 to 15 s to prefill. A new conversation (after 10
-  minutes idle, "new chat") starts from a copy of the last one's L1 cache instead: about
-  0.02 s, or 0.4 s when only your memory changed. The part of the system prompt before
-  your memory (no user data) is also kept on disk, so launches skip it too.
-- **Pipelined decoding.** Each decode step queues the next token's forward pass on the GPU
-  before handing out the current token, so the GPU never waits for Python between tokens
-  (the mlx_lm pattern): 9% faster on the 9B, 18% on the 2B, with identical output.
-- **One GPU worker with priorities** (`mlx_worker.py`). All MLX work runs on a single
-  thread with a priority queue. Prefill runs in 128-token chunks so speech-to-text and
-  text-to-speech can cut in between, at a 3% throughput cost.
-- **Grounding on a fork.** Pointing coordinates are re-asked on a fork of the
-  conversation taken right after the screenshot. The fork reuses the warm image
-  prefix, so each precise point costs about 1 s and runs in the background.
-- **Accessibility snapping.** Model points are snapped to real on-screen elements
-  read through the Accessibility API, which corrects most near misses on native apps.
-- **Memory-pressure awareness.** The brain reads `kern.memorystatus_vm_pressure_level`
-  and refuses to load the 27B under warn or critical pressure. Home shows the
-  `iogpu.wired_limit_mb` guidance, capped at 19456 MB (Clack never runs `sudo`).
-- **Native capture and privacy.** ScreenCaptureKit excludes Clack's windows, and all
-  panels set `sharingType = .none`. Screenshots and audio live in memory for one turn.
-- **Lifecycle.** The app launches the brain with a stdin "lifeline". If the app dies,
-  the brain exits instead of holding about 10 GB of models.
+    subgraph shell["Clack.app (Swift)"]
+        direction LR
+        mic["Microphone"] ~~~ cap["Screenshot of the display<br/>under your cursor"] ~~~ ax["On-screen controls<br/>(Accessibility)"]
+    end
 
----
+    subgraph brain["Brain (Python + MLX, on the GPU)"]
+        direction LR
+        stt["Parakeet<br/>speech to text"] --> llm["Qwen3.5-9B<br/>reads the screenshot<br/>and your question"] --> parse["Tag parser"]
+        parse --> tts["Kokoro<br/>text to speech"]
+        parse --> ground["Grounding<br/>and snapping"]
+    end
 
-## Models
+    subgraph out["On your screen"]
+        direction LR
+        voice["Voice and captions"] ~~~ buddy["Buddy cursor,<br/>circles, arrows"] ~~~ panels["Diagrams and<br/>3D models"] ~~~ typed["Text typed<br/>into your app"]
+    end
 
-### Profiles and roles
+    you --> shell
+    shell -- "localhost WebSocket" --> brain
+    brain -- "audio and overlay commands" --> out
+```
+
+Clack is two processes. The **shell** is a native Swift app: it owns the hotkeys, the
+microphone, screen capture, the Accessibility API, and every overlay you see. The **brain**
+is a Python process that runs the models. They talk over a single WebSocket on
+`127.0.0.1`, protected by a token that changes on every launch.
+
+The model never controls your screen directly. It writes its answer as plain text with
+small invisible tags in it, like `[POINT:x,y:Export button]` or `[TYPE]...[/TYPE]`. The brain
+splits that stream as it arrives: the words go to the voice, and each tag becomes a command
+for the shell (move the buddy, draw a circle, open a diagram, type a draft).
+
+### How the main features work
+
+**Talking and pointing.** The screenshot is read *while you are still talking*, so when you
+let go only your words are left to process. The model answers on a 0 to 1000 grid, and
+each point is then refined in the background: a second, more precise pass re-asks the model
+for the exact spot, the result is snapped to the nearest real button or line of text read
+through the Accessibility API, and a close-up zoom re-aims it when nothing matches. The reply
+is spoken sentence by sentence, so the first sentence plays while the next is still being
+generated.
+
+**Drawing and diagrams.** Circles, arrows, underlines and highlights are drawn with rough.js
+in a transparent window over your screen. When you ask for a diagram, the model only names
+the boxes and how they connect; Clack lays it out itself, so it never depends on the model
+getting coordinates right. Walkthroughs give you one step at a time and wait for you.
+
+**Dictation.** Parakeet transcribes the whole clip the moment you let go (about 0.25 s). The
+small 2B model removes fillers and fixes punctuation, and guards throw its output away if it
+changes your meaning, falling back to exactly what you said. The text goes into the focused
+field through Accessibility, or by a paste that puts your clipboard back afterwards. If you
+fix a word right after, Clack notices and learns it.
+
+**Drafting.** Ask for a reply or a message and the model puts it in a `[TYPE]` block,
+which is typed into the app you're in instead of read aloud.
+
+**Memory.** What you ask it to remember goes into `PROFILE.md` (lasting) and `VOLATILE.md`
+(what you're working on now), plain markdown in Application Support. It also keeps a short
+log of what was on screen and writes a summary of each day.
+
+**3D models.** For physical things, the model writes a small JSON scene (shapes, colors,
+labeled parts). Clack checks it, gives the model one chance to repair any errors, and shows it
+with Three.js. Click a part and Clack answers about that part.
+
+**Agents (opt-in).** A local tool loop with jobs, routines, MCP connectors and Apple's
+Reminders, Notes and Calendar. Anything that changes something asks first (you can answer
+out loud), and sending, deleting or buying asks every time. Drive mode can click and type for
+you, and stops the moment you move the mouse.
+
+### Making a 9B model feel fast on a laptop
+
+- **Staged prefill.** The prompt is built in layers that are processed at different
+  times: the system prompt and your memory at startup, the conversation in the idle time after
+  each turn, and the screenshot while you talk. On release only your words are new. Time to
+  first token went from 16.3 s to 0.24 s.
+- **Kept prompt start.** A new conversation starts from a copy of the last one's processed
+  start instead of redoing it: 0.02 s instead of 10 to 15 s.
+- **One GPU worker with priorities.** All model work goes through a single queue, cut into
+  small pieces, so speech recognition and the voice can always jump ahead of a long read.
+- **One big model at a time.** The whole Balanced set fits in about 10 to 12 GB of the
+  18 GB macOS lets the GPU use on a 24 GB Mac, which leaves room for your apps.
+
+| Measured on a MacBook Air M3, 24 GB | Result |
+|---|---|
+| Time to first token, once the screenshot is read | 0.24 s |
+| Letting go of the keys to hearing the answer (median) | about 2.8 s |
+| Letting go of the dictation keys to text ready | 381 ms |
+| Dictation word error rate, raw to cleaned up | 7.7% → 1.3% |
+| Brain recovery after a crash | 1.8 s |
+
+<details>
+<summary><b>Models, profiles and fallbacks</b></summary>
+
+<br>
 
 Each job ("role") is pinned to one model by the active profile in
-[`config/models.toml`](config/models.toml). There is no automatic chain of "try model A,
-then model B". The profile decides, and you switch profiles explicitly in Home >
-Settings.
+[`config/models.toml`](config/models.toml). You switch profiles in Home > Settings.
 
 | Role | What it does | Balanced (default) | Quality (opt-in) |
 |---|---|---|---|
-| `talk` | Voice answers, screen vision, pointing/drawing tags, drafting | Qwen3.5-9B 4-bit, MLX | Qwen3.8-27B Q4_K_M, Ollama |
-| `scene3d` | JSON 3D scene generation | Qwen3.5-9B | Qwen3.8-27B |
+| `talk` | Voice answers, screen vision, pointing and drawing tags, drafting | Qwen3.5-9B 4-bit, MLX | Qwen3.8-27B Q4_K_M, Ollama |
+| `scene3d` | 3D scene generation | Qwen3.5-9B | Qwen3.8-27B |
 | `summary` | Daily summaries | Qwen3.5-9B | Qwen3.8-27B |
 | `agent` | Agent tool loop | Qwen3.5-9B | Qwen3.8-27B |
-| `cleanup` | Dictation cleanup | Qwen3.5-2B 4-bit, MLX | Qwen3.5-2B (same) |
-| Speech-to-text | | Parakeet TDT 0.6B v2 (`parakeet-mlx`) | same |
-| Text-to-speech | | Kokoro-82M bf16 (`mlx-audio`), voice `af_heart` | same |
+| `cleanup` | Dictation cleanup | Qwen3.5-2B 4-bit, MLX | same |
+| Speech to text | | Parakeet TDT 0.6B v2 | same |
+| Text to speech | | Kokoro-82M, voice `af_heart` (11 voices in Home) | same |
 
-Thinking is turned off for every role. Sampling follows the Qwen model card
-(temperature 0.7, top_p 0.8, top_k 20), with per-role overrides:
+Thinking is off for every role. Sampling follows the Qwen model card (temperature 0.7,
+top_p 0.8, top_k 20), with a presence penalty of 0.5 for `talk` and lower temperatures for
+`scene3d` (0.4) and `cleanup` (0.2).
 
-| Role | Override |
-|---|---|
-| `talk` | presence penalty 0.5 |
-| `scene3d` | temperature 0.4, presence penalty 0 |
-| `cleanup` | temperature 0.2, presence penalty 0 |
+**Why these models.** The 9B is the largest capable vision model that fits alongside
+everything else; it reads screenshots, answers in screen coordinates, and decodes at about 18
+tokens a second, above the roughly 10 that speech needs. Its hybrid architecture also makes
+the staged prefill cheap. The 2B is enough for cleanup (median 253 ms, 0 words added in the
+eval). Parakeet is fast and accurate in one pass on release (English only). Kokoro is about
+170 MB and starts speaking in about 170 ms.
 
-### Why these models
+**The Quality profile** swaps the 9B for Qwen3.8-27B through Ollama. On 24 GB it causes
+memory pressure and reads prompts too slowly for voice, so it stays opt-in, and switching is
+refused under memory pressure.
 
-- **Qwen3.5-9B (4-bit, MLX)** is the main brain.
-  - **Fits.** About 6 to 7 GB including vision, the largest capable vision model that
-    fits alongside everything else in about 10 to 12 GB.
-  - **Sees and points.** It reads screenshots and answers on a 0 to 1000 coordinate
-    grid. Calibration gave a 4.5 pt median error on synthetic buttons at 1024 px
-    images.
-  - **Fast enough to speak.** It decodes at 13 to 16 tok/s, above the roughly 10 tok/s
-    speech needs, and its hybrid architecture makes the staged prefill above cheap.
-- **Qwen3.5-2B (4-bit, MLX)** cleans up dictation.
-  - **Small job, small model.** Cleanup only removes fillers and fixes punctuation, so
-    a small model is enough.
-  - **Fast and light.** Median 253 ms per cleanup, about 1.75 GB.
-  - **Safe.** It added 0 words in the eval, and the guards reject any output that
-    changes meaning.
-- **Parakeet TDT 0.6B v2** transcribes speech.
-  - **Fast and accurate.** About 0.25 s to transcribe a whole clip on release, with 0%
-    word errors on the benchmark clips.
-  - **Run once on release.** Its streaming mode was slower than real time here, so
-    Clack runs a single pass when you let go of the key and re-transcribes in the
-    background for live partials.
-  - **English only** (v2).
-- **Kokoro-82M** speaks the answers.
-  - **Tiny.** About 170 MB.
-  - **Quick to start.** About 170 ms to synthesize the first sentence.
-  - **Pipelined.** Sentence k+1 is synthesized while sentence k plays. 11 voices are
-    selectable in Home.
-- **Qwen3.8-27B (Quality)** is the smarter option for machines with more headroom, using
-  the owner's existing Ollama build through the OpenAI-compatible engine. On 24 GB it
-  causes memory pressure and reads prompts too slowly for voice, so it stays opt-in. A
-  smaller IQ3_M GGUF served by `llama-server` (the `managed` runtime) may fit better.
-- **Not used: any repo named "Qwen3.8-9B".** These are unofficial distillations of
-  Qwen3.5-9B.
-
-### Load order and switching
-
-At startup (`brain/clack_brain/runtime.py`) models load in this order:
-
-1. Parakeet (speech-to-text)
-2. Kokoro (text-to-speech)
-3. The cleanup model (Qwen3.5-2B)
-4. The remaining profile models (Qwen3.5-9B on Balanced, the 27B on Quality)
-
-Loading takes about 20 s on the first launch and about 11 s after that (the start of the
-prompt is kept on disk), and the menu bar shows the status.
-
-Switching to Quality works like this:
-
-- **Pressure check first.** If memory pressure is warn or critical, the switch is
-  refused and you stay on Balanced.
-- **One big LLM at a time.** The 9B is unloaded before the 27B loads, with a "Loading
-  quality model..." status.
-- **No per-request routing on 24 GB.** Routing between the 9B and 27B per request is
-  allowed only on Macs with 48 GB or more.
-- **Bad setting.** An unknown profile name in `settings.toml` falls back to Balanced.
-
-### Fallbacks within a turn
-
-These are the places where Clack tries one thing and falls back to another:
+**Fallbacks within a turn:**
 
 | Step | First | Then |
 |---|---|---|
-| Pointing | The grounding pass's precise point | The reply's own guess (only if grounding gives no answer). Either is snapped to the best Accessibility element or line of on-screen text (score ≥ 0.55); if neither matches, a close-up zoom re-aims it (setting `pointing.zoom`, on by default; always on for agent clicks). |
-| Dictation cleanup | 2B cleanup (for 4+ words) | The raw transcript, if cleanup times out after 1.2 s, errors, or fails the guards |
-| Text insertion | Accessibility (set the selected text and verify it) | Paste with layout-aware Cmd+V, restoring the clipboard after 250 ms. Multi-line drafts always paste. |
-| Agent tool calls on the 27B | Native OpenAI `tools` | Parsing `<tool_call>` XML from the text |
-| Agent jobs with `agents.quality_when_idle` | Swap to the 27B after 2 minutes idle | Stay on the 9B if memory pressure refuses the swap |
+| Pointing | The grounding pass's precise point | The reply's own guess; either is snapped to the best Accessibility element or line of text, and a close-up zoom re-aims it if nothing matches |
+| Dictation cleanup | 2B cleanup (4+ words) | The raw transcript, if cleanup times out after 1.2 s, errors or fails the guards |
+| Text insertion | Accessibility (set the text and verify it) | Paste with layout-aware Cmd+V, restoring the clipboard after 250 ms |
 | 3D scene | First generation | One repair round with the validation errors, then "I couldn't build that model" |
 
-If the Quality engine (Ollama) is down, the turn reports an error. It does not fall back
-to the 9B.
+</details>
 
----
+<details>
+<summary><b>Status and known limitations</b></summary>
 
-## Pieces
+<br>
 
-| Part | Tech | Where |
-|---|---|---|
-| Shell: hotkeys, mic, screen capture, Accessibility, overlays, insertion, drive mode | Swift, AppKit, ScreenCaptureKit, WebKit (SwiftPM package) | `shell/` |
-| Brain: STT, prompts, LLM engines, tag parser, TTS and playback, memory, 3D, dictation, agents, Home UI | Python 3.12, MLX, FastAPI | `brain/` |
-| Protocol: one localhost WebSocket, JSON + PCM16 audio | pydantic models mirrored as Codable | `brain/clack_brain/protocol.py`, `protocol/fixtures/` |
-| Model profiles | TOML | `config/models.toml` |
-| Benchmarks and evals | Python, results in `bench/results/` | `bench/` |
+Every phase of the build doc (0 to 6) is implemented, and each has a report in
+[`docs/reports/`](docs/reports/). Personas (phase 6b, optional) were not started.
 
-## Requirements
+**Not yet verified on real use** (each phase report lists its own checks):
 
-- Apple Silicon Mac, macOS 14.2 or later. Built and measured on an M3 with 24 GB; 16 GB
-  will be tight with Balanced.
-- [uv](https://docs.astral.sh/uv/) (`brew install uv`) and the Xcode Command Line Tools
-  (full Xcode is not needed).
-- About 12 GB of disk for models and the Python environment.
-- Optional, for Quality: [Ollama](https://ollama.com) with `qwen3.8:27b`.
+- **Pointing on real apps.** Pointing numbers so far come from synthetic screens. Capture
+  real samples with Debug > "Capture eval sample", then run `bench/make_pointing_set.py` and
+  `bench/pointing_eval.py`. Dense, small-text settings screens are the known weak spot.
+- **Dictation with a real voice** across Notes, Safari, Chrome, Slack, VS Code and Terminal.
+- **Agents against real apps**, including drive mode's mouse-move kill switch.
+- **Daily summaries** after leaving it running overnight.
 
-## Setup
+**Known limitations:**
 
-This builds Clack from source. To just use it, see [Download](#download).
+- **3D models are slow and uneven** with the 9B: about 2 minutes each, and complex
+  subjects (molecules, cells, a DNA helix) come out weak.
+- **The Quality profile (27B) is not practical on 24 GB**, and Ollama limits it to a
+  4,096-token context unless you set `OLLAMA_CONTEXT_LENGTH`.
+- **Long sessions can swap.** After hours of heavy use alongside a browser and editors, the
+  same work ran about 55% slower.
+- **English only** for speech recognition.
+
+Found something else? [Open an issue](https://github.com/Kulgagan/Clack/issues).
+
+</details>
+
+<details>
+<summary><b>Build from source</b></summary>
+
+<br>
+
+To just use Clack, [download it](#download-and-install). To build it yourself you need an
+Apple Silicon Mac on macOS 14.2+, [uv](https://docs.astral.sh/uv/) (`brew install uv`), the
+Xcode Command Line Tools (full Xcode is not needed) and about 12 GB of disk.
 
 ```sh
 # 1. Python environment
@@ -371,158 +452,72 @@ hf download mlx-community/Kokoro-82M-bf16
 # 3. A stable local signing identity (keeps macOS permissions across rebuilds)
 shell/scripts/make_dev_cert.sh
 
-# 4. Build the app
+# 4. Build and open the app
 shell/scripts/build_app.sh          # -> build/Clack.app
 open build/Clack.app
 ```
 
-### Quality models (optional)
+The app starts the brain itself. Its log is `~/Library/Logs/Clack/brain.log`.
 
-Quality swaps the 9B for Qwen3.8-27B in the `talk`, `scene3d`, `summary` and `agent`
-roles. The 2B cleanup model, Parakeet and Kokoro from the Balanced setup are still used,
-so do the Balanced steps first. Expect the 27B to use about 15 to 19 GB, so close heavy
-apps before switching (see [Known limitations](#known-limitations)).
-
-**Option A: Ollama (what `config/models.toml` is set up for)**
-
-```sh
-# 1. Install Ollama and pull the model (Q4_K_M, about 17 GB)
-brew install ollama
-ollama pull qwen3.8:27b
-
-# 2. Raise the context. Ollama ignores the 16K that Clack requests and defaults
-#    to 4,096 tokens, which truncates the system prompt and screenshot.
-OLLAMA_CONTEXT_LENGTH=16384 ollama serve
-```
-
-Keep `ollama serve` running. Clack connects to it at `http://127.0.0.1:11434/v1`
-(`runtime = "external"` in `config/models.toml`); it does not start Ollama itself.
-
-**Option B: llama-server with a smaller GGUF (may fit 24 GB better)**
-
-An IQ3_M quant (about 13.9 GB, plus about 0.9 GB for the vision projector) is lighter
-than Ollama's Q4_K_M. Download the GGUF and its `mmproj` file from an established
-quantizer (bartowski, unsloth, ggml-org or lmstudio-community) into `~/models/`, then
-install llama.cpp:
-
-```sh
-brew install llama.cpp
-```
-
-In `config/models.toml`, under `[models.qwen3_8_27b]`:
-
-- set `base_url = "http://127.0.0.1:8080/v1"`
-- set `runtime = "managed"`
-- uncomment `managed_cmd`, and fix the file names in it if yours differ
-
-With `managed`, the brain starts and stops `llama-server` itself. This path has not been
-benchmarked yet.
-
-**Raising the GPU memory limit (optional).** macOS lets the GPU wire about 18 GB on a
-24 GB Mac. For the 27B you can raise that until the next reboot:
-
-```sh
-sudo sysctl iogpu.wired_limit_mb=19456   # never higher than 19456 on a 24 GB Mac
-sudo sysctl iogpu.wired_limit_mb=0       # restore the default
-```
-
-Clack never runs `sudo` itself. Home > Settings shows the same guidance.
-
-**Switching.** Open Home > Settings > Profile and choose Quality. The switch is refused
-under memory pressure. The menu bar shows "Loading quality model..." while the 9B
-unloads and the 27B loads.
-
-### First launch
-
-On first launch the onboarding window asks for four permissions:
-
-- Microphone
-- Screen Recording
-- Accessibility
-- Input Monitoring
-
-It also explains how to set the Globe/Fn key to "Do Nothing".
-
-The app starts the brain itself:
-
-```sh
-uv run --project brain clack-brain --port 0 --token <random>
-```
-
-The brain's log is `~/Library/Logs/Clack/brain.log`.
-
-## Using it
-
-| Do | How |
-|---|---|
-| Ask about the screen | Hold Control+Option, talk, release |
-| Point or circle while asking | Move the mouse around the thing while holding the chord |
-| Type a question | Double-tap Control |
-| Dictate into any text field | Hold Fn+Control; double-tap Fn+Control for hands-free |
-| Draft a reply into the focused field | Hold Control+Option: "reply saying I can make Thursday" |
-| Stop talking | Esc, or press the chord again |
-| Settings, history, memory, dictionary, routines, metrics | Menu bar > Open Home (Control+Command+A) |
-| Agents (off by default) | Home > Settings > Agents, then "add a reminder to..." or a typed "agent, ..." |
-
-All hotkeys can be rebound in Home > Settings.
-
-## Development
+**Development:**
 
 ```sh
 # Run the brain in a terminal (restart it to pick up your edits)
 cd brain && uv run clack-brain --port 8765 --token dev
 
-# shell pointed at it
+# Point the app at it
 CLACK_BRAIN_URL=ws://127.0.0.1:8765/ws CLACK_BRAIN_TOKEN=dev build/Clack.app/Contents/MacOS/Clack
 
-# drive the brain without the app (synthetic screen + Kokoro-spoken questions)
+# Drive the brain without the app (synthetic screen + Kokoro-spoken questions)
 uv run --project brain python bench/fake_shell.py --turns 4
 
-# tests
+# Tests
 cd brain && uv run pytest              # Python unit tests + protocol fixtures
-cd shell && swift test                 # Swift Testing: chords, DisplayMap, strokes, fixtures
+cd shell && swift test                 # Swift Testing
 uv run --project brain python protocol/gen_fixtures.py   # after changing protocol.py
 ```
 
-Releases: `scripts/build-dmg.sh` builds `dist/Clack.dmg`. This is an ad-hoc signed,
-arm64 app with the brain and `config/models.toml` bundled in `Contents/Resources` and uv in
-`Contents/MacOS`, and it is never committed. The script bundles the uv on your `PATH`, or
-the one in `UV_BINARY`. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds
-the DMG and attaches it to a GitHub Release for that tag:
+**Benchmarks** (each writes to `bench/results/`): `ttft.py` (time to first token),
+`coords_calibration.py`, `stt_tts_bench.py`, `pointing_eval.py`, `explain_pointing_eval.py`,
+`scene_eval.py`, `dictation_eval.py` and `agent_smoke.py`.
+
+**Releases.** `scripts/build-dmg.sh` builds `dist/Clack.dmg`: an ad-hoc signed arm64 app with
+the brain and `config/models.toml` in `Contents/Resources` and uv in `Contents/MacOS`. Pushing a
+`v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the
+DMG and attaches it to a GitHub Release:
 
 ```sh
-git tag v0.1.0 && git push origin v0.1.0
+git tag v1.0.0 && git push origin v1.0.0
 ```
 
-On every launch the downloadable app runs `uv sync --frozen --active --no-dev` before
-starting the brain. The first time, this downloads Python and the libraries, and
-`BrainProcess.swift` turns uv's output into the Engine progress bar. After that, the sync
-just confirms nothing changed (about 20 ms). The environment, Python and uv's cache live in
-Application Support and Caches, so nothing is ever written inside the app. Models whose
-`~/models` folder is missing come from the `repo` named in `config/models.toml`.
+On every launch the downloaded app runs `uv sync --frozen` before starting the brain. The first
+time, this downloads Python and the libraries (the Engine progress bar); after that it only
+confirms nothing changed (about 20 ms). Nothing is ever written inside the app bundle.
 
-Benchmarks (each writes to `bench/results/`):
+**Quality profile (optional).** Install [Ollama](https://ollama.com), `ollama pull qwen3.8:27b`,
+and run `OLLAMA_CONTEXT_LENGTH=16384 ollama serve`, then pick Quality in Home > Settings. Expect
+it to use 15 to 19 GB. A smaller IQ3_M GGUF served by `llama-server` (`runtime = "managed"` in
+`config/models.toml`) may fit 24 GB better but hasn't been benchmarked. Clack never runs `sudo`;
+Home > Settings shows how to raise the GPU memory limit yourself if you want to.
 
-| Script | Measures |
-|---|---|
-| `ttft.py` | Time to first token |
-| `coords_calibration.py` | Coordinate format and accuracy |
-| `stt_tts_bench.py` | Speech-to-text and text-to-speech speed |
-| `pointing_eval.py` | Pointing hit rates (build real-capture sets with `make_pointing_set.py`) |
-| `scene_eval.py` | 3D scene validity |
-| `dictation_eval.py` | Dictation accuracy |
-| `agent_smoke.py` | Agent scenarios |
+</details>
+
+---
 
 ## Privacy
 
-- **Nothing is saved by default.** Screenshots and audio stay in memory for one turn.
-  They are written to disk only if Debug > "Save screenshots and audio" is on, and a
-  red dot then shows on the buddy.
-- **The brain is local only.** It listens on 127.0.0.1 and requires a per-launch token.
-- **Network use is limited.** The network is used only for model downloads and, if you
-  enable them, the agents' web fetch tool or MCP servers.
+- **Nothing is saved by default.** Screenshots and audio stay in memory for one turn. They
+  are written to disk only if you turn on Debug > "Save screenshots and audio", and a red dot
+  then shows on the buddy.
+- **Clack's own windows are invisible to screen capture,** including to Clack itself.
+- **The brain only listens on your Mac** (127.0.0.1), with a token that changes on every launch.
+- **The network is used only** to download models and, if you enable agents, for their web
+  fetch tool or MCP servers.
 
-## Data on disk
+<details>
+<summary><b>What Clack keeps on disk</b></summary>
+
+<br>
 
 Everything lives in `~/Library/Application Support/Clack/`:
 
@@ -537,17 +532,24 @@ Everything lives in `~/Library/Application Support/Clack/`:
 | `routines.json` | Scheduled routines |
 | `settings.toml` | Settings |
 | `metrics/turns.jsonl` | Turn metrics |
-| `cache/prefix-<id>.safetensors` | The 9B's prefilled start of the system prompt, before your memory (about 110 MB; safe to delete) |
-| `brain-venv/`, `python/` | The downloaded app's engine: its Python environment and Python itself (about 1.8 GB; set up again on the next launch if deleted) |
+| `cache/prefix-<id>.safetensors` | The 9B's processed start of the system prompt (about 110 MB; safe to delete) |
+| `brain-venv/`, `python/` | The engine: its Python environment and Python itself (about 1.8 GB; set up again if deleted) |
 
-The downloaded app also keeps uv's download cache and compiled Python files in
-`~/Library/Caches/Clack/` (safe to delete). The models it downloads go to the Hugging Face
-cache (`~/.cache/huggingface/hub/`). If you built from source and have the models in
-`~/models/` (as in [Setup](#setup)), the app uses those instead of downloading them again.
+uv's download cache lives in `~/Library/Caches/Clack/` (safe to delete), and the models in
+the Hugging Face cache (`~/.cache/huggingface/hub/`). If you built from source with the models
+in `~/models/`, the app uses those instead. Agent jobs work in `~/Clack/Jobs/<job_id>/`.
 
-Agent jobs work in `~/Clack/Jobs/<job_id>/`.
+</details>
 
-## Licenses
+---
 
-Third-party notices (Three.js, rough.js, the Caveat font, FrequencyWords) are in
+## Licenses and credits
+
+Third-party notices (Three.js, rough.js, the Caveat font, FrequencyWords, uv) are in
 [`LICENSES/`](LICENSES/).
+
+Clack runs [Qwen](https://huggingface.co/Qwen) models by Alibaba, NVIDIA's
+[Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) and
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) through Apple's
+[MLX](https://github.com/ml-explore/mlx), using the community conversions from
+[mlx-community](https://huggingface.co/mlx-community). Inspired by HeyClicky.

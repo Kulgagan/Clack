@@ -1,6 +1,6 @@
 # Release: on a pushed tag like v0.1.0, build dist/Clack.dmg (ad-hoc signed, no Apple Developer
 # account or certificates) and attach it to a GitHub Release for that tag. The asset is always
-# named Clack.dmg, so https://github.com/Kulgagan/assisty/releases/latest/download/Clack.dmg
+# named Clack.dmg, so https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg
 # (the README's download link) points at the newest release.
 name: Release
 
