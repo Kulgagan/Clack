@@ -1,30 +1,57 @@
-// BrainProcess.swift: starts, watches and restarts the Python brain process.
+// BrainProcess.swift: sets up (downloadable app), starts, watches and restarts the Python brain process.
 //
-// Calls: Foundation Process + Pipe (runs `uv run --project <brain> clack-brain ...`),
-//     SecRandomCopyBytes (per-launch token), FileHandle (brain.log).
-// Needs: uv installed (Homebrew, ~/.local/bin or ~/.cargo/bin); the brain project path from
-//     CLACK_BRAIN_PROJECT, Info.plist ClackBrainProject (set by build_app.sh) or the
-//     bundle's Resources/brain; brain/clack_brain/__main__.py printing READY port=<n>.
-// Used by: App/AppDelegate.swift (start / stop; onEndpoint connects BrainClient).
+// Calls: Foundation Process + Pipe (runs `uv run --project <brain> clack-brain ...`), UVSyncProgress
+//     (first-launch setup progress), proc_pid_rusage (uv's disk writes), URL resource values (free
+//     disk space), SecRandomCopyBytes (per-launch token), FileHandle (brain.log).
+// Needs: the brain project path from CLACK_BRAIN_PROJECT, Info.plist ClackBrainProject (set by
+//     build_app.sh) or the bundle's Resources/brain; uv, bundled in Contents/MacOS (the DMG,
+//     scripts/build-dmg.sh) or installed (Homebrew, ~/.local/bin or ~/.cargo/bin);
+//     brain/clack_brain/__main__.py printing READY port=<n>.
+// Used by: App/AppDelegate.swift (start / stop; onEndpoint connects BrainClient; onSetup and
+//     onSetupFailed fill the first window's Engine row).
 
+import Darwin
 import Foundation
+import ClackCore
 
 /// Launches and supervises the Python brain (BUILD.md 4.4).
 ///
-/// Production: `uv run --project <brain> clack-brain --port 0 --token <random>`,
-/// reading `READY port=<n>` from stdout. Development: set CLACK_BRAIN_URL and
-/// CLACK_BRAIN_TOKEN to connect to a brain you run yourself.
+/// Development: `uv run --project <brain> clack-brain --port 0 --token <random>`, reading
+/// `READY port=<n>` from stdout; or set CLACK_BRAIN_URL and CLACK_BRAIN_TOKEN to connect to a brain
+/// you run yourself.
+///
+/// The downloadable app (brain bundled in Resources, uv in Contents/MacOS) first runs
+/// `uv sync --frozen --active --no-dev` once per launch, which on the first launch downloads Python
+/// and the brain's libraries (about 500 MB) with progress for the first window, and after an update
+/// fetches whatever changed. The bundle is never written to: the environment lives in Application
+/// Support (VIRTUAL_ENV + --active), Python in Application Support, uv's cache and bytecode in
+/// Caches. A failed setup (offline, disk full) is tried again after 10 s, then up to every 2 min.
 final class BrainProcess {
     /// Where to connect: ws://127.0.0.1:<port>/ws and the bearer token.
     struct Endpoint { let url: URL; let token: String }
 
     var onEndpoint: ((Endpoint) -> Void)?
     var onFailure: ((String) -> Void)?
+    /// First-launch setup moved on: the Engine row and a one-line summary. Only called when uv has
+    /// work to do, so a normal launch shows nothing.
+    var onSetup: ((ModelStep, String) -> Void)?
+    /// Setup stopped with this sentence; it is tried again by itself.
+    var onSetupFailed: ((String) -> Void)?
+
+    /// Free space the first setup needs (Python, libraries, uv's cache), with room to spare.
+    static let setupBytes: Int64 = 2_500_000_000
 
     private var process: Process?
     private var restarts: [Date] = []
     private var stopping = false
     private let token = BrainProcess.randomToken()
+
+    private var setupDone = false
+    private var setupProcess: Process?
+    private var setupProgress = UVSyncProgress()
+    private var setupBuffer = Data()
+    private var setupTimer: Timer?
+    private var setupDelay: TimeInterval = 10
 
     /// 24 random bytes, URL-safe base64. Calls: SecRandomCopyBytes. Needs: nothing.
     static func randomToken() -> String {
@@ -44,9 +71,10 @@ final class BrainProcess {
         launch()
     }
 
-    /// Terminate the brain (no restart). Calls: Process.terminate. Needs: nothing.
+    /// Terminate the setup and the brain (no restart). Calls: Process.terminate. Needs: nothing.
     func stop() {
         stopping = true
+        setupProcess?.terminate()
         process?.terminate()
     }
 
@@ -65,11 +93,34 @@ final class BrainProcess {
         return nil
     }
 
-    /// Find the uv executable in the usual install locations. Calls: FileManager. Needs: nothing.
-    static func findUV() -> String? {
-        let candidates = ["/opt/homebrew/bin/uv", "/usr/local/bin/uv",
-                          NSHomeDirectory() + "/.local/bin/uv", NSHomeDirectory() + "/.cargo/bin/uv"]
+    /// Find uv: the copy in Contents/MacOS (the downloadable app) or the usual install locations,
+    /// the bundled one first when `preferBundled`. Calls: Bundle.main, FileManager. Needs: nothing.
+    static func findUV(preferBundled: Bool = false) -> String? {
+        let bundled = Bundle.main.url(forAuxiliaryExecutable: "uv")?.path
+        let installed = ["/opt/homebrew/bin/uv", "/usr/local/bin/uv",
+                         NSHomeDirectory() + "/.local/bin/uv", NSHomeDirectory() + "/.cargo/bin/uv"]
+        let candidates = preferBundled ? [bundled].compactMap { $0 } + installed : installed + [bundled].compactMap { $0 }
         return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    /// The environment for uv and the brain. For the bundled brain it points uv at Clack's own
+    /// folders, so nothing is written inside the app and nothing depends on a Python the user has.
+    /// Calls: ProcessInfo, NSHomeDirectory. Needs: nothing.
+    static func environment(bundled: Bool) -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" + (env["PATH"] ?? "")
+        env["PYTHONUNBUFFERED"] = "1"
+        if bundled {
+            let support = NSHomeDirectory() + "/Library/Application Support/Clack"
+            let caches = NSHomeDirectory() + "/Library/Caches/Clack"
+            env["VIRTUAL_ENV"] = support + "/brain-venv"
+            env["UV_PYTHON_INSTALL_DIR"] = support + "/python"
+            env["UV_PYTHON_PREFERENCE"] = "only-managed"  // never a Homebrew Python that an upgrade can remove
+            env["UV_PYTHON_DOWNLOADS"] = "automatic"
+            env["UV_CACHE_DIR"] = caches + "/uv"
+            env["PYTHONPYCACHEPREFIX"] = caches + "/pycache"
+        }
+        return env
     }
 
     /// Open ~/Library/Logs/Clack/brain.log for appending (the brain's stderr). Calls: FileManager, FileHandle. Needs: nothing.
@@ -85,13 +136,20 @@ final class BrainProcess {
 
     /// Launch the brain (at most 3 restarts a minute, then a 60 s back-off), read READY from
     /// stdout, pipe stderr to brain.log, hold stdin as the lifeline, relaunch when it exits.
-    /// Calls: brainProject, findUV, logHandle, Process.run, onEndpoint, onFailure.
+    /// The bundled brain is set up first (runSetup), once per app launch.
+    /// Calls: brainProject, findUV, runSetup, environment, logHandle, Process.run, onEndpoint, onFailure.
     /// Needs: uv and the brain project.
     private func launch() {
         relaunchPending = false
         if let p = process, p.isRunning { return }
+        if setupProcess != nil { return }
         guard let project = brainProject() else { onFailure?("Brain project not found"); return }
-        guard let uv = BrainProcess.findUV() else { onFailure?("uv is not installed (brew install uv)"); return }
+        let bundled = project.hasPrefix(Bundle.main.bundlePath + "/")
+        guard let uv = BrainProcess.findUV(preferBundled: bundled) else { onFailure?("uv is not installed (brew install uv)"); return }
+        if bundled && !setupDone {
+            runSetup(uv: uv, project: project)
+            return
+        }
         let now = Date()
         restarts = restarts.filter { now.timeIntervalSince($0) < 60 }
         if restarts.count >= 3 {
@@ -102,16 +160,15 @@ final class BrainProcess {
         restarts.append(now)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: uv)
-        var args = ["run", "--project", project, "clack-brain", "--port", "0", "--token", token, "--exit-on-stdin-eof"]
+        // The bundled brain was just synced (runSetup): run it from that environment as it is.
+        var args = ["run"] + (bundled ? ["--active", "--no-sync"] : [])
+            + ["--project", project, "clack-brain", "--port", "0", "--token", token, "--exit-on-stdin-eof"]
         // Development hook, e.g. CLACK_BRAIN_EXTRA_ARGS="--no-models" for UI and recovery tests.
         if let extra = ProcessInfo.processInfo.environment["CLACK_BRAIN_EXTRA_ARGS"] {
             args += extra.split(separator: " ").map(String.init)
         }
         p.arguments = args
-        var env = ProcessInfo.processInfo.environment
-        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" + (env["PATH"] ?? "")
-        env["PYTHONUNBUFFERED"] = "1"
-        p.environment = env
+        p.environment = BrainProcess.environment(bundled: bundled)
         let out = Pipe()
         p.standardOutput = out
         let life = Pipe()
@@ -152,4 +209,128 @@ final class BrainProcess {
             onFailure?("Could not start the brain: \(error.localizedDescription)")
         }
     }
+
+    // MARK: - First-launch setup (the downloadable app)
+
+    /// Bring the bundled brain's Python environment up to date with `uv sync`, reporting progress
+    /// (its stderr through UVSyncProgress, its disk writes twice a second), then launch the brain.
+    /// A first setup checks the disk space first. Its output is appended to brain.log as well.
+    /// Calls: environment, freeDiskBytes, setupFailed, logHandle, bytesWritten, reportSetup, launch.
+    /// Needs: the bundled uv; network on the first launch and after updates that add libraries.
+    private func runSetup(uv: String, project: String) {
+        let env = BrainProcess.environment(bundled: true)
+        let firstTime = !FileManager.default.fileExists(atPath: (env["VIRTUAL_ENV"] ?? "") + "/pyvenv.cfg")
+        if firstTime, let free = BrainProcess.freeDiskBytes(), free < BrainProcess.setupBytes {
+            setupFailed("Not enough disk space: Clack needs about \(BrainProcess.gb(BrainProcess.setupBytes)) to set up "
+                        + "and \(BrainProcess.gb(free)) is free. Free up some space and Clack will try again.")
+            return
+        }
+        setupProgress = UVSyncProgress()
+        setupBuffer = Data()
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: uv)
+        p.arguments = ["sync", "--frozen", "--active", "--no-dev", "--project", project]
+        p.environment = env
+        p.standardInput = FileHandle.nullDevice
+        let log = logHandle()
+        p.standardOutput = log ?? FileHandle.nullDevice
+        let err = Pipe()
+        p.standardError = err
+        err.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let chunk = h.availableData
+            if chunk.isEmpty { h.readabilityHandler = nil; return }
+            log?.write(chunk)
+            DispatchQueue.main.async { self?.readSetup(chunk) }
+        }
+        p.terminationHandler = { [weak self] proc in
+            // The last stderr lines can still be on their way: read them before deciding.
+            err.fileHandleForReading.readabilityHandler = nil
+            let rest = err.fileHandleForReading.readDataToEndOfFile()
+            if !rest.isEmpty { log?.write(rest) }
+            DispatchQueue.main.async { self?.setupEnded(status: proc.terminationStatus, rest: rest) }
+        }
+        do {
+            try p.run()
+        } catch {
+            setupFailed("Could not start Clack's setup: \(error.localizedDescription)")
+            return
+        }
+        setupProcess = p
+        setupTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            guard let self, let p = self.setupProcess, p.isRunning,
+                  let w = BrainProcess.bytesWritten(pid: p.processIdentifier) else { return }
+            self.setupProgress.setWritten(w)
+            self.reportSetup()
+        }
+    }
+
+    /// Feed whole stderr lines to the progress and report. Calls: UVSyncProgress.feed, reportSetup.
+    /// Needs: the main queue.
+    private func readSetup(_ chunk: Data) {
+        setupBuffer.append(chunk)
+        while let nl = setupBuffer.firstIndex(of: 0x0A) {
+            setupProgress.feed(String(decoding: setupBuffer[setupBuffer.startIndex..<nl], as: UTF8.self))
+            setupBuffer.removeSubrange(setupBuffer.startIndex...nl)
+        }
+        reportSetup()
+    }
+
+    /// uv exited: on success mark the row ready and launch the brain; otherwise say why and retry.
+    /// Calls: readSetup, UVSyncProgress.finish, reportSetup, launch, setupFailed. Needs: the main queue.
+    private func setupEnded(status: Int32, rest: Data) {
+        setupTimer?.invalidate()
+        setupTimer = nil
+        setupProcess = nil
+        if !rest.isEmpty { readSetup(rest + Data([0x0A])) }
+        if stopping { return }
+        if status == 0 {
+            setupProgress.finish()
+            reportSetup()
+            setupDone = true
+            setupDelay = 10
+            launch()
+        } else if setupProgress.noSpace {
+            setupFailed("Not enough disk space to set up Clack. Free up some space and Clack will try again.")
+        } else {
+            setupFailed("Could not download Clack's engine. Check your internet connection; Clack will try again shortly.")
+        }
+    }
+
+    /// Show the Engine row once uv has work to do. Calls: onSetup. Needs: nothing.
+    private func reportSetup() {
+        guard setupProgress.hasWork else { return }
+        onSetup?(setupProgress.step(), setupProgress.summary)
+    }
+
+    /// Report a failed setup and try again after setupDelay (doubling, at most 2 min).
+    /// Calls: onSetupFailed, launch. Needs: nothing.
+    private func setupFailed(_ message: String) {
+        NSLog("Clack: setup failed: \(message)")
+        onSetupFailed?(message)
+        let delay = setupDelay
+        setupDelay = min(setupDelay * 2, 120)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, !self.stopping else { return }
+            self.launch()
+        }
+    }
+
+    /// Bytes a process has written to disk so far. Calls: proc_pid_rusage. Needs: a live pid of ours.
+    static func bytesWritten(pid: pid_t) -> Int? {
+        var info = rusage_info_v2()
+        let r = withUnsafeMutablePointer(to: &info) { ptr in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
+        }
+        return r == 0 ? Int(info.ri_diskio_byteswritten) : nil
+    }
+
+    /// Free space on the home volume as Finder counts it (including space macOS can purge).
+    /// Calls: URL.resourceValues. Needs: nothing.
+    static func freeDiskBytes() -> Int64? {
+        let url = URL(fileURLWithPath: NSHomeDirectory())
+        return (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+    }
+
+    /// "2.5 GB" (decimal, like Finder). Calls: nothing. Needs: nothing.
+    static func gb(_ n: Int64) -> String { String(format: "%.1f GB", Double(n) / 1e9) }
 }

@@ -17,6 +17,101 @@ the cloud.
 
 ---
 
+## Download
+
+**[Download Clack for Mac (Clack.dmg)](https://github.com/Kulgagan/assisty/releases/latest/download/Clack.dmg)**.
+The link always gets the latest release.
+
+### System requirements
+
+- **macOS 14.2 (Sonoma) or later.**
+- **Apple Silicon (M1 or later).** Intel Macs are not supported, because the models run on
+  Apple's MLX framework, which needs Apple Silicon.
+- **16 GB of memory at minimum, 24 GB recommended.**
+- **About 13 GB of free disk** for Clack's engine and models.
+- **An internet connection for the first launch** (about 11 GB to download). After that,
+  Clack works offline.
+
+You don't need to install anything else. Python, the libraries, the tool that installs
+them (uv) and the models are all set up by Clack itself.
+
+### Install
+
+1. Open `Clack.dmg` and drag **Clack** onto the **Applications** folder.
+2. Open Clack from Applications. The first time, macOS asks you to confirm (see
+   [First launch](#first-launch-open-anyway) below). Clack runs in the menu bar and has no
+   Dock icon.
+3. Grant the permissions the welcome window asks for (see [Permissions](#permissions)).
+
+While you do step 3, the welcome window shows Clack getting ready, with a progress bar for
+each part:
+
+| Part | Download | What it is |
+|---|---|---|
+| Engine | about 0.5 GB | Python and the libraries Clack's brain runs on |
+| Speech recognition | 2.5 GB | Parakeet, turns your voice into text |
+| Voice | 0.4 GB | Kokoro, Clack's spoken voice |
+| Small model | 1.8 GB | Qwen3.5-2B, cleans up dictation |
+| Main model | 6.0 GB | Qwen3.5-9B, sees the screen and answers |
+
+This happens only once. Depending on your connection it takes from a few minutes to about an
+hour, and you can keep using your Mac meanwhile. If the connection drops or the disk fills
+up, the window says so and Clack tries again by itself. Interrupted downloads pick up where
+they stopped.
+
+### First launch: "Open Anyway"
+
+Clack isn't signed by an Apple-identified developer (there is no paid Developer ID or
+notarization), so macOS blocks it the first time you open it:
+
+1. Open Clack from Applications. macOS says it can't verify the app. Click **Done**.
+2. Open **System Settings > Privacy & Security** and scroll down to the **Security** section.
+3. Next to the message about Clack, click **Open Anyway**, then confirm with your password.
+
+You only need to do this once for each version you install.
+
+**If macOS says "Clack is damaged and can't be opened"**, the app is fine. macOS's
+download quarantine flag is getting in the way. Clear it in Terminal and open Clack again:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Clack.app
+```
+
+### Permissions
+
+On first launch, Clack's onboarding window asks for these. You grant each one in
+**System Settings > Privacy & Security**:
+
+| Permission | Where in Privacy & Security | What Clack uses it for |
+|---|---|---|
+| Microphone | Microphone | Hearing you while you hold the talk or dictation hotkey |
+| Screen Recording | Screen Recording ("Screen & System Audio Recording" on macOS 15 and later) | Seeing the display under your cursor |
+| Accessibility | Accessibility | Reading on-screen controls, pointing at them, typing into the focused field |
+| Input Monitoring | Input Monitoring | Global hotkeys (Control+Option, Fn+Control) |
+| Automation | Automation | Only if you turn on agents: Reminders, Notes and Calendar |
+
+If a switch is on but Clack still shows that permission as missing, quit Clack from the
+menu bar and open it again.
+
+**After updating to a new version you may have to grant the permissions again.** macOS
+ties each permission to the exact build of an app that isn't from an identified developer,
+so it may see a new version as a different app. If a permission looks switched on but
+Clack says it's missing, select Clack in that list, remove it with the **–** button, and
+grant it again.
+
+**To update**, quit Clack from the menu bar, download the new `Clack.dmg`, and drag Clack
+to Applications, replacing the old copy. Your settings, memory and models are kept. If
+the new version needs new libraries, Clack fetches just those on its next launch.
+
+**To uninstall**, quit Clack, delete it from Applications, and delete these folders to
+free the space (about 13 GB):
+
+- `~/Library/Application Support/Clack`: settings, memory, engine
+- `~/Library/Caches/Clack`
+- the `models--mlx-community--*` folders in `~/.cache/huggingface/hub`: the models
+
+---
+
 ## Status
 
 All six phases of the build doc are implemented. Each one was checked with unit tests
@@ -259,6 +354,8 @@ to the 9B.
 
 ## Setup
 
+This builds Clack from source. To just use it, see [Download](#download).
+
 ```sh
 # 1. Python environment
 cd brain && uv sync && cd ..
@@ -385,6 +482,23 @@ cd shell && swift test                 # Swift Testing: chords, DisplayMap, stro
 uv run --project brain python protocol/gen_fixtures.py   # after changing protocol.py
 ```
 
+Releases: `scripts/build-dmg.sh` builds `dist/Clack.dmg`. This is an ad-hoc signed,
+arm64 app with the brain and `config/models.toml` bundled in `Contents/Resources` and uv in
+`Contents/MacOS`, and it is never committed. The script bundles the uv on your `PATH`, or
+the one in `UV_BINARY`. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds
+the DMG and attaches it to a GitHub Release for that tag:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+On every launch the downloadable app runs `uv sync --frozen --active --no-dev` before
+starting the brain. The first time, this downloads Python and the libraries, and
+`BrainProcess.swift` turns uv's output into the Engine progress bar. After that, the sync
+just confirms nothing changed (about 20 ms). The environment, Python and uv's cache live in
+Application Support and Caches, so nothing is ever written inside the app. Models whose
+`~/models` folder is missing come from the `repo` named in `config/models.toml`.
+
 Benchmarks (each writes to `bench/results/`):
 
 | Script | Measures |
@@ -422,6 +536,12 @@ Everything lives in `~/Library/Application Support/Clack/`:
 | `settings.toml` | Settings |
 | `metrics/turns.jsonl` | Turn metrics |
 | `cache/prefix-<id>.safetensors` | The 9B's prefilled start of the system prompt, before your memory (about 110 MB; safe to delete) |
+| `brain-venv/`, `python/` | The downloaded app's engine: its Python environment and Python itself (about 1.8 GB; set up again on the next launch if deleted) |
+
+The downloaded app also keeps uv's download cache and compiled Python files in
+`~/Library/Caches/Clack/` (safe to delete). The models it downloads go to the Hugging Face
+cache (`~/.cache/huggingface/hub/`). If you built from source and have the models in
+`~/models/` (as in [Setup](#setup)), the app uses those instead of downloading them again.
 
 Agent jobs work in `~/Clack/Jobs/<job_id>/`.
 

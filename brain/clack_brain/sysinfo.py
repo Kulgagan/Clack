@@ -4,16 +4,23 @@ Reads total RAM, the kernel's memory pressure level, the GPU wired-memory limit
 and swap, so Clack can refuse to load the 27B when the Mac is short on memory.
 This file is macOS-specific (`sysctl`, `memory_pressure`).
 
-Calls: the `sysctl` and `memory_pressure` command-line tools, psutil.
+Also the free disk space the way Finder counts it, for the check before models download.
+
+Calls: the `sysctl` and `memory_pressure` command-line tools, psutil, CoreFoundation (ctypes).
 Needs: nothing from other Clack files.
 Used by: runtime.ModelManager.switch_profile (pressure check), home_api.py
-    (memory status in Home > Settings).
+    (memory status in Home > Settings), runtime.ModelManager.load_all (free_disk_bytes).
 """
 
 from __future__ import annotations
 
+import ctypes
+import logging
+import os
 import re
+import shutil
 import subprocess
+from pathlib import Path
 
 import psutil
 
@@ -99,3 +106,60 @@ def snapshot() -> dict:
         "swap_used_gb": round(swap_used_bytes() / GB, 2),
         "wired_limit_mb": wired_limit_mb(),
     }
+
+
+log = logging.getLogger(__name__)
+
+
+def free_disk_bytes(path: str) -> int | None:
+    """Free space on the volume holding `path`, as Finder counts it: "available for important usage",
+    which includes space macOS frees on demand (local snapshots, evictable iCloud files). Plain
+    statfs leaves that out and can read several GB low.
+
+    Calls: _important_free (CoreFoundation), shutil.disk_usage as the fallback.
+    Needs: nothing; a missing path is measured at its nearest existing parent. None if neither works.
+    """
+    p = Path(os.path.expanduser(path))
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    try:
+        return _important_free(str(p))
+    except Exception:  # noqa: BLE001
+        log.debug("important-usage capacity unavailable for %s", p, exc_info=True)
+    try:
+        return shutil.disk_usage(p).free
+    except OSError:
+        return None
+
+
+def _important_free(path: str) -> int:
+    """kCFURLVolumeAvailableCapacityForImportantUsageKey for a path (the NSURL resource value).
+
+    Calls: CoreFoundation through ctypes. Needs: an existing path; raises OSError when unavailable.
+    """
+    cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    cf.CFURLCreateFromFileSystemRepresentation.restype = ctypes.c_void_p
+    cf.CFURLCreateFromFileSystemRepresentation.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_bool]
+    cf.CFURLCopyResourcePropertyForKey.restype = ctypes.c_bool
+    cf.CFURLCopyResourcePropertyForKey.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
+                                                   ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p]
+    cf.CFNumberGetValue.restype = ctypes.c_bool
+    cf.CFNumberGetValue.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+    cf.CFRelease.argtypes = [ctypes.c_void_p]
+    key = ctypes.c_void_p.in_dll(cf, "kCFURLVolumeAvailableCapacityForImportantUsageKey")
+    raw = path.encode()
+    url = cf.CFURLCreateFromFileSystemRepresentation(None, raw, len(raw), True)
+    if not url:
+        raise OSError(f"no CFURL for {path}")
+    try:
+        value = ctypes.c_void_p()
+        if not cf.CFURLCopyResourcePropertyForKey(url, key, ctypes.byref(value), None) or not value.value:
+            raise OSError("capacity not available")
+        out = ctypes.c_int64()
+        ok = cf.CFNumberGetValue(value, 4, ctypes.byref(out))  # 4 = kCFNumberSInt64Type
+        cf.CFRelease(value)
+        if not ok:
+            raise OSError("capacity is not a 64-bit number")
+        return out.value
+    finally:
+        cf.CFRelease(url)

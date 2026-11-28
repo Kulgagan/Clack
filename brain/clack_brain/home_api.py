@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from . import protocol as P
 from . import sysinfo
+from .runtime import load_error_text
 from .settings import DEFAULTS
 
 if TYPE_CHECKING:
@@ -126,7 +127,7 @@ def mount(app: FastAPI, brain: "Brain") -> None:
                 await mm.load_all()
                 await brain.turns.ensure_conversation(force_new=True)
             except Exception as exc:  # noqa: BLE001  (a failed download or load: show it, keep serving)
-                await mm.progress.fail(str(exc)[:200])
+                await mm.progress.fail(load_error_text(exc))
                 await brain.send(P.Status(state="error", detail=f"Model load failed: {exc}"))
                 raise HTTPException(status_code=500, detail=str(exc)[:200]) from exc
             await mm.progress.finish()

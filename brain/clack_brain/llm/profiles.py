@@ -41,6 +41,7 @@ class ModelSpec:
     key: str
     engine: str
     path: str | None = None
+    repo: str | None = None          # Hub repo to download the weights from when `path` is missing (MLX)
     base_url: str | None = None
     model_name: str | None = None
     runtime: str = "external"

@@ -2,10 +2,10 @@
 //
 // Calls: BrainProcess (starts the Python brain), BrainClient (WebSocket), EventTap (hotkeys),
 //     OverlayManager (buddy, drawings, panels), TurnController (turn logic), MenuBarController,
-//     OnboardingWindow, HomeWindow, StartupStatus (model progress for the first window),
+//     OnboardingWindow, HomeWindow, StartupStatus (setup and model progress for the first window),
 //     Permissions, Displays.
 // Needs: macOS permissions (Microphone, Screen Recording, Accessibility, Input Monitoring);
-//     the brain at ../brain (or CLACK_BRAIN_URL / CLACK_BRAIN_TOKEN for a dev brain).
+//     the brain at ../brain or bundled in Resources (or CLACK_BRAIN_URL / CLACK_BRAIN_TOKEN for a dev brain).
 // Used by: App/main.swift.
 
 import AppKit
@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var menu: MenuBarController!
     var onboarding: OnboardingWindow?
     var home: HomeWindow?
-    /// Model download and load progress for the first window (from models.progress).
+    /// Setup (BrainProcess.onSetup) and model download/load progress (models.progress) for the first window.
     let startup = StartupStatus()
     private var permTimer: Timer?
     static let version = "0.1.0"
@@ -55,6 +55,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         brain.onFailure = { [weak self] msg in
             self?.menu.setStatus(msg)
             self?.overlay.buddy.view.apply(.error)
+        }
+        // The downloadable app's first launch: Python and the brain's libraries, before the brain can report.
+        brain.onSetup = { [weak self] step, summary in
+            guard let self else { return }
+            self.startup.setup = step
+            self.startup.setupSummary = summary
+            if self.startup.setupError != nil {  // a retry got going again
+                self.startup.setupError = nil
+                self.overlay.buddy.view.apply(.loading)
+            }
+            self.menu.setStatus(summary)
+        }
+        brain.onSetupFailed = { [weak self] msg in
+            guard let self else { return }
+            self.startup.setupError = msg
+            self.startup.setup?.state = "failed"
+            self.menu.setStatus(msg)
+            self.overlay.buddy.view.apply(.error)
         }
         overlay.buddy.view.apply(.loading)  // grey with the outline spinner until the models are ready
         brain.start()

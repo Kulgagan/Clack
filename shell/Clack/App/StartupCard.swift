@@ -1,37 +1,47 @@
-// StartupCard.swift: "Getting Clack ready", the model download and load steps, for the first window.
+// StartupCard.swift: "Getting Clack ready", the setup, model download and load steps, for the first window.
 //
 // Calls: SwiftUI (Canvas, TimelineView), Brand (paper, ink, serif), BuddyCursorView (the arrow's
 //     geometry and spinner timing), ModelsProgress / ModelStep / HexColor (ClackCore).
-// Needs: a StartupStatus that AppDelegate fills from models.progress messages (TurnController.onProgress).
+// Needs: a StartupStatus that AppDelegate fills from BrainProcess.onSetup / onSetupFailed (the
+//     downloadable app's Engine row, before the brain runs) and models.progress messages
+//     (TurnController.onProgress).
 // Used by: App/Onboarding.swift (top of the first window); App/AppDelegate.swift owns the StartupStatus.
 
 import AppKit
 import ClackCore
 import SwiftUI
 
-/// What the first window knows about getting ready: the latest models.progress (nil until the brain
-/// has connected) and Clack's color, which the arrow takes on once everything is ready.
+/// What the first window knows about getting ready: the downloadable app's own setup (the Engine row,
+/// nil when there was nothing to set up), the latest models.progress (nil until the brain has
+/// connected) and Clack's color, which the arrow takes on once everything is ready.
 final class StartupStatus: ObservableObject {
+    @Published var setup: ModelStep?
+    @Published var setupSummary = ""
+    @Published var setupError: String?
     @Published var progress: ModelsProgress?
     @Published var accent: HexColor = .clack
 }
 
 /// A card with the buddy's arrow (spinning round its outline while loading), a headline, the current
-/// step in words, and one row per model with its state and a download bar. Collapses to one line when ready.
+/// step in words, and one row per step (the Engine, then each model) with its state and a download
+/// bar. Collapses to one line when ready.
 /// Calls: ArrowSpinner, StepRow, Hairline. Needs: a StartupStatus.
 struct StartupCard: View {
     @ObservedObject var status: StartupStatus
 
     var body: some View {
         let p = status.progress
-        let failed = p?.error != nil
+        let setupFailed = status.setupError != nil
+        let failed = setupFailed || p?.error != nil
         let ready = p?.ready == true && !failed
+        let steps = (status.setup.map { [$0] } ?? []) + (p?.steps ?? [])
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
                 ArrowSpinner(phase: failed ? .failed : ready ? .ready : .loading, accent: status.accent)
                     .frame(width: 30, height: 30)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(failed ? "Clack could not load its models" : ready ? "Clack is ready" : "Getting Clack ready")
+                    Text(setupFailed ? "Clack could not finish setting up" : failed ? "Clack could not load its models"
+                         : ready ? "Clack is ready" : "Getting Clack ready")
                         .font(Brand.serif(17, .medium)).foregroundStyle(Brand.ink)
                     Text(subtitle(p, ready: ready))
                         .font(Brand.sans(12.5)).foregroundStyle(failed ? Brand.bad : Brand.muted)
@@ -40,7 +50,7 @@ struct StartupCard: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
-            if let steps = p?.steps, !steps.isEmpty, !ready {
+            if !steps.isEmpty, !ready {
                 VStack(spacing: 0) {
                     ForEach(steps) { StepRow(step: $0) }
                 }
@@ -55,16 +65,22 @@ struct StartupCard: View {
         .animation(Brand.ease(0.3), value: ready)
     }
 
-    /// The line under the headline. Calls: nothing. Needs: the progress (nil before the brain connects).
+    /// The line under the headline. Errors come as whole sentences that say what to do (the brain's,
+    /// or BrainProcess's for the setup). Calls: nothing. Needs: the progress (nil before the brain connects).
     private func subtitle(_ p: ModelsProgress?, ready: Bool) -> String {
-        guard let p else { return "Starting\u{2026}" }
-        if let e = p.error { return "\(e)\nCheck your internet connection, then choose Reload models in Home > Settings." }
+        if let e = status.setupError { return e }
+        let wait = "\u{2026} You can set things up below while you wait."
+        guard let p else {
+            return status.setup == nil ? "Starting\u{2026}" : status.setupSummary + wait + " This only happens the first time."
+        }
+        if let e = p.error { return e }
         if ready { return "Hold Control+Option and talk." }
-        return (p.summary.isEmpty ? "Starting" : p.summary) + "\u{2026} You can set things up below while you wait."
+        return (p.summary.isEmpty ? "Starting" : p.summary) + wait
     }
 }
 
-/// One model: its name and file, then Waiting, a download bar with a percentage, Loading, Ready or Failed.
+/// One step: its name and what it is, then Waiting, a download bar with a percentage, Installing,
+/// Loading, Ready or Failed.
 /// Calls: ByteCountFormatter, DownloadBar, Hairline. Needs: a ModelStep.
 struct StepRow: View {
     let step: ModelStep
@@ -104,6 +120,8 @@ struct StepRow: View {
             }
         case "loading":
             Text("Loading\u{2026}").font(Brand.sans(12)).foregroundStyle(Brand.ink2)
+        case "installing":
+            Text("Installing\u{2026}").font(Brand.sans(12)).foregroundStyle(Brand.ink2)
         case "ready":
             Label("Ready", systemImage: "checkmark.circle.fill").labelStyle(StateLabel(tint: Brand.ok))
         case "failed":

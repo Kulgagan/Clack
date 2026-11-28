@@ -18,6 +18,7 @@ agent = "qwen3_8_27b"
 [models.qwen3_5_9b]
 engine = "mlx"                       # Phase 0: MLX staged prefill works (warm image TTFT 0.29 s)
 path = "~/models/Qwen3.5-9B-mlx-4bit"
+repo = "mlx-community/Qwen3.5-9B-4bit"   # no folder at `path` (the downloadable app): fetched into the Hugging Face cache
 coord_format = "norm1000"            # Phase 0 calibration: median error 4.5 pt at 1024 (synthetic)
 image_multiple = 32
 max_image_side = 1024                # Phase 0: 1280 warms in 9.4 s (too slow); 768 hits 57% on dense UIs
@@ -29,6 +30,7 @@ supports_json_schema = false
 [models.qwen3_5_2b]
 engine = "mlx"
 path = "~/models/Qwen3.5-2B-mlx-4bit"
+repo = "mlx-community/Qwen3.5-2B-4bit"
 context = 4096
 sampling = { temperature = 0.2, top_p = 0.8, top_k = 20, presence_penalty = 0.0 }
 

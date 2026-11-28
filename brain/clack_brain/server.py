@@ -29,7 +29,7 @@ from typing import Any
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
-from . import __version__
+from . import __version__, hub
 from . import protocol as P
 from .diagram.manager import DiagramManager
 from .dictation.flow import DictationFlow
@@ -38,7 +38,7 @@ from .home_api import mount as mount_home
 from .memory.store import MemoryStore
 from .memory.summarize import DailySummarizer
 from .mlx_worker import default_worker
-from .runtime import ModelManager, ProfileSwitchRefused
+from .runtime import ModelManager, ProfileSwitchRefused, load_error_text
 from .scene3d.manager import SceneManager
 from .settings import Settings, app_support_dir
 from .tasks import spawn
@@ -102,19 +102,32 @@ class Brain:
     async def _load(self) -> None:
         """Load all models, open the first conversation, report idle (or the error).
 
+        A failed download (offline, the Hub unreachable, the disk full) is tried again after 10 s,
+        then up to every minute, so the first launch finishes by itself once the network or the
+        space is back; load_all resumes where it stopped. Any other error stops here.
         Calls: ModelManager.load_all, TurnOrchestrator.ensure_conversation,
-            StartupProgress.finish / fail, _status.
-        Needs: model weights on disk (the speech models download on first start).
+            StartupProgress.finish / fail, load_error_text, _status.
+        Needs: network the first time (models download on first start).
         """
-        try:
-            await self.models.load_all()
-            await self.turns.ensure_conversation()
-            await self.models.progress.finish()
-            await self._status("idle", None)
-        except Exception as exc:  # noqa: BLE001
-            log.exception("model load failed")
-            await self.models.progress.fail(str(exc)[:200])
-            await self._status("error", f"Model load failed: {exc}")
+        delay = 10.0
+        while True:
+            try:
+                await self.models.load_all()
+                await self.turns.ensure_conversation()
+                await self.models.progress.finish()
+                await self._status("idle", None)
+                return
+            except hub.DownloadFailed as exc:
+                log.warning("model download failed (%s), trying again in %.0f s", exc.__cause__ or exc, delay)
+                await self.models.progress.fail(load_error_text(exc))
+                await self._status("error", str(exc))
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 60.0)
+            except Exception as exc:  # noqa: BLE001
+                log.exception("model load failed")
+                await self.models.progress.fail(load_error_text(exc))
+                await self._status("error", f"Model load failed: {exc}")
+                return
 
     def _ensure_agents(self):
         """Create and start the AgentManager on first use and return it.
@@ -225,7 +238,7 @@ class Brain:
                 await self.send(P.ErrorMsg(code="profile_switch_refused", message=str(exc)))
             except Exception as exc:  # noqa: BLE001
                 log.exception("profile switch failed")
-                await self.models.progress.fail(str(exc)[:200])
+                await self.models.progress.fail(load_error_text(exc))
                 await self.send(P.ErrorMsg(code="profile_switch_failed", message=str(exc)[:200]))
             return
         self.settings.set(key, value)

@@ -9,3 +9,7 @@ __pycache__/
 bench/fixtures/pointing/raw/
 bench/fixtures/pointing/set.jsonl
 bench/fixtures/dictation/
+
+# release builds (scripts/build-dmg.sh); DMGs go to GitHub Releases, never the repo
+dist/
+*.dmg

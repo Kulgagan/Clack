@@ -504,7 +504,7 @@ function renderStartup(s) {
   box.hidden = false;
   box.classList.toggle("failed", !!s.error);
   $("#startupTitle").textContent = s.error ? "Clack could not load its models" : "Getting Clack ready";
-  $("#startupLine").textContent = s.error ? `${s.error} Check your internet connection, then choose Reload models in Settings.` : `${s.summary || "Starting"}…`;
+  $("#startupLine").textContent = s.error ? s.error : `${s.summary || "Starting"}…`;  // the brain's error says what to do
   const mb = (n) => n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : Math.round(n / 1e6) + " MB";
   $("#startupSteps").innerHTML = (s.steps || []).map((x) => {
     let st = `<span class="sstate">Waiting</span>`, detail = esc(x.detail);

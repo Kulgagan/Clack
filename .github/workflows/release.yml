@@ -1,0 +1,48 @@
+# Release: on a pushed tag like v0.1.0, build dist/Clack.dmg (ad-hoc signed, no Apple Developer
+# account or certificates) and attach it to a GitHub Release for that tag. The asset is always
+# named Clack.dmg, so https://github.com/Kulgagan/assisty/releases/latest/download/Clack.dmg
+# (the README's download link) points at the newest release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      # The uv that gets bundled into Clack.app (the app uses it to set up and run its brain).
+      # setup-uv checks the download's checksum. Bump the version deliberately.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
+      - name: Build Clack.dmg
+        env:
+          CLACK_VERSION: ${{ github.ref_name }}
+        run: scripts/build-dmg.sh
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-run for an existing release: replace the asset.
+            gh release upload "$TAG" dist/Clack.dmg --clobber
+          else
+            gh release create "$TAG" dist/Clack.dmg --title "Clack $TAG" --generate-notes --verify-tag
+          fi
