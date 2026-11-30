@@ -1,22 +1,25 @@
 #!/bin/bash
-# Build dist/Clack.dmg: a Release, Apple Silicon (arm64), ad-hoc signed Clack.app with the Python
-# brain and uv bundled, inside a drag-to-Applications disk image. Users install nothing else: on
-# first launch the app downloads Python, the brain's libraries and the models itself, with progress.
-# No Apple Developer account, Developer ID certificate or notarization is involved.
+# Build dist/Clack.zip: a Release, Apple Silicon (arm64), ad-hoc signed Clack.app with the Python
+# brain and uv bundled. Users install it with scripts/install.sh (the README's one Terminal
+# command) and install nothing else: on first launch the app downloads Python, the brain's
+# libraries and the models itself, with progress. No Apple Developer account, Developer ID
+# certificate or notarization is involved.
 #
-# Usage: scripts/build-dmg.sh
-#   CLACK_VERSION=v0.2.0 scripts/build-dmg.sh   sets the app's version (the release workflow passes
-#                                                the tag); without it the Info.plist value is kept.
-#   UV_BINARY=/path/to/uv scripts/build-dmg.sh   the uv to bundle (default: the uv on PATH; the
-#                                                release workflow installs a pinned one).
-# Calls: swift build (shell/Package.swift), rsync + cp (brain, config, licenses into Resources; uv into
-#     Contents/MacOS), plutil (Info.plist), codesign (ad-hoc), create-dmg if installed (Homebrew's
-#     create-dmg), otherwise hdiutil; then hdiutil verify / attach to check the result.
+# Usage: scripts/build-release.sh
+#   CLACK_VERSION=v0.2.0 scripts/build-release.sh   sets the app's version (the release workflow
+#                                                    passes the tag); without it the Info.plist
+#                                                    value is kept.
+#   UV_BINARY=/path/to/uv scripts/build-release.sh   the uv to bundle (default: the uv on PATH;
+#                                                    the release workflow installs a pinned one).
+# Calls: swift build (shell/Package.swift), rsync + cp (brain, config, licenses into Resources; uv
+#     into Contents/MacOS), plutil (Info.plist), codesign (ad-hoc), ditto (zips the app, then
+#     unzips it again to check the result).
 # Needs: a Mac with Xcode or the Command Line Tools, and uv 0.8 or later (arm64).
-# Output: dist/Clack.dmg. The name has no version on purpose, so the README's
-#     releases/latest/download/Clack.dmg link always points at the newest build.
-# Used by: .github/workflows/release.yml, or by hand before a release. scripts/install.sh installs
-#     the result and expects Clack.app at the root of the image.
+# Output: dist/Clack.zip, holding Clack.app at its root. The name has no version on purpose, so
+#     releases/latest/download/Clack.zip (what install.sh downloads) always points at the newest
+#     build. dist/stage/Clack.app is left for a look inside.
+# Used by: .github/workflows/release.yml, or by hand before a release. Test the result with
+#     CLACK_ZIP_URL=file://$PWD/dist/Clack.zip CLACK_INSTALL_DIR=/tmp/clack scripts/install.sh
 #
 # Why arm64 only: the brain runs its models on MLX, which needs Apple Silicon, so an Intel slice
 # would launch and then fail. Why the brain is bundled: the dev build (shell/scripts/build_app.sh)
@@ -31,26 +34,24 @@ SHELL_DIR="$ROOT/shell"
 DIST="$ROOT/dist"
 STAGE="$DIST/stage"
 APP="$STAGE/$APP_NAME.app"
-DMG="$DIST/$APP_NAME.dmg"
+ZIP="$DIST/$APP_NAME.zip"
 
 STEP="starting"
 TMP=""
-MOUNT=""
 
 step() { STEP="$1"; printf '\n==> %s\n' "$1"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 cleanup() {
   local rc=$?
-  if [[ -n "$MOUNT" ]]; then hdiutil detach -quiet "$MOUNT" 2>/dev/null || hdiutil detach -quiet -force "$MOUNT" 2>/dev/null || true; fi
-  if [[ -n "$TMP" ]] && ! mount | grep -q " on $TMP/"; then rm -rf "$TMP"; fi
-  if (( rc != 0 )); then printf '\nerror: build-dmg.sh failed while %s (exit %d)\n' "$STEP" "$rc" >&2; fi
+  if [[ -n "$TMP" ]]; then rm -rf "$TMP"; fi
+  if (( rc != 0 )); then printf '\nerror: build-release.sh failed while %s (exit %d)\n' "$STEP" "$rc" >&2; fi
 }
 trap cleanup EXIT
-TMP="$(cd "$(mktemp -d)" && pwd -P)"   # resolved (/private/var/...) so the mount check below matches
+TMP="$(mktemp -d)"
 
 step "checking tools"
 [[ "$(uname -s)" == "Darwin" ]] || die "this script only runs on macOS"
-for tool in swift codesign hdiutil plutil rsync ditto lipo; do
+for tool in swift codesign plutil rsync ditto lipo; do
   command -v "$tool" >/dev/null || die "'$tool' not found. Install the Xcode Command Line Tools: xcode-select --install"
 done
 swift --version 2>&1 | head -1
@@ -111,51 +112,21 @@ codesign --force --deep --sign - --entitlements "$SHELL_DIR/Clack/Clack.entitlem
   || die "codesign failed"
 codesign --verify --deep --strict --verbose=2 "$APP" || die "signature check failed"
 
-step "creating $DMG"
-rm -f "$DMG"
-made=0
-if command -v create-dmg >/dev/null && create-dmg --help 2>&1 | grep -q -- '--app-drop-link'; then
-  if create-dmg \
-      --volname "$APP_NAME" \
-      --window-size 560 360 \
-      --icon-size 128 \
-      --icon "$APP_NAME.app" 150 170 \
-      --hide-extension "$APP_NAME.app" \
-      --app-drop-link 410 170 \
-      "$DMG" "$STAGE"; then
-    made=1
-  else
-    echo "warning: create-dmg failed; falling back to hdiutil" >&2
-    rm -f "$DMG"
-  fi
-fi
-if (( made == 0 )); then
-  mkdir "$TMP/root"
-  ditto "$APP" "$TMP/root/$APP_NAME.app"
-  ln -s /Applications "$TMP/root/Applications"
-  # hdiutil create sometimes fails with "Resource busy" on CI machines; retry a few times.
-  for attempt in 1 2 3; do
-    if hdiutil create -volname "$APP_NAME" -srcfolder "$TMP/root" -fs HFS+ -format UDZO -ov "$DMG"; then
-      made=1; break
-    fi
-    echo "warning: hdiutil create failed (attempt $attempt of 3)" >&2
-    sleep 5
-  done
-  (( made == 1 )) || die "hdiutil could not create the disk image"
-fi
+step "zipping $ZIP"
+rm -f "$ZIP"
+# ditto keeps the bundle's symlinks, permissions and code signature intact (plain zip may not).
+# --norsrc --noextattr leave out extended attributes (only macOS's com.apple.provenance here):
+# the signature doesn't use them, and as ._ files they would break it for other unzip tools.
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP" || die "could not zip $APP_NAME.app"
 
-step "verifying the disk image"
-hdiutil verify "$DMG" || die "hdiutil verify failed"
-MOUNT="$TMP/mnt"
-hdiutil attach "$DMG" -nobrowse -readonly -noautoopen -mountpoint "$MOUNT" -quiet || die "could not mount $DMG"
-[[ -d "$MOUNT/$APP_NAME.app" ]] || die "$APP_NAME.app is missing from the disk image"
-[[ -L "$MOUNT/Applications" && "$(readlink "$MOUNT/Applications")" == "/Applications" ]] \
-  || die "the Applications shortcut is missing from the disk image"
-codesign --verify --deep --strict "$MOUNT/$APP_NAME.app" || die "the app in the disk image fails its signature check"
-[[ -f "$MOUNT/$APP_NAME.app/Contents/Resources/brain/pyproject.toml" ]] || die "the brain is missing from the app in the disk image"
-"$MOUNT/$APP_NAME.app/Contents/MacOS/uv" --version >/dev/null || die "the bundled uv does not run from the disk image"
-hdiutil detach -quiet "$MOUNT"
-MOUNT=""
+step "checking the zip"
+CHECK="$TMP/check"
+mkdir "$CHECK"
+ditto -x -k "$ZIP" "$CHECK" || die "could not unzip $ZIP"
+[[ -d "$CHECK/$APP_NAME.app" ]] || die "$APP_NAME.app is missing from the zip"
+codesign --verify --deep --strict "$CHECK/$APP_NAME.app" || die "the app in the zip fails its signature check"
+[[ -f "$CHECK/$APP_NAME.app/Contents/Resources/brain/pyproject.toml" ]] || die "the brain is missing from the app in the zip"
+"$CHECK/$APP_NAME.app/Contents/MacOS/uv" --version >/dev/null || die "the bundled uv does not run from the zip"
 
 STEP="done"
-printf '\nBuilt %s (%s)\nsha256 %s\n' "$DMG" "$(du -h "$DMG" | cut -f1 | tr -d ' ')" "$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
+printf '\nBuilt %s (%s)\nsha256 %s\n' "$ZIP" "$(du -h "$ZIP" | cut -f1 | tr -d ' ')" "$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"

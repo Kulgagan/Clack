@@ -11,15 +11,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg">
+  <a href="#install">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-dark.svg">
-      <img src="assets/readme/download-light.svg" alt="Download Clack for Mac" width="300">
+      <source media="(prefers-color-scheme: dark)" srcset="assets/readme/install-dark.svg">
+      <img src="assets/readme/install-light.svg" alt="Install Clack for Mac" width="300">
     </picture>
   </a>
   <br>
-  <sub>macOS asks you to allow it once. Or <a href="#download-and-install">install it with one Terminal command</a> and skip that.</sub>
+  <sub>Paste this into Terminal. It installs Clack and opens it.</sub>
 </p>
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Kulgagan/Clack/main/scripts/install.sh | bash
+```
 
 <p align="center">
   <a href="https://github.com/Kulgagan/Clack/releases"><img src="https://img.shields.io/github/downloads/Kulgagan/Clack/total?label=downloads&color=FF5A36&labelColor=111111" alt="Downloads"></a>
@@ -129,30 +133,21 @@ Intel Macs, Windows and Linux are not supported: the models run on MLX, which ne
 Silicon. Clack was built and measured on a MacBook Air M3 with 24 GB. On 16 GB it works,
 but it's tight next to a browser and other big apps.
 
-## Download and install
+## Install
 
-**Easiest: one command.** Open Terminal (Applications > Utilities), paste this and press Return:
+Open **Terminal** (in Applications > Utilities), paste this and press Return:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Kulgagan/Clack/main/scripts/install.sh | bash
 ```
 
-It downloads the latest `Clack.dmg` from [Releases](https://github.com/Kulgagan/Clack/releases),
-puts Clack in Applications and opens it. You don't get macOS's "Apple could not verify Clack"
-block ([why](#why-macos-blocks-the-disk-image)), and you don't need your password. You can
-[read the script](scripts/install.sh) first. To update later, run the same command again.
-
-**Or download the disk image:**
-**[Clack.dmg](https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg)** (always
-the latest release).
-
-1. Open `Clack.dmg` and drag **Clack** onto the **Applications** folder.
-2. Open Clack from Applications. The first time, macOS blocks it and you have to allow it in
-   System Settings (see [Why macOS blocks the disk image](#why-macos-blocks-the-disk-image) below).
+It downloads the latest release from [GitHub](https://github.com/Kulgagan/Clack/releases), puts
+Clack in Applications and opens it. You don't need your password, and macOS doesn't block it. You
+can [read the script](scripts/install.sh) before you run it.
 
 [![Downloads](https://img.shields.io/github/downloads/Kulgagan/Clack/total?label=downloads)](https://github.com/Kulgagan/Clack/releases)
 
-Either way, Clack runs in the menu bar. Grant the permissions its welcome window asks for (see
+Clack runs in the menu bar. Grant the permissions its welcome window asks for (see
 [Permissions](#permissions)). Meanwhile the window shows Clack getting ready, with a progress
 bar for each part:
 
@@ -169,32 +164,12 @@ hour, and you can keep using your Mac meanwhile. If the connection drops or the 
 up, the window says so and Clack tries again by itself. Interrupted downloads pick up where
 they stopped.
 
-### Why macOS blocks the disk image
-
-If you installed with the Terminal command, skip this.
-
-Clack is free and isn't notarized by Apple (that needs a paid Apple Developer ID). macOS blocks
-any app like that if it came through a web browser, and the first time you open it, it says
-**"Apple could not verify “Clack” is free of malware that may harm your Mac or compromise your
-privacy."** This doesn't mean anything was found. It means Apple hasn't checked this app. To
-open it:
-
-1. Click **Done** (not Move to Trash).
-2. Open **System Settings > Privacy & Security** and scroll down to the **Security** section.
-3. Next to "“Clack” was blocked to protect your Mac", click **Open Anyway**. Confirm with your
-   password or Touch ID, then click **Open Anyway** again if macOS asks.
-
-You only need to do this once for each version you install. On macOS 15 and later,
-right-clicking the app and choosing Open no longer gets you past the block.
-
-If you'd rather skip all that, or if macOS says **"Clack is damaged and can't be opened"**,
-run the [Terminal command](#download-and-install) instead. It works even if you already
-downloaded the disk image. Or clear the browser's download flag from the copy you have and open
-it again:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Clack.app
-```
+> [!NOTE]
+> **Why a Terminal command?** Clack is free and isn't notarized by Apple, which takes a paid
+> Apple Developer account. macOS blocks apps like that when they come through a web browser
+> ("Apple could not verify Clack is free of malware"), even though nothing was found. Apps
+> installed from Terminal aren't flagged that way, so Clack opens normally. For the same
+> reason, use the command rather than downloading Clack from the Releases page.
 
 ### Permissions
 
@@ -216,11 +191,9 @@ menu bar and open it again.
 
 <br>
 
-**To update**, run the [install command](#download-and-install) again. It quits Clack, replaces
-it with the latest release and opens it. Or quit Clack from the menu bar, download the new
-`Clack.dmg`, and drag Clack to Applications, replacing the old copy. Your settings, memory and
-models are kept. If the new version needs new libraries, Clack fetches just those on its next
-launch.
+**To update**, run the [install command](#install) again. It quits Clack, replaces it with the
+latest release and opens it. Your settings, memory and models are kept. If the new version needs
+new libraries, Clack fetches just those on its next launch.
 
 **You may have to grant the permissions again after an update.** macOS ties each permission
 to the exact build of an app that isn't from an identified developer, so it may see a new
@@ -267,7 +240,7 @@ Every hotkey can be rebound in Home > Settings.
 | **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
 | **pytest, Swift Testing, `bench/`** | 332 Python tests, 44 Swift tests and 14 benchmark scripts |
 | **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
-| **GitHub Actions** | Builds and publishes `Clack.dmg` for every version tag |
+| **GitHub Actions** | Builds and publishes the app for every version tag, for the install command to fetch |
 
 ### The process
 
@@ -282,7 +255,7 @@ Every hotkey can be rebound in Home > Settings.
    what was built, what was measured, and where reality differed from the plan.
 4. **Make it fast, then fix what's left.** A speed audit and a full bug audit
    ([`audit.md`](audit.md)), with every change logged in [`fixes.md`](fixes.md).
-5. **Ship it.** A DMG that sets itself up on first launch, so nobody needs a terminal.
+5. **Ship it.** One Terminal command installs an app that sets itself up on first launch.
 
 ### How it fits together
 
@@ -460,7 +433,7 @@ Found something else? [Open an issue](https://github.com/Kulgagan/Clack/issues).
 
 <br>
 
-To just use Clack, [download it](#download-and-install). To build it yourself you need an
+To just use Clack, [install it](#install). To build it yourself you need an
 Apple Silicon Mac on macOS 14.2+, [uv](https://docs.astral.sh/uv/) (`brew install uv`), the
 Xcode Command Line Tools (full Xcode is not needed) and about 12 GB of disk.
 
@@ -506,16 +479,19 @@ uv run --project brain python protocol/gen_fixtures.py   # after changing protoc
 `coords_calibration.py`, `stt_tts_bench.py`, `pointing_eval.py`, `explain_pointing_eval.py`,
 `scene_eval.py`, `dictation_eval.py` and `agent_smoke.py`.
 
-**Releases.** `scripts/build-dmg.sh` builds `dist/Clack.dmg`: an ad-hoc signed arm64 app with
-the brain and `config/models.toml` in `Contents/Resources` and uv in `Contents/MacOS`. Pushing a
-`v*` tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the
-DMG and attaches it to a GitHub Release:
+**Releases.** `scripts/build-release.sh` builds `dist/Clack.zip`: an ad-hoc signed arm64
+Clack.app with the brain and `config/models.toml` in `Contents/Resources` and uv in
+`Contents/MacOS`. Pushing a `v*` tag runs
+[`.github/workflows/release.yml`](.github/workflows/release.yml), which builds it and attaches it
+to a GitHub Release. The install command ([`scripts/install.sh`](scripts/install.sh)) always
+fetches the latest release's `Clack.zip`, and those fetches are what the download badge counts:
 
 ```sh
-git tag v1.0.0 && git push origin v1.0.0
+git tag v1.0.1 && git push origin v1.0.1
+CLACK_ZIP_URL=file://$PWD/dist/Clack.zip scripts/install.sh   # try a local build first
 ```
 
-On every launch the downloaded app runs `uv sync --frozen` before starting the brain. The first
+On every launch the installed app runs `uv sync --frozen` before starting the brain. The first
 time, this downloads Python and the libraries (the Engine progress bar); after that it only
 confirms nothing changed (about 20 ms). Nothing is ever written inside the app bundle.
 

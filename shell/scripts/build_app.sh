@@ -4,8 +4,8 @@
 # Calls: swift build (Package.swift), sed (fills __BRAIN_PROJECT__ / __BUILD_NUMBER__ in Info.plist),
 #     security + codesign (signing with the entitlements).
 # Needs: the Xcode Command Line Tools; optionally the "Clack Dev" identity from make_dev_cert.sh.
-# Output: build/Clack.app with Resources/web copied in (dev build; the downloadable DMG comes from
-#     scripts/build-dmg.sh, keep the two in step); BrainProcess.swift finds the brain
+# Output: build/Clack.app with Resources/web copied in (dev build; the released app comes from
+#     scripts/build-release.sh, keep the two in step); BrainProcess.swift finds the brain
 #     through the ClackBrainProject Info.plist key.
 set -euo pipefail
 cd "$(dirname "$0")/.."

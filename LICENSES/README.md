@@ -5,7 +5,7 @@
 | rough.js 4.6.6 | `shell/Clack/Resources/web/rough.min.js` | MIT (`roughjs-MIT.txt`) |
 | three.js r160 + OrbitControls | `shell/Clack/Resources/web/` | MIT (`threejs-MIT.txt`) |
 | Caveat font | `shell/Clack/Resources/web/Caveat.ttf` | SIL OFL 1.1 (`Caveat-OFL.txt`) |
-| uv (bundled in the downloadable app) | `Clack.app/Contents/MacOS/uv`, copied in by `scripts/build-dmg.sh` | MIT or Apache 2.0 (`uv-MIT.txt`, `uv-Apache-2.0.txt`) |
+| uv (bundled in the released app) | `Clack.app/Contents/MacOS/uv`, copied in by `scripts/build-release.sh` | MIT or Apache 2.0 (`uv-MIT.txt`, `uv-Apache-2.0.txt`) |
 | FrequencyWords en_50k (derived word list) | `brain/clack_brain/dictation/data/en_common_words.txt` | CC BY-SA 4.0 (`FrequencyWords-CC-BY-SA-4.0.txt`) |
 
 No code was copied from open-source Clicky (github.com/farzaa/clicky); the shell

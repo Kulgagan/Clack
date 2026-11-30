@@ -4,8 +4,8 @@
 //     (first-launch setup progress), proc_pid_rusage (uv's disk writes), URL resource values (free
 //     disk space), SecRandomCopyBytes (per-launch token), FileHandle (brain.log).
 // Needs: the brain project path from CLACK_BRAIN_PROJECT, Info.plist ClackBrainProject (set by
-//     build_app.sh) or the bundle's Resources/brain; uv, bundled in Contents/MacOS (the DMG,
-//     scripts/build-dmg.sh) or installed (Homebrew, ~/.local/bin or ~/.cargo/bin);
+//     build_app.sh) or the bundle's Resources/brain; uv, bundled in Contents/MacOS (the released
+//     app, scripts/build-release.sh) or installed (Homebrew, ~/.local/bin or ~/.cargo/bin);
 //     brain/clack_brain/__main__.py printing READY port=<n>.
 // Used by: App/AppDelegate.swift (start / stop; onEndpoint connects BrainClient; onSetup and
 //     onSetupFailed fill the first window's Engine row).

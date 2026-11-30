@@ -9,38 +9,37 @@
 # browser marks everything it downloads with the com.apple.quarantine flag, and Gatekeeper refuses
 # to open a quarantined app that Apple hasn't notarized until the user clicks "Open Anyway" in
 # System Settings. curl doesn't set that flag, so the app this script installs opens straight away.
-# It is the same Clack.app that is in the release's Clack.dmg, checked with codesign --verify.
+# It installs the Clack.app in the release's Clack.zip, checked with codesign --verify. Every run
+# downloads that zip once, which is what the README's download count counts.
 #
 # Env (all optional):
-#   CLACK_DMG_URL      the disk image to install (default: the latest release's Clack.dmg; a
-#                      file:// URL installs a local build or a Clack.dmg you already downloaded)
+#   CLACK_ZIP_URL      the zipped app to install (default: the latest release's Clack.zip; a
+#                      file:// URL installs a local build or a Clack.zip you already downloaded)
 #   CLACK_INSTALL_DIR  the folder Clack.app goes in (default: /Applications, or ~/Applications
 #                      when /Applications isn't writable)
 #   CLACK_NO_OPEN=1    don't open Clack at the end
-# Calls: curl, hdiutil (attach/detach), codesign (--verify), ditto, xattr, pgrep/ps/kill, open.
+# Calls: curl, ditto (unzip and copy), codesign (--verify), xattr, pgrep/ps/kill, open.
 # Needs: an Apple Silicon Mac on macOS 14.2 or later. No sudo.
-# Keep in step with: scripts/build-dmg.sh (Clack.app sits at the root of Clack.dmg) and
-#     .github/workflows/release.yml (the release asset is always named Clack.dmg).
+# Keep in step with: scripts/build-release.sh (Clack.app sits at the root of Clack.zip) and
+#     .github/workflows/release.yml (the release asset is always named Clack.zip).
 #
 # Everything runs inside main(), called on the last line, so a download of this script that
 # stops halfway does nothing.
 set -euo pipefail
 
 APP_NAME="Clack"
-DMG_URL="${CLACK_DMG_URL:-https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg}"
+ZIP_URL="${CLACK_ZIP_URL:-https://github.com/Kulgagan/Clack/releases/latest/download/Clack.zip}"
 MIN_MACOS="14.2"
 
 TMP=""
-MOUNT=""
 STAGED=""
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
-  if [[ -n "$MOUNT" ]]; then hdiutil detach -quiet "$MOUNT" 2>/dev/null || hdiutil detach -quiet -force "$MOUNT" 2>/dev/null || true; fi
   if [[ -n "$STAGED" ]]; then rm -rf "$STAGED"; fi
-  if [[ -n "$TMP" ]] && ! mount | grep -q " on $TMP/"; then rm -rf "$TMP"; fi
+  if [[ -n "$TMP" ]]; then rm -rf "$TMP"; fi
 }
 
 # True when dotted version $1 >= $2 (numbers only, up to three parts).
@@ -97,19 +96,17 @@ main() {
   dest="$(cd "$dest" && pwd -P)"
   local app="$dest/$APP_NAME.app"
 
-  TMP="$(cd "$(mktemp -d)" && pwd -P)"
+  TMP="$(mktemp -d)"
   say "Downloading $APP_NAME"
-  curl -fL --retry 3 --progress-bar -o "$TMP/$APP_NAME.dmg" "$DMG_URL" \
-    || die "could not download $DMG_URL. Check your connection and try again."
+  curl -fL --retry 3 --progress-bar -o "$TMP/$APP_NAME.zip" "$ZIP_URL" \
+    || die "could not download $ZIP_URL. Check your connection and try again."
 
   say "Checking the download"
-  MOUNT="$TMP/mnt"
-  mkdir "$MOUNT"
-  # attach checks the image's checksums, so a damaged download fails here.
-  hdiutil attach "$TMP/$APP_NAME.dmg" -nobrowse -readonly -noautoopen -mountpoint "$MOUNT" -quiet \
-    || die "the downloaded disk image is damaged. Run the installer again."
-  local src="$MOUNT/$APP_NAME.app"
-  [[ -d "$src" ]] || die "$APP_NAME.app is missing from the disk image."
+  # The zip's checksums make a damaged download fail here.
+  ditto -x -k "$TMP/$APP_NAME.zip" "$TMP/unzipped" 2>/dev/null \
+    || die "the download is damaged. Run the installer again."
+  local src="$TMP/unzipped/$APP_NAME.app"
+  [[ -d "$src" ]] || die "$APP_NAME.app is missing from the download."
   codesign --verify --deep --strict "$src" 2>/dev/null || die "the app in the download fails its signature check."
   local version
   version="$(plutil -extract CFBundleShortVersionString raw "$src/Contents/Info.plist" 2>/dev/null || echo "?")"
@@ -120,7 +117,7 @@ main() {
   rm -rf "$STAGED"
   ditto "$src" "$STAGED" || die "could not copy $APP_NAME.app into $dest (is the disk full?)."
   # Nothing here should carry the quarantine flag (curl doesn't set it), but a file:// URL may
-  # point at a disk image a browser downloaded. Clearing it is what lets the app open without
+  # point at a zip a browser downloaded. Clearing it is what lets the app open without
   # the Gatekeeper block.
   xattr -dr com.apple.quarantine "$STAGED" 2>/dev/null || true
   codesign --verify --deep --strict "$STAGED" 2>/dev/null || die "the copied app fails its signature check."
@@ -130,9 +127,6 @@ main() {
   fi
   mv "$STAGED" "$app"
   STAGED=""
-
-  hdiutil detach -quiet "$MOUNT" 2>/dev/null || true
-  MOUNT=""
 
   if [[ "${CLACK_NO_OPEN:-}" != "1" ]]; then
     say "Opening $APP_NAME"

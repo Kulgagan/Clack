@@ -1,8 +1,8 @@
-# Release: on a pushed tag like v0.1.0, build dist/Clack.dmg (ad-hoc signed, no Apple Developer
-# account or certificates) and attach it to a GitHub Release for that tag. The asset is always
-# named Clack.dmg, so https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg
-# (the README's download link) points at the newest release.
-# scripts/install.sh (the README's one-command install) downloads that same URL, so keep the name.
+# Release: on a pushed tag like v0.1.0, build dist/Clack.zip (Clack.app, ad-hoc signed, no Apple
+# Developer account or certificates) and attach it to a GitHub Release for that tag. The asset is
+# always named Clack.zip, so https://github.com/Kulgagan/Clack/releases/latest/download/Clack.zip
+# points at the newest release. scripts/install.sh (the README's one Terminal command) downloads
+# that URL, so keep the name; each of those downloads is what the README's download badge counts.
 name: Release
 
 on:
@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  dmg:
+  app:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -31,10 +31,10 @@ jobs:
           version: "0.13.10"
           enable-cache: false
 
-      - name: Build Clack.dmg
+      - name: Build Clack.zip
         env:
           CLACK_VERSION: ${{ github.ref_name }}
-        run: scripts/build-dmg.sh
+        run: scripts/build-release.sh
 
       - name: Publish the GitHub Release
         env:
@@ -43,7 +43,19 @@ jobs:
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             # Re-run for an existing release: replace the asset.
-            gh release upload "$TAG" dist/Clack.dmg --clobber
+            gh release upload "$TAG" dist/Clack.zip --clobber
           else
-            gh release create "$TAG" dist/Clack.dmg --title "Clack $TAG" --generate-notes --verify-tag
+            # These notes go above GitHub's generated list of changes.
+            cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          Install or update Clack by pasting this into Terminal:
+
+          ```sh
+          curl -fsSL https://raw.githubusercontent.com/Kulgagan/Clack/main/scripts/install.sh | bash
+          ```
+
+          Use the command rather than downloading `Clack.zip` here: macOS blocks apps that come
+          through a web browser and aren't notarized by Apple, and the command avoids that.
+          EOF
+            gh release create "$TAG" dist/Clack.zip --title "Clack $TAG" \
+              --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag
           fi

@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="300" height="72" viewBox="0 0 300 72" role="img" aria-label="Download Clack for Mac">
-  <title>Download Clack for Mac</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="72" viewBox="0 0 300 72" role="img" aria-label="Install Clack for Mac">
+  <title>Install Clack for Mac</title>
   <rect x="0.5" y="0.5" width="299" height="71" rx="18" fill="#111111"/>
   <rect x="1.5" y="1.5" width="297" height="69" rx="17" fill="none" stroke="#FFFFFF" stroke-opacity="0.08"/>
   <g transform="translate(26 22) scale(1.55)">
     <polygon points="0,0 18,7 9,9 7,18" fill="#FF5A36" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round"/>
   </g>
   <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Helvetica, Arial, sans-serif">
-    <text x="70" y="33" font-size="19" font-weight="600" fill="#F4EFE6">Download for Mac</text>
+    <text x="70" y="33" font-size="19" font-weight="600" fill="#F4EFE6">Install for Mac</text>
     <text x="70" y="52" font-size="12.5" font-weight="500" fill="#F4EFE6" fill-opacity="0.62">Free · Apple Silicon · macOS 14.2+</text>
   </g>
 </svg>
