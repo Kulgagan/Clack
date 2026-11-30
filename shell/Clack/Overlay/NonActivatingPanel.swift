@@ -23,7 +23,7 @@ class NonActivatingPanel: NSPanel {
         titlebarAppearsTransparent = true
         isMovableByWindowBackground = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        sharingType = .none
+        sharingType = RecordingVisibility.sharingType
         isReleasedWhenClosed = false
     }
 

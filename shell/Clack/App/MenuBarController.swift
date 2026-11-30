@@ -1,6 +1,6 @@
 // MenuBarController.swift: the menu bar icon and menu, plus the eval capture debug tool.
 //
-// Calls: NSStatusBar / NSMenu, AppDelegate (openHome, showOnboarding, setProfile), NSAlert,
+// Calls: NSStatusBar / NSMenu, AppDelegate (openHome, showOnboarding, setProfile), NSAlert, RecordingVisibility,
 //     EvalCapture (AXSnapshot, ScreenCapture, AX.focusedWindowTitle), NSWorkspace.
 // Needs: the AppDelegate.
 // Used by: App/AppDelegate.swift (status text from brain status messages, profile checkmarks).
@@ -8,12 +8,13 @@
 import AppKit
 import ClackCore
 
-/// Menu bar item: status line, Open Home, Profile, Permissions, Debug, Quit. Calls: see the file header. Needs: the AppDelegate.
+/// Menu bar item: status line, Open Home, Profile, Show in Screen Recordings, Permissions, Debug, Quit. Calls: see the file header. Needs: the AppDelegate.
 final class MenuBarController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let statusLine = NSMenuItem(title: "Starting...", action: nil, keyEquivalent: "")
     private let balanced = NSMenuItem(title: "Balanced (Qwen3.5-9B)", action: #selector(pickBalanced), keyEquivalent: "")
     private let quality = NSMenuItem(title: "Quality (Qwen3.8-27B)", action: #selector(pickQuality), keyEquivalent: "")
+    private let inRecordings = NSMenuItem(title: "Show Clack in Screen Recordings", action: #selector(toggleRecordings), keyEquivalent: "")
     private weak var app: AppDelegate?
 
     /// Build the menu. Calls: NSStatusBar, NSMenu. Needs: the AppDelegate.
@@ -37,6 +38,9 @@ final class MenuBarController: NSObject {
         pm.addItem(quality)
         profile.submenu = pm
         m.addItem(profile)
+        inRecordings.target = self
+        inRecordings.state = RecordingVisibility.shown ? .on : .off
+        m.addItem(inRecordings)
         m.addItem(withTitle: "Permissions and setup...", action: #selector(onboarding), keyEquivalent: "").target = self
         let debug = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")
         let dm = NSMenu()
@@ -80,6 +84,12 @@ final class MenuBarController: NSObject {
         a.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
         if a.runModal() == .alertFirstButtonReturn { app?.setProfile("quality") }
+    }
+
+    /// Let QuickTime, Zoom and other recorders see Clack, or hide it from them. Calls: RecordingVisibility.set. Needs: nothing.
+    @objc private func toggleRecordings() {
+        RecordingVisibility.set(!RecordingVisibility.shown)
+        inRecordings.state = RecordingVisibility.shown ? .on : .off
     }
 
     /// Calls: EvalCapture.capture. Needs: nothing.

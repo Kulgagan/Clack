@@ -20,7 +20,7 @@ final class OverlayPanel: NSPanel {
     private(set) var webReady = false
     private var pendingJS: [String] = []
 
-    /// Create a borderless, click-through, all-Spaces panel over the screen, hidden from capture,
+    /// Create a borderless, click-through, all-Spaces panel over the screen (other recorders see it per RecordingVisibility),
     /// and load overlay.html. Calls: WebAssets.configuration / url, WKWebView.load. Needs: an NSScreen.
     init(screen: NSScreen, displayId: UInt32) {
         self.displayId = displayId
@@ -35,7 +35,7 @@ final class OverlayPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
-        sharingType = .none  // never captured by other screen recorders either
+        sharingType = RecordingVisibility.sharingType  // Clack's own screenshot excludes it regardless
         content.frame = NSRect(origin: .zero, size: screen.frame.size)
         content.wantsLayer = true
         contentView = content

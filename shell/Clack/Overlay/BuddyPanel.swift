@@ -2,8 +2,8 @@
 //
 // Calls: BuddyCursorView (drawing and states), FlippedView (Overlay/OverlayPanel.swift),
 //     Displays.mouseGlobal, CGDisplayBounds, a 60 Hz Timer.
-// Needs: nothing else; the panel is click-through, on all Spaces, and hidden from screenshots
-//     (sharingType = .none).
+// Needs: nothing else; the panel is click-through, on all Spaces, and hidden from Clack's own screenshot
+//     (other recorders see it per RecordingVisibility).
 // Used by: Overlay/OverlayManager.swift (overlay.point flights, states), Control/DriveSession.swift.
 
 import AppKit
@@ -41,7 +41,7 @@ final class BuddyPanel: NSPanel {
         level = .screenSaver
         ignoresMouseEvents = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        sharingType = .none
+        sharingType = RecordingVisibility.sharingType
         isReleasedWhenClosed = false
         let c = FlippedView(frame: NSRect(origin: .zero, size: Self.size))
         c.wantsLayer = true
