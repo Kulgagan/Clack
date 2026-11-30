@@ -15,7 +15,8 @@
 # Needs: a Mac with Xcode or the Command Line Tools, and uv 0.8 or later (arm64).
 # Output: dist/Clack.dmg. The name has no version on purpose, so the README's
 #     releases/latest/download/Clack.dmg link always points at the newest build.
-# Used by: .github/workflows/release.yml, or by hand before a release.
+# Used by: .github/workflows/release.yml, or by hand before a release. scripts/install.sh installs
+#     the result and expects Clack.app at the root of the image.
 #
 # Why arm64 only: the brain runs its models on MLX, which needs Apple Silicon, so an Intel slice
 # would launch and then fail. Why the brain is bundled: the dev build (shell/scripts/build_app.sh)

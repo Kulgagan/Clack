@@ -17,6 +17,8 @@
       <img src="assets/readme/download-light.svg" alt="Download Clack for Mac" width="300">
     </picture>
   </a>
+  <br>
+  <sub>macOS asks you to allow it once. Or <a href="#download-and-install">install it with one Terminal command</a> and skip that.</sub>
 </p>
 
 <p align="center">
@@ -129,18 +131,30 @@ but it's tight next to a browser and other big apps.
 
 ## Download and install
 
-**[Download Clack for Mac (Clack.dmg)](https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg)**.
-The link always gets the latest release.
+**Easiest: one command.** Open Terminal (Applications > Utilities), paste this and press Return:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Kulgagan/Clack/main/scripts/install.sh | bash
+```
+
+It downloads the latest `Clack.dmg` from [Releases](https://github.com/Kulgagan/Clack/releases),
+puts Clack in Applications and opens it. You don't get macOS's "Apple could not verify Clack"
+block ([why](#why-macos-blocks-the-disk-image)), and you don't need your password. You can
+[read the script](scripts/install.sh) first. To update later, run the same command again.
+
+**Or download the disk image:**
+**[Clack.dmg](https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg)** (always
+the latest release).
+
+1. Open `Clack.dmg` and drag **Clack** onto the **Applications** folder.
+2. Open Clack from Applications. The first time, macOS blocks it and you have to allow it in
+   System Settings (see [Why macOS blocks the disk image](#why-macos-blocks-the-disk-image) below).
 
 [![Downloads](https://img.shields.io/github/downloads/Kulgagan/Clack/total?label=downloads)](https://github.com/Kulgagan/Clack/releases)
 
-1. Open `Clack.dmg` and drag **Clack** onto the **Applications** folder.
-2. Open Clack from Applications. The first time, macOS asks you to confirm it (see
-   [First launch](#first-launch-open-anyway) below). Clack runs in the menu bar.
-3. Grant the permissions the welcome window asks for (see [Permissions](#permissions)).
-
-While you do step 3, the welcome window shows Clack getting ready, with a progress bar for
-each part:
+Either way, Clack runs in the menu bar. Grant the permissions its welcome window asks for (see
+[Permissions](#permissions)). Meanwhile the window shows Clack getting ready, with a progress
+bar for each part:
 
 | Part | Download | What it is |
 |---|---|---|
@@ -155,19 +169,28 @@ hour, and you can keep using your Mac meanwhile. If the connection drops or the 
 up, the window says so and Clack tries again by itself. Interrupted downloads pick up where
 they stopped.
 
-### First launch: "Open Anyway"
+### Why macOS blocks the disk image
 
-Clack is free and isn't signed by an Apple-identified developer (there is no paid Developer
-ID or notarization), so macOS blocks it the first time you open it:
+If you installed with the Terminal command, skip this.
 
-1. Open Clack from Applications. macOS says it can't verify the app. Click **Done**.
+Clack is free and isn't notarized by Apple (that needs a paid Apple Developer ID). macOS blocks
+any app like that if it came through a web browser, and the first time you open it, it says
+**"Apple could not verify “Clack” is free of malware that may harm your Mac or compromise your
+privacy."** This doesn't mean anything was found. It means Apple hasn't checked this app. To
+open it:
+
+1. Click **Done** (not Move to Trash).
 2. Open **System Settings > Privacy & Security** and scroll down to the **Security** section.
-3. Next to the message about Clack, click **Open Anyway**, then confirm with your password.
+3. Next to "“Clack” was blocked to protect your Mac", click **Open Anyway**. Confirm with your
+   password or Touch ID, then click **Open Anyway** again if macOS asks.
 
-You only need to do this once for each version you install.
+You only need to do this once for each version you install. On macOS 15 and later,
+right-clicking the app and choosing Open no longer gets you past the block.
 
-**If macOS says "Clack is damaged and can't be opened"**, the app is fine. macOS's
-download quarantine flag is getting in the way. Clear it in Terminal and open Clack again:
+If you'd rather skip all that, or if macOS says **"Clack is damaged and can't be opened"**,
+run the [Terminal command](#download-and-install) instead. It works even if you already
+downloaded the disk image. Or clear the browser's download flag from the copy you have and open
+it again:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Clack.app
@@ -193,9 +216,11 @@ menu bar and open it again.
 
 <br>
 
-**To update**, quit Clack from the menu bar, download the new `Clack.dmg`, and drag Clack
-to Applications, replacing the old copy. Your settings, memory and models are kept. If
-the new version needs new libraries, Clack fetches just those on its next launch.
+**To update**, run the [install command](#download-and-install) again. It quits Clack, replaces
+it with the latest release and opens it. Or quit Clack from the menu bar, download the new
+`Clack.dmg`, and drag Clack to Applications, replacing the old copy. Your settings, memory and
+models are kept. If the new version needs new libraries, Clack fetches just those on its next
+launch.
 
 **You may have to grant the permissions again after an update.** macOS ties each permission
 to the exact build of an app that isn't from an identified developer, so it may see a new

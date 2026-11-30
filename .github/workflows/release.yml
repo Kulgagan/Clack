@@ -2,6 +2,7 @@
 # account or certificates) and attach it to a GitHub Release for that tag. The asset is always
 # named Clack.dmg, so https://github.com/Kulgagan/Clack/releases/latest/download/Clack.dmg
 # (the README's download link) points at the newest release.
+# scripts/install.sh (the README's one-command install) downloads that same URL, so keep the name.
 name: Release
 
 on:
