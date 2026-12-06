@@ -1,7 +1,8 @@
-"""Signal Lost: the score. A hybrid action cue written to the cut -> audio/music.wav (49.5 s, 48 kHz stereo).
+"""Signal Lost: the score. A hybrid action cue written to the cut -> audio/music.wav (50.42 s, 48 kHz stereo).
 
-133 1/3 BPM in D minor, on a grid that puts the logo's reveal, the tunnel exit (37.2 s) and the cut to the card
-(44.4 s) on downbeats: bar n = 4.8 + 1.8 n s. The music tells the story with the picture:
+133 1/3 BPM in D minor, on a grid that puts the logo's reveal, the tunnel exit (37.2 s), the express bursting out
+of the tunnel (44.4 s) and "Offline." (46.2 s) on downbeats: bar n = 4.8 + 1.8 n s. Times are on the edit clock
+(post/remix.py trims the film's first half second). The music tells the story with the picture:
 
   0.0   the station: a low drone under the passing train
   3.0   the train has gone and the screen says Clack: a reveal hit (bar -1), then a tick and a riser under the push
@@ -15,9 +16,12 @@
   30.0  dictation: the tick comes back, quiet urgency
   33.6  the train moves: two bars of build (toms, the ostinato opening, a riser) and a breath
   37.2  out of the tunnel: the drop. Drums, a 3-3-3-3-2-2 ostinato, stabs, a rising line
-  39.0  a hit under the titles: "No Wi-Fi." "No cloud." "...your Mac." and "Free." "Private." "Offline." on
-        beats 1, 2, 3 of the last bar, with a snare roll and a riser into a hard cut to black at 44.4
-  45.83 the cursor clacks into the wordmark: the last hit, D major, ringing out
+  39.0  a hit under the titles: "No Wi-Fi." "No cloud." "...your Mac." and "Free." "Private." on beats 1 and 2
+        of the last bar
+  43.5  the cut outside (beat 3): the groove drops out; a snare roll, a riser and a reversed cymbal over the rain
+  44.4  the express bursts out of the tunnel: the drop again, on D, for the one bar it takes to cross the frame
+  46.2  "Offline.": a last hit as the letters punch out of the black, closing with them to silence by 47.55
+  48.45 the cursor clacks into the wordmark: the last hit, D major, ringing out
 
 Every sound is synthesised here (band-limited additive oscillators, membrane drums, convolution reverb).
 """
@@ -27,7 +31,7 @@ import soundfile as sf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "audio")
-SR, DUR = 48000, 49.5
+SR, DUR = 48000, 1210 / 24
 N = int(SR * DUR)
 BEAT = 0.45
 S16 = BEAT / 4
@@ -360,17 +364,18 @@ for b in (16, 17):
 place(wet, riser(bar(18) - bar(16) - S16), bar(16), gain_db=-15)
 place(dry, kick(1.0), bar(16), gain_db=-6)
 
-# I. out of the tunnel: the drop, four bars to the card
-ROOTS = {18: "D", 19: "Bb", 20: "F", 21: "C"}
+# I. out of the tunnel: the drop, four bars; the cut outside on beat 3 of the fourth; one more bar for the express
+ROOTS = {18: "D", 19: "Bb", 20: "F", 21: "C", 22: "D"}
 QUAL = {"D": ["D", "F", "A"], "Bb": ["Bb", "D", "F"], "F": ["F", "A", "C"], "C": ["C", "E", "G"]}
-LINE = {19: m("A", 4), 20: m("C", 5), 21: m("D", 5)}                        # the rising line
-for b in range(18, 22):
+LINE = {19: m("A", 4), 20: m("C", 5), 21: m("D", 5), 22: m("F", 5)}         # the rising line
+for b in range(18, 23):
     t0 = bar(b)
     root = ROOTS[b]
     tones = QUAL[root]
     for n16 in range(16):
         tt = t0 + n16 * S16
-        if b == 21 and n16 in (6, 7): continue                # an eighth of nothing before "Offline."
+        if b == 21 and n16 >= 8: continue                     # the cut outside: the groove drops out
+        if b == 22 and n16 >= 14: continue                    # an eighth of nothing before "Offline."
         oct_ = 2 if NOTE[root] <= NOTE["D"] else 1
         bn = 12 * (oct_ + 1) + NOTE[root]
         place(dry, bass_note(bn + (12 if n16 in (3, 9, 14) else 0), S16 * 0.85, 1500, accent=0.65 + 0.35 * ACC[n16]), tt,
@@ -386,35 +391,40 @@ for b in range(18, 22):
     st = [12 * 3 + NOTE[tones[0]], 12 * 3 + NOTE[tones[1]], 12 * 3 + NOTE[tones[2]], 12 * 2 + NOTE[tones[0]]]
     place(dry, braam(st, dur=0.9, peak_fc=2600, attack=0.008, release=0.5), t0, gain_db=-12)
     if b in LINE:
-        ln = int(SR * 1.9)
+        ln = int(SR * (1.9 if b < 21 else 0.86 if b == 21 else 1.7))
         lead = unison(hz(LINE[b]), ln, 2400, voices=4, spread=8, width=0.7) * env_adsr(ln, a=0.12, d=0.6, s=0.8, r=0.3)[:, None]
         lead += unison(hz(LINE[b] - 12), ln, 1600, voices=3, spread=8) * env_adsr(ln, a=0.12, d=0.6, s=0.8, r=0.3)[:, None] * 0.6
         place(dry, lead, t0, gain_db=-16); place(wet, lead, t0, gain_db=-14)
-# the drop itself, and a hit under each title
-place(dry, braam([m("D", 1), m("A", 1), D, F, A], dur=2.2), bar(18), gain_db=-4)
-place(dry, boom(2.5), bar(18), gain_db=-3); place(wet, boom(2.5), bar(18), gain_db=-8)
+# the drop itself (and again as the express comes out), and a hit under each title
+for t in (bar(18), bar(22)):
+    place(dry, braam([m("D", 1), m("A", 1), D, F, A], dur=2.2 if t < bar(22) else 1.7), t, gain_db=-4)
+    place(dry, boom(2.5), t, gain_db=-3); place(wet, boom(2.5), t, gain_db=-8)
+place(wet, taiko(0.8), bar(22), gain_db=-6)
 HITS = [(bar(19), -8, 1.6), (bar(19) + 2 * BEAT, -10, 1.6),                  # No Wi-Fi. / No cloud.
         (bar(20) + 2 * BEAT, -9, 1.6),                                       # ...your Mac.
-        (bar(21), -8, 0.4), (bar(21) + BEAT, -4.5, 0.4), (bar(21) + 2 * BEAT, -3, 2.0)]   # Free. Private. Offline.
+        (bar(21), -8, 0.4), (bar(21) + BEAT, -4.5, 0.4),                     # Free. Private.
+        (bar(23), -3, 2.0)]                                                  # Offline.
 for h, g, ln in HITS:                                    # (short booms on the beats so each one is heard)
     place(dry, boom(ln), h, gain_db=g); place(wet, boom(ln), h, gain_db=g - 4)
     st_len = 1.0 if ln >= 1 else 0.42                    # the quick ones stop before the next beat
     place(dry, braam([m("D", 2), m("A", 2), m("D", 3)], dur=st_len, peak_fc=2800, attack=0.006, release=st_len / 2), h,
           gain_db=g - 4)
-# the last beat climbs: a snare roll and a riser into the cut
-for n16 in range(12, 16):
-    place(dry, snare(), bar(21) + n16 * S16, gain_db=-18 + 3 * (n16 - 12))
+# outside, waiting for it: a snare roll in sixteenths, a riser and a reversed cymbal into the express (44.4)
+for n16 in range(8, 16):
+    place(dry, snare(), bar(21) + n16 * S16, gain_db=-22 + 1.8 * (n16 - 8))
 place(wet, riser(1.8), bar(21), gain_db=-15)
+place(wet, revcym(2 * BEAT), bar(22) - 2 * BEAT, gain_db=-14)
 
 # ------------------------------------------------------------------ mixdown
 mix = dry + reverb(wet, decay=2.8, hi=5500, predelay=0.025)
-# the cut to black: everything stops dead at 44.4 (a 15 ms fade so it does not click)
-T_CARD = bar(22)
+# "Offline." closes to black (its letters shut 47.08-47.5): the music closes with it, silent by 47.55
+T_SHUT0, T_SHUT1 = 47.0, 47.55
 tt = np.arange(N) / SR
-mix *= np.clip((T_CARD - tt) / 0.015, 0, 1)[:, None]
+mix *= (0.5 + 0.5 * np.cos(np.pi * np.clip((tt - T_SHUT0) / (T_SHUT1 - T_SHUT0), 0, 1)))[:, None]
 
-# J. the cursor clacks into the wordmark: D major, ringing out over the card
-T_CLACK = T_CARD + 1.43
+# J. the cursor clacks into the wordmark on bar 24, beat 2 (the card starts at 47.58): D major, ringing out
+T_CARD = 1142 / 24
+T_CLACK = bar(24) + BEAT
 fin = braam([m("D", 1), m("A", 1), m("D", 2), m("Gb", 2), m("A", 2), m("D", 3)], dur=4.0, peak_fc=2200, attack=0.01, release=3.0)
 place(end_hit, fin, T_CLACK, gain_db=-3)
 place(end_hit, boom(3.6), T_CLACK, gain_db=-2)

@@ -21,23 +21,28 @@ R = os.path.join(ROOT, "renders")
 SEQ = os.path.join(ROOT, "screens", "seq")
 W, H, BAR = 1920, 804, 138
 
-# the edit: (source, frames) with frames either a count (1..n) or a list of source frames. 1188 = 49.5 s
-CARD = list(range(1, 94)) + list(range(116, 145))      # the card's still hold shortened; its hit and fade kept
+# the edit: (source, frames) with frames either a count (1..n) or a list of source frames. Times below are on the
+# edit clock, which the music, the sound and the overlays keep; the film starts HEAD frames into it (the station's
+# first half second is cut), so it runs 1210 - 12 = 1198 frames, 49.92 s.
+HEAD = 12
 EDIT = [("s00", 120),                                   # 0:00.0 station: the train, the logo, the push
         ("open", 96),                                   # 0:05.0 titles (Remotion), into the laptop screen
         ("s02b", 72),                                   # 0:09.0 pull back from the screen into the carriage
         ("s03", 30), ("s03w", 18),                      # 0:12.0 tunnel, Wi-Fi dies
         ("s04", 72), ("s05", 288), ("s06", 168),        # 0:14.0 ask, answer, dictate
-        ("s07", 72), ("s08", 130),                      # 0:36.0 out of the tunnel, the city under the Drop titles
-        ("card", CARD)]                                 # 0:44.4
-# overlays: (sequence in screens/seq, first film frame (1-based), frames)
-OVERLAYS = [("NoSignal", 330, 18), ("KeysAsk", 375, 54), ("KeysDictate", 699, 60), ("Drop", 937, 130)]
+        ("s07", 72), ("s08", 108),                      # 0:36.0 out of the tunnel, the city under the Drop titles
+        ("s09", 98),                                    # 0:43.5 outside: the express out of a tunnel, side-on, then "Offline."
+        ("card", 68)]                                   # 0:47.58 the end card (clack on 48.45)
+# overlays: (sequence in screens/seq, first edit frame (1-based), frames)
+OVERLAYS = [("NoSignal", 330, 18), ("KeysAsk", 375, 54), ("KeysDictate", 699, 60), ("Drop", 937, 108),
+            ("Offline", 1110, 33)]
 # per-shot grade: exposure in stops, warmth (+ warmer), halation amount, strength of the film's look
 GRADE = {
     "s00": dict(exp=0.10, warm=0.00, look=1.15),
     "s02b": dict(exp=0.20, warm=0.02), "s03": dict(exp=0.15, warm=0.0),
     "s03w": dict(exp=0.0, warm=0.0), "s04": dict(exp=0.15, warm=0.02), "s05": dict(exp=0.05, warm=0.02),
     "s06": dict(exp=0.20, warm=0.02), "s07": dict(exp=0.35, warm=0.03), "s08": dict(exp=0.30, warm=0.02),
+    "s09": dict(exp=0.25, warm=0.0),
     "card": dict(exp=0.0, warm=0.0, hal=0.3, look=0.45),   # large white type: keep the glow to a breath
 }
 TITLES = dict(exp=0.0, warm=0.0, hal=0.45, look=1.0)
@@ -65,19 +70,20 @@ def src_path(name, i):
 
 
 def timeline():
-    """[(film frame, source, source frame)] for the whole cut."""
-    out, fno = [], 0
+    """[(film frame, source, source frame)] for the whole cut (film frame = edit frame - HEAD)."""
+    out, e = [], 0
     for name, n in EDIT:
         for i in (range(1, n + 1) if isinstance(n, int) else n):
-            fno += 1
-            out.append((fno, name, i))
+            e += 1
+            if e > HEAD: out.append((e - HEAD, name, i))
     return out
 
 
 def overlay_path(fno):
+    e = fno + HEAD
     for seq, a, n in OVERLAYS:
-        if a <= fno < a + n:
-            return os.path.join(SEQ, seq, f"{fno - a + 1:04d}.png")
+        if a <= e < a + n:
+            return os.path.join(SEQ, seq, f"{e - a + 1:04d}.png")
     return None
 
 

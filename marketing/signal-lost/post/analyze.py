@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from assemble import EDIT, ROOT, R, W, H, BAR
+from assemble import EDIT, HEAD, ROOT, R, W, H, BAR
 
 OUT = os.path.join(R, "report")
 FPS = 24
@@ -27,7 +27,7 @@ FPS = 24
 
 def edit_cuts():
     """Film times (s) where one source hands over to the next, with the pair's names."""
-    out, f = [], 0
+    out, f = [], -HEAD
     for (a, n), (b, _) in zip(EDIT, EDIT[1:]):
         f += n if isinstance(n, int) else len(n)
         out.append((f / FPS, a, b))
@@ -35,12 +35,15 @@ def edit_cuts():
 
 
 SEAMLESS = {("s00", "open"), ("open", "s02b")}           # built to cut together invisibly
-# sound written to picture: (film time s, what) -- an onset should be there
+# sound written to picture: (edit time s, what) -- an onset should be there (film time = edit time - HEAD / FPS)
 HITS = [(1.0, "the express's nose enters the frame"), (3.0, "reveal hit (bar -1)"), (6.15, "It answers."),
         (7.05, "And points."), (7.95, "Anywhere."), (12.58, "into the tunnel: braam"), (15.93, "control+option press"),
         (37.2, "the drop"), (39.0, "No Wi-Fi."), (39.9, "No cloud."), (41.7, "...your Mac."), (42.6, "Free."),
-        (43.05, "Private."), (43.5, "Offline."), (45.83, "the cursor clacks into the wordmark")]
-SILENT = [(44.45, 45.75, "the card before the clack")]      # (the tape stop silences the score only)
+        (43.05, "Private."), (44.4, "the express bursts out of the tunnel"), (46.2, "Offline."),
+        (48.45, "the cursor clacks into the wordmark")]
+SILENT = [(47.6, 48.35, "the black before the clack")]      # (the tape stop silences the score only)
+HITS = [(t - HEAD / FPS, w) for t, w in HITS]
+SILENT = [(a - HEAD / FPS, b - HEAD / FPS, w) for a, b, w in SILENT]
 
 
 def run(cmd, **kw):
@@ -157,7 +160,7 @@ def report(path, ref=None):
     v = next(s for s in j["streams"] if s["codec_type"] == "video")
     a = next((s for s in j["streams"] if s["codec_type"] == "audio"), None)
     dur = float(j["format"]["duration"])
-    expect_frames = sum(n if isinstance(n, int) else len(n) for _, n in EDIT)
+    expect_frames = sum(n if isinstance(n, int) else len(n) for _, n in EDIT) - HEAD
     frames, black, freeze = video_pass(path)
     lo, loud, sil, pcm = audio_pass(path)
     ft, flux = onset_curve(pcm)
@@ -202,10 +205,10 @@ def report(path, ref=None):
           f"- colour tags: range {v.get('color_range', '?')}, matrix {v.get('color_space', '?')}, primaries "
           f"{v.get('color_primaries', '?')}, transfer {v.get('color_transfer', '?')} "
           f"({ok(v.get('color_space') == 'bt709' and v.get('color_range') == 'tv')})"]
-    fno, rows = 0, []
+    fno, rows = -HEAD, []
     for name, n in EDIT:
         k = n if isinstance(n, int) else len(n)
-        seg = frames[fno:fno + k]; fno += k
+        seg = frames[max(fno, 0):fno + k]; fno += k
         if not seg: continue
         g = lambda key: np.array([f.get("lavfi.signalstats." + key, 0) for f in seg])
         rows.append(f"| {name} | {g('YAVG').mean():.0f} | {g('YLOW').mean():.0f} | {g('YHIGH').mean():.0f} | "
