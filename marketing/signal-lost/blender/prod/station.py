@@ -611,6 +611,7 @@ def render_settings(s, spp, res, preview):
     r.use_motion_blur = not preview or os.environ.get("MBLUR") == "1"
     r.motion_blur_shutter = 0.5
     r.image_settings.file_format = "PNG"; r.image_settings.color_depth = "16"
+    r.image_settings.color_mode = "RGB"          # as the transfer videos come back: a sequence must not change format
     s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Base Contrast"
     r.film_transparent = False
 
