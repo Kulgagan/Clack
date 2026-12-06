@@ -374,6 +374,7 @@ for b in range(18, 23):
     tones = QUAL[root]
     for n16 in range(16):
         tt = t0 + n16 * S16
+        if b == 21 and n16 == 3: continue                     # a sixteenth of air before "Private."
         if b == 21 and n16 >= 8: continue                     # the cut outside: the groove drops out
         if b == 22 and n16 >= 14: continue                    # an eighth of nothing before "Offline."
         oct_ = 2 if NOTE[root] <= NOTE["D"] else 1
@@ -406,7 +407,7 @@ HITS = [(bar(19), -8, 1.6), (bar(19) + 2 * BEAT, -10, 1.6),                  # N
         (bar(23), -3, 2.0)]                                                  # Offline.
 for h, g, ln in HITS:                                    # (short booms on the beats so each one is heard)
     place(dry, boom(ln), h, gain_db=g); place(wet, boom(ln), h, gain_db=g - 4)
-    st_len = 1.0 if ln >= 1 else 0.42                    # the quick ones stop before the next beat
+    st_len = 1.0 if ln >= 1 else 0.34                    # the quick ones are gone before the next beat
     place(dry, braam([m("D", 2), m("A", 2), m("D", 3)], dur=st_len, peak_fc=2800, attack=0.006, release=st_len / 2), h,
           gain_db=g - 4)
 # outside, waiting for it: a snare roll in sixteenths, a riser and a reversed cymbal into the express (44.4)
