@@ -48,6 +48,10 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
 2. **3D shots**: `blender/prod/shots.py` builds and renders each shot (carriage, exterior, rain, rigged
    passenger, laptop). `blender/render_all.sh` renders all eight at 1920x804, resumable, into `renders/sNN/`.
    Preview a frame: `/opt/blender/bin/python blender/prod/shots.py shot=s05 preview=1 frames=200`.
+   On several machines: `blender/remote_render.sh s05 1 144` sets up a fresh machine, renders that range and
+   encodes it to `transfer/s05_1-144.mp4` (10-bit 4:4:4, ~50 dB against the PNGs); every random choice is
+   seeded, so ranges from different machines cut together. `post/collect.sh` fetches the
+   `claude/signal-lost-render-*` branches the workers push and unpacks them into `renders/sNN/`.
 3. **Insert, card, supers**: `python3 post/wifi_insert.py` (LCD macro -> `renders/s03w/`),
    `node screens/seq.js page endcard.html endcard 0 144` (dark end card),
    `node screens/seq.js supers supers.html supers 0 168` (titles over s08).
