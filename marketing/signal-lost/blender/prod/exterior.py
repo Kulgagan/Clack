@@ -257,6 +257,32 @@ class Exterior:
                 self.sodium.append(l)
             x += self.rng.uniform(35, 50)
 
+    def passing_lights(self, x0, x1, step=24.0, y=-4.4, z=2.3, energy=4000.0, seed=5, tilt=76.0,
+                       colors=((1.0, 0.45, 0.12),)):
+        """Low trackside lamps that really light the carriage: as the train passes each one, window-shaped
+        patches of light sweep through the interior (the decorative city emitters light nothing)."""
+        r = random.Random(seed)
+        c = coll("passing_lights", self.c)
+        pole = principled("lamp_pole", (0.04, 0.04, 0.04), 0.5, metal=0.5)
+        heads = {col: emission(f"lamp_head{i}", col, 60) for i, col in enumerate(colors)}
+        side = -1 if y < 0 else 1
+        x = x0
+        while x < x1:
+            col = r.choice(colors)
+            yo = y + side * 0.35
+            self._own(box("lamp_pole", x - 0.06, x + 0.06, yo - 0.06, yo + 0.06, FLOOR_Z, z + 0.25, pole, c))
+            self._own(box("lamp_arm", x - 0.04, x + 0.04, min(yo, y), max(yo, y), z + 0.18, z + 0.25, pole, c))
+            self._own(box("lamp_head", x - 0.22, x + 0.22, y - 0.12, y + 0.12, z, z + 0.16, heads[col], c))
+            bpy.ops.object.light_add(type="SPOT", location=(x, y, z - 0.02))
+            l = bpy.context.object
+            for cc in l.users_collection: cc.objects.unlink(l)
+            link(l, c); self._own(l)
+            l.data.energy = energy * r.uniform(0.8, 1.15); l.data.color = col
+            l.data.spot_size = math.radians(115); l.data.spot_blend = 0.25; l.data.shadow_soft_size = 0.12
+            l.rotation_euler = (math.radians(-tilt * side), 0, 0)
+            x += step * r.uniform(0.85, 1.15)
+        return c
+
     # ------------------------------------------------------------ animation
     def at(self, frame, s):
         """Key the journey position s (m) at frame; use linear interpolation between keys."""

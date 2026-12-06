@@ -21,6 +21,22 @@ def _frame(fwd, palm):
     return Matrix((f, n.cross(f), n)).transposed()
 
 
+def _fabric_folds(ob):
+    """Soft folds and puckers in the cotton fleece, so the hood is not a smooth shell. UV-mapped, so the
+    folds stay put on the cloth as the armature moves it; added after the subdivision for fine detail."""
+    big = bpy.data.textures.new(ob.name + "_folds", "CLOUDS"); big.noise_scale = 0.10; big.noise_depth = 2
+    fine = bpy.data.textures.new(ob.name + "_pucker", "CLOUDS"); fine.noise_scale = 0.025; fine.noise_depth = 1
+    sub = next((i for i, m in enumerate(ob.modifiers) if m.type == "SUBSURF"), None)
+    for tex, st in ((big, 0.010), (fine, 0.0022)):
+        md = ob.modifiers.new(tex.name, "DISPLACE")
+        md.texture = tex; md.texture_coords = "UV"; md.strength = st; md.mid_level = 0.5
+        if sub is not None:
+            bpy.context.view_layer.objects.active = ob
+            with bpy.context.temp_override(object=ob):
+                bpy.ops.object.modifier_move_to_index(modifier=md.name, index=sub + 1)
+            sub += 1
+
+
 def two_bone(S, W, a, b, pole):
     d = W - S
     L = min(max(d.length, abs(a - b) + 1e-4), a + b - 1e-4)
@@ -46,6 +62,9 @@ class Person:
         for ob in self.parts:
             if ob.name.startswith("person_skin"):
                 for i, sl in enumerate(ob.material_slots): ob.data.materials[i] = skin
+        for ob in self.parts:
+            if ob.name in ("person_hood", "person_hoodie"):
+                _fabric_folds(ob)
         self.c = c
         self.pb = self.rig.pose.bones
         self.B = self.rig.data.bones

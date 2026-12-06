@@ -300,6 +300,7 @@ def s07():
     sh = Shot("s07")
     s_exit = EXIT - sh.wx
     sh.journey(lambda t: s_exit + 8.0 * (t - 1.2) + 0.6 * (t * t - 1.44), step=2)
+    sh.ext.passing_lights(EXIT + 9, EXIT + 120, step=21.0)
     sh.car.set_lights(0.16)
     dim_facades(0.3)
     sh.seated(); sh.left_home(); sh.right_home(); sh.pose_key(1)
@@ -313,13 +314,15 @@ def s08():
     sh = Shot("s08")
     sh.journey(lambda t: EXIT + 140 + 13.0 * t)
     sh.ext.bokeh_field(EXIT + 120, EXIT + 360, 600, seed=23)
+    sh.ext.passing_lights(EXIT + 150, EXIT + 380, step=34.0, y=-5.0, z=3.2, energy=2600, seed=8, tilt=70,
+                          colors=((1.0, 0.45, 0.12), (1.0, 0.45, 0.12), (0.78, 0.86, 1.0)))
     dim_facades(0.3)
     sh.car.set_lights(0.22)
     sh.seated(); sh.left_home(); sh.right_home(); sh.pose_key(1)
     # from the aisle, low behind the passenger: the hood against the rain and the passing lights
-    foc = Vector((-0.62, -1.02, 1.12))
-    sh.cam([(1, Vector((-1.38, -0.22, 1.40)), Vector((-0.10, -1.46, 1.06)), 35, 2.4, foc),
-            (sh.N, Vector((-1.30, -0.30, 1.38)), Vector((-0.06, -1.48, 1.06)), 35, 2.4, foc)])
+    foc = Vector((-0.62, -1.02, 1.22))
+    sh.cam([(1, Vector((-1.20, -0.55, 1.50)), Vector((0.12, -1.50, 1.24)), 30, 2.8, foc),
+            (sh.N, Vector((-1.12, -0.60, 1.49)), Vector((0.16, -1.52, 1.24)), 30, 2.8, foc)])
     return sh
 
 
