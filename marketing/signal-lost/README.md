@@ -115,7 +115,7 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
      rendered in chunks cuts together (SSIM of consecutive frames at the chunk boundaries against their neighbours).
    - Encodes convert RGB to YUV with the BT.709 matrix they are tagged with (`scale=out_color_matrix=bt709`); left to
      its default, ffmpeg uses BT.601 and saturated greens come back about 16% weaker.
-   - The web copy (47 MB; SSIM 0.975 / PSNR 44.7 dB against the master): `ffmpeg -i signal-lost.mp4 -c:v libx264
+   - The web copy (49 MB; SSIM 0.975 / PSNR 44.7 dB against the master): `ffmpeg -i signal-lost.mp4 -c:v libx264
      -preset slow -crf 21 -tune film -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv
      -c:a copy -movflags +faststart signal-lost-web.mp4`.
 
