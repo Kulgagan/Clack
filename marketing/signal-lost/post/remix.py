@@ -41,11 +41,11 @@ def ducker(voice, depth_db, thresh_db=-45, look=0.10, hold=0.30, smooth=0.12):
 
 
 music = (MUSIC * env([0, 2.9, 3.0, 4.6, 4.8, 8.4, 9.0, 12.4, 12.6, 13.4, 13.8, 36.6, 37.2, 49.5],
-                      [-6.0, -6.0, -3.0, -3.0, -1.5, -1.5, -3.0, -3.0, -5.0, -5.0, -3.0, -3.0, -1.5, -1.5])
+                      [-6.0, -6.0, -1.0, -3.0, -1.5, -1.5, -3.0, -3.0, -5.0, -5.0, -3.0, -3.0, -1.5, -1.5])
          * ducker(S["passenger"] + S["clack"], -5.0))
 sting = S["sting"] * env([0, 46.35, 46.8, 49.5], [0, 0, -60, -60])
 
-mix = (S["station"]
+mix = (S["station"] * env([0, 2.95, 3.08, 3.6, 49.5], [0, 0, -9, -6, -6])  # the tail clears: room for the reveal
        + S["train"] * db(-3.5) * env([0, 37.4, 38.4, 49.5], [0, 0, -6, -6])   # the drop: the score takes over
        + S["tunnel"]
        + S["rain"] * db(2.0)

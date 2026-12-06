@@ -370,6 +370,7 @@ for b in range(18, 22):
     tones = QUAL[root]
     for n16 in range(16):
         tt = t0 + n16 * S16
+        if b == 21 and n16 in (6, 7): continue                # an eighth of nothing before "Offline."
         oct_ = 2 if NOTE[root] <= NOTE["D"] else 1
         bn = 12 * (oct_ + 1) + NOTE[root]
         place(dry, bass_note(bn + (12 if n16 in (3, 9, 14) else 0), S16 * 0.85, 1500, accent=0.65 + 0.35 * ACC[n16]), tt,
@@ -392,12 +393,14 @@ for b in range(18, 22):
 # the drop itself, and a hit under each title
 place(dry, braam([m("D", 1), m("A", 1), D, F, A], dur=2.2), bar(18), gain_db=-4)
 place(dry, boom(2.5), bar(18), gain_db=-3); place(wet, boom(2.5), bar(18), gain_db=-8)
-HITS = [(bar(19), -8), (bar(19) + 2 * BEAT, -10),                            # No Wi-Fi. / No cloud.
-        (bar(20) + 2 * BEAT, -9),                                            # ...your Mac.
-        (bar(21), -8), (bar(21) + BEAT, -7), (bar(21) + 2 * BEAT, -5)]       # Free. Private. Offline.
-for h, g in HITS:
-    place(dry, boom(1.6), h, gain_db=g); place(wet, boom(1.6), h, gain_db=g - 4)
-    place(dry, braam([m("D", 2), m("A", 2), m("D", 3)], dur=1.0, peak_fc=2800, attack=0.006, release=0.5), h, gain_db=g - 4)
+HITS = [(bar(19), -8, 1.6), (bar(19) + 2 * BEAT, -10, 1.6),                  # No Wi-Fi. / No cloud.
+        (bar(20) + 2 * BEAT, -9, 1.6),                                       # ...your Mac.
+        (bar(21), -8, 0.4), (bar(21) + BEAT, -4.5, 0.4), (bar(21) + 2 * BEAT, -3, 2.0)]   # Free. Private. Offline.
+for h, g, ln in HITS:                                    # (short booms on the beats so each one is heard)
+    place(dry, boom(ln), h, gain_db=g); place(wet, boom(ln), h, gain_db=g - 4)
+    st_len = 1.0 if ln >= 1 else 0.42                    # the quick ones stop before the next beat
+    place(dry, braam([m("D", 2), m("A", 2), m("D", 3)], dur=st_len, peak_fc=2800, attack=0.006, release=st_len / 2), h,
+          gain_db=g - 4)
 # the last beat climbs: a snare roll and a riser into the cut
 for n16 in range(12, 16):
     place(dry, snare(), bar(21) + n16 * S16, gain_db=-18 + 3 * (n16 - 12))
