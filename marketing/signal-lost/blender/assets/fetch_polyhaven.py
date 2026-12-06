@@ -1,6 +1,7 @@
 """Fetch CC0 Poly Haven textures/HDRIs used by the film (2k)."""
 import json, os, sys, urllib.request
-TEX = ["caban", "jogging_melange", "dirty_carpet", "concrete_panels", "fabric_pattern_07", "floral_jacquard"]
+TEX = ["caban", "jogging_melange", "dirty_carpet", "concrete_panels", "fabric_pattern_07", "floral_jacquard",
+       "concrete_floor_worn_001", "gravel_stones", "rusty_metal_02"]   # + the station (s00)
 HDRI = ["neuer_zollhof", "dresden_station_night"]
 MAPS = {"Diffuse": "diff", "nor_gl": "nor", "Rough": "rough", "Displacement": "disp"}
 here = os.path.dirname(os.path.abspath(__file__))

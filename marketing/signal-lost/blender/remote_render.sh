@@ -23,16 +23,20 @@ if ! /opt/blender/bin/python -c "import bpy" 2>/dev/null; then
 fi
 mkdir -p assets/tex assets/hdri
 log "textures"; /opt/blender/bin/python assets/fetch_polyhaven.py > /dev/null
-if [ ! -s assets/person.blend ]; then log "building the passenger"; /opt/blender/bin/python build_body.py > /tmp/build_body.log 2>&1; fi
-if [ "$(ls ../screens/seq/main 2>/dev/null | wc -l)" -lt 672 ]; then
+if [ "$SHOT" != s00 ] && [ ! -s assets/person.blend ]; then log "building the passenger"; /opt/blender/bin/python build_body.py > /tmp/build_body.log 2>&1; fi
+if [ "$SHOT" != s00 ] && [ "$(ls ../screens/seq/main 2>/dev/null | wc -l)" -lt 672 ]; then
   log "shooting the laptop screen sequence (672 frames)"
   (cd ../screens && node seq.js shot main 4.0 672)
 fi
 
 log "rendering $SHOT $A-$B"
 find "$ROOT/renders" -name '*.png' -size 0 -delete 2>/dev/null || true
-/opt/blender/bin/python prod/shots.py shot=$SHOT range=$A-$B > /tmp/render_$SHOT.log 2>&1
-n=$(seq $A $B | while read f; do [ -s "$ROOT/renders/$SHOT/$(printf %04d $f).png" ] && echo; done | wc -l)
+if [ "$SHOT" = s00 ]; then                              # the station: its own scene, no passenger or laptop
+  /opt/blender/bin/python prod/station.py range=$A-$B > /tmp/render_$SHOT.log 2>&1
+else
+  /opt/blender/bin/python prod/shots.py shot=$SHOT range=$A-$B > /tmp/render_$SHOT.log 2>&1
+fi
+n=$(seq $A $B | while read f; do [ -s "$ROOT/renders/$SHOT/$(printf %04d $f).png" ] && echo || true; done | wc -l)
 if [ "$n" -ne $((B - A + 1)) ]; then log "only $n of $((B - A + 1)) frames rendered; see /tmp/render_$SHOT.log"; exit 1; fi
 
 mkdir -p "$ROOT/transfer"

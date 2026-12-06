@@ -1,0 +1,19 @@
+{
+  "name": "signal-lost-motion",
+  "private": true,
+  "description": "Signal Lost: the motion-graphics shots (Remotion). Rendered to PNG sequences that post/assemble.py cuts into the film.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.548",
+    "@remotion/cli": "^4.0.548",
+    "@remotion/renderer": "^4.0.548",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.548",
+    "typescript": "^7.0.2"
+  }
+}

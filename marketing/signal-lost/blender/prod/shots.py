@@ -26,7 +26,8 @@ SEQ_N = 672
 # ~200 px soft already, so motion blur there only doubled the cost.
 SHOTS = {"s01": (0.0, 96, False, 12), "s02": (4.0, 96, False, 10), "s03": (8.0, 30, True, 12),
          "s04": (10.0, 72, False, 10), "s05": (13.0, 288, False, 8), "s06": (25.0, 168, False, 8),
-         "s07": (32.0, 120, True, 12), "s08": (37.0, 168, True, 12)}
+         "s07": (32.0, 120, True, 12), "s08": (37.0, 168, True, 12),
+         "s02b": (5.75, 72, False, 10)}
 OUT = os.path.join(ROOT, "renders")
 TP = LAPTOP_AT + Vector((-0.0555, 0.0, LAP_H))          # trackpad centre (world)
 
@@ -206,6 +207,47 @@ def s02():
     return sh
 
 
+def s02b():
+    """Out of the screen. Frame 1 is square on the laptop's screen, the screen's width filling the frame (Open, the
+    Remotion titles, lands on exactly this picture). The camera eases back and rises over the passenger's right
+    shoulder, orbiting the screen, until it rests behind the seat: hood, laptop, coffee, rain on the window."""
+    sh = Shot("s02b")
+    sh.journey(lambda t: 230 + 11.0 * (t + sh.T0 - 4.0))           # carries on s02's run through the city
+    sh.car.set_lights(0.4)
+    sh.seated()
+    sh.left_home(); sh.right_pad(0.004, lift=0.002); sh.pose_key(1)
+    sh.right_pad(0.0); sh.pose_key(sh.f(6.3)); sh.pose_key(sh.f(7.0))
+    sh.right_home(); sh.pose_key(sh.f(7.6)); sh.pose_key(sh.N)
+    bpy.context.view_layer.update()
+    C = screen_center(sh.lap)
+    hm = sh.lap.hinge.matrix_world.to_3x3()
+    n = (hm @ Vector((-1, 0, 0))).normalized()                    # the screen faces the passenger
+    lens0, lens1 = 35.0, 32.0
+    d0 = 0.985 * (sh.lap.screen_size[0] / 2) / (18.0 / lens0)
+    P = [C + n * d0,                                                # square on, the screen filling the width
+         C + n * 0.62 + Vector((0.0, 0.30, 0.30)),                  # back and up, toward the aisle
+         Vector((-0.80, -0.60, 1.50)),                              # over the right shoulder
+         Vector((-1.12, -0.50, 1.52))]                              # behind the seat
+    T1 = C + Vector((0.02, -0.10, 0.02))                            # end: the screen a touch right of centre, window beyond
+
+    def bez(u):
+        a = 1 - u
+        return P[0] * a ** 3 + P[1] * 3 * a * a * u + P[2] * 3 * a * u * u + P[3] * u ** 3
+
+    def ease(x, v1=0.25):                                           # from rest, to a slow drift at the end
+        return (-2 * x ** 3 + 3 * x ** 2) + v1 * (x ** 3 - x ** 2)
+
+    keys = []
+    for fr in range(1, sh.N + 2):
+        u = ease(min(1.0, (fr - 1) / (sh.N - 1)))
+        if fr > sh.N: u = 1.0 + 0.25 / (sh.N - 1)
+        at = C.lerp(T1, u)
+        keys.append((fr, bez(min(u, 1.0)) if u <= 1.0 else P[3] + (P[3] - bez(0.99)) * 0.25, at,
+                     lens0 + (lens1 - lens0) * u, 2.8, at))
+    sh.cam(keys, shake=0.0004, seed=12)
+    return sh
+
+
 def s03():
     """From behind, across the aisle: the window's city light is cut off as the train dives into the tunnel."""
     sh = Shot("s03")
@@ -331,7 +373,7 @@ def s08():
     return sh
 
 
-BUILD = {"s01": s01, "s02": s02, "s03": s03, "s04": s04, "s05": s05, "s06": s06, "s07": s07, "s08": s08}
+BUILD = {"s01": s01, "s02": s02, "s02b": s02b, "s03": s03, "s04": s04, "s05": s05, "s06": s06, "s07": s07, "s08": s08}
 
 if __name__ == "__main__":
     args = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)

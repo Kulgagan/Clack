@@ -33,6 +33,6 @@ for f in transfer/*.mp4; do
   rm -rf "$tmp"
   echo "$b: unpacked $n frames into $d"
 done
-for s in s01 s02 s03 s04 s05 s06 s07 s08; do
+for s in s00 s01 s02 s02b s03 s04 s05 s06 s07 s08; do
   printf "%s %s\n" "$s" "$(find renders/$s -name '*.png' -size +0 2>/dev/null | wc -l)"
 done
