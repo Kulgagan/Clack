@@ -1,8 +1,9 @@
 """Balance the stems from sound.py with the score from music.py, and master:
 audio/mix_stems/*.wav + audio/music.wav -> audio/mix.wav (-16 LUFS, -1.5 dBTP).
 
-Balance (measured, not heard): the moving train sits under the voices, the rain leads in the s01 close-up,
-the control+option press is the loudest close sound before the voices. The score ducks under every word
+Balance (measured, not heard): the express through the station is the opening's whole sound and the score
+waits under it until the reveal; the score leads the titles; the moving train sits under the voices; the
+control+option press is the loudest close sound before the voices. The score ducks under every word
 (keyed from the voice stems), and leads from the tunnel exit with the train bed pulled back under it.
 On the card the sting keeps only its rush and impact; its ringing tail (not in D) gives way to the score's hit.
 """
@@ -13,7 +14,7 @@ import soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__))
 A = os.path.join(HERE, "..", "audio")
 S = {n: sf.read(os.path.join(A, "mix_stems", n + ".wav"), dtype="float32")[0]
-     for n in ("train", "tunnel", "rain", "room", "foley", "passenger", "clack", "sting")}
+     for n in ("station", "train", "tunnel", "rain", "room", "foley", "passenger", "clack", "fx", "sting")}
 SR = 48000
 N = S["train"].shape[0]
 t = np.arange(N) / SR
@@ -39,16 +40,19 @@ def ducker(voice, depth_db, thresh_db=-45, look=0.10, hold=0.30, smooth=0.12):
     return db(depth_db * a)[:, None].astype(np.float32)
 
 
-music = (MUSIC * env([0, 8.4, 8.6, 9.4, 9.8, 32.6, 33.2, 50], [-3.0, -3.0, -5.0, -5.0, -3.0, -3.0, -1.5, -1.5])
+music = (MUSIC * env([0, 2.9, 3.0, 4.6, 4.8, 8.4, 9.0, 12.4, 12.6, 13.4, 13.8, 36.6, 37.2, 49.5],
+                      [-6.0, -6.0, -3.0, -3.0, -1.5, -1.5, -3.0, -3.0, -5.0, -5.0, -3.0, -3.0, -1.5, -1.5])
          * ducker(S["passenger"] + S["clack"], -5.0))
-sting = S["sting"] * env([0, 45.95, 46.4, 50], [0, 0, -60, -60])
+sting = S["sting"] * env([0, 46.35, 46.8, 49.5], [0, 0, -60, -60])
 
-mix = (S["train"] * db(-3.5) * env([0, 33.4, 34.4, 50], [0, 0, -6, -6])   # the drop: the score takes over
+mix = (S["station"]
+       + S["train"] * db(-3.5) * env([0, 37.4, 38.4, 49.5], [0, 0, -6, -6])   # the drop: the score takes over
        + S["tunnel"]
-       + S["rain"] * env([0, 3.7, 4.2, 50], [6.0, 6.0, 2.0, 2.0])     # s01: the rain on the glass is the shot
+       + S["rain"] * db(2.0)
        + S["room"]
-       + S["foley"] * env([0, 11.6, 11.8, 12.3, 12.5, 25.1, 25.3, 25.7, 25.9, 50], [0, 0, 4, 4, 0, 0, 3, 3, 0, 0])
+       + S["foley"] * env([0, 15.6, 15.8, 16.3, 16.5, 29.1, 29.3, 29.7, 29.9, 49.5], [0, 0, 4, 4, 0, 0, 3, 3, 0, 0])
        + S["passenger"] + S["clack"]
+       + S["fx"]
        + sting * db(3.0)
        + music)
 raw = os.path.join(A, "mix_bal.wav")
