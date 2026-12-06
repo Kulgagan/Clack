@@ -1,9 +1,10 @@
-"""Signal Lost: the sound mix, 49.5 s, 48 kHz stereo -> audio/mix_raw.wav (and audio/mix_stems/*.wav).
+"""Signal Lost: the sound mix, 50.42 s (edit clock), 48 kHz stereo -> audio/mix_raw.wav (and audio/mix_stems/*.wav).
 
 Every sound follows what the picture does. The carriage scenes are made on the story's clock (the shots' times in
 blender/prod/shots.py, 50 s), then laid onto the cut: film 8.4-12.0 s is story 5.15-8.75 (s02b, pre-lapped under
-the titles), 12.0-36.0 is story 8.0-32.0 (s03-s06), 36.0-39.0 is 32.0-35.0 (s07), 39.0-44.4 is 37.0-42.4 (s08).
-The station, the titles and the overlays are made on the film's clock.
+the titles), 12.0-36.0 is story 8.0-32.0 (s03-s06), 36.0-39.0 is 32.0-35.0 (s07), 39.0-43.5 is 37.0-41.5 (s08).
+The station, the exterior, the titles and the overlays are made on the edit clock ("film" below); post/remix.py
+trims the film's first half second.
 
   station   the opening: a tiled hall, its tubes buzzing, and an express through it at 37 m/s: a line source
             whose roar, rail hiss and doppler-shifted motors follow the train in blender/prod/station.py, the
@@ -14,6 +15,9 @@ The station, the titles and the overlays are made on the film's clock.
   motor     traction inverter whine, pitch with speed, level with |acceleration|
   brakes    squeal and friction as it stops; settle clunk; air brake hiss
   tunnel    pressure whump going in, opening-up rush coming out, drips while stood in the dark
+  exterior  s09, outside at night: rain, the express rising in the bore, the tunnel boom as its nose comes out,
+            the pass as a line source 57 m away (blender/prod/portal.py) with doppler, the axles over the joints,
+            the pantograph's arcs, the signal's relay, the wake; it all closes with "Offline." to silence
   rain      ticks and hiss on the glass outside the tunnel
   room      the carriage HVAC, always there, the only thing left while the train is stuck
   foley     control+option and fn+control presses and releases (key-press.mp3)
@@ -43,8 +47,6 @@ INSERT = (9.25, 10.0)                          # the Wi-Fi macro insert
 VO1, VO2 = 16.45, 21.75                        # Clack's two answers (anim.html SENT)
 ASK_AT, UM_AT, TELL_AT, UH_AT, STUCK_AT = 13.10, 25.52, 26.30, 27.92, 28.30   # passenger clips
 PRESS1, RELEASE1, PRESS2, RELEASE2 = 11.93, 15.78, 25.40, 29.42
-CUT_CARD = 44.0                                # end card; the cursor clacks in 1.43 s later
-CARD_HIT = CUT_CARD + 1.43
 
 v = np.interp(t, [0, 3.6, 4.4, 8.0, 8.5, 9.0, 10.0, 12.2, 29.9, 30.6, 31.3, 32.0, 37.0, 38.0, 50],
                  [9, 9.2, 11, 11.5, 14, 14, 6.5, 0, 0, 1.2, 3.8, 8.0, 14.0, 13.0, 13.0])
@@ -280,13 +282,15 @@ bed_gain = 1 - 0.35 * np.clip(speech * 3, 0, 1)
 for k in ("train", "tunnel", "rain", "room"):
     stems[k] = stems[k] * bed_gain[:, None]
 
-# ================================================================== the film's clock
-FDUR = 49.5
+# ================================================================== the film's clock (the edit's)
+FDUR = 1210 / 24
 FN = int(SR * FDUR)
 ft = np.arange(FN) / SR
-T_CARD = 44.4                                  # the end card (a downbeat); the cursor clacks in 1.43 s later
-T_CLACK = T_CARD + 1.43
-SEGS = [(8.4, 12.0, 5.15), (12.0, 36.0, 8.0), (36.0, 39.0, 32.0), (39.0, T_CARD, 37.0)]   # (film from, to, story at)
+T9 = 1044 / 24                                 # the cut outside (s09), beat 3 of bar 21
+T_CARD = 1142 / 24                             # the end card, from black; the cursor clacks in on bar 24, beat 2
+T_CLACK = 48.45
+T_SHUT0, T_SHUT1 = 47.0, 47.55                 # "Offline." closes to black: everything closes with it
+SEGS = [(8.4, 12.0, 5.15), (12.0, 36.0, 8.0), (36.0, 39.0, 32.0), (39.0, T9, 37.0)]   # (film from, to, story at)
 XF = 0.02
 
 
@@ -308,7 +312,7 @@ def to_film(x):
 
 film = {k: to_film(x) for k, x in stems.items()}
 pre = np.clip((ft - 8.4) / 0.6, 0, 1) ** 2                         # the carriage swells in under the screens' flight
-cut = np.clip((T_CARD - ft) / 0.06, 0, 1)                          # and stops dead on the card
+cut = np.clip((T9 - ft) / 0.02, 0, 1)                              # and stops dead on the cut outside
 for k in ("train", "tunnel", "rain", "room"):
     film[k] *= (pre * cut)[:, None]
 
@@ -437,6 +441,86 @@ for a0 in (374, 698):                                                           
 for at, g in ((39.9, -22), (40.80, -15), (42.60, -15)):                                           # the Drop's whips
     place(fx, ws, at - 0.164, gain_db=g, pan=0.3)
 film["fx"] = fx
+
+# ------------------------------------------------------------------ s09: outside, the express out of a tunnel
+# blender/prod/portal.py: the camera 57.5 m from the track; the portal at x = -12.5 (left of centre); a 3-car train
+# (52.2 m) at 50 m/s whose nose comes out 0.9 s into the shot (44.4 s, bar 22) and whose tail leaves the frame at
+# 46.11 s; pantograph arcs on frames 41, 42 and 50; the signal drops to red on frame 52. Sound is laid to picture
+# (no 0.17 s travel delay), with the doppler shift of a moving line source.
+V9, T_OUT9, XP9, L9, R9 = 50.0, 0.9, -12.5, 52.2, 57.5
+u9 = ft - T9
+on9 = (ft >= T9) & (ft < T_CARD)
+nose9 = XP9 + V9 * (u9 - T_OUT9)
+tail9 = nose9 - L9
+ext = np.zeros((FN, 2), np.float32)
+a9, b9 = np.maximum(tail9, XP9), np.maximum(nose9, XP9)          # the part out in the open radiates freely
+I9 = (np.arctan(b9 / R9) - np.arctan(a9 / R9)) / R9
+I9n = I9 / (2 * np.arctan(L9 / 2 / R9) / R9)
+brg9 = np.where(I9 > 1e-7, (1 / np.hypot(a9, R9) - 1 / np.hypot(b9, R9)) / (I9 + 1e-12), XP9 / np.hypot(XP9, R9))
+g9 = pan_gains(brg9 * 0.9)
+# the bore: heard through the portal, rising as the nose comes up it, gone once the tail is out
+inside = np.clip(XP9 - nose9, 0, None)
+mouth = np.exp(-inside / 22.0) * np.where(tail9 < XP9, 1.0, np.exp(-(tail9 - XP9) / 12.0))
+mouth *= np.clip(u9 / 0.25, 0, 1)
+bore = norm_rms(spectrum_filter(fnoise("brown", 500), lo=26, hi=420), -15)
+bore += norm_rms(spectrum_filter(fnoise("pink", 501), lo=200, hi=1600), -24)
+bore = reverb(bore * (mouth * (1 + 0.2 * np.sin(2 * np.pi * 7.1 * ft)))[:, None], decay=1.6, wet=0.45, hi=1800, seed=502)
+ext += bore * pan_gains(np.full(FN, 0.9 * XP9 / np.hypot(XP9, R9)))
+# the tunnel boom as the nose comes out (the pressure wave it pushed up the bore), and the burst of air
+place(ext, burst(1.4, 46, 24, 0.32, noise_amt=0.7, noise_band=(50, 500), seed=503), T9 + T_OUT9 - 0.02, gain_db=-5, pan=-0.2)
+place(ext, whoosh(1.1, 0.12, 180, 3800, pan0=-0.3, pan1=0.2, seed=504, tail=0.35), T9 + T_OUT9 - 0.12, gain_db=-14)
+# in the open: rumble through the ground, wheel and rail roar, traction motors (doppler), air along the cars
+rum9 = norm_rms(spectrum_filter(fnoise("brown", 510), lo=22, hi=180), -14)
+roar9 = norm_rms(spectrum_filter(fnoise("pink", 511), lo=260, hi=6200, order=1), -17)
+air9 = norm_rms(spectrum_filter(fnoise("pink", 512, width=0.95), lo=160, hi=2800), -21)
+ext += rum9 * (np.sqrt(I9n) * (1 + 0.18 * np.sin(2 * np.pi * 11.3 * ft)))[:, None] * g9
+ext += roar9 * (I9n ** 0.8)[:, None] * g9
+ext += air9 * I9n[:, None] * g9
+dop9 = 1 / (1 + V9 * brg9 / C_SOUND)
+for f0, a0 in ((1240, 1.0), (2480, 0.3), (826, 0.55)):
+    ph = 2 * np.pi * np.cumsum(f0 * dop9) / SR
+    tone = np.sin(ph + 0.5 * np.sin(2 * np.pi * 37 * ft)).astype(np.float32)
+    ext += (tone * db(-31) * a0 * np.sqrt(I9n))[:, None] * g9
+# every axle over the rail joints in the open (joints every 25 m; 12 axles)
+for c in range(3):
+    for ax in (1.6, 4.1, 12.9, 15.4):
+        s_ax = 17.6 * c + ax
+        for xj in np.arange(XP9 + 6.0, 80.0, 25.0):
+            tj = T9 + T_OUT9 + (xj - XP9 + s_ax) / V9
+            if not (T9 <= tj < T_SHUT1): continue
+            d = np.hypot(xj, R9)
+            hit = burst(0.16, 130, 75, 0.03, noise_amt=1.2, noise_band=(500, 5200), seed=int(1000 * tj))
+            place(ext, hit, tj, gain_db=20 * np.log10(R9 / d) - 13 + rng.normal(0, 1.0), pan=0.9 * xj / d)
+# the pantograph arcs: a snap, a crackle and a breath of mains buzz, from the middle car (centre frame)
+for f, g in ((41, -12), (42, -20), (50, -15)):
+    ta = T9 + (f - 1) / 24
+    n = int(SR * 0.22); tt = np.arange(n) / SR
+    crack = spectrum_filter(rng.standard_normal(n).astype(np.float32), lo=1800, hi=12000)
+    crack *= (np.exp(-tt / 0.018) + 0.35 * (rng.random(n) < 0.02) * np.exp(-tt / 0.08)).astype(np.float32)
+    buzz9 = (np.sign(np.sin(2 * np.pi * 100 * tt)) * np.exp(-tt / 0.05) * 0.25).astype(np.float32)
+    snap = crack / (np.abs(crack).max() + 1e-9) + buzz9 + 0.6 * burst(0.22, 90, 50, 0.04)
+    place(ext, reverb(snap, decay=1.1, wet=0.35, hi=7000, seed=f), ta, gain_db=g, pan=rng.uniform(-0.1, 0.1))
+# the signal drops to red: a relay clunk at the post
+place(ext, burst(0.09, 420, 260, 0.012, noise_amt=0.8, noise_band=(600, 3000), seed=520), T9 + 51 / 24, gain_db=-31, pan=-0.05)
+# the wake: turbulent air going away to the right after the tail
+T_TAIL9 = T9 + T_OUT9 + (L9 + 21.0) / V9
+wake = norm_rms(spectrum_filter(fnoise("pink", 521, width=0.9), lo=120, hi=2400), -22)
+ext += wake * (np.clip((ft - T_TAIL9 + 0.5) / 0.5, 0, 1) * np.exp(-np.clip(ft - T_TAIL9, 0, None) / 0.7))[:, None] \
+    * pan_gains(np.full(FN, 0.55))
+# rain on the embankment, the grass, the ditch: steady hiss and close drops; wind low under it
+rain9 = norm_rms(spectrum_filter(fnoise("pink", 530, width=0.9), lo=600, hi=9500), -33)
+rain9 += norm_rms(spectrum_filter(fnoise("white", 531, width=0.95), lo=3500, hi=11000), -40)
+drops9 = np.zeros((FN, 2), np.float32)
+for tk in rng.uniform(T9, T_CARD, rng.poisson(160 * (T_CARD - T9))):
+    n = int(SR * 0.014)
+    e = np.exp(-np.arange(n) / (SR * rng.uniform(0.0015, 0.004)))
+    place(drops9, (rng.standard_normal(n) * e).astype(np.float32), tk, gain_db=rng.normal(-37, 4), pan=rng.uniform(-1, 1))
+rain9 += spectrum_filter(drops9, lo=500, hi=10000)
+rain9 += norm_rms(spectrum_filter(fnoise("brown", 532), lo=25, hi=220), -42)
+ext += rain9
+ext = ext * on9[:, None]
+ext *= (np.clip((ft - T9) / 0.01, 0, 1) * (0.5 + 0.5 * np.cos(np.pi * np.clip((ft - T_SHUT0) / (T_SHUT1 - T_SHUT0), 0, 1))))[:, None]
+film["exterior"] = ext
 
 # ------------------------------------------------------------------ the sting on the card
 sting = np.zeros((FN, 2), np.float32)
