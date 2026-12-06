@@ -23,8 +23,9 @@ if ! /opt/blender/bin/python -c "import bpy" 2>/dev/null; then
 fi
 mkdir -p assets/tex assets/hdri
 log "textures"; /opt/blender/bin/python assets/fetch_polyhaven.py > /dev/null
-if [ "$SHOT" != s00 ] && [ "$SHOT" != s09 ] && [ ! -s assets/person.blend ]; then log "building the passenger"; /opt/blender/bin/python build_body.py > /tmp/build_body.log 2>&1; fi
-if [ "$SHOT" != s00 ] && [ "$SHOT" != s09 ] && [ "$(ls ../screens/seq/main 2>/dev/null | wc -l)" -lt 672 ]; then
+OWN=0; case $SHOT in s00|s00i|s09) OWN=1;; esac       # the station and the tunnel exit are scenes of their own
+if [ $OWN = 0 ] && [ ! -s assets/person.blend ]; then log "building the passenger"; /opt/blender/bin/python build_body.py > /tmp/build_body.log 2>&1; fi
+if [ $OWN = 0 ] && [ "$(ls ../screens/seq/main 2>/dev/null | wc -l)" -lt 672 ]; then
   log "shooting the laptop screen sequence (672 frames)"
   (cd ../screens && node seq.js shot main 4.0 672)
 fi
@@ -33,6 +34,8 @@ log "rendering $SHOT $A-$B"
 find "$ROOT/renders" -name '*.png' -size 0 -delete 2>/dev/null || true
 if [ "$SHOT" = s00 ]; then                              # the station: its own scene, no passenger or laptop
   /opt/blender/bin/python prod/station.py range=$A-$B > /tmp/render_$SHOT.log 2>&1
+elif [ "$SHOT" = s00i ]; then                           # the pre-roll: the ident on the station's billboard
+  /opt/blender/bin/python prod/station.py pre=1 range=$A-$B > /tmp/render_$SHOT.log 2>&1
 elif [ "$SHOT" = s09 ]; then                            # the tunnel exit outdoors: its own scene too
   /opt/blender/bin/python prod/portal.py range=$A-$B > /tmp/render_$SHOT.log 2>&1
 else
