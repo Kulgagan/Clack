@@ -1,24 +1,30 @@
 # Signal Lost: Clack launch film
 
-A ~50 s, live-action-style launch film. A night train enters a tunnel and loses Wi-Fi.
-Clack keeps working because every model runs on the Mac.
+A 49.5 s, live-action-style launch film. An express tears through a station and reveals Clack on a billboard;
+titles say what it does; a night train enters a tunnel and loses Wi-Fi, and Clack keeps working because every
+model runs on the Mac.
 
 - Storyboard (Figma): https://www.figma.com/design/gEdbGv2RmhJg0MeNXzzDJu
 - Format: 2.39:1 letterbox, 24 fps, no narrator. The only voices are the user and Clack's spoken answer.
+- Look: the green of fluorescent tubes on white tile, carried through the whole film by the grade.
 
-## Script v1 (agreed)
+## Cut v2
 
 | # | Time | Shot | Sound |
 |---|---|---|---|
-| 1 | 0:00–0:04 | ECU rain on a night train window, city bokeh behind | Rumble, rain, drone |
-| 2 | 0:04–0:08 | Push in on laptop, hands, coffee; dense diagram on screen | Rumble, keys |
-| 3 | 0:08–0:10 | Tunnel: window lights snap to black. Insert: Wi-Fi icon empties | Whump, tunnel roar |
-| 4 | 0:10–0:13 | Macro: fingers press ⌃ ⌥ | One crisp "clack" |
-| 5 | 0:13–0:24 | Rack focus keys → screen. "What does this part actually do?" Buddy flies to Evaporation, Clack answers | User VO, Clack voice |
-| 6 | 0:24–0:31 | OTS: fn ⌃ dictation, mumble becomes a clean sentence in Notes | Key press, typing |
-| 7 | 0:31–0:36 | Train exits the tunnel, sodium light sweeps the carriage | Roar releases, music swells |
-| 8 | 0:36–0:44 | Supers over laptop profile: "No Wi-Fi. No cloud." / "Everything runs on your Mac." / "Free. Private. Offline." | Music, rain |
-| 9 | 0:44–0:50 | End card: existing logo animation, "Clack, for macOS" | Logo sting |
+| 1 | 0:00–0:05 | Station, locked off, square to the track: an express whips past for two seconds; the black screen across the tracks now says Clack; the camera pushes into it | The hall's hum, the express (doppler, axles over joints, wind), a reveal hit on the downbeat |
+| 2 | 0:05–0:09 | Titles (Remotion): the cursor writes "Ask out loud." / "It answers." / "And points." / "Anywhere.", then app screens fly in and the last lands as the laptop's screen | The groove; a hit as each line lands; whips |
+| 3 | 0:09–0:12 | Pull back from the screen into the carriage | Carriage, rain, the score creeping up |
+| 4 | 0:12–0:14 | Tunnel: window lights snap to black. Insert: Wi-Fi icon empties. "No signal." glitches over | Braam, tape stop to silence, glitch |
+| 5 | 0:14–0:17 | Macro: fingers press ⌃ ⌥ ("HOLD ⌃ ⌥ and ask.") | One crisp "clack" |
+| 6 | 0:17–0:29 | Rack focus keys → screen. The question; the buddy flies to Evaporation, Clack answers | User VO, Clack voice, heartbeat, chords |
+| 7 | 0:29–0:36 | OTS: fn ⌃ dictation ("HOLD fn ⌃ and speak.") | Key press, typing, the tick |
+| 8 | 0:36–0:39 | Train exits the tunnel | The drop |
+| 9 | 0:39–0:44 | The city through the window under the titles: "No Wi-Fi." / "No cloud." / "Everything runs on your Mac." / "Free." "Private." "Offline." (a window cut into black) | A hit under each title |
+| 10 | 0:44–0:49.5 | End card: logo animation, "Clack, for macOS" | Silence, then the clack and the last hit |
+
+Script v1 (the first cut, 50 s) opened on rain on the window (s01) and a push in on the laptop (s02), with
+supers over s08; v2 replaces those with the station, the titles and s02b, and moves the supers into the Drop.
 
 ## Layout
 
@@ -52,30 +58,50 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
    encodes it to `transfer/s05_1-144.mp4` (10-bit 4:4:4, ~50 dB against the PNGs); every random choice is
    seeded, so ranges from different machines cut together. `post/collect.sh` fetches the
    `claude/signal-lost-render-*` branches the workers push and unpacks them into `renders/sNN/`.
-3. **Insert, card, supers**: `python3 post/wifi_insert.py` (LCD macro -> `renders/s03w/`),
-   `node screens/seq.js page endcard.html endcard 0 144` (dark end card),
-   `node screens/seq.js supers supers.html supers 0 168` (titles over s08).
-4. **Voices**: Clack is Kokoro `af_heart` (as shipped in the app); the passenger is Kokoro `af_nicole`
+3. **The station (s00)**: `blender/prod/station.py` builds the tiled station, the billboard and a four-car
+   express at 37 m/s, and renders 120 frames with motion blur (`range=1-120` into `renders/s00/`, resumable;
+   `preview=1 frames=40` for a look). `remote_render.sh s00 1 40` splits it across machines like the others.
+   **s02b** (the pull back from the screen) is a shot in `shots.py`.
+4. **Titles and overlays (Remotion)**: `motion/` is a Remotion project. `cd motion && npm install && node render.mjs
+   Open NoSignal KeysAsk KeysDictate Drop` writes `screens/seq/<Id>/` (Open is opaque; the others are RGBA
+   overlays). Open continues the station's push from `motion/public/plates/s00_end.png` (s00 frame 120) and
+   lands on `plates/s02b_start.png` (s02b frame 1), so both cuts are seamless. `render.mjs Billboard4K --still`
+   makes the billboard's image (`blender/assets/billboard_clack.png`).
+   Also: `python3 post/wifi_insert.py` (LCD macro -> `renders/s03w/`), `node screens/seq.js page endcard.html
+   endcard 0 144` (dark end card).
+5. **Voices**: Clack is Kokoro `af_heart` (as shipped in the app); the passenger is Kokoro `af_nicole`
    (`audio/vo/`). The live transcript's word times in `anim.html` follow the passenger's voice.
-5. **Sound**: `post/sound.py` synthesises the train, tunnel, rain, room and foley from the shots' speed and
-   tunnel timeline and places the voices and the logo sting (stems in `audio/mix_stems/`);
-   `post/music.py` writes the score (`audio/music.wav`): a synthesised hybrid action cue in D minor at 133⅓ BPM,
-   on a grid that puts the tunnel exit (33.2 s) and the cut to black (44.0 s) on downbeats. It tape-stops into
-   silence when the Wi-Fi dies, comes back as a heartbeat when Clack answers on device, and drops on the tunnel
-   exit with a hit under each super. `post/remix.py` ducks the score under the voices, balances, and masters
-   to `audio/mix.wav` (-16 LUFS, -1.5 dBTP).
-6. **Cut, grade, encode**: `python3 post/assemble.py` -> `signal-lost.mp4` (1920x1080, 2.39:1 letterboxed).
-   `--draft` makes a half-size cut with placeholders for shots not rendered yet.
+6. **Sound**: `post/sound.py` synthesises the express through the station (a line source along the rail with
+   doppler-shifted motors, the nose's pressure wave, car-gap wind, every axle over the joints, the tiled hall),
+   and the train, tunnel, rain, room and foley from the shots' speed and tunnel timeline on the story's clock,
+   spliced onto the cut; then the titles' whips, the glitch, the key hints' ticks and the logo sting (stems in
+   `audio/mix_stems/`). `post/music.py` writes the score (`audio/music.wav`): a synthesised hybrid action cue in
+   D minor at 133⅓ BPM, on a grid (bar n = 4.8 + 1.8 n s) that puts the logo's reveal, the tunnel exit (37.2 s)
+   and the cut to the card (44.4 s) on downbeats. A reveal hit when the train has gone, a groove under the titles
+   with a hit as each line lands, a tape stop into silence when the Wi-Fi dies, a heartbeat when Clack answers on
+   device, and the drop on the tunnel exit with a hit under each title. `post/remix.py` ducks the score under the
+   voices, balances, and masters to `audio/mix.wav` (-16 LUFS, -1.5 dBTP).
+   Run these with a Python that has numpy + soundfile (e.g. `/opt/kokoro/venv/bin/python`).
+7. **Cut, grade, encode**: `python3 post/assemble.py` -> `signal-lost.mp4` (1920x1080, 2.39:1 letterboxed).
+   `--draft` makes a half-size cut with placeholders for shots not rendered yet; `--stills --frames 40,200`
+   writes graded stills. The grade: per-shot exposure and warmth, halation, bloom, vignette, then the film's
+   green (a little desaturated, teal-green shadows, green mids, cream highlights, a soft S-curve) and grain.
 
 | Edit | Source | Frames | Film time |
 |---|---|---|---|
-| s01 rain ECU | renders/s01 | 96 | 0:00.0 |
-| s02 push in on laptop | renders/s02 | 96 | 0:04.0 |
-| s03 tunnel | renders/s03 | 30 | 0:08.0 |
-| Wi-Fi insert | renders/s03w | 18 | 0:09.25 |
-| s04 ⌃⌥ macro, train stops | renders/s04 | 72 | 0:10.0 |
-| s05 the question and Clack's answer | renders/s05 | 288 | 0:13.0 |
-| s06 fn⌃ dictation | renders/s06 | 168 | 0:25.0 |
-| s07 out of the tunnel | renders/s07 | 120 | 0:32.0 |
-| s08 the city, supers | renders/s08 | 168 | 0:37.0 |
-| End card | screens/seq/endcard | 144 | 0:44.0 |
+| s00 the station | renders/s00 | 120 | 0:00.0 |
+| Titles | screens/seq/Open | 96 | 0:05.0 |
+| s02b pull back from the screen | renders/s02b | 72 | 0:09.0 |
+| s03 tunnel | renders/s03 | 30 | 0:12.0 |
+| Wi-Fi insert (+ No signal) | renders/s03w | 18 | 0:13.25 |
+| s04 ⌃⌥ macro, train stops (+ HOLD ⌃ ⌥) | renders/s04 | 72 | 0:14.0 |
+| s05 the question and Clack's answer | renders/s05 | 288 | 0:17.0 |
+| s06 fn⌃ dictation (+ HOLD fn ⌃) | renders/s06 | 168 | 0:29.0 |
+| s07 out of the tunnel | renders/s07 1-72 | 72 | 0:36.0 |
+| s08 the city (+ the Drop titles) | renders/s08 1-130 | 130 | 0:39.0 |
+| End card | screens/seq/endcard 1-93, 116-144 | 122 | 0:44.4 |
+
+Overlays (RGBA, film frames): NoSignal 330-347, KeysAsk 375-428, KeysDictate 699-758, Drop 937-1066.
+
+Remotion is free for individuals and companies of up to three people; larger companies need a company licence
+(remotion.dev/license).
