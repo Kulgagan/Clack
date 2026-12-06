@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:SF;src:url(../../launch-video/assets/fonts/SFNS.ttf)}
+@font-face{font-family:NY;src:url(../../launch-video/assets/fonts/NewYork.ttf)}
+*{box-sizing:border-box;margin:0}
+body{width:2560px;height:1600px;overflow:hidden;font-family:SF;
+ background:radial-gradient(120% 90% at 30% 20%,#2b3a4a 0%,#141c26 55%,#0b0f15 100%)}
+.menubar{position:absolute;top:0;left:0;right:0;height:48px;background:rgba(20,24,30,.55);
+ backdrop-filter:blur(20px);color:#eee;font-size:26px;display:flex;align-items:center;padding:0 28px;gap:36px}
+.menubar b{font-weight:700}.right{margin-left:auto;display:flex;gap:34px;align-items:center}
+.win{position:absolute;left:250px;top:150px;width:2060px;height:1380px;border-radius:26px;overflow:hidden;
+ box-shadow:0 40px 120px rgba(0,0,0,.55);background:#F4EFE6}
+.tb{height:64px;background:#ECE6DB;display:flex;align-items:center;padding:0 26px;gap:14px;border-bottom:1px solid #d9d1c4}
+.tb i{width:22px;height:22px;border-radius:50%;display:block}.tb span{margin-left:28px;color:#6B655C;font-size:24px}
+.win img{width:100%;height:calc(100% - 64px);object-fit:cover;display:block}
+.note{background:#fffdf8}.note .body{padding:70px 90px;font-family:NY;color:#111;font-size:44px;line-height:1.5}
+.note h1{font-size:64px;margin-bottom:30px}.note .muted{color:#9a948a}
+.buddy{position:absolute;filter:drop-shadow(0 0 22px rgba(255,90,54,.85)) drop-shadow(0 6px 10px rgba(0,0,0,.3))}
+.caption{position:absolute;padding:26px 36px;border-radius:30px;background:rgba(255,255,255,.62);
+ backdrop-filter:blur(14px);border-top:1.5px solid rgba(255,255,255,.9);box-shadow:0 18px 50px rgba(0,0,0,.18);
+ font-size:38px;color:#111;font-weight:500;max-width:900px}
+.bubble{position:absolute;padding:22px 34px;border-radius:40px;background:rgba(30,30,32,.55);color:#fff;
+ backdrop-filter:blur(14px);font-size:34px;border-top:1.5px solid rgba(255,255,255,.35)}
+.ring{position:absolute;border:7px solid #FF5A36;border-radius:50%;transform:rotate(-4deg)}
+</style></head><body>
+<div class="menubar"><b></b><b>Preview</b><span>File</span><span>Edit</span><span>View</span><span>Window</span>
+<div class="right"><span id="wifi"></span><span>🔋</span><span>Sat 11:42 PM</span></div></div>
+<div id="content"></div>
+<script>
+const p=new URLSearchParams(location.search), v=p.get('v')||'diagram';
+const wifiOn=`<svg width="34" height="26" viewBox="0 0 34 26"><path d="M17 24l5-6a8 8 0 0 0-10 0z" fill="#eee"/><path d="M5 10a17 17 0 0 1 24 0l-3 3.5a12.5 12.5 0 0 0-18 0z" fill="#eee"/><path d="M1 5.5a23 23 0 0 1 32 0" stroke="#eee" stroke-width="4" fill="none"/></svg>`;
+const wifiOff=`<svg width="34" height="26" viewBox="0 0 34 26"><g opacity=".35" fill="none" stroke="#eee" stroke-width="3"><path d="M17 24l5-6a8 8 0 0 0-10 0z"/><path d="M5 10a17 17 0 0 1 24 0"/><path d="M1 5.5a23 23 0 0 1 32 0"/></g><path d="M4 2l26 22" stroke="#eee" stroke-width="3.5"/></svg>`;
+document.getElementById('wifi').innerHTML = (v==='diagram')?wifiOn:wifiOff;
+const buddy=(x,y,s=4)=>`<svg class="buddy" style="left:${x}px;top:${y}px" width="${20*s}" height="${20*s}" viewBox="-1 -1 20 20"><polygon points="0,0 18,7 9,9 7,18" fill="#FF5A36" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+const tb=t=>`<div class="tb"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>${t}</span></div>`;
+let h='';
+if(v==='diagram'||v==='offline') h=`<div class="win">${tb('Water cycle — Bio 101.pdf')}<img src="dia-base.png"></div>`;
+if(v==='point') h=`<div class="win">${tb('Water cycle — Bio 101.pdf')}<img src="dia-evaporation.png"></div>
+ ${buddy(2080,930)}<div class="caption" style="left:820px;top:880px">The sun heats the water, and it rises as vapour.</div>
+ <div class="bubble" style="left:330px;top:1420px">“What does this part actually do?”</div>`;
+if(v==='dictate') h=`<div class="win note">${tb('Notes')}<div class="body"><h1>Train notes</h1>
+ <p class="muted">— bio exam thurs, ch. 4–6</p><p class="muted">— ask about lab partner</p><br>
+ <p>Hey Sam, I'll be late. The train's stuck.<span style="border-right:4px solid #FF5A36;margin-left:4px"></span></p></div></div>
+ ${buddy(1500,760,3)}<div class="bubble" style="left:900px;top:1380px"><s style="opacity:.6">um</s> tell sam I'll be late <s style="opacity:.6">uh</s> the train's stuck</div>`;
+document.getElementById('content').innerHTML=h;
+</script></body></html>
