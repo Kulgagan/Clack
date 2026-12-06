@@ -8,6 +8,7 @@ first frame; the film starts 1.375 s before it (the pre-roll, PRE in post/assemb
 there too, at ft = -F0.
 
   ident     the creator ident on the station's billboard, played by the screen into the hall (assets/ident.mov)
+  reveal    Clack on the billboard: a big breaker thrown (two CC0 recordings, audio/sfx/), echoing off the hall's ends
   station   the opening: a tiled hall, its tubes buzzing, and an express through it at 37 m/s: a line source
             whose roar, rail hiss and doppler-shifted motors follow the train in blender/prod/station.py, the
             pressure wave at the nose, wind in the car gaps, every axle over the rail joints, the wake; held
@@ -426,6 +427,47 @@ scr = np.sin(2 * np.pi * 100 * ft) + 0.4 * np.sin(2 * np.pi * 300 * ft)
 hall += np.stack([scr, scr], 1).astype(np.float32) * (db(-55) * np.clip((ft - 2.75) / 0.4, 0, 1))[:, None]
 station = (sta + hall) * np.clip((5.05 - ft) / 0.5, 0, 1)[:, None]          # (post/remix.py fades the film in)
 film["station"] = station
+
+# ------------------------------------------------------------------ the reveal: the screen's power thrown, echoing down the hall
+# Two CC0 recordings from freesound.org (audio/sfx/README.md): EchoCinematics' "Kill Switch (Large Breaker Switch)",
+# two semitones down for weight, and jessepash's "Switch.Big.Power" (a 50 A breaker in a concrete shop) for its metal
+# snap and the transformer buzz after it. Onset on bar -1 (3.0 s), with the score's reveal hit, as the express's
+# tail clears the screen (Clack first flickers through its last windows at 2.71 s). The hall's two ends, 77 m either
+# side, send it back a beat later (the round trip, 0.45 s) and again and again, from alternate ends, each duller;
+# the white tile rings under it all. It dies away under the push, into the titles.
+T_REVEAL, BEAT_S = 3.0, 0.45
+SFXD = os.path.join(ROOT, "audio", "sfx")
+
+
+def onset(x, frac=0.25):
+    """The first sample at frac of the peak, less 3 ms."""
+    m = np.abs(x).max(1) if x.ndim == 2 else np.abs(x)
+    return max(0, int(np.argmax(m > frac * m.max())) - int(0.003 * SR))
+
+
+ks = load(os.path.join(SFXD, "freesound-131599-kill-switch-large-breaker.mp3"))
+ks = pitched(ks, 2 ** (-2 / 12))
+ks = ks[onset(ks):]
+ks /= np.abs(ks).max()
+sp = load(os.path.join(SFXD, "freesound-139970-switch-big-power.mp3"))
+sp = sp[onset(sp):][:int(SR * 3.2)]
+sp *= np.clip((3.2 - np.arange(sp.shape[0]) / SR) / 1.8, 0, 1)[:, None]          # the buzz fades
+sp = spectrum_filter(sp, lo=110, order=1)
+sp /= np.abs(sp).max()
+n_dry = max(ks.shape[0], sp.shape[0])
+dry = np.zeros((n_dry, 2), np.float32)
+dry[:ks.shape[0]] += ks
+dry[:sp.shape[0]] += sp * db(-5)
+rv = np.zeros((n_dry + int(SR * 3.0), 2), np.float32)
+rv[:n_dry] += dry
+for k, (g, hi, pan) in enumerate(((-6, 5200, -0.45), (-10.5, 3600, 0.45), (-15, 2500, -0.45), (-20, 1700, 0.45)), 1):
+    e = reverb(spectrum_filter(dry, lo=140, hi=hi), decay=0.35, wet=0.55, hi=hi, predelay=0.004, seed=380 + k)
+    place(rv, e, k * BEAT_S, gain_db=g, pan=pan)
+rv = reverb(rv, decay=3.0, wet=0.4, hi=6500, predelay=0.02, seed=385)
+reveal = np.zeros((FN, 2), np.float32)
+fplace(reveal, rv, T_REVEAL)
+reveal *= (0.5 + 0.5 * np.cos(np.pi * np.clip((ft - 4.6) / 0.8, 0, 1)))[:, None]
+film["reveal"] = reveal
 
 # ------------------------------------------------------------------ the ident: played by the billboard into the hall
 # blender/prod/station.py: its frame i is on the screen at station frame i - 42, edit time (i - 43) / 24; the film

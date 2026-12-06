@@ -37,7 +37,7 @@ def edit_cuts():
 SEAMLESS = {("s00i", "s00"), ("s00", "open"), ("open", "s02b"),           # built to cut together invisibly
             ("s09", "card")}                          # "Offline." closes to black; the card opens on black
 # sound written to picture: (edit time s, what) -- an onset should be there (film time = edit time - HEAD / FPS)
-HITS = [(0.815 - 43 / 24, "the ident: KB (its first hit, 0.815 s into ident.mov)"), (1.0, "the express's nose enters the frame"), (3.0, "reveal hit (bar -1)"), (6.15, "It answers."),
+HITS = [(0.815 - 43 / 24, "the ident: KB (its first hit, 0.815 s into ident.mov)"), (1.0, "the express's nose enters the frame"), (3.0, "reveal: the breaker and the score's hit (bar -1)"), (6.15, "It answers."),
         (7.05, "And points."), (7.95, "Anywhere."), (12.58, "into the tunnel: braam"), (15.93, "control+option press"),
         (37.2, "the drop"), (39.0, "No Wi-Fi."), (39.9, "No cloud."), (41.7, "...your Mac."), (42.6, "Free."),
         (43.05, "Private."), (44.4, "the express bursts out of the tunnel"), (46.2, "Offline."),
