@@ -203,9 +203,10 @@ def main():
         enc = subprocess.Popen(
             ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{out_w}x{out_h}", "-r", "24",
              "-i", "-", "-i", os.path.join(ROOT, "audio", "mix.wav"),
+             "-vf", "scale=out_color_matrix=bt709:out_range=tv",      # convert with the matrix it is tagged with
              "-c:v", "libx264", "-preset", "medium" if draft else "slow", "-crf", "23" if draft else "14",
              "-tune", "film", "-pix_fmt", "yuv420p", "-profile:v", "high", "-color_primaries", "bt709",
-             "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "aac", "-b:a", "320k", "-shortest",
+             "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "320k", "-shortest",
              "-movflags", "+faststart", film], stdin=subprocess.PIPE)
     jobs = [(fno, name, i, out_w, out_h, draft) for fno, name, i in tl if not pick or fno in pick]
     last = None

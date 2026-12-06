@@ -87,6 +87,23 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
    writes graded stills. The grade: per-shot exposure and warmth, halation, bloom, vignette, then the film's
    green (a little desaturated, teal-green shadows, green mids, cream highlights, a soft S-curve) and grain.
 
+8. **Preview, measure (ffmpeg)**:
+   - `python3 post/preview.py` builds the cut in about a minute with one ffmpeg filter graph (the sequences
+     concatenated, the overlays laid in at their frames, the look as a LUT, the letterbox, the mix) ->
+     `signal-lost-preview.mp4`, for timing and sync; no halation or grain.
+   - `python3 post/look_lut.py` bakes the film's look into `post/look.cube` (33^3, sRGB), exact to within about 1/255
+     of the grade's own: `ffmpeg -i in.mp4 -vf lut3d=file=post/look.cube:interp=tetrahedral out.mp4`, or any editor.
+   - `python3 post/analyze.py [film.mp4] [--ref master.mp4]` measures the film against the edit -> `renders/report/`:
+     loudness and true peak (ebur128), silences, every cut where the edit has one and none at the two seamless joins
+     (scdet), black and frozen picture, levels and broadcast range (signalstats), colour tags, a sound onset on each
+     hit with its offset and level jump, SSIM/PSNR against a reference; plus a spectrogram, waveform, levels-over-time
+     plot and a one-frame-a-second contact sheet. `python3 post/analyze.py seams s00 40,80` checks that a shot
+     rendered in chunks cuts together (SSIM of consecutive frames at the chunk boundaries against their neighbours).
+   - Encodes convert RGB to YUV with the BT.709 matrix they are tagged with (`scale=out_color_matrix=bt709`); left to
+     its default, ffmpeg uses BT.601 and saturated greens come back about 16% weaker.
+   - The web copy: `ffmpeg -i signal-lost.mp4 -c:v libx264 -preset slow -crf 21 -tune film -c:a copy -movflags
+     +faststart signal-lost-web.mp4`.
+
 | Edit | Source | Frames | Film time |
 |---|---|---|---|
 | s00 the station | renders/s00 | 120 | 0:00.0 |
