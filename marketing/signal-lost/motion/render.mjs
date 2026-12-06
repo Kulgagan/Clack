@@ -6,6 +6,7 @@ import { renderFrames, renderStill, selectComposition } from "@remotion/renderer
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SEQ = path.join(HERE, "..", "screens", "seq");
 // the pre-installed headless Chromium (no download)
@@ -39,6 +40,17 @@ if (args[0] === "--still") {
     const files = fs.readdirSync(outputDir).filter((f) => f.endsWith(".png")).sort((a, b) =>
       Number(a.match(/(\d+)\.png$/)[1]) - Number(b.match(/(\d+)\.png$/)[1]));
     files.forEach((f, i) => fs.renameSync(path.join(outputDir, f), path.join(outputDir, String(i + 1).padStart(4, "0") + ".png")));
+    // the PNG encoder writes a fully opaque frame as RGB; a sequence that changes format mid-stream breaks ffmpeg's
+    // filter graph (post/preview.py) and the overlay blend (post/assemble.py), so give such frames their alpha back
+    const names = fs.readdirSync(outputDir).filter((f) => f.endsWith(".png"));
+    const colourType = (f) => fs.readFileSync(path.join(outputDir, f)).readUInt8(25);   // IHDR: 2 = RGB, 6 = RGBA
+    if (names.some((f) => colourType(f) === 6)) {
+      for (const f of names.filter((f) => colourType(f) === 2)) {
+        const p = path.join(outputDir, f), tmp = p + ".rgba.png";
+        execFileSync("ffmpeg", ["-v", "error", "-y", "-i", p, "-pix_fmt", "rgba", tmp]);
+        fs.renameSync(tmp, p);
+      }
+    }
     console.log(id, files.length, "frames ->", outputDir);
   }
 }
