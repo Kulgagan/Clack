@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from assemble import EDIT, HEAD, ROOT, R, W, H, BAR
+from assemble import EDIT, HEAD, START, ROOT, R, W, H, BAR
 
 OUT = os.path.join(R, "report")
 FPS = 24
@@ -27,17 +27,17 @@ FPS = 24
 
 def edit_cuts():
     """Film times (s) where one source hands over to the next, with the pair's names."""
-    out, f = [], -HEAD
+    out, f = [], -START
     for (a, n), (b, _) in zip(EDIT, EDIT[1:]):
         f += n if isinstance(n, int) else len(n)
         out.append((f / FPS, a, b))
     return out
 
 
-SEAMLESS = {("s00", "open"), ("open", "s02b"),           # built to cut together invisibly
+SEAMLESS = {("s00i", "s00"), ("s00", "open"), ("open", "s02b"),           # built to cut together invisibly
             ("s09", "card")}                          # "Offline." closes to black; the card opens on black
 # sound written to picture: (edit time s, what) -- an onset should be there (film time = edit time - HEAD / FPS)
-HITS = [(1.0, "the express's nose enters the frame"), (3.0, "reveal hit (bar -1)"), (6.15, "It answers."),
+HITS = [(-23 / 24, "the ident: KB"), (7 / 24, "the ident: the name"), (1.0, "the express's nose enters the frame"), (3.0, "reveal hit (bar -1)"), (6.15, "It answers."),
         (7.05, "And points."), (7.95, "Anywhere."), (12.58, "into the tunnel: braam"), (15.93, "control+option press"),
         (37.2, "the drop"), (39.0, "No Wi-Fi."), (39.9, "No cloud."), (41.7, "...your Mac."), (42.6, "Free."),
         (43.05, "Private."), (44.4, "the express bursts out of the tunnel"), (46.2, "Offline."),
@@ -164,7 +164,7 @@ def report(path, ref=None):
     v = next(s for s in j["streams"] if s["codec_type"] == "video")
     a = next((s for s in j["streams"] if s["codec_type"] == "audio"), None)
     dur = float(j["format"]["duration"])
-    expect_frames = sum(n if isinstance(n, int) else len(n) for _, n in EDIT) - HEAD
+    expect_frames = sum(n if isinstance(n, int) else len(n) for _, n in EDIT) - START
     frames, black, freeze = video_pass(path)
     lo, loud, sil, pcm = audio_pass(path)
     ft, flux = onset_curve(pcm)
@@ -212,7 +212,7 @@ def report(path, ref=None):
           f"- colour tags: range {v.get('color_range', '?')}, matrix {v.get('color_space', '?')}, primaries "
           f"{v.get('color_primaries', '?')}, transfer {v.get('color_transfer', '?')} "
           f"({ok(v.get('color_space') == 'bt709' and v.get('color_range') == 'tv')})"]
-    fno, rows = -HEAD, []
+    fno, rows = -START, []
     for name, n in EDIT:
         k = n if isinstance(n, int) else len(n)
         seg = frames[max(fno, 0):fno + k]; fno += k
