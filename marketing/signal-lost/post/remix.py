@@ -17,7 +17,7 @@ import soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__))
 A = os.path.join(HERE, "..", "audio")
 S = {n: sf.read(os.path.join(A, "mix_stems", n + ".wav"), dtype="float32")[0]
-     for n in ("ident", "station", "train", "tunnel", "rain", "room", "foley", "passenger", "clack", "fx", "exterior", "sting")}
+     for n in ("ident", "station", "reveal", "train", "tunnel", "rain", "room", "foley", "passenger", "clack", "fx", "exterior", "sting")}
 SR = 48000
 N = S["train"].shape[0]
 F0 = 33 / 24                                 # the pre-roll: the film starts this long before the edit clock's 0
@@ -47,12 +47,14 @@ def ducker(voice, depth_db, thresh_db=-45, look=0.10, hold=0.30, smooth=0.12):
 
 T_CLACK, END = 48.45, N / SR - F0
 IDENT_DB = -2.0                              # the ident ~4 LU under the express's pass
+REVEAL_DB = -2.0                             # Clack's breaker: as loud as the pass; its echoes 4-6 dB over the bed
 music = (MUSIC * env([0, 2.9, 3.0, 4.6, 4.8, 8.4, 9.0, 12.4, 12.6, 13.4, 13.8, 36.6, 37.2, 43.4, 43.5, 44.35, 44.4, END],
                       [-6.0, -6.0, -1.0, -3.0, -1.5, -1.5, -3.0, -3.0, -5.0, -5.0, -3.0, -3.0, -1.5, -1.5, -3.0, -3.0, -1.5, -1.5])
          * ducker(S["passenger"] + S["clack"], -5.0))
 sting = S["sting"] * env([0, T_CLACK + 0.52, T_CLACK + 0.97, END], [0, 0, -60, -60])
 
 mix = (S["ident"] * db(IDENT_DB)                                            # the screen, before the train
+       + S["reveal"] * db(REVEAL_DB)                                          # the screen's power, echoing
        + S["station"] * env([0, 2.95, 3.08, 3.6, END], [0, 0, -9, -6, -6])  # the tail clears: room for the reveal
        + S["train"] * db(-3.5) * env([0, 37.4, 38.4, END], [0, 0, -6, -6])   # the drop: the score takes over
        + S["tunnel"]

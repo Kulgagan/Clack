@@ -15,7 +15,7 @@ out of the black, dead centre, and the cursor clacks into the wordmark.
 | # | Time | Shot | Sound |
 |---|---|---|---|
 | 0 | -0:01.4–0:00.7 | The same station, empty, before the train: the creator ident plays on the billboard (its white frames light the hall) and fades to black; a third of a second later the train is in | The ident, played by the screen into the tiled hall; the express rising out of the tunnel on the left as it ends |
-| 1 | 0:00–0:05 | Station, locked off, square to the track: an express whips past for two seconds; the black screen across the tracks now says Clack; the camera pushes into it | The hall's hum, the express (doppler, axles over joints, wind), a reveal hit on the downbeat |
+| 1 | 0:00–0:05 | Station, locked off, square to the track: an express whips past for two seconds; the black screen across the tracks now says Clack; the camera pushes into it | The hall's hum, the express (doppler, axles over joints, wind); as the screen is revealed, a big breaker thrown, echoing off the hall's far ends a beat apart, with the score's reveal hit |
 | 2 | 0:05–0:09 | Titles (Remotion): the cursor writes "Ask out loud." / "It answers." / "And points." / "Anywhere.", then app screens fly in and the last lands as the laptop's screen | The groove; a hit as each line lands; whips |
 | 3 | 0:09–0:12 | Pull back from the screen into the carriage | Carriage, rain, the score creeping up |
 | 4 | 0:12–0:14 | Tunnel: window lights snap to black. Insert: Wi-Fi icon empties. "No signal." glitches over | Braam, tape stop to silence, glitch |
@@ -99,6 +99,8 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
    a heartbeat when Clack answers on device, the drop on the tunnel exit with a hit under each title, a snare roll
    over the rain outside, the drop again for the express, a last hit on "Offline." that rings out over a low
    drone through the black and swells into the clack on the card (no gap: the open fifth resolves to D major).
+   Clack's reveal on the billboard is a big breaker switch (two CC0 recordings from freesound.org, credited in
+   `audio/sfx/README.md`) on the downbeat, sent back by the hall's two ends one beat apart, duller each time.
    The exterior's sound follows `portal.py`: the express rising in the bore, the tunnel boom, the pass as a line
    source 57 m away with doppler, the axles over the joints, the arcs, the wake, the rain. `post/remix.py` ducks
    the score under the voices, balances and masters to `audio/mix.wav` (-16 LUFS, -1.5 dBTP, 51.79 s). Score and
@@ -149,6 +151,8 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
 The film starts on the pre-roll, `PRE = 33` frames before the edit's frame 1 (`HEAD = -PRE` in `post/assemble.py`).
 Overlays (RGBA, edit frames): NoSignal 330-347, KeysAsk 375-428, KeysDictate 699-758, Drop 937-1044,
 Offline 1110-1142.
+
+The two sound effects in `audio/sfx/` are CC0 (freesound.org; authors in `audio/sfx/README.md`).
 
 Remotion is free for individuals and companies of up to three people; larger companies need a company licence
 (remotion.dev/license).
