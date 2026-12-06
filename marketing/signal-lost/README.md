@@ -55,7 +55,11 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
    (`audio/vo/`). The live transcript's word times in `anim.html` follow the passenger's voice.
 5. **Sound**: `post/sound.py` synthesises the train, tunnel, rain, room and foley from the shots' speed and
    tunnel timeline and places the voices and the logo sting (stems in `audio/mix_stems/`);
-   `post/remix.py` balances and masters to `audio/mix.wav` (-16 LUFS, -1.5 dBTP). No music bed.
+   `post/music.py` writes the score (`audio/music.wav`): a synthesised hybrid action cue in D minor at 133⅓ BPM,
+   on a grid that puts the tunnel exit (33.2 s) and the cut to black (44.0 s) on downbeats. It tape-stops into
+   silence when the Wi-Fi dies, comes back as a heartbeat when Clack answers on device, and drops on the tunnel
+   exit with a hit under each super. `post/remix.py` ducks the score under the voices, balances, and masters
+   to `audio/mix.wav` (-16 LUFS, -1.5 dBTP).
 6. **Cut, grade, encode**: `python3 post/assemble.py` -> `signal-lost.mp4` (1920x1080, 2.39:1 letterboxed).
    `--draft` makes a half-size cut with placeholders for shots not rendered yet.
 
