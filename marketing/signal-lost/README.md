@@ -120,12 +120,13 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
    - `python3 post/analyze.py [film.mp4] [--ref master.mp4]` measures the film against the edit -> `renders/report/`:
      loudness and true peak (ebur128), silences, every cut where the edit has one and none at the two seamless joins
      (scdet), black and frozen picture, levels and broadcast range (signalstats), colour tags, a sound onset on each
-     hit with its offset and level jump, SSIM/PSNR against a reference; plus a spectrogram, waveform, levels-over-time
+     hit with its offset and level jump, the ident's sound against its own file (envelope cross-correlation),
+     SSIM/PSNR against a reference; plus a spectrogram, waveform, levels-over-time
      plot and a one-frame-a-second contact sheet. `python3 post/analyze.py seams s00 40,80` checks that a shot
      rendered in chunks cuts together (SSIM of consecutive frames at the chunk boundaries against their neighbours).
    - Encodes convert RGB to YUV with the BT.709 matrix they are tagged with (`scale=out_color_matrix=bt709`); left to
      its default, ffmpeg uses BT.601 and saturated greens come back about 16% weaker.
-   - The web copy (49 MB; SSIM 0.975 / PSNR 44.7 dB against the master): `ffmpeg -i signal-lost.mp4 -c:v libx264
+   - The web copy (50 MB; about SSIM 0.975 / PSNR 44.7 dB against the master): `ffmpeg -i signal-lost.mp4 -c:v libx264
      -preset slow -crf 21 -tune film -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv
      -c:a copy -movflags +faststart signal-lost-web.mp4`.
 

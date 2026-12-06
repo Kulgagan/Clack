@@ -37,7 +37,7 @@ def edit_cuts():
 SEAMLESS = {("s00i", "s00"), ("s00", "open"), ("open", "s02b"),           # built to cut together invisibly
             ("s09", "card")}                          # "Offline." closes to black; the card opens on black
 # sound written to picture: (edit time s, what) -- an onset should be there (film time = edit time - HEAD / FPS)
-HITS = [(-23 / 24, "the ident: KB"), (7 / 24, "the ident: the name"), (1.0, "the express's nose enters the frame"), (3.0, "reveal hit (bar -1)"), (6.15, "It answers."),
+HITS = [(0.815 - 43 / 24, "the ident: KB (its first hit, 0.815 s into ident.mov)"), (1.0, "the express's nose enters the frame"), (3.0, "reveal hit (bar -1)"), (6.15, "It answers."),
         (7.05, "And points."), (7.95, "Anywhere."), (12.58, "into the tunnel: braam"), (15.93, "control+option press"),
         (37.2, "the drop"), (39.0, "No Wi-Fi."), (39.9, "No cloud."), (41.7, "...your Mac."), (42.6, "Free."),
         (43.05, "Private."), (44.4, "the express bursts out of the tunnel"), (46.2, "Offline."),
@@ -109,6 +109,30 @@ def onset_curve(x, sr=24000, hop=120):
     flux = np.maximum(np.diff(mag, axis=0, prepend=mag[:1]), 0).sum(1)
     flux = flux / (np.median(flux) + 1e-9)
     return np.arange(len(flux)) * hop / sr, flux
+
+
+IDENT = os.path.join(ROOT, "blender", "assets", "ident.mov")
+IDENT_AT = -43 / FPS - HEAD / FPS                  # film time of the ident's first sample (its frame 0)
+
+
+def ident_lag(pcm, sr=24000):
+    """The ident's sound in the film against its own file: the lag (ms) of the best match of their 10 ms energy
+    envelopes over its hits (film 0.3-2.2 s), and the correlation there."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", IDENT, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    ref = np.frombuffer(raw, np.float32)
+    hop = sr // 100
+    envf = lambda x: np.log10(np.sqrt(np.convolve(x ** 2, np.ones(hop) / hop, "same")[::hop // 4]) + 1e-5)
+    a0, a1 = 0.3, 2.2
+    fil = envf(pcm[int(a0 * sr):int(a1 * sr)])
+    best = None
+    for lag_ms in range(-100, 101, 2):
+        r0 = a0 - IDENT_AT + lag_ms / 1000
+        seg = ref[int(r0 * sr):int(r0 * sr) + int((a1 - a0) * sr)]
+        if len(seg) < int((a1 - a0) * sr): continue
+        c = np.corrcoef(fil, envf(seg))[0, 1]
+        if best is None or c > best[1]: best = (-lag_ms, c)
+    return best
 
 
 def check_hits(t, flux, pcm, sr=24000):
@@ -226,6 +250,9 @@ def report(path, ref=None):
           "| at (s) | what | onset offset (ms) | level jump (dB) |", "|---|---|---|---|"]
     for at, what, off, jump in check_hits(ft, flux, pcm):
         L += [f"| {at:.2f} | {what} | {off:+.0f}{'' if abs(off) <= 42 else '  CHECK'} | {jump:+.1f}{'' if jump >= 3 else '  CHECK'} |"]
+    lag, c = ident_lag(pcm)
+    L += [f"- the ident's sound against ident.mov (its whole envelope over its hits): {lag:+d} ms, correlation {c:.2f} "
+          f"({ok(abs(lag) <= 21 and c > 0.8)})"]
     if ref:
         p = run(["ffmpeg", "-hide_banner", "-i", path, "-i", ref, "-lavfi",
                  f"[0:v]crop={W}:{H}:0:{BAR}[a0];[1:v]crop={W}:{H}:0:{BAR}[b0];[a0]split[a1][a2];[b0]split[b1][b2];"
