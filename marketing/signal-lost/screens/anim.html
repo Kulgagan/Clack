@@ -1,0 +1,768 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- The laptop screen for "Signal Lost", as a pure function of film time T (seconds).
+     Laid out in macOS points (1280x800) and shot at 2x (2560x1600) by seq.js.
+     Clack's overlay copies the real one: BubblePanel (SF 14 medium, glass capsule, 10 pt above the point),
+     CaptionView (New York 20, glass, bottom centre, words light up as they are said, one sentence at a time),
+     BuddyCursorView (follows the cursor at +18,+18; glow while listening, dots while thinking, waves while
+     speaking, a swing and sparks on release) and overlay.html's rough.js marks (Ember, 3.2 pt, roughness 1.2). -->
+<style>
+@font-face{font-family:SF;src:url(../../launch-video/assets/fonts/SFNS.ttf);font-weight:1 1000}
+@font-face{font-family:NY;src:url(../../launch-video/assets/fonts/NewYork.ttf);font-weight:1 1000}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:800px;overflow:hidden;background:#000}
+body{font-family:SF,sans-serif;color:#1d1d1f;-webkit-font-smoothing:antialiased;position:relative}
+#wall{position:absolute;inset:0;background:
+  radial-gradient(55% 45% at 18% 88%,rgba(255,118,64,.55),transparent 70%),
+  radial-gradient(50% 45% at 85% 15%,rgba(84,104,255,.6),transparent 70%),
+  radial-gradient(65% 55% at 62% 72%,rgba(168,58,160,.42),transparent 72%),
+  linear-gradient(160deg,#151c3c,#0b0f22 60%,#130a1f)}
+/* menu bar */
+#menubar{position:absolute;left:0;top:0;right:0;height:24px;display:flex;align-items:center;padding:0 10px 0 18px;
+  background:rgba(22,24,34,.42);backdrop-filter:blur(30px) saturate(1.4);color:#fff;font-size:13px;font-weight:500;gap:19px;z-index:5}
+#menubar .apple{font-size:15px;margin-right:2px}
+#menubar b{font-weight:700}
+#menubar .st{margin-left:auto;display:flex;align-items:center;gap:15px}
+#menubar svg{display:block}
+/* windows */
+.win{position:absolute;border-radius:10px;overflow:hidden;background:#fff;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.45),0 22px 60px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.28)}
+.tl{position:absolute;left:18px;top:20px;display:flex;gap:8px}
+.tl i{width:12px;height:12px;border-radius:50%;display:block;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}
+.tl i:nth-child(1){background:#ff5f57}.tl i:nth-child(2){background:#febc2e}.tl i:nth-child(3){background:#28c840}
+.ico{stroke:#6e6e73;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+/* Preview */
+#preview{left:36px;top:38px;width:1208px;height:744px;background:#e4e4e6}
+#pv-bar{position:absolute;left:0;top:0;right:0;height:52px;background:linear-gradient(#f6f6f6,#efefef);border-bottom:1px solid #d5d5d7;z-index:2}
+#pv-bar .ttl{position:absolute;left:236px;top:9px}
+#pv-bar .ttl b{display:block;font-size:13px;font-weight:700;color:#1d1d1f}
+#pv-bar .ttl span{display:block;font-size:11px;color:#86868b;margin-top:1px}
+#pv-bar .tools{position:absolute;right:16px;top:14px;display:flex;gap:18px;align-items:center}
+#pv-bar .search{width:150px;height:24px;border-radius:6px;background:rgba(0,0,0,.06);display:flex;align-items:center;gap:6px;padding-left:8px;font-size:12px;color:#9a9aa0}
+#pv-side{position:absolute;left:0;top:52px;bottom:0;width:180px;background:#ececee;border-right:1px solid #d5d5d7;overflow:hidden}
+.th{position:absolute;left:24px;width:132px}
+.th .pg{width:132px;height:74.25px;overflow:hidden;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 1px 3px rgba(0,0,0,.12);position:relative}
+.th .pg>div{transform:scale(.1375);transform-origin:0 0;position:absolute;left:0;top:0}
+.th .n{font-size:11px;text-align:center;color:#3c3c43;margin-top:5px}
+.th.sel .pg{box-shadow:0 0 0 3px #0a7cff,0 1px 3px rgba(0,0,0,.12)}
+.th.sel .n{color:#fff;background:#0a7cff;border-radius:8px;width:28px;margin:5px auto 0;font-weight:600}
+#pv-main{position:absolute;left:180px;top:52px;right:0;bottom:0;overflow:hidden}
+#doc{position:absolute;left:34px;top:0}
+.slide{position:absolute;left:0;width:960px;height:540px;background:#fff;overflow:hidden;box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.14)}
+/* slide typography */
+.sl{position:absolute;inset:0;font-family:SF;color:#1b2430}
+.sl .kick{position:absolute;left:40px;top:24px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#7a8594;font-weight:600}
+.sl h1{position:absolute;left:40px;top:40px;font-size:27px;font-weight:700;letter-spacing:-.01em;color:#16202c}
+.sl .rule{position:absolute;left:40px;top:80px;width:44px;height:3px;background:#2a5d8f;border-radius:2px}
+.sl .sub{position:absolute;left:96px;top:74px;font-size:11.5px;color:#6b7684}
+.sl .foot{position:absolute;left:40px;bottom:14px;font-size:9px;color:#9aa3ae}
+.sl .num{position:absolute;right:28px;bottom:14px;font-size:10px;color:#9aa3ae;font-weight:600}
+.sl ul{position:absolute;list-style:none}
+.sl li{position:relative;padding-left:16px;font-size:15px;line-height:1.4;margin-bottom:9px;color:#26313e}
+.sl li::before{content:"";position:absolute;left:2px;top:9px;width:6px;height:6px;border-radius:50%;background:#2a5d8f}
+.sl table{position:absolute;border-collapse:collapse;font-size:11.5px;color:#26313e}
+.sl th{text-align:left;font-weight:700;border-bottom:1.5px solid #2a5d8f;padding:5px 14px 5px 0;color:#16202c}
+.sl td{border-bottom:1px solid #e3e7ec;padding:4.5px 14px 4.5px 0}
+.sl td.r,.sl th.r{text-align:right}
+.key{position:absolute;left:706px;top:104px;width:226px}
+.key h3{font-size:13px;font-weight:700;color:#16202c;margin-bottom:8px;letter-spacing:.01em}
+.key p{font-size:9.6px;line-height:1.3;color:#4a5562;margin-bottom:7.5px}
+.key p b{display:block;font-size:10.5px;color:#1b2b3c;margin-bottom:1px}
+.key .note{border-top:1px solid #dfe4ea;padding-top:7px;margin-top:4px;font-style:italic;color:#6b7684}
+/* Notes */
+#notes{left:110px;top:56px;width:1060px;height:712px;display:none}
+#nt-side{position:absolute;left:0;top:0;bottom:0;width:196px;background:#e9e7e4;border-right:1px solid #d6d3cf;padding-top:56px}
+#nt-side h4{font-size:11px;color:#8a8680;font-weight:600;margin:6px 0 4px 16px}
+#nt-side .f{display:flex;align-items:center;gap:8px;height:28px;margin:0 8px;padding:0 10px;border-radius:6px;font-size:13px;color:#2c2b29}
+#nt-side .f span{margin-left:auto;color:#8a8680;font-size:12px}
+#nt-side .f.sel{background:rgba(0,0,0,.08)}
+#nt-list{position:absolute;left:196px;top:0;bottom:0;width:268px;background:#fbfaf8;border-right:1px solid #e2dfdb}
+#nt-list .bar{height:52px;border-bottom:1px solid #e9e6e2}
+#nt-list .it{margin:0 8px;padding:9px 12px;border-bottom:1px solid #ece9e5;border-radius:6px}
+#nt-list .it b{display:block;font-size:13px;font-weight:700;color:#1d1d1f}
+#nt-list .it span{display:block;font-size:12px;color:#86868b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nt-list .it span em{font-style:normal;color:#3c3c43;margin-right:6px}
+#nt-list .it.sel{background:#e4e2df;border-color:transparent}
+#nt-ed{position:absolute;left:464px;top:0;right:0;bottom:0;background:#fff}
+#nt-ed .bar{height:52px;display:flex;align-items:center;justify-content:flex-end;gap:20px;padding-right:20px}
+#nt-ed .date{text-align:center;font-size:11px;color:#a1a1a6;margin-top:8px}
+#nt-ed .body{padding:14px 44px 0 46px;font-size:18px;line-height:1.5;color:#1d1d1f}
+#nt-ed h2{font-size:28px;font-weight:700;margin-bottom:8px}
+#nt-ed .li{position:relative;padding-left:20px}
+#nt-ed .li::before{content:"•";position:absolute;left:3px}
+#caret{display:inline-block;width:2px;height:21px;background:#e0a400;vertical-align:-3px;margin-left:1px}
+/* overlay */
+#ov{position:absolute;inset:0;z-index:10;pointer-events:none}
+#marks{position:absolute;left:0;top:0;width:1280px;height:800px;overflow:visible}
+.glass{position:absolute;border-radius:22px;
+  background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.42));
+  backdrop-filter:blur(14px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.45),inset 0 -2px 3px rgba(17,17,17,.05),
+    0 10px 26px rgba(17,17,17,.16),0 2px 5px rgba(17,17,17,.1)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.12) 38%,rgba(255,255,255,.04) 62%,rgba(255,255,255,.75));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+#bubble{left:0;top:0;height:37px;border-radius:18.5px;overflow:hidden;font-size:14px;font-weight:500;color:#111;white-space:nowrap;opacity:0;transform-origin:0 100%}
+#bubble .bt{position:absolute;left:16px;top:0;line-height:37px}
+#caption{left:0;top:0;border-radius:18px;font-family:NY;font-size:20px;line-height:25px;color:#111;white-space:nowrap;opacity:0;overflow:hidden}
+#caption .ct{position:absolute;left:42px;top:14px}
+#caption .ct span{opacity:.32}
+#caption .dot{position:absolute;left:19.5px;top:21px;width:7px;height:7px;border-radius:50%;background:#ff5a36;box-shadow:0 0 6px rgba(255,90,54,.7)}
+.ink{position:absolute;left:0;top:0;width:0;height:0}
+.ink svg{position:absolute;left:-1.3px;top:-1.3px;width:17px;height:23.8px;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+.ink svg path{fill:#111;stroke:#fff;stroke-width:1.5;stroke-linejoin:round}
+.buddy{position:absolute;left:0;top:0;width:0;height:0;--c:#ff5a36;--core:color-mix(in srgb,var(--c) 57%,white);--wave:color-mix(in srgb,var(--c) 78%,white)}
+.buddy .wig{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+.buddy .aura{position:absolute;left:-19px;top:-19px;width:56px;height:56px;border-radius:50%;opacity:0;
+  background:radial-gradient(circle closest-side,var(--core) 0%,color-mix(in srgb,var(--core) 55%,transparent) 38%,color-mix(in srgb,var(--core) 18%,transparent) 70%,transparent 100%)}
+.buddy .wave{position:absolute;left:-39px;top:-39px;width:96px;height:96px;border-radius:50%;opacity:0;
+  background:radial-gradient(circle closest-side,transparent 52%,color-mix(in srgb,var(--wave) 42%,transparent) 72%,transparent 100%)}
+.buddy svg{position:absolute;left:-4px;top:-4px;width:28px;height:28px;overflow:visible}
+.buddy .bloom{filter:blur(3px);opacity:0}.buddy .bloom path{fill:var(--c)}
+.buddy .arrow{filter:drop-shadow(0 1px 1.4px rgba(0,0,0,.32))}
+.buddy .arrow path{fill:var(--c);stroke:rgba(255,255,255,.95);stroke-width:1.2;stroke-linejoin:round}
+.buddy .trace path{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:9.5 47.5;opacity:0}
+.buddy .dots{position:absolute;left:22px;top:20px}
+.buddy .dots i{position:absolute;top:0;width:5px;height:5px;border-radius:50%;background:var(--c);opacity:0;box-shadow:0 .5px 1px rgba(0,0,0,.2)}
+.buddy .sparks{position:absolute;left:8px;top:8px}
+.buddy .sparks i{position:absolute;left:-1.7px;top:-1.7px;width:3.4px;height:3.4px;border-radius:50%;background:var(--core);opacity:0}
+</style></head>
+<body>
+<div id="wall"></div>
+
+<div id="menubar">
+  <span class="apple">&#xF8FF;</span><b>Preview</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Tools</span><span>Window</span><span>Help</span>
+  <div class="st">
+    <!-- Clack's menu bar item -->
+    <svg width="15" height="15" viewBox="-1 -1 20 20"><path d="M0 0 L18 7 L9 9 L7 18 Z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <svg width="26" height="13" viewBox="0 0 26 13"><rect x=".75" y=".75" width="21.5" height="11.5" rx="3.4" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.1"/><rect x="2.4" y="2.4" width="13.4" height="8.2" rx="1.8" fill="#fff"/><path d="M23.6 4.4v4.2a2 2 0 0 0 0-4.2z" fill="rgba(255,255,255,.55)"/></svg>
+    <svg id="wifi" width="18" height="14" viewBox="0 0 18 14"></svg>
+    <svg width="16" height="14" viewBox="0 0 16 14"><g fill="none" stroke="#fff" stroke-width="1.3"><rect x="1" y="1.4" width="14" height="4.6" rx="2.3"/><rect x="1" y="8" width="14" height="4.6" rx="2.3"/></g><circle cx="11.7" cy="3.7" r="1.5" fill="#fff"/><circle cx="4.3" cy="10.3" r="1.5" fill="#fff"/></svg>
+    <span id="clock">Tue Dec 8&nbsp;&nbsp;9:47 PM</span>
+  </div>
+</div>
+
+<!-- Preview with the lecture slides -->
+<div id="preview" class="win">
+  <div id="pv-bar">
+    <div class="tl"><i></i><i></i><i></i></div>
+    <svg class="ico" style="position:absolute;left:96px;top:17px" width="20" height="17" viewBox="0 0 20 17"><rect x="1" y="1" width="18" height="15" rx="3.5"/><path d="M7 1v15"/></svg>
+    <svg class="ico" style="position:absolute;left:132px;top:17px" width="24" height="17" viewBox="0 0 24 17"><rect x="1" y="1" width="12" height="15" rx="2"/><path d="M17 5l3 3.5-3 3.5"/></svg>
+    <div class="ttl"><b>BIO101_Lec07_WaterCycle.pdf</b><span id="pgno">Page 11 of 38</span></div>
+    <div class="tools">
+      <svg class="ico" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7.5"/><path d="M9 8v5M9 5.2v.1"/></svg>
+      <svg class="ico" width="40" height="18" viewBox="0 0 40 18"><circle cx="8" cy="8" r="6"/><path d="M5 8h6M12.5 12.5l4 4"/><circle cx="29" cy="8" r="6"/><path d="M26 8h6M29 5v6M33.5 12.5l4 4"/></svg>
+      <svg class="ico" width="16" height="19" viewBox="0 0 16 19"><path d="M8 1v11M4 4.5L8 1l4 3.5M3.5 8H1.5v10h13V8h-2"/></svg>
+      <svg class="ico" width="18" height="18" viewBox="0 0 18 18"><path d="M3 15l1-4 8-8 3 3-8 8z M10.5 4.5l3 3"/></svg>
+      <svg class="ico" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path d="M7 13l.6-2.4 4.5-4.5 1.8 1.8-4.5 4.5z"/></svg>
+      <div class="search"><svg class="ico" width="12" height="12" viewBox="0 0 12 12" style="stroke:#9a9aa0"><circle cx="5" cy="5" r="4"/><path d="M8 8l3 3"/></svg>Search</div>
+    </div>
+  </div>
+  <div id="pv-side"></div>
+  <div id="pv-main"><div id="doc"></div></div>
+</div>
+
+<!-- Notes -->
+<div id="notes" class="win">
+  <div id="nt-side">
+    <div class="tl" style="top:20px"><i></i><i></i><i></i></div>
+    <h4>On My Mac</h4>
+    <div class="f sel"><svg width="16" height="14" viewBox="0 0 16 14"><path d="M1 3a2 2 0 0 1 2-2h3.5l1.5 1.6H13a2 2 0 0 1 2 2V11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="none" stroke="#d9a400" stroke-width="1.4"/></svg>Notes<span>14</span></div>
+    <div class="f"><svg width="16" height="14" viewBox="0 0 16 14"><path d="M1 3a2 2 0 0 1 2-2h3.5l1.5 1.6H13a2 2 0 0 1 2 2V11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="none" stroke="#d9a400" stroke-width="1.4"/></svg>Uni<span>9</span></div>
+    <div class="f"><svg width="16" height="14" viewBox="0 0 16 14"><path d="M1 3a2 2 0 0 1 2-2h3.5l1.5 1.6H13a2 2 0 0 1 2 2V11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="none" stroke="#d9a400" stroke-width="1.4"/></svg>Recipes<span>5</span></div>
+    <div class="f"><svg width="16" height="14" viewBox="0 0 16 14"><path d="M1 3a2 2 0 0 1 2-2h3.5l1.5 1.6H13a2 2 0 0 1 2 2V11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="none" stroke="#d9a400" stroke-width="1.4"/></svg>Quick Notes<span>2</span></div>
+    <div class="f"><svg width="16" height="14" viewBox="0 0 16 14"><path d="M3 4h10l-1 9H4zM2 4h12M6 4V2h4v2" fill="none" stroke="#d9a400" stroke-width="1.4"/></svg>Recently Deleted<span>3</span></div>
+  </div>
+  <div id="nt-list">
+    <div class="bar"></div>
+    <div style="font-size:11px;font-weight:700;color:#8a8680;margin:10px 20px 4px">Today</div>
+    <div class="it sel"><b>Train notes</b><span><em>9:41 PM</em>bio exam thurs, ch. 4–6</span></div>
+    <div style="font-size:11px;font-weight:700;color:#8a8680;margin:12px 20px 4px">Previous 7 Days</div>
+    <div class="it"><b>Lab report outline</b><span><em>Monday</em>Intro: hypothesis + why it matters</span></div>
+    <div class="it"><b>Groceries</b><span><em>Sunday</em>oat milk, eggs, spinach, rice</span></div>
+    <div class="it"><b>Flat stuff</b><span><em>Saturday</em>internet bill split, ask Jo re: Dec</span></div>
+    <div style="font-size:11px;font-weight:700;color:#8a8680;margin:12px 20px 4px">November</div>
+    <div class="it"><b>Books to read</b><span><em>11/28/26</em>Braiding Sweetgrass, The Overstory</span></div>
+    <div class="it"><b>Gift ideas</b><span><em>11/21/26</em>mum: scarf? dad: that coffee thing</span></div>
+    <div class="it"><b>Bio midterm review</b><span><em>11/14/26</em>cell resp: glycolysis → Krebs → ETC</span></div>
+    <div class="it"><b>Running plan</b><span><em>11/9/26</em>Tue 5k easy, Thu intervals, Sat long</span></div>
+  </div>
+  <div id="nt-ed">
+    <div class="bar">
+      <svg class="ico" width="18" height="18" viewBox="0 0 18 18"><path d="M3 4h12M7 4V2.5h4V4M4.5 4l.8 11.5h7.4L13.5 4"/></svg>
+      <svg class="ico" width="18" height="18" viewBox="0 0 18 18"><path d="M8 3H3.5A1.5 1.5 0 0 0 2 4.5v10A1.5 1.5 0 0 0 3.5 16h10a1.5 1.5 0 0 0 1.5-1.5V10M14.5 1.8l1.7 1.7L9 10.7l-2.3.6.6-2.3z"/></svg>
+      <span style="font-size:15px;color:#6e6e73;font-weight:500">Aa</span>
+      <svg class="ico" width="18" height="18" viewBox="0 0 18 18"><circle cx="4" cy="5" r="2"/><circle cx="4" cy="13" r="2"/><path d="M8.5 5H16M8.5 13H16"/></svg>
+      <svg class="ico" width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="2.5" width="14" height="13" rx="2"/><path d="M2 7h14M2 11.3h14M7 2.5v13"/></svg>
+      <svg class="ico" width="18" height="18" viewBox="0 0 18 18"><path d="M9 1.5v10M5.5 5L9 1.5 12.5 5M4 8.5H2.5v8h13v-8H14"/></svg>
+      <svg class="ico" width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5.5"/><path d="M11 11l3.5 3.5"/></svg>
+    </div>
+    <div class="date">December 8, 2026 at 9:41 PM</div>
+    <div class="body">
+      <h2>Train notes</h2>
+      <div class="li">bio exam thurs, ch. 4–6</div>
+      <div class="li">ask Dr. Okafor about the lab partner thing</div>
+      <div class="li">evaporation: sun heats water → rises as vapor</div>
+      <div class="li">condensation: cools up high → clouds</div>
+      <div style="height:58px"></div>
+      <div id="dict"><span id="ins"></span><span id="caret"></span></div>
+    </div>
+  </div>
+</div>
+
+<div id="ov">
+  <svg id="marks"></svg>
+  <div id="bubble" class="glass"><div class="bt" id="bt"></div></div>
+  <div id="caption" class="glass"><i class="dot"></i><div class="ct" id="ct"></div></div>
+  <div id="ink" class="ink"><svg viewBox="0 0 20 28"><path d="M1.5 1.5 L1.5 22.5 L6.6 17.6 L10.1 25.6 L13.6 24.1 L10.2 16.3 L17.2 16.3 Z"/></svg></div>
+  <div id="buddy" class="buddy">
+    <div class="wave"></div><div class="wave"></div>
+    <div class="aura"></div>
+    <div class="sparks"></div>
+    <div class="wig">
+      <svg class="bloom" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z"/></svg>
+      <svg class="arrow" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z"/></svg>
+      <svg class="trace" viewBox="-4 -4 28 28"><path d="M0 0 L18 7 L9 9 L7 18 Z"/></svg>
+      <div class="dots"><i style="left:0"></i><i style="left:6.7px"></i><i style="left:13.4px"></i></div>
+    </div>
+  </div>
+</div>
+
+<script src="../../launch-video/assets/vendor/rough.min.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+
+/* ------------------------------------------------------------------ slides */
+const HYDRO = `
+<svg viewBox="0 0 640 410" width="640" height="410" style="position:absolute;left:40px;top:100px;border-radius:6px">
+ <defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5d0ee"/><stop offset=".75" stop-color="#e2f1fa"/></linearGradient>
+  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4196d4"/><stop offset="1" stop-color="#1c5a93"/></linearGradient>
+  <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8dbb6e"/><stop offset="1" stop-color="#5f9550"/></linearGradient>
+  <linearGradient id="rock" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a69c8f"/><stop offset="1" stop-color="#857b70"/></linearGradient>
+  <pattern id="aq" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#8fb1c6"/><circle cx="2" cy="2" r="1.1" fill="#a9c6d7"/><circle cx="5.5" cy="5.2" r=".9" fill="#7aa0b7"/></pattern>
+  <pattern id="bed" width="26" height="14" patternUnits="userSpaceOnUse"><rect width="26" height="14" fill="#7b736a"/><path d="M0 7h12M14 0v7M20 7v7M12 7l2-7" stroke="#6a635b" stroke-width="1" fill="none"/></pattern>
+  <marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#24527e"/></marker>
+  <marker id="ahw" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fff"/></marker>
+  <filter id="soft"><feGaussianBlur stdDeviation=".6"/></filter>
+ </defs>
+ <rect width="640" height="300" fill="url(#sky)"/>
+ <!-- sun -->
+ <g transform="translate(40 40)">
+  <g stroke="#f1b300" stroke-width="2.2" stroke-linecap="round">
+   ${Array.from({length:12},(_,i)=>{const a=i*Math.PI/6,c=Math.cos(a),s=Math.sin(a);return `<line x1="${(25*c).toFixed(1)}" y1="${(25*s).toFixed(1)}" x2="${(32*c).toFixed(1)}" y2="${(32*s).toFixed(1)}"/>`}).join("")}
+  </g>
+  <circle r="19" fill="#ffd23f" stroke="#eaa900" stroke-width="1"/>
+ </g>
+ <!-- ocean + seafloor -->
+ <rect x="420" y="284" width="220" height="126" fill="url(#sea)"/>
+ <path d="M0 0" />
+ <g stroke="#ffffff" stroke-opacity=".5" stroke-width="1" fill="none">
+  <path d="M446 291q6-3 12 0t12 0 12 0"/><path d="M520 298q6-3 12 0t12 0 12 0"/><path d="M590 292q6-3 12 0t12 0"/><path d="M470 312q6-3 12 0t12 0"/><path d="M560 318q6-3 12 0t12 0 12 0"/>
+ </g>
+ <path d="M430 300 Q500 346 640 352 L640 410 L430 410 Z" fill="#a8906b"/>
+ <path d="M430 300 Q500 346 640 352" stroke="#8c7655" stroke-width="1.2" fill="none"/>
+ <!-- ground cross-section -->
+ <path d="M0 300 H436 L430 300 Q470 330 500 410 H0 Z" fill="#b88c5c"/>
+ <path d="M0 328 H452 Q480 360 500 410 H0 Z" fill="url(#aq)"/>
+ <path d="M0 368 H478 Q490 390 500 410 H0 Z" fill="url(#bed)"/>
+ <path d="M0 328 H452" stroke="#2d5f86" stroke-width="1" stroke-dasharray="4 3"/>
+ <text x="356" y="324" font-size="8" font-style="italic" fill="#fff" fill-opacity=".9">water table</text>
+ <!-- land surface, mountain, snow -->
+ <path d="M0 236 L20 210 L48 168 L78 128 L100 100 L114 92 L126 104 L142 96 L162 124 L190 170 L222 208 L256 232 L300 250 L350 262 L395 270 L420 276 L436 284 L436 300 L0 300 Z" fill="url(#grass)" stroke="#4d7d40" stroke-width="1"/>
+ <path d="M30 196 L48 168 L78 128 L100 100 L114 92 L126 104 L142 96 L162 124 L182 158 Q150 150 128 162 Q100 150 80 168 Q55 176 30 196 Z" fill="url(#rock)"/>
+ <path d="M84 120 L100 100 L114 92 L126 104 L142 96 L153 111 Q140 108 132 116 Q122 108 112 118 Q98 112 84 120 Z" fill="#fbfdff" stroke="#c9d6e2" stroke-width=".8"/>
+ <path d="M0 236 L20 210 L48 168 L78 128 L100 100 L114 92 L126 104 L142 96 L162 124 L190 170 L222 208 L256 232 L300 250 L350 262 L395 270 L420 276 L436 284" fill="none" stroke="#3f6b34" stroke-width="1.1"/>
+ <!-- river / runoff -->
+ <path d="M134 104 Q142 128 156 142 Q176 168 196 190 Q222 220 262 236 Q312 254 360 264 Q400 272 432 284" fill="none" stroke="#4f97d3" stroke-width="2.6" stroke-linecap="round"/>
+ <!-- trees -->
+ ${[[238,222,1],[254,229,1.15],[272,236,.95],[290,241,1.1],[310,247,.9],[226,214,.85]].map(([x,y,s])=>`<g transform="translate(${x} ${y}) scale(${s})"><rect x="-1.5" y="-4" width="3" height="9" fill="#6b4a2f"/><circle cx="0" cy="-11" r="8.5" fill="#3f7f3a" stroke="#2f6a2c" stroke-width=".8"/><circle cx="-3" cy="-14" r="3.5" fill="#56984c" opacity=".7"/></g>`).join("")}
+ <!-- clouds -->
+ ${cloud(178,60,1.25,"#cfd6de","#a9b4c0","#8d99a7")}
+ ${cloud(522,74,1.1,"#ffffff","#e3ebf3","#b6c4d2")}
+ <!-- rain under the grey cloud -->
+ <g stroke="#4a84c0" stroke-width="1.25" stroke-linecap="round">
+  ${rain()}
+ </g>
+ <!-- fluxes -->
+ <g id="f-adv" fill="none" stroke="#24527e" stroke-width="2.2" stroke-linecap="round">
+  <path d="M468 52 Q350 30 236 50" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+ </g>
+ <text x="352" y="30" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1c3d5e">Advection <tspan font-weight="500" fill="#4c6a86">40</tspan></text>
+ <text x="352" y="17" text-anchor="middle" font-size="8.5" font-style="italic" fill="#5e7891">Atmosphere 12.7</text>
+ <g id="g-evap">
+  <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55">${wavy(468,276,116)}${wavy(500,276,108)}${wavy(532,276,116)}</g>
+  <g fill="none" stroke="#24527e" stroke-width="2.2" stroke-linecap="round">${wavy(468,276,116,1)}${wavy(500,276,108,1)}${wavy(532,276,116,1)}</g>
+  <text x="550" y="206" font-size="12" font-weight="700" fill="#16334f">Evaporation</text>
+  <text x="550" y="220" font-size="10" fill="#4c6a86">413</text>
+ </g>
+ <g id="g-cond-l">
+  <text x="522" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="#16334f">Condensation</text>
+ </g>
+ <!-- precipitation -->
+ <text x="226" y="114" font-size="12" font-weight="700" fill="#16334f">Precipitation</text>
+ <text x="226" y="128" font-size="10" fill="#4c6a86">113</text>
+ <!-- sublimation -->
+ <g fill="none" stroke="#24527e" stroke-width="1.8" stroke-linecap="round">${wavy(104,98,30,1,2.5)}</g>
+ <text x="94" y="84" text-anchor="end" font-size="10.5" font-weight="700" fill="#16334f">Sublimation</text>
+ <!-- evapotranspiration -->
+ <g fill="none" stroke="#24527e" stroke-width="1.8" stroke-linecap="round">${wavy(262,214,52,1,3)}${wavy(288,222,56,1,3)}</g>
+ <text x="300" y="150" text-anchor="middle" font-size="10.5" font-weight="700" fill="#16334f">Evapotranspiration <tspan font-weight="500" fill="#4c6a86">73</tspan></text>
+ <!-- runoff -->
+ <text x="336" y="250" font-size="10.5" font-weight="700" fill="#16334f">Surface runoff <tspan font-weight="500" fill="#4c6a86">40</tspan></text>
+ <!-- infiltration -->
+ <g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+  <path d="M148 286 V318" marker-end="url(#ahw)"/><path d="M178 286 V318" marker-end="url(#ahw)"/><path d="M208 286 V318" marker-end="url(#ahw)"/>
+ </g>
+ <text x="64" y="316" font-size="10" font-weight="700" fill="#fff" style="paint-order:stroke" stroke="#6d5233" stroke-width="2">Infiltration</text>
+ <!-- groundwater -->
+ <path d="M60 358 Q250 350 470 372" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" marker-end="url(#ahw)"/>
+ <text x="214" y="349" font-size="10" font-weight="700" fill="#fff" style="paint-order:stroke" stroke="#3f6680" stroke-width="2">Groundwater flow <tspan font-weight="500">13</tspan></text>
+ <text x="12" y="395" font-size="9" font-style="italic" fill="#fff" fill-opacity=".85">Bedrock</text>
+ <text x="12" y="342" font-size="9" font-style="italic" fill="#fff" fill-opacity=".95">Groundwater 15,300</text>
+ <!-- reservoirs -->
+ <text x="548" y="330" font-size="11" font-weight="700" fill="#fff">Oceans</text>
+ <text x="548" y="343" font-size="9" fill="#fff" fill-opacity=".85">1,335,000</text>
+ <text x="76" y="140" font-size="8.5" font-style="italic" fill="#3d3d3d" fill-opacity=".8">Ice &amp; snow</text>
+ <rect x=".5" y=".5" width="639" height="409" rx="6" fill="none" stroke="#c9d1da"/>
+</svg>`;
+
+function cloud(cx, cy, s, top, mid, edge) {
+  const c = [[-24, 6, 13], [-9, -6, 17], [9, -9, 15], [24, 0, 12], [33, 8, 9], [-34, 10, 8]];
+  const base = `<rect x="${cx - 40 * s}" y="${cy + 4 * s}" width="${78 * s}" height="${14 * s}" rx="${7 * s}"/>`;
+  const circ = c.map(([x, y, r]) => `<circle cx="${cx + x * s}" cy="${cy + y * s}" r="${r * s}"/>`).join("");
+  return `<g><g fill="${edge}" transform="translate(0 1.2)">${base}${circ}</g><g fill="${mid}">${base}${circ}</g>
+    <g fill="${top}" transform="translate(-1 -2.2)" opacity=".9">${c.map(([x, y, r]) => `<circle cx="${cx + x * s}" cy="${cy + y * s}" r="${r * s * .82}"/>`).join("")}</g></g>`;
+}
+function rain() {
+  let s = 7, out = "";
+  const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < 44; i++) {
+    const x = 136 + r() * 82, y = 86 + r() * 70, bottom = 92 + (x - 100) * 0.5;
+    if (y + 8 > bottom + 60) continue;
+    out += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x - 2.2).toFixed(1)}" y2="${(y + 8).toFixed(1)}"/>`;
+  }
+  return out;
+}
+function wavy(x, y, len, arrow, amp) {
+  const a = amp || 4, k = 14; let d = `M${x} ${y}`;
+  for (let t = 0; t < len; t += k) d += ` q${t / k % 2 ? -a : a} ${-k / 2} 0 ${-k}`;
+  return `<path d="${d}"${arrow ? ' marker-end="url(#ah)"' : ""}/>`;
+}
+
+const KEY = `<div class="key"><h3>Key terms</h3>
+ <p><b>Evaporation</b>Liquid water at the surface absorbs solar energy and becomes water vapor.</p>
+ <p><b>Transpiration</b>Water drawn up by roots leaves plants as vapor through leaf stomata.</p>
+ <p><b>Sublimation</b>Ice and snow pass directly into vapor without melting first.</p>
+ <p><b>Condensation</b>Rising vapor cools and forms droplets on aerosol nuclei: clouds.</p>
+ <p><b>Precipitation</b>Droplets or ice crystals grow heavy enough to fall as rain, snow or hail.</p>
+ <p><b>Infiltration</b>Water soaks into the soil and recharges the aquifer below.</p>
+ <p><b>Runoff</b>Surface flow over land into streams, rivers and the ocean.</p>
+ <p><b>Groundwater flow</b>Slow subsurface movement toward rivers, lakes and the sea.</p>
+ <p class="note">Fluxes in 10³ km³/yr; reservoirs in 10³ km³.</p></div>`;
+
+const DONUT = (() => {
+  const parts = [[96.5, "#2a5d8f"], [1.74, "#9cc7e6"], [1.69, "#5f9ccf"], [0.07, "#f0b429"]];
+  let a0 = -Math.PI / 2, out = "";
+  const R = 92, r = 56, cx = 120, cy = 120;
+  for (const [p, c] of parts) {
+    const a1 = a0 + (p / 100) * Math.PI * 2 + (p < 1 ? 0.03 : 0);
+    const L = a1 - a0 > Math.PI ? 1 : 0;
+    const P = (rr, a) => `${(cx + rr * Math.cos(a)).toFixed(2)} ${(cy + rr * Math.sin(a)).toFixed(2)}`;
+    out += `<path d="M${P(R, a0)} A${R} ${R} 0 ${L} 1 ${P(R, a1)} L${P(r, a1)} A${r} ${r} 0 ${L} 0 ${P(r, a0)} Z" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
+    a0 = a1;
+  }
+  return `<svg width="240" height="240" viewBox="0 0 240 240" style="position:absolute;left:676px;top:104px">${out}
+    <text x="120" y="116" text-anchor="middle" font-size="24" font-weight="700" fill="#16202c">97%</text>
+    <text x="120" y="134" text-anchor="middle" font-size="10" fill="#6b7684">salt water</text></svg>
+    <div style="position:absolute;left:680px;top:352px;font-size:11px;line-height:1.75;color:#3a4552">
+    ${[["#2a5d8f", "Oceans"], ["#9cc7e6", "Ice caps &amp; glaciers"], ["#5f9ccf", "Groundwater"], ["#f0b429", "Lakes, soil, air, rivers"]]
+      .map(([c, t]) => `<div><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${c};margin-right:7px"></i>${t}</div>`).join("")}</div>`;
+})();
+
+function slideHTML(n) {
+  const kick = `<div class="kick">BIO 101 &nbsp;·&nbsp; Lecture 7 &nbsp;·&nbsp; The water cycle</div>`;
+  const foot = `<div class="foot">Department of Biology &nbsp;·&nbsp; Fall 2026</div><div class="num">${n}</div>`;
+  const bullets = (title, items, sub) => `<div class="sl">${kick}<h1>${title}</h1><div class="rule"></div>${sub ? `<div class="sub">${sub}</div>` : ""}
+    <ul style="left:40px;top:110px;width:600px">${items.map((i) => `<li>${i}</li>`).join("")}</ul>${foot}</div>`;
+  if (n === 9) return bullets("Recap: phases of water", ["Solid, liquid and gas coexist at Earth's surface temperatures", "Phase changes absorb or release latent heat", "Latent heat of vaporization: 2,260 kJ/kg", "Water's high heat capacity moderates climate"]);
+  if (n === 10) return bullets("Learning goals", ["Name the major reservoirs of Earth's water", "Describe the fluxes that move water between them", "Explain the energy source that drives the cycle", "Estimate residence times from volume and flux"]);
+  if (n === 14) return bullets("Check your understanding", ["Which process returns most water vapor to the atmosphere?", "Why is groundwater residence time so much longer than a river's?", "Where does the energy for evaporation come from?", "Sketch the cycle from memory, then compare with Fig. 7.3"]);
+  if (n === 15) return bullets("Human impacts", ["Irrigation and groundwater pumping", "Urban surfaces increase runoff", "Warming intensifies evaporation and precipitation", "Glacier loss changes seasonal river flow"]);
+  if (n === 11) return `<div class="sl">${kick}<h1>Where Earth's water is</h1><div class="rule"></div>
+    <ul style="left:40px;top:108px;width:600px">
+      <li>About 97% of Earth's water is salt water in the oceans</li>
+      <li>Most fresh water is locked in ice caps, glaciers and deep groundwater</li>
+      <li>Lakes and rivers together hold less than 0.01% of the total</li>
+      <li>Water moves between reservoirs through fluxes (next slide)</li></ul>
+    <table style="left:40px;top:300px;width:600px">
+      <tr><th>Reservoir</th><th class="r">Volume (10³ km³)</th><th class="r">% of total</th><th class="r">% of fresh water</th></tr>
+      <tr><td>Oceans, seas and bays</td><td class="r">1,335,000</td><td class="r">96.5</td><td class="r">—</td></tr>
+      <tr><td>Ice caps, glaciers, permanent snow</td><td class="r">24,064</td><td class="r">1.74</td><td class="r">68.7</td></tr>
+      <tr><td>Groundwater</td><td class="r">23,400</td><td class="r">1.69</td><td class="r">30.1</td></tr>
+      <tr><td>Lakes</td><td class="r">176.4</td><td class="r">0.013</td><td class="r">0.26</td></tr>
+      <tr><td>Soil moisture</td><td class="r">16.5</td><td class="r">0.001</td><td class="r">0.05</td></tr>
+      <tr><td>Atmosphere</td><td class="r">12.9</td><td class="r">0.001</td><td class="r">0.04</td></tr>
+      <tr><td>Rivers</td><td class="r">2.12</td><td class="r">0.0002</td><td class="r">0.006</td></tr></table>
+    ${DONUT}${foot}</div>`;
+  if (n === 12) return `<div class="sl">${kick}<h1>The hydrologic cycle</h1><div class="rule"></div>
+    <div class="sub">Fig. 7.3 &nbsp;Reservoirs and annual fluxes</div>${HYDRO}${KEY}
+    <div class="foot">Adapted from Trenberth et al. (2007) &nbsp;·&nbsp; Department of Biology &nbsp;·&nbsp; Fall 2026</div><div class="num">12</div></div>`;
+  if (n === 13) return `<div class="sl">${kick}<h1>Residence times</h1><div class="rule"></div><div class="sub">Average time a water molecule spends in each reservoir</div>
+    <table style="left:40px;top:110px;width:520px">
+      <tr><th>Reservoir</th><th class="r">Average residence time</th></tr>
+      <tr><td>Antarctica</td><td class="r">20,000 years</td></tr><tr><td>Oceans</td><td class="r">3,200 years</td></tr>
+      <tr><td>Glaciers</td><td class="r">20 to 100 years</td></tr><tr><td>Seasonal snow cover</td><td class="r">2 to 6 months</td></tr>
+      <tr><td>Soil moisture</td><td class="r">1 to 2 months</td></tr><tr><td>Groundwater: shallow</td><td class="r">100 to 200 years</td></tr>
+      <tr><td>Groundwater: deep</td><td class="r">10,000 years</td></tr><tr><td>Lakes</td><td class="r">50 to 100 years</td></tr>
+      <tr><td>Rivers</td><td class="r">2 to 6 months</td></tr><tr><td>Atmosphere</td><td class="r">9 days</td></tr></table>
+    <ul style="left:600px;top:112px;width:320px"><li>Residence time = volume ÷ flux</li><li>Pollutants in deep aquifers persist for millennia</li></ul>${foot}</div>`;
+}
+
+const PITCH = 558, SLIDE_TOP = 76;           // slide 12 centred in the 692 pt document area
+const doc = $("doc");
+for (const n of [10, 11, 12, 13, 14]) {
+  const d = document.createElement("div");
+  d.className = "slide"; d.style.top = (n - 12) * PITCH + "px"; d.innerHTML = slideHTML(n);
+  doc.appendChild(d);
+}
+const side = $("pv-side"), thumbs = {};
+for (let n = 8; n <= 15; n++) {
+  const t = document.createElement("div");
+  t.className = "th"; t.style.top = 14 + (n - 8) * 104 - 128 + "px";
+  t.innerHTML = `<div class="pg"><div style="width:960px;height:540px;position:relative">${n === 8 ? slideHTML(9) : slideHTML(n)}</div></div><div class="n">${n}</div>`;
+  side.appendChild(t); thumbs[n] = t;
+}
+
+/* ------------------------------------------------------------------ helpers */
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, u) => a + (b - a) * u;
+const ramp = (T, t0, t1) => clamp((T - t0) / (t1 - t0));
+const io2 = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+const io3 = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+const out2 = (u) => 1 - (1 - u) * (1 - u);
+const out3 = (u) => 1 - Math.pow(1 - u, 3);
+const in2 = (u) => u * u;
+function bezier(x1, y1, x2, y2) {           // CSS cubic-bezier timing
+  const A = (a, b) => 1 - 3 * b + 3 * a, B = (a, b) => 3 * b - 6 * a, C = (a) => 3 * a;
+  const f = (t, a, b) => ((A(a, b) * t + B(a, b)) * t + C(a)) * t;
+  const df = (t, a, b) => 3 * A(a, b) * t * t + 2 * B(a, b) * t + C(a);
+  return (x) => { let t = x; for (let i = 0; i < 8; i++) { const d = df(t, x1, x2); if (Math.abs(d) < 1e-6) break; t -= (f(t, x1, x2) - x) / d; } return f(clamp(t), y1, y2); };
+}
+const inertia = bezier(0.32, 0.0, 0.12, 1.0);
+function catmull(p, u) {
+  const n = p.length - 1, f = Math.min(u * n, n - 1e-9), i = Math.floor(f), t = f - i;
+  const p0 = p[Math.max(i - 1, 0)], p1 = p[i], p2 = p[i + 1], p3 = p[Math.min(i + 2, n)];
+  const c = (a, b, c2, d) => 0.5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (-a + 3 * b - 3 * c2 + d) * t * t * t);
+  return { x: c(p0.x, p1.x, p2.x, p3.x), y: c(p0.y, p1.y, p2.y, p3.y) };
+}
+function arcPt(a, b, bend, u) {             // BuddyPanel-style curved flight (quadratic Bezier)
+  const dx = b.x - a.x, dy = b.y - a.y, c = { x: (a.x + b.x) / 2 + dy * bend, y: (a.y + b.y) / 2 - dx * bend };
+  const v = 1 - u;
+  return { x: v * v * a.x + 2 * v * u * c.x + u * u * b.x, y: v * v * a.y + 2 * v * u * c.y + u * u * b.y };
+}
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return (s % 100000) / 100000; }; }
+const ctx = document.createElement("canvas").getContext("2d");
+function textW(t, font) { ctx.font = font; return ctx.measureText(t).width; }
+
+/* ------------------------------------------------------------------ the film's screen timeline */
+// Clack's voice lines, sentence by sentence, with the pauses measured in audio/vo (clack_1 at 16.45 s, clack_2 at 21.75 s)
+const VO1 = 16.45, VO2 = 21.75;
+const SENT = [
+  { t0: VO1 + 0.03, t1: VO1 + 1.02, text: "That's evaporation." },
+  { t0: VO1 + 1.54, t1: VO1 + 4.75, text: "The sun heats the water, and it rises into the air as vapor.", segs: [[1.54, 2.75], [2.93, 4.75]], split: 5 },
+  { t0: VO2 + 0.04, t1: VO2 + 2.56, text: "Up high, it cools down and turns into clouds.", segs: [[0.04, 0.55], [0.83, 2.56]], split: 2 },
+];
+// word start times: spread over each spoken stretch by letter count
+for (const s of SENT) {
+  const ws = s.text.split(" "), base = s.t0 < VO2 ? VO1 : VO2;
+  const segs = s.segs ? [[ws.slice(0, s.split), s.segs[0]], [ws.slice(s.split), s.segs[1]]] : [[ws, [s.t0 - base, s.t1 - base]]];
+  s.words = []; s.at = [];
+  for (const [w, [a, b]] of segs) {
+    const wt = w.map((x) => x.replace(/[^\w']/g, "").length + 1.5), tot = wt.reduce((p, q) => p + q, 0);
+    let acc = 0;
+    w.forEach((x, i) => { s.words.push(x); s.at.push(base + a + (b - a) * (acc / tot)); acc += wt[i]; });
+  }
+}
+const ASK = { words: ["What", "does", "this", "part", "actually", "do?"], at: [13.42, 13.74, 13.98, 14.12, 14.78, 15.30] };
+const RAW = { words: ["um", "tell", "sam", "I'll", "be", "late", "uh", "the", "train's", "stuck"], at: [25.86, 26.64, 26.98, 27.50, 27.70, 27.84, 28.24, 28.62, 28.72, 29.30] };
+const CLEAN = "Hey Sam, I'll be late. The train's stuck.";
+const TL = {
+  scroll: [4.75, 6.35], wifi: [9.38, 9.82],
+  press: 12.0, release: 15.75, think: [15.9, 16.28],
+  fly1: [16.28, 16.8], fly2: [21.35, 21.88], home: [24.55, 25.0],
+  notes: 25.0, press2: 25.45, release2: 29.4, type: [29.82, 30.32],
+};
+const LAG = 0.42;                           // ASR lag: a word shows this long after it starts being said
+
+// targets on slide 12 (measured once the layout is final)
+let EV, CO;
+function measure() {
+  doc.style.transform = `translateY(${SLIDE_TOP}px)`;
+  const r1 = doc.querySelector("#g-evap").getBoundingClientRect();
+  const lab = doc.querySelector("#g-cond-l").getBoundingClientRect();
+  const cl = { x: 0, y: 0 };
+  const svg = doc.querySelector("#g-evap").ownerSVGElement.getBoundingClientRect();
+  const k = svg.width / 640;
+  // the white cloud sits at (522, 74) in figure units, about 92 x 40
+  const c0 = { x: svg.left + (522 - 46) * k, y: svg.top + (74 - 26) * k, w: 92 * k, h: 44 * k };
+  EV = { box: r1, tip: { x: r1.left + r1.width * 0.25, y: r1.top + r1.height * 0.42 } };
+  CO = { box: { left: Math.min(c0.x, lab.left), top: Math.min(c0.y, lab.top), right: Math.max(c0.x + c0.w, lab.right), bottom: Math.max(c0.y + c0.h, lab.bottom) },
+         tip: { x: c0.x + c0.w * 0.62, y: c0.y + c0.h * 0.62 } };
+  CO.box.width = CO.box.right - CO.box.left; CO.box.height = CO.box.bottom - CO.box.top;
+}
+
+// the user's cursor
+const CUR = [
+  [0, { x: 690, y: 470 }], [4.4, { x: 694, y: 468 }],
+  [6.6, { x: 712, y: 452 }], [8.0, { x: 716, y: 448 }],
+];
+function cursorAt(T) {
+  if (T >= TL.notes) return { x: 1010, y: 300 };
+  // hover over the evaporation arrows: "this part"
+  const ev = { x: EV.box.left + EV.box.width * 0.05, y: EV.box.top + EV.box.height * 0.74 };
+  if (T >= 10.15) {
+    const u = io2(ramp(T, 10.15, 11.05));
+    const a = { x: 716, y: 448 };
+    const p = catmull([a, { x: lerp(a.x, ev.x, 0.55), y: lerp(a.y, ev.y, 0.38) - 12 }, ev], u);
+    // a small settle while waiting, then still
+    const s = T > 11.05 ? 1.5 * Math.sin((T - 11.05) * 2.1) * Math.exp(-(T - 11.05) * 0.8) : 0;
+    return { x: p.x + s, y: p.y + s * 0.5 };
+  }
+  for (let i = CUR.length - 1; i >= 0; i--) if (T >= CUR[i][0]) {
+    const [t0, p0] = CUR[i], nx = CUR[i + 1];
+    if (!nx) return p0;
+    const u = io2(ramp(T, t0, nx[0]));
+    return { x: lerp(p0.x, nx[1].x, u), y: lerp(p0.y, nx[1].y, u) };
+  }
+  return CUR[0][1];
+}
+// the buddy trails the cursor at +18,+18 with a soft spring (an exponentially weighted look-back)
+function followAt(T) {
+  let sx = 0, sy = 0, sw = 0;
+  for (let i = 0; i < 24; i++) {
+    const dt = i * 0.02, w = Math.exp(-dt / 0.07), p = cursorAt(T - dt);
+    sx += p.x * w; sy += p.y * w; sw += w;
+  }
+  return { x: sx / sw + 18, y: sy / sw + 18 };
+}
+function buddyAt(T) {
+  const [a1, b1] = TL.fly1, [a2, b2] = TL.fly2, [a3, b3] = TL.home;
+  if (T < a1 || T >= TL.notes) return followAt(T);
+  if (T < b1) return arcPt(followAt(a1), EV.tip, 0.22, io2(ramp(T, a1, b1)));
+  if (T < a2) return EV.tip;
+  if (T < b2) return arcPt(EV.tip, CO.tip, 0.25, io2(ramp(T, a2, b2)));
+  if (T < a3) return CO.tip;
+  return arcPt(CO.tip, followAt(b3), -0.18, io2(ramp(T, a3, b3)));
+}
+
+/* ------------------------------------------------------------------ marks (overlay.html: rough.js) */
+const marks = $("marks"), rc = rough.svg(marks);
+function ellipseAround(b, seed) {
+  const g = rc.ellipse(b.left + b.width / 2, b.top + b.height / 2, Math.max(b.width, 24) * 1.08 + 14, Math.max(b.height, 24) * 1.15 + 12,
+    { stroke: "#ff5a36", strokeWidth: 3.2, roughness: 1.2, bowing: 1, seed });
+  marks.appendChild(g);
+  const ps = Array.from(g.querySelectorAll("path")).map((p) => ({ p, L: p.getTotalLength() + 2 }));
+  ps.forEach(({ p, L }) => { p.style.strokeDasharray = `${L} ${L}`; p.style.strokeDashoffset = L; });
+  return { g, ps };
+}
+let M1, M2;
+function drawMark(m, T, t0, dur, fade) {
+  const u = out2(ramp(T, t0, t0 + dur));
+  m.ps.forEach(({ p, L }, i) => { const v = clamp(u * m.ps.length - i * 0.55); p.style.strokeDashoffset = L * (1 - out2(clamp(v / 0.9 + (u >= 1 ? 1 : 0)))); });
+  m.g.style.opacity = fade == null ? (T >= t0 ? 1 : 0) : (T >= t0 ? 1 - ramp(T, fade, fade + 0.25) : 0);
+}
+
+/* ------------------------------------------------------------------ Wi-Fi glyph */
+function wedge(cx, cy, r0, r1, a) {
+  const s = Math.sin(a), c = Math.cos(a);
+  if (r0 <= 0) return `M${cx} ${cy} L${cx - r1 * s} ${cy - r1 * c} A${r1} ${r1} 0 0 1 ${cx + r1 * s} ${cy - r1 * c} Z`;
+  return `M${cx - r1 * s} ${cy - r1 * c} A${r1} ${r1} 0 0 1 ${cx + r1 * s} ${cy - r1 * c} L${cx + r0 * s} ${cy - r0 * c} A${r0} ${r0} 0 0 0 ${cx - r0 * s} ${cy - r0 * c} Z`;
+}
+const wifi = $("wifi"), A = Math.PI / 4;
+wifi.innerHTML = [wedge(9, 13, 0, 3.6, A), wedge(9, 13, 5.4, 8.1, A), wedge(9, 13, 9.9, 12.6, A)]
+  .map((d, i) => `<path id="wf${i}" d="${d}" fill="#fff" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/>`).join("");
+
+/* ------------------------------------------------------------------ render(T) */
+const bubble = $("bubble"), bt = $("bt"), cap = $("caption"), ct = $("ct"), ink = $("ink"), bud = $("buddy");
+const aura = bud.querySelector(".aura"), bloom = bud.querySelector(".bloom"), waves = bud.querySelectorAll(".wave");
+const wig = bud.querySelector(".wig"), tr = bud.querySelector(".trace path"), dots = bud.querySelectorAll(".dots i");
+const sparkBox = bud.querySelector(".sparks");
+for (let i = 0; i < 12; i++) sparkBox.appendChild(document.createElement("i"));
+const sparks = sparkBox.querySelectorAll("i");
+const BFONT = "500 14px SF", CFONT = "20px NY";
+
+function setBubble(T, anchor, t0, t1, raw, tRel, tTx) {
+  // states: Listening... -> live words -> Transcribing... ; glides to fit; fades in/out with a little blur
+  if (T < t0 || T > t1 + 0.25) { bubble.style.opacity = 0; return; }
+  const seen = raw.words.filter((w, i) => T >= raw.at[i] + LAG);
+  let text = "Listening...", blurIn = 0;
+  if (seen.length) text = seen.join(" ");
+  if (T >= tRel + 0.07) text = "Transcribing...";
+  bt.textContent = text;
+  if (seen.length) {
+    const k = raw.words.indexOf(seen[seen.length - 1]);
+    blurIn = T < tRel ? 1 - ramp(T, raw.at[k] + LAG, raw.at[k] + LAG + 0.12) : 0;
+  }
+  const w = textW(text, BFONT) + 32 + 2;
+  const appear = out3(ramp(T, t0, t0 + 0.22)), vanish = ramp(T, t1, t1 + 0.2);
+  const op = appear * (1 - vanish);
+  bubble.style.width = w + "px";
+  bubble.style.left = anchor.x + "px"; bubble.style.top = anchor.y - 37 - 10 + "px";
+  bubble.style.opacity = op;
+  bubble.style.transform = `scale(${lerp(0.94, 1, appear) * lerp(1, 0.96, vanish)})`;
+  bubble.style.filter = `blur(${(1 - appear) * 6 + vanish * 6}px)`;
+  // the newest word arrives soft and sharpens (as the launch film's bubble)
+  if (blurIn > 0 && T < tRel) {
+    const words = text.split(" "), last = words.pop();
+    bt.innerHTML = (words.length ? words.join(" ") + " " : "") + `<span style="opacity:${1 - blurIn};filter:blur(${blurIn * 3}px)">${last}</span>`;
+  }
+}
+
+function setCaption(T) {
+  let s = null, prev = null;
+  for (let i = 0; i < SENT.length; i++) if (T >= SENT[i].t0 - 0.02) { s = SENT[i]; prev = SENT[i - 1] || null; }
+  const end = SENT[SENT.length - 1].t1;
+  // visible while a line is being said, with a short hold; hidden in the gap between Clack's two lines
+  const hide1 = SENT[1].t1 + 0.3, show2 = SENT[2].t0 - 0.02;
+  if (!s || T > end + 0.55 || (T > hide1 + 0.2 && T < show2)) { cap.style.opacity = 0; return; }
+  const maxW = 640;
+  const w = Math.min(maxW, textW(s.text, CFONT));
+  const lines = textW(s.text, CFONT) > maxW ? 2 : 1;
+  const W = w + 42 + 24, H = lines * 25 + 28;
+  let curW = W;
+  if (prev && s !== SENT[2]) { const pw = Math.min(maxW, textW(prev.text, CFONT)) + 66; curW = lerp(pw, W, io2(ramp(T, s.t0 - 0.02, s.t0 + 0.22))); }
+  ct.style.width = w + 4 + "px"; ct.style.whiteSpace = lines > 1 ? "normal" : "nowrap";
+  ct.innerHTML = s.words.map((x, i) => `<span style="opacity:${T >= s.at[i] ? lerp(0.32, 1, ramp(T, s.at[i], s.at[i] + 0.08)) : 0.32}">${x}</span>`).join(" ");
+  const swap = s !== SENT[0] && s !== SENT[2] ? ramp(T, s.t0 - 0.02, s.t0 + 0.1) : 1;
+  ct.style.opacity = swap;
+  cap.style.width = curW + "px"; cap.style.height = H + "px";
+  cap.style.left = (1280 - curW) / 2 + "px"; cap.style.top = 800 - H - 56 + "px";
+  const st = s === SENT[2] ? SENT[2].t0 : SENT[0].t0;
+  const appear = out3(ramp(T, st - 0.02, st + 0.2));
+  const vanish = s === SENT[1] ? ramp(T, hide1, hide1 + 0.2) : ramp(T, end + 0.35, end + 0.55);
+  cap.style.opacity = appear * (1 - vanish);
+  cap.style.filter = `blur(${(1 - appear) * 6 + vanish * 6}px)`;
+  cap.style.transform = `scale(${lerp(0.96, 1, appear)})`;
+}
+
+function setBuddy(T) {
+  const p = buddyAt(T);
+  bud.style.transform = `translate(${p.x}px, ${p.y}px)`;
+  // listening glow (and the glow follows the voice)
+  const listen1 = T >= TL.press && T < TL.release + 0.2, listen2 = T >= TL.press2 && T < TL.release2 + 0.2;
+  let g = 0;
+  if (listen1) g = ramp(T, TL.press, TL.press + 0.2) * (1 - ramp(T, TL.release, TL.release + 0.18));
+  if (listen2) g = ramp(T, TL.press2, TL.press2 + 0.2) * (1 - ramp(T, TL.release2, TL.release2 + 0.18));
+  const r = rng(Math.floor(T / 0.11) + 3), r2 = rng(Math.floor(T / 0.11) + 4);
+  const speakingUser = (T > 13.38 && T < 15.3) || (T > 25.9 && T < 29.25);
+  const pulse = speakingUser ? lerp(0.85 + 0.5 * r(), 0.85 + 0.5 * r2(), (T / 0.11) % 1) : 1;
+  aura.style.opacity = g * 0.9; aura.style.transform = `scale(${pulse})`;
+  // speaking: waves and a soft bloom while Clack talks
+  const talking = (T >= VO1 && T < VO1 + 4.84) || (T >= VO2 && T < VO2 + 2.65);
+  let bl = g * 0.85;
+  if (talking) bl = Math.max(bl, 0.55 * Math.min(ramp(T, T >= VO2 ? VO2 : VO1, (T >= VO2 ? VO2 : VO1) + 0.25), 1 - ramp(T, (T >= VO2 ? VO2 + 2.65 : VO1 + 4.84) - 0.25, T >= VO2 ? VO2 + 2.65 : VO1 + 4.84)));
+  bloom.style.opacity = bl;
+  waves.forEach((w, i) => {
+    let o = 0, s = 1;
+    for (const [a, d] of [[VO1, 4.84], [VO2, 2.65]]) {
+      const t = T - a - i * 0.6;
+      if (t >= 0 && T < a + d + 1.2) { const u = (t % 1.2) / 1.2; if (t < Math.floor(d / 1.2) * 1.2 + 1.2) { o = 0.75 * (1 - out2(u)); s = lerp(0.45, 1.25, out2(u)); } }
+    }
+    w.style.opacity = o; w.style.transform = `scale(${s})`;
+  });
+  // thinking: dots shimmer and the outline spinner runs
+  const th = T >= TL.think[0] && T < TL.think[1];
+  tr.style.opacity = th ? 1 : 0;
+  tr.style.strokeDashoffset = th ? -57 * ((T - TL.think[0]) / 1.1) : 0;
+  dots.forEach((d, i) => {
+    if (!th) { d.style.opacity = 0; return; }
+    const u = clamp((T - TL.think[0] - i * 0.06) / (TL.think[1] - TL.think[0] - 0.12));
+    d.style.opacity = 0.25 + 0.75 * Math.sin(Math.PI * u);
+  });
+  // release: the arrow swings about its tip and throws sparks
+  let rot = 0;
+  for (const tR of [TL.release, TL.release2]) {
+    const u = ramp(T, tR, tR + 0.55);
+    if (u > 0 && u < 1) {
+      const ks = [0, -16, 11, -6, 3, 0], f = u * 5, i = Math.min(4, Math.floor(f)), v = f - i;
+      rot = lerp(ks[i], ks[i + 1], (1 - Math.cos(Math.PI * v)) / 2);
+    }
+  }
+  wig.style.transform = `rotate(${rot}deg)`;
+  sparks.forEach((s, i) => {
+    let st = null;
+    for (const [tR, seed] of [[TL.release, 17], [TL.release2, 9]]) {
+      const r3 = rng(seed); for (let k = 0; k <= i; k++) { var a0 = r3(), v0 = r3(), sc = r3(), du = r3(); }
+      const d = 0.5 + 0.15 * du, u = (T - tR) / d;
+      if (u >= 0 && u <= 1) {
+        const a = (i / 12) * Math.PI * 2 + a0 * 0.4, v = (70 + 50 * v0) / 3, e = out2(u);
+        st = `translate(${Math.cos(a) * v * e}px, ${(Math.sin(a) * v + 26 / 3) * e}px) scale(${lerp(0.9 + 0.5 * sc, 0.2, e)})`;
+        s.style.opacity = 1 - e;
+      }
+    }
+    if (st) s.style.transform = st; else s.style.opacity = 0;
+  });
+}
+
+function render(T) {
+  const notes = T >= TL.notes;
+  $("preview").style.display = notes ? "none" : "block";
+  $("notes").style.display = notes ? "block" : "none";
+  document.querySelector("#menubar b").textContent = notes ? "Notes" : "Preview";
+  const items = document.querySelectorAll("#menubar > span:not(.apple)");
+  const menus = notes ? ["File", "Edit", "Format", "View", "Window", "Help"] : ["File", "Edit", "View", "Go", "Tools", "Window", "Help"];
+  items.forEach((el, i) => { el.textContent = menus[i] || ""; el.style.display = menus[i] ? "" : "none"; });
+  $("clock").innerHTML = `Tue Dec 8&nbsp;&nbsp;9:${String(47 + Math.floor(T / 60)).padStart(2, "0")} PM`;
+
+  // scroll from slide 11 to slide 12 (a trackpad flick with inertia)
+  const u = inertia(ramp(T, TL.scroll[0], TL.scroll[1]));
+  doc.style.transform = `translateY(${SLIDE_TOP + PITCH * (1 - u)}px)`;
+  const pg = u < 0.5 ? 11 : 12;
+  $("pgno").textContent = `Page ${pg} of 38`;
+  for (const n in thumbs) thumbs[n].classList.toggle("sel", +n === pg);
+
+  // Wi-Fi: full, then each arc empties from the outside in, then the "not connected" glyph
+  for (let i = 0; i < 3; i++) {
+    const t = TL.wifi[0] + (2 - i) * 0.14;
+    const o = lerp(1, 0.32, out2(ramp(T, t, t + 0.12)));
+    $("wf" + i).setAttribute("fill-opacity", o); $("wf" + i).setAttribute("stroke-opacity", o);
+  }
+
+  // the cursor (an I-beam in Notes would be under the buddy; keep the arrow parked)
+  const c = cursorAt(T);
+  ink.style.transform = `translate(${c.x}px, ${c.y}px)`;
+
+  // ask: bubble by the cursor
+  if (!notes) setBubble(T, { x: c.x - 4, y: c.y - 2 }, TL.press, TL.release + 0.45, ASK, TL.release);
+  else {
+    const car = $("caret").getBoundingClientRect();
+    setBubble(T, { x: car.left - 2, y: car.top - 4 }, TL.press2, TL.release2 + 0.42, RAW, TL.release2);
+  }
+  setCaption(T);
+  setBuddy(T);
+
+  // marks: an ellipse around Evaporation, then around the clouds
+  drawMark(M1, T, TL.fly1[1] - 0.05, 0.5, TL.fly2[0] + 0.05);
+  drawMark(M2, T, TL.fly2[1] - 0.05, 0.5, TL.home[0]);
+
+  // dictation lands in the note
+  const n = Math.round(CLEAN.length * clamp((T - TL.type[0]) / (TL.type[1] - TL.type[0])));
+  $("ins").textContent = CLEAN.slice(0, n);
+  const blinkOn = T < TL.press2 || (T > TL.release2 && T < TL.type[1] + 0.3) || Math.floor((T - TL.type[1]) / 0.53) % 2 === 0;
+  $("caret").style.opacity = notes ? (T >= TL.press2 && T < TL.release2 ? 1 : blinkOn ? 1 : 0) : 0;
+}
+
+window.ready = (async () => {
+  await document.fonts.load(CFONT); await document.fonts.load(BFONT); await document.fonts.ready;
+  measure();
+  M1 = ellipseAround(EV.box, 11); M2 = ellipseAround(CO.box, 23);
+  const T0 = Number(new URLSearchParams(location.search).get("T") || 0);
+  render(T0);
+  window.render = render;
+  return true;
+})();
+</script>
+</body></html>
