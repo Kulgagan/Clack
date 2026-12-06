@@ -2,7 +2,8 @@ import React from "react";
 import { Composition, Still } from "remotion";
 import { Billboard } from "./Billboard";
 import { Open, OPEN_FRAMES } from "./Open";
-import { Drop, DROP_FRAMES, KeysAsk, KEYS_ASK_FRAMES, KeysDictate, KEYS_DICTATE_FRAMES, NoSignal, NOSIGNAL_FRAMES } from "./Overlays";
+import { Drop, DROP_FRAMES, KeysAsk, KEYS_ASK_FRAMES, KeysDictate, KEYS_DICTATE_FRAMES, NoSignal, NOSIGNAL_FRAMES, Offline,
+  OFFLINE_FRAMES } from "./Overlays";
 
 export const FPS = 24, W = 1920, H = 804;
 const comp = (id: string, component: React.FC, frames: number) =>
@@ -15,4 +16,5 @@ export const Root: React.FC = () => <>
   {comp("KeysAsk", KeysAsk, KEYS_ASK_FRAMES)}
   {comp("KeysDictate", KeysDictate, KEYS_DICTATE_FRAMES)}
   {comp("Drop", Drop, DROP_FRAMES)}
+  {comp("Offline", Offline, OFFLINE_FRAMES)}
 </>;

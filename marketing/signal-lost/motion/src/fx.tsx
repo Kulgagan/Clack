@@ -3,17 +3,22 @@ import { continueRender, delayRender, staticFile } from "remotion";
 import { noise } from "./anim";
 
 // Fonts are loaded before the first frame is captured (FontFace API), so no frame renders in a fallback face.
+// Returns whether they are ready, so a component that measures text re-renders once they are (and the frame is only
+// captured after that render has committed).
 let fontsReady: Promise<void> | null = null;
 export const useFonts = () => {
   const [handle] = useState(() => delayRender("fonts"));
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     if (!fontsReady) {
       const faces = [new FontFace("NY", `url(${staticFile("fonts/NewYork.ttf")})`, { weight: "1 1000" }),
                      new FontFace("SF", `url(${staticFile("fonts/SFNS.ttf")})`, { weight: "1 1000" })];
       fontsReady = Promise.all(faces.map((f) => f.load().then((ff) => { document.fonts.add(ff); }))).then(() => {});
     }
-    fontsReady.then(() => continueRender(handle));
-  }, [handle]);
+    fontsReady.then(() => setReady(true));
+  }, []);
+  useEffect(() => { if (ready) continueRender(handle); }, [ready, handle]);
+  return ready;
 };
 
 let ctx: CanvasRenderingContext2D | null = null;
@@ -21,6 +26,19 @@ export const textWidth = (text: string, font: string) => {
   if (!ctx) ctx = document.createElement("canvas").getContext("2d");
   ctx!.font = font;
   return ctx!.measureText(text).width;
+};
+
+// The ink box of a line of text (canvas metrics: left/right of the glyphs from the start point, ascent/descent from
+// the baseline), with the letter spacing the SVG text uses.
+export const inkBox = (text: string, font: string, spacing = 0) => {
+  if (!ctx) ctx = document.createElement("canvas").getContext("2d");
+  const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  c.font = font;
+  c.letterSpacing = `${spacing}px`;
+  const m = c.measureText(text);
+  c.letterSpacing = "0px";
+  return { left: -m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight, ascent: m.actualBoundingBoxAscent,
+    descent: m.actualBoundingBoxDescent };
 };
 
 // Directional (horizontal / vertical) motion blur as an SVG Gaussian with separate x / y deviations.
