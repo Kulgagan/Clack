@@ -1,8 +1,9 @@
 """Signal Lost: the score. A hybrid action cue written to the cut -> audio/music.wav (50.42 s, 48 kHz stereo).
 
 133 1/3 BPM in D minor, on a grid that puts the logo's reveal, the tunnel exit (37.2 s), the express bursting out
-of the tunnel (44.4 s) and "Offline." (46.2 s) on downbeats: bar n = 4.8 + 1.8 n s. Times are on the edit clock
-(post/remix.py trims the film's first half second). The music tells the story with the picture:
+of the tunnel (44.4 s) and "Offline." (46.2 s) on downbeats: bar n = 4.8 + 1.8 n s. Times are on the edit clock,
+whose 0 is s00's first frame (the film starts 1.375 s before it, on the ident; post/remix.py holds the score silent
+through that). The music tells the story with the picture:
 
   0.0   the station: a low drone under the passing train
   3.0   the train has gone and the screen says Clack: a reveal hit (bar -1), then a tick and a riser under the push

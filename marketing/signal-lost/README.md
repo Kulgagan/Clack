@@ -1,6 +1,7 @@
 # Signal Lost: Clack launch film
 
-A 49.9 s, live-action-style launch film. An express tears through a station and reveals Clack on a billboard;
+A 51.8 s, live-action-style launch film. A creator ident plays on a station billboard; then an express tears
+through and reveals Clack on the same billboard;
 titles say what it does; a night train enters a tunnel and loses Wi-Fi, and Clack keeps working because every
 model runs on the Mac. Outside in the rain, the express bursts out of a tunnel and is gone; "Offline." punches
 out of the black, dead centre, and the cursor clacks into the wordmark.
@@ -13,6 +14,7 @@ out of the black, dead centre, and the cursor clacks into the wordmark.
 
 | # | Time | Shot | Sound |
 |---|---|---|---|
+| 0 | -0:01.4–0:00.7 | The same station, empty, before the train: the creator ident plays on the billboard (its white frames light the hall) and fades to black; a third of a second later the train is in | The ident, played by the screen into the tiled hall; the express rising out of the tunnel on the left as it ends |
 | 1 | 0:00–0:05 | Station, locked off, square to the track: an express whips past for two seconds; the black screen across the tracks now says Clack; the camera pushes into it | The hall's hum, the express (doppler, axles over joints, wind), a reveal hit on the downbeat |
 | 2 | 0:05–0:09 | Titles (Remotion): the cursor writes "Ask out loud." / "It answers." / "And points." / "Anywhere.", then app screens fly in and the last lands as the laptop's screen | The groove; a hit as each line lands; whips |
 | 3 | 0:09–0:12 | Pull back from the screen into the carriage | Carriage, rain, the score creeping up |
@@ -25,8 +27,8 @@ out of the black, dead centre, and the cursor clacks into the wordmark.
 | 10 | 0:43.5–0:47.6 | Outside at night, side-on and locked off (s09): rain, a floodlit tunnel portal, a town in the valley; the express bursts out on the downbeat, crosses the frame in 1.7 s and is gone; "Offline." is cut out of black over the empty, rainy scene, dead centre, and closes to black | The groove drops out for the rain and a snare roll; the tunnel boom and the drop again as it comes out; the pass, the pantograph's arcs; a last hit on "Offline.", ringing out over a drone that carries through the black into the card |
 | 11 | 0:47.6–0:50.4 | End card: the wordmark, the cursor clacks in, "for macOS" | The drone swells into the clack and the last hit, D major |
 
-Times are on the edit clock; the film starts half a second in (the station's first 12 frames are trimmed), so it
-runs 1198 frames, 49.92 s.
+Times are on the edit clock, whose 0 is s00's first frame; the film starts 1.375 s before it, on the pre-roll, so it
+runs 1243 frames, 51.79 s (film time = edit time + 1.375 s).
 
 Script v1 (the first cut, 50 s) opened on rain on the window (s01) and a push in on the laptop (s02), with
 supers over s08; v2 replaces those with the station, the titles and s02b, and moves the supers into the Drop.
@@ -66,6 +68,11 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
 3. **The station (s00)**: `blender/prod/station.py` builds the tiled station, the billboard and a four-car
    express at 37 m/s, and renders 120 frames with motion blur (`range=1-120` into `renders/s00/`, resumable;
    `preview=1 frames=40` for a look). `remote_render.sh s00 1 40` splits it across machines like the others.
+   **The pre-roll (s00i)**: `station.py pre=1` renders the same scene at station frames -32..16 with the creator
+   ident (`blender/assets/ident.mov`, its frames extracted to `assets/ident/` and cropped to the screen's 2.39:1)
+   swapped onto the billboard frame by frame: 49 frames into `renders/s00i/` (about 35 s a frame on 4 cores;
+   `remote_render.sh s00i 1 49`). Its frame k is station frame k - 33; the ident's frame i is on the screen at
+   station frame i - 42, so its fade to black ends eight frames before the nose comes in.
    **s02b** (the pull back from the screen) is a shot in `shots.py`.
    **The tunnel exit (s09)**: `blender/prod/portal.py` builds its own night exterior (a skewed concrete portal
    with a floodlight, the hill, the line on an embankment with catenary, a valley town, rain and haze) and
@@ -94,8 +101,10 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
    drone through the black and swells into the clack on the card (no gap: the open fifth resolves to D major).
    The exterior's sound follows `portal.py`: the express rising in the bore, the tunnel boom, the pass as a line
    source 57 m away with doppler, the axles over the joints, the arcs, the wake, the rain. `post/remix.py` ducks
-   the score under the voices, balances, trims the film's first half second and masters to `audio/mix.wav`
-   (-16 LUFS, -1.5 dBTP, 49.92 s). Score and sound are written on the edit clock.
+   the score under the voices, balances and masters to `audio/mix.wav` (-16 LUFS, -1.5 dBTP, 51.79 s). Score and
+   sound are written on the edit clock; the sound's film stems start with the film, 1.375 s before its 0 (the ident,
+   played by the billboard into the hall; the express held in the tunnel while it plays and rising out of it, from
+   the left, as it ends), and the score waits silent through the pre-roll.
    Run these with a Python that has numpy + soundfile (e.g. `/opt/kokoro/venv/bin/python`).
 7. **Cut, grade, encode**: `python3 post/assemble.py` -> `signal-lost.mp4` (1920x1080, 2.39:1 letterboxed).
    `--draft` makes a half-size cut with placeholders for shots not rendered yet; `--stills --frames 40,200`
@@ -122,7 +131,8 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
 
 | Edit | Source | Frames | Edit time |
 |---|---|---|---|
-| s00 the station | renders/s00 | 120 | 0:00.0 |
+| s00i the station, the ident on the billboard | renders/s00i 1-49 | 49 | -0:01.375 |
+| s00 the station | renders/s00 17-120 | 104 | 0:00.67 |
 | Titles | screens/seq/Open | 96 | 0:05.0 |
 | s02b pull back from the screen | renders/s02b | 72 | 0:09.0 |
 | s03 tunnel | renders/s03 | 30 | 0:12.0 |
@@ -135,7 +145,7 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
 | s09 the express out of a tunnel (+ Offline.) | renders/s09 1-98 | 98 | 0:43.5 |
 | End card | screens/seq/endcard 1-68 | 68 | 0:47.58 |
 
-The film starts at edit frame 13 (`HEAD = 12` in `post/assemble.py`): s00 runs from its frame 13.
+The film starts on the pre-roll, `PRE = 33` frames before the edit's frame 1 (`HEAD = -PRE` in `post/assemble.py`).
 Overlays (RGBA, edit frames): NoSignal 330-347, KeysAsk 375-428, KeysDictate 699-758, Drop 937-1044,
 Offline 1110-1142.
 

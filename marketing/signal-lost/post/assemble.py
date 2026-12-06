@@ -22,10 +22,15 @@ SEQ = os.path.join(ROOT, "screens", "seq")
 W, H, BAR = 1920, 804, 138
 
 # the edit: (source, frames) with frames either a count (1..n) or a list of source frames. Times below are on the
-# edit clock, which the music, the sound and the overlays keep; the film starts HEAD frames into it (the station's
-# first half second is cut), so it runs 1210 - 12 = 1198 frames, 49.92 s.
-HEAD = 12
-EDIT = [("s00", 120),                                   # 0:00.0 station: the train, the logo, the push
+# edit clock, which the music, the sound and the overlays keep: edit frame 1 (0.0 s) is s00's first frame. Before it
+# comes the pre-roll, PRE frames of s00i (the station before the train, the creator ident on its billboard: station
+# frames -32..0), and the film starts HEAD frames into the edit, here before it: film time = edit time - HEAD / 24.
+# START frames of the concatenated sources are trimmed off the front (none now). 1210 + 33 = 1243 frames, 51.79 s.
+PRE = 33
+HEAD = -PRE
+START = HEAD + PRE
+EDIT = [("s00i", 49),                                   # -0:01.38 station, the ident on the billboard (s00 -32..16)
+        ("s00", list(range(17, 121))),                  # 0:00.67 the train, the logo, the push
         ("open", 96),                                   # 0:05.0 titles (Remotion), into the laptop screen
         ("s02b", 72),                                   # 0:09.0 pull back from the screen into the carriage
         ("s03", 30), ("s03w", 18),                      # 0:12.0 tunnel, Wi-Fi dies
@@ -38,7 +43,7 @@ OVERLAYS = [("NoSignal", 330, 18), ("KeysAsk", 375, 54), ("KeysDictate", 699, 60
             ("Offline", 1110, 33)]
 # per-shot grade: exposure in stops, warmth (+ warmer), halation amount, strength of the film's look
 GRADE = {
-    "s00": dict(exp=0.10, warm=0.00, look=1.15),
+    "s00": dict(exp=0.10, warm=0.00, look=1.15), "s00i": dict(exp=0.10, warm=0.00, look=1.15),
     "s02b": dict(exp=0.20, warm=0.02), "s03": dict(exp=0.15, warm=0.0),
     "s03w": dict(exp=0.0, warm=0.0), "s04": dict(exp=0.15, warm=0.02), "s05": dict(exp=0.05, warm=0.02),
     "s06": dict(exp=0.20, warm=0.02), "s07": dict(exp=0.35, warm=0.03), "s08": dict(exp=0.30, warm=0.02),
@@ -71,7 +76,7 @@ def src_path(name, i):
 
 def timeline():
     """[(film frame, source, source frame)] for the whole cut (film frame = edit frame - HEAD)."""
-    out, e = [], 0
+    out, e = [], -PRE
     for name, n in EDIT:
         for i in (range(1, n + 1) if isinstance(n, int) else n):
             e += 1
