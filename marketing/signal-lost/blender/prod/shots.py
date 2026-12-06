@@ -180,6 +180,7 @@ def s01():
     animate_sliders(sh.sc.sliders, 1, sh.N, g.z - 0.4)
     sh.journey(lambda t: 150 + 9.0 * t)
     sh.ext.bokeh_field(100, 320, 700)
+    sh.ext.city_glow(-150.0, 560.0, strength=0.85)          # what the drops refract: sky glow, lit streets
     sh.car.set_lights(0.4)
     eye0 = Vector((g.x + 0.07, g.y + 0.30, g.z + 0.08))
     eye1 = Vector((g.x + 0.04, g.y + 0.27, g.z + 0.085))

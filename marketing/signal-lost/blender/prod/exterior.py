@@ -175,6 +175,54 @@ class Exterior:
             if items: self._own(merged_spheres("bokeh_" + m.name, items, m, c))
         return c
 
+    def city_glow(self, x0, x1, dist=40.0, strength=0.6, side=-1):
+        """A far wall of city light (sky glow over a street of lit windows) that only refracted rays see.
+        A drop on the window is a wide-angle lens: it shows a small inverted image of everything outside, and
+        a real city at night fills that view with sodium sky glow and lit streets. The bokeh field alone is a
+        few hundred small lamps on black, so drops refract black and read as chrome beads. Camera rays reach
+        the outside through the window's transparent glass and never see this wall; only light bent by glass
+        (the drops) does, so the background stays exactly as it was."""
+        z0, z1 = FLOOR_Z - 12.0, FLOOR_Z + 150.0
+        me = bpy.data.meshes.new("city_glow")
+        me.from_pydata([(x0, side * dist, z0), (x1, side * dist, z0), (x1, side * dist, z1), (x0, side * dist, z1)],
+                       [], [(0, 1, 2, 3)])
+        me.uv_layers.new(name="UVMap")
+        for li, uv in zip(me.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): me.uv_layers[0].data[li.index].uv = uv
+        m = bpy.data.materials.new("city_glow"); m.cycles.emission_sampling = "NONE"
+        nt = m.node_tree; N = nt.nodes; L = nt.links; N.clear()
+        out = N.new("ShaderNodeOutputMaterial"); em = N.new("ShaderNodeEmission")
+        tc = N.new("ShaderNodeTexCoord"); sep = N.new("ShaderNodeSeparateXYZ"); L.new(tc.outputs["UV"], sep.inputs[0])
+        h = (FLOOR_Z + 9.0 - z0) / (z1 - z0)                     # the skyline (9 m up), in v
+        sky = N.new("ShaderNodeValToRGB"); L.new(sep.outputs["Y"], sky.inputs[0])
+        cr = sky.color_ramp; cr.interpolation = "EASE"
+        cr.elements[0].position = 0.0; cr.elements[0].color = (0.05, 0.035, 0.025, 1)
+        cr.elements[1].position = 1.0; cr.elements[1].color = (0.10, 0.07, 0.06, 1)
+        for pos, col in ((h - 0.02, (0.16, 0.09, 0.05, 1)), (h + 0.01, (1.0, 0.56, 0.28, 1)), (h + 0.12, (0.55, 0.32, 0.19, 1)),
+                         (h + 0.45, (0.20, 0.13, 0.10, 1))):
+            e = cr.elements.new(pos); e.color = col
+        # lit windows and street lamps below the skyline: a field of small cells, a few of them on
+        vo = N.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 260.0
+        mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = ((x1 - x0) / (z1 - z0), 1.0, 1.0)
+        L.new(tc.outputs["UV"], mp.inputs[0]); L.new(mp.outputs[0], vo.inputs["Vector"])
+        on = N.new("ShaderNodeMath"); on.operation = "GREATER_THAN"; on.inputs[1].default_value = 0.82
+        L.new(vo.outputs["Color"], on.inputs[0])                 # colour's red channel: a random value per cell
+        dot = N.new("ShaderNodeMath"); dot.operation = "LESS_THAN"; dot.inputs[1].default_value = 0.30
+        L.new(vo.outputs["Distance"], dot.inputs[0])
+        lit = N.new("ShaderNodeMath"); lit.operation = "MULTIPLY"; L.new(on.outputs[0], lit.inputs[0]); L.new(dot.outputs[0], lit.inputs[1])
+        below = N.new("ShaderNodeMath"); below.operation = "LESS_THAN"; below.inputs[1].default_value = h - 0.005
+        L.new(sep.outputs["Y"], below.inputs[0])
+        win = N.new("ShaderNodeMath"); win.operation = "MULTIPLY"; L.new(lit.outputs[0], win.inputs[0]); L.new(below.outputs[0], win.inputs[1])
+        wcol = N.new("ShaderNodeMix"); wcol.data_type = "RGBA"; wcol.blend_type = "ADD"
+        wcol.inputs["B"].default_value = (2.2, 1.5, 0.8, 1)
+        L.new(win.outputs[0], wcol.inputs["Factor"]); L.new(sky.outputs["Color"], wcol.inputs["A"])
+        L.new(wcol.outputs["Result"], em.inputs["Color"]); em.inputs["Strength"].default_value = strength
+        L.new(em.outputs[0], out.inputs[0])
+        me.materials.append(m)
+        ob = self._own(link(bpy.data.objects.new("city_glow", me), self.c))
+        ob.visible_camera = False; ob.visible_diffuse = False; ob.visible_glossy = False
+        ob.visible_shadow = False; ob.visible_volume_scatter = False; ob.visible_transmission = True
+        return ob
+
     def _poles(self):
         c = coll("trackside", self.c)
         self.trackside = c
