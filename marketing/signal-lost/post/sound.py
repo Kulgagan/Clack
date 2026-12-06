@@ -1,20 +1,25 @@
-"""Signal Lost: the sound mix, 50 s, 48 kHz stereo -> audio/mix.wav (and audio/mix_stems/*.wav).
+"""Signal Lost: the sound mix, 49.5 s, 48 kHz stereo -> audio/mix_raw.wav (and audio/mix_stems/*.wav).
 
-No music bed: the film is carried by the train itself, and every sound follows what the picture does.
-The train's speed v(t) and the tunnel come from the shots (blender/prod/shots.py journeys); the voices and
-key clacks sit on the times the screen animation uses (screens/anim.html TL, ASK, RAW, SENT).
+Every sound follows what the picture does. The carriage scenes are made on the story's clock (the shots' times in
+blender/prod/shots.py, 50 s), then laid onto the cut: film 8.4-12.0 s is story 5.15-8.75 (s02b, pre-lapped under
+the titles), 12.0-36.0 is story 8.0-32.0 (s03-s06), 36.0-39.0 is 32.0-35.0 (s07), 39.0-44.4 is 37.0-42.4 (s08).
+The station, the titles and the overlays are made on the film's clock.
 
+  station   the opening: a tiled hall, its tubes buzzing, and an express through it at 37 m/s: a line source
+            whose roar, rail hiss and doppler-shifted motors follow the train in blender/prod/station.py, the
+            pressure wave at the nose, wind in the car gaps, every axle over the rail joints, the wake
   rumble    structure-borne low end, ~v^1.1, heavier in the tunnel
   roar      wheel/rail noise, ~v^1.6, +9 dB and reverberant in the tunnel
   joints    the da-dum of each bogie's two axles over 25 m rail joints (near bogie loud, far bogie soft)
   motor     traction inverter whine, pitch with speed, level with |acceleration|
   brakes    squeal and friction as it stops; settle clunk; air brake hiss
   tunnel    pressure whump going in, opening-up rush coming out, drips while stood in the dark
-  rain      ticks and hiss on the glass outside the tunnel (the hero in s01)
+  rain      ticks and hiss on the glass outside the tunnel
   room      the carriage HVAC, always there, the only thing left while the train is stuck
   foley     control+option and fn+control presses and releases (key-press.mp3)
   voices    the passenger (Kokoro af_nicole, soft, as on a quiet train) and Clack (Kokoro af_heart, as
             shipped in the app), with a little carriage room
+  fx        the push into the screen, the titles' whips, the No signal glitch, the key hints' ticks
   sting     the logo sting, its onset on the cursor's clack into the wordmark
 
 Run with a Python that has numpy + soundfile (e.g. /opt/kokoro/venv/bin/python post/sound.py).
@@ -109,7 +114,7 @@ def load(path, sr=SR):
 def place(bus, clip, at, gain_db=0.0, pan=0.0):
     i = int(round(at * SR))
     if clip.ndim == 1: clip = np.stack([clip, clip], 1)
-    j0, j1 = max(i, 0), min(i + clip.shape[0], N)
+    j0, j1 = max(i, 0), min(i + clip.shape[0], bus.shape[0])
     if j1 <= j0: return
     c = clip[j0 - i:j1 - i] * db(gain_db)
     bus[j0:j1, 0] += c[:, 0] * np.sqrt(0.5 * (1 - pan)) * np.sqrt(2)
@@ -272,25 +277,179 @@ speech = np.convolve((np.abs(vox[:, 0]) + np.abs(clack[:, 0]) > db(-45)).astype(
                      np.ones(int(SR * 0.25)) / (SR * 0.25), mode="same")
 bed_gain = 1 - 0.35 * np.clip(speech * 3, 0, 1)
 
-# ------------------------------------------------------------------ the cut to the card, the sting
-cut = np.interp(t, [CUT_CARD - 0.06, CUT_CARD], [1, 0])
-cut[t < CUT_CARD - 0.06] = 1
-sting = np.zeros((N, 2), np.float32)
-st = load(os.path.join(SFX, "logo-sting.wav"))
-place(sting, st, CARD_HIT - 1.46, gain_db=-4)                               # sting onset on the clack
-stems["sting"] = sting
-
-mix = np.zeros((N, 2), np.float32)
 for k in ("train", "tunnel", "rain", "room"):
-    stems[k] = stems[k] * (bed_gain * cut)[:, None]
-for k, x in stems.items():
+    stems[k] = stems[k] * bed_gain[:, None]
+
+# ================================================================== the film's clock
+FDUR = 49.5
+FN = int(SR * FDUR)
+ft = np.arange(FN) / SR
+T_CARD = 44.4                                  # the end card (a downbeat); the cursor clacks in 1.43 s later
+T_CLACK = T_CARD + 1.43
+SEGS = [(8.4, 12.0, 5.15), (12.0, 36.0, 8.0), (36.0, 39.0, 32.0), (39.0, T_CARD, 37.0)]   # (film from, to, story at)
+XF = 0.02
+
+
+def to_film(x):
+    """Story-clock sound onto the cut: each segment taken from the story, spliced with short equal-power fades."""
+    out = np.zeros((FN, 2), np.float32)
+    nx = int(XF * SR)
+    for k, (fa, fb, sa) in enumerate(SEGS):
+        a = fa - (XF / 2 if k else 0.0); b = fb + (XF / 2 if k < len(SEGS) - 1 else 0.0)
+        i0, n = int(round(a * SR)), int(round((b - a) * SR))
+        s0 = int(round((sa + a - fa) * SR))
+        seg = x[s0:s0 + n].copy(); n = seg.shape[0]
+        w = np.ones(n, np.float32)
+        if k: w[:nx] = np.sin(0.5 * np.pi * np.arange(nx) / nx)
+        if k < len(SEGS) - 1: w[-nx:] = np.cos(0.5 * np.pi * np.arange(nx) / nx)
+        out[i0:i0 + n] += seg * w[:, None]
+    return out
+
+
+film = {k: to_film(x) for k, x in stems.items()}
+pre = np.clip((ft - 8.4) / 0.6, 0, 1) ** 2                         # the carriage swells in under the screens' flight
+cut = np.clip((T_CARD - ft) / 0.06, 0, 1)                          # and stops dead on the card
+for k in ("train", "tunnel", "rain", "room"):
+    film[k] *= (pre * cut)[:, None]
+
+
+def fnoise(color, seed, n=FN, width=0.7):
+    a, b, c = noise(n, color, seed), noise(n, color, seed + 1), noise(n, color, seed + 2)
+    return np.stack([c * (1 - width) + a * width, c * (1 - width) + b * width], 1)
+
+
+def pan_gains(p):
+    p = np.clip(p, -1, 1)
+    return np.stack([np.sqrt(0.5 * (1 - p)), np.sqrt(0.5 * (1 + p))], 1).astype(np.float32) * np.sqrt(2)
+
+
+# ------------------------------------------------------------------ the station: an express through a tiled hall
+V_ST, T_NOSE, L_TR = 37.0, 1.0, 4 * 17.0 + 3 * 0.6         # blender/prod/station.py: V, T_NOSE, CARS*CAR_L + gaps
+X_ENTER = -(4.55 - 1.5) * 18.0 / 28.0                      # the nose enters the frame here at T_NOSE
+R_RAIL = np.hypot(4.55, 1.45 + 1.1)                         # camera to the near rail
+C_SOUND = 343.0
+nose = X_ENTER + V_ST * (ft - T_NOSE)
+tail = nose - L_TR
+# the train as a line source along the rail: intensity (sum of 1/d^2) and its direction (weighted sin of bearing)
+I_line = (np.arctan(nose / R_RAIL) - np.arctan(tail / R_RAIL)) / R_RAIL
+I_n = I_line / (np.pi / R_RAIL)
+bearing = (1 / np.hypot(tail, R_RAIL) - 1 / np.hypot(nose, R_RAIL)) / (I_line + 1e-9)
+T_NOSE0 = T_NOSE - X_ENTER / V_ST                             # nose passes the camera
+T_TAIL0 = T_NOSE0 + L_TR / V_ST                               # and the tail
+ST_END = 6.0
+st_on = ft < ST_END
+sta = np.zeros((FN, 2), np.float32)
+g_pan = pan_gains(bearing * 0.85)
+low = norm_rms(spectrum_filter(fnoise("brown", 300), lo=24, hi=190), -16)       # through the floor
+high = norm_rms(spectrum_filter(fnoise("pink", 310), lo=280, hi=6500, order=1), -19)   # wheel and rail
+sta += low * (np.sqrt(I_n) * (1 + 0.15 * np.sin(2 * np.pi * 9.3 * ft)))[:, None] * g_pan
+sta += high * (I_n ** 0.8)[:, None] * g_pan
+# the rails sing ahead of the train
+sing = norm_rms(spectrum_filter(fnoise("white", 320), lo=3800, hi=9000), -36)
+sta += sing * (np.exp(np.minimum(nose, 0) / 16.0) * (ft < T_NOSE0 + 0.2))[:, None] * pan_gains(np.full(FN, -0.5))
+# traction motors, doppler-shifted: rising while it comes, falling away after the tail
+dop = 1 / (1 + V_ST * bearing / C_SOUND)
+for f0, a0 in ((1180, 1.0), (2360, 0.35), (787, 0.5)):
+    ph = 2 * np.pi * np.cumsum(f0 * dop) / SR
+    tone = np.sin(ph + 0.4 * np.sin(2 * np.pi * 31 * ft)).astype(np.float32)
+    sta += (tone * db(-33) * a0 * np.sqrt(I_n))[:, None] * g_pan
+# the pressure wave as the nose arrives, wind while it passes, a rush of air in each car gap, the wake
+place(sta, burst(0.8, 58, 30, 0.16, noise_amt=0.7, noise_band=(90, 900), seed=301), T_NOSE0 - 0.03, gain_db=-8)
+wind_env = np.clip((ft - T_NOSE0 + 0.04) / 0.08, 0, 1) * np.where(ft < T_TAIL0, 1.0, np.exp(-(ft - T_TAIL0) / 0.45))
+wind = norm_rms(spectrum_filter(fnoise("pink", 330, width=0.95), lo=180, hi=3200), -20)
+sta += wind * wind_env[:, None]
+for k in range(3):
+    tg = T_NOSE0 + (17.0 + 0.3 + 17.6 * k) / V_ST
+    gap = spectrum_filter(noise(int(SR * 0.22), "pink", 340 + k), lo=500, hi=2600)
+    gap *= np.sin(np.pi * np.arange(gap.size) / gap.size) ** 2
+    place(sta, gap / np.abs(gap).max(), tg - 0.11, gain_db=-17, pan=rng.uniform(-0.2, 0.2))
+# every axle over the rail joints (16 axles; joints every 25 m, the nearest just left of the lens)
+for c in range(4):
+    for ax in (1.6, 4.1, 12.9, 15.4):
+        s_ax = 17.6 * c + ax
+        for xj in (-54.0, -29.0, -4.0, 21.0, 46.0, 71.0):
+            tj = T_NOSE + (xj - X_ENTER + s_ax) / V_ST
+            if not (0 <= tj < ST_END): continue
+            d = np.hypot(xj, R_RAIL)
+            hit = burst(0.14, 150, 85, 0.022, noise_amt=1.3, noise_band=(700, 6500), seed=int(1000 * tj))
+            place(sta, hit, tj, gain_db=20 * np.log10(np.hypot(-4.0, R_RAIL) / d) - 12 + rng.normal(0, 1.0),
+                  pan=0.85 * xj / d)
+# the hall: white tile, a long bright ring
+sta = reverb(sta, decay=2.1, wet=0.32, hi=6500, predelay=0.018, seed=303)
+# the hall itself: air, the tubes' 120 Hz buzz, a ventilation drone
+hall = norm_rms(spectrum_filter(fnoise("pink", 350), lo=35, hi=520), -47)
+buzz = sum(a * np.sin(2 * np.pi * f * ft + p) for f, a, p in ((120, 1.0, 0), (240, 0.5, 1.1), (360, 0.3, 2.0), (480, 0.15, 0.4)))
+buzz = (buzz * (1 + 0.25 * np.sin(2 * np.pi * 0.7 * ft))).astype(np.float32)
+hall += np.stack([buzz, buzz * 0.9], 1) * db(-57)
+# the screen comes on behind the last car: a relay, then its own hum under the reveal
+place(hall, burst(0.06, 900, 600, 0.008, noise_amt=0.6, noise_band=(1500, 6000), seed=360), 66 / 24.0, gain_db=-30)
+scr = np.sin(2 * np.pi * 100 * ft) + 0.4 * np.sin(2 * np.pi * 300 * ft)
+hall += np.stack([scr, scr], 1).astype(np.float32) * (db(-55) * np.clip((ft - 2.75) / 0.4, 0, 1))[:, None]
+station = (sta + hall) * (np.clip(ft / 0.3, 0, 1) ** 2 * np.clip((5.05 - ft) / 0.5, 0, 1))[:, None]
+film["station"] = station
+
+
+# ------------------------------------------------------------------ fx: the push, the titles, the overlays
+def whoosh(dur, peak, f_lo=250, f_hi=4500, pan0=0.0, pan1=0.0, seed=0, tail=0.18):
+    """Air past the lens: band noise whose centre climbs to the peak and falls after, panned across."""
+    n = int(SR * dur); tt = np.arange(n) / SR
+    e = np.where(tt < peak, (tt / peak) ** 2.4, np.exp(-(tt - peak) / tail))
+    nz = noise(n, "pink", seed)
+    out = np.zeros(n, np.float32)
+    bands = 10
+    for i in range(bands):
+        c = f_lo * (f_hi / f_lo) ** (i / (bands - 1))
+        w = np.clip(1 - np.abs(e * (bands - 1) - i), 0, 1)
+        out += spectrum_filter(nz, c / 1.7, c * 1.7) * w
+    out *= e / (np.abs(out).max() + 1e-9)
+    return out[:, None] * pan_gains(np.interp(tt, [0, peak, dur], [pan0, 0.5 * (pan0 + pan1), pan1]))
+
+
+def glitch(dur, seed):
+    """Digital failure: hard-gated buzz, bit-crushed noise, dropouts, in 12-50 ms slices."""
+    g = np.random.default_rng(seed); n = int(SR * dur); out = np.zeros(n, np.float32); i = 0
+    while i < n:
+        L = int(SR * g.uniform(0.012, 0.05)); tt = np.arange(L) / SR; kind = g.choice(3, p=[0.4, 0.38, 0.22])
+        if kind == 0:
+            f = g.uniform(55, 190); x = np.sign(np.sin(2 * np.pi * f * tt)) * 0.6
+        elif kind == 1:
+            x = g.standard_normal(L); hold = g.integers(4, 24); x = np.repeat(x[::hold], hold)[:L] * 0.5
+        else:
+            x = np.zeros(L)
+        out[i:i + L] = x[:n - i]; i += L
+    return spectrum_filter(out, lo=60, hi=9000)
+
+
+fx = np.zeros((FN, 2), np.float32)
+ws = load(os.path.join(SFX, "whoosh-short.mp3"))
+ck = load(os.path.join(SFX, "click-soft.mp3"))
+place(fx, whoosh(1.15, 1.0, 200, 5200, seed=401, tail=0.06), 5.0 - 1.0, gain_db=-13)            # the push into the screen
+for at, g, p in ((6.12, -14, 0.4), (7.03, -14, -0.3), (7.80, -20, 0.5)):                       # the titles' whips
+    place(fx, ws, at - 0.164, gain_db=g, pan=p)
+place(fx, whoosh(0.85, 0.66, 160, 4200, pan0=-0.2, pan1=0.1, seed=402, tail=0.08), 8.30, gain_db=-12)   # the screens fly in
+gl = glitch(0.13, 410); place(fx, gl, 329 / 24.0, gain_db=-21)                                   # No signal: in,
+fl = glitch(0.38, 411) * np.interp(np.arange(int(SR * 0.38)), [0, int(SR * 0.38)], [0.25, 0.4]).astype(np.float32)
+place(fx, fl, 329 / 24.0 + 0.13, gain_db=-28)                                                     # flickering,
+place(fx, glitch(0.22, 412), (329 + 12) / 24.0, gain_db=-20)                                      # out
+for a0 in (374, 698):                                                                             # the keycaps pop in
+    for k in (3.0, 5.5):
+        place(fx, ck, (a0 + k) / 24.0 - 0.05, gain_db=-22, pan=-0.6)
+for at, g in ((39.9, -22), (40.80, -15), (42.60, -15)):                                           # the Drop's whips
+    place(fx, ws, at - 0.164, gain_db=g, pan=0.3)
+film["fx"] = fx
+
+# ------------------------------------------------------------------ the sting on the card
+sting = np.zeros((FN, 2), np.float32)
+place(sting, load(os.path.join(SFX, "logo-sting.wav")), T_CLACK - 1.46, gain_db=-4)               # onset on the clack
+film["sting"] = sting
+
+mix = np.zeros((FN, 2), np.float32)
+for x in film.values():
     mix += x
-# fade in from nothing under the first frame
-mix *= np.minimum(1, t / 0.35)[:, None] ** 2
 peak = np.abs(mix).max()
 print("pre-master peak dBFS", round(20 * np.log10(peak), 2))
 os.makedirs(os.path.join(ROOT, "audio", "mix_stems"), exist_ok=True)
-for k, x in stems.items():
+for k, x in film.items():
     sf.write(os.path.join(ROOT, "audio", "mix_stems", k + ".wav"), x, SR, subtype="FLOAT")
 sf.write(os.path.join(ROOT, "audio", "mix_raw.wav"), mix, SR, subtype="FLOAT")
-print("wrote audio/mix_raw.wav")
+print("wrote audio/mix_raw.wav and", len(film), "stems")

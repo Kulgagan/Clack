@@ -1,20 +1,23 @@
-"""Signal Lost: the score. A hybrid action cue written to the cut -> audio/music.wav (50 s, 48 kHz stereo).
+"""Signal Lost: the score. A hybrid action cue written to the cut -> audio/music.wav (49.5 s, 48 kHz stereo).
 
-133 1/3 BPM in D minor: the tunnel exit (33.2 s) and the cut to the card (44.0 s) both fall on downbeats, so
-the grid is bar n = 0.8 + 1.8 n s. The music tells the story with the picture:
+133 1/3 BPM in D minor, on a grid that puts the logo's reveal, the tunnel exit (37.2 s) and the cut to the card
+(44.4 s) on downbeats: bar n = 4.8 + 1.8 n s. The music tells the story with the picture:
 
-  0.0   the city in the rain: a clock-like tick, a low pulse, a staccato ostinato creeping in
-  8.58  into the tunnel: a braam and a boom
-  9.25  the Wi-Fi dies (the insert): the whole score tape-stops into silence. Signal lost.
-  10.0  stranded: a low drone, nothing else
-  12.05 control+option: Clack wakes, on device. A heartbeat pulse and a muted pluck
-  15.2  Clack answers: warm chords lift (Bb F Gm Dm Bb C), kept low under the voices
-  26.0  dictation: the tick comes back, quiet urgency
-  29.6  the train moves: two bars of build (toms, the ostinato opening, a riser) and a breath
-  33.2  out of the tunnel: the drop. Drums, a 3-3-3-3-2-2 ostinato, stabs, a rising line
-  37.25 39.05 40.85  a hit under each super ("No Wi-Fi. No cloud." / ... / "Free. Private. Offline.")
-  42.2  a bar of crescendo, then a hard cut to black at 44.0
-  45.43 the cursor clacks into the wordmark: the last hit, D major, ringing out
+  0.0   the station: a low drone under the passing train
+  3.0   the train has gone and the screen says Clack: a reveal hit (bar -1), then a tick and a riser under the push
+  4.8   the titles: the groove, a hit as each line lands ("It answers." "And points." "Anywhere.")
+  8.4   in the carriage: back to a tick, a pulse and the ostinato, creeping up
+  12.58 into the tunnel: a braam and a boom
+  13.25 the Wi-Fi dies (the insert): the whole score tape-stops into silence. Signal lost.
+  14.0  stranded: a low drone, nothing else
+  16.05 control+option: Clack wakes, on device. A heartbeat pulse and a muted pluck
+  19.2  Clack answers: warm chords lift (Bb F Gm Dm Bb C), kept low under the voices
+  30.0  dictation: the tick comes back, quiet urgency
+  33.6  the train moves: two bars of build (toms, the ostinato opening, a riser) and a breath
+  37.2  out of the tunnel: the drop. Drums, a 3-3-3-3-2-2 ostinato, stabs, a rising line
+  39.0  a hit under the titles: "No Wi-Fi." "No cloud." "...your Mac." and "Free." "Private." "Offline." on
+        beats 1, 2, 3 of the last bar, with a snare roll and a riser into a hard cut to black at 44.4
+  45.83 the cursor clacks into the wordmark: the last hit, D major, ringing out
 
 Every sound is synthesised here (band-limited additive oscillators, membrane drums, convolution reverb).
 """
@@ -24,11 +27,11 @@ import soundfile as sf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "audio")
-SR, DUR = 48000, 50.0
+SR, DUR = 48000, 49.5
 N = int(SR * DUR)
 BEAT = 0.45
 S16 = BEAT / 4
-def bar(n): return 0.8 + 1.8 * n
+def bar(n): return 4.8 + 1.8 * n
 rng = np.random.default_rng(77)
 
 def db(x): return 10 ** (x / 20)
@@ -216,43 +219,87 @@ def riser(dur):
     return (out * (u ** 2.2)[:, None]).astype(np.float32)
 
 
+
+
+def revcym(dur):
+    """A reversed cymbal: bright noise swelling into the next downbeat."""
+    n = int(SR * dur); u = np.arange(n) / n
+    nz = spectrum_filter(rng.standard_normal((n, 2)).astype(np.float32), 2500, 14000)
+    return (nz * (u ** 3)[:, None]).astype(np.float32)
+
+
 # ------------------------------------------------------------------ the cue
 dry = np.zeros((N, 2), np.float32)        # tight elements
 wet = np.zeros((N, 2), np.float32)        # sent to the big hall
-intro = np.zeros((N, 2), np.float32)      # everything up to the tape stop (0 .. 9.65 s)
+intro = np.zeros((N, 2), np.float32)      # everything up to the tape stop (0 .. 13.65 s)
 end_hit = np.zeros((N, 2), np.float32)    # the last hit on the card
 
 D, F, A = m("D", 2), m("F", 2), m("A", 2)
 GROUP = [3, 3, 3, 3, 2, 2]                # the 16th-note accent grouping
 ACC = np.zeros(16); i0 = 0
 for g in GROUP: ACC[i0] = 1; i0 += g
+T_TUNNEL, T0, T1 = 12.58, 13.25, 13.65    # into the tunnel; the tape stop
 
-# A. the city: a tick, a pulse, an ostinato creeping in
-for n16 in range(int((8.58 - 0.8) / S16) + 8):
-    tt = bar(0) - 8 * S16 + n16 * S16
-    if tt < 0.15 or tt >= 9.3: continue
-    prog = np.clip((tt - 0.5) / 8.0, 0, 1)
-    place(intro, hat(), tt, gain_db=-30 + 9 * prog + (3 if n16 % 4 == 2 else 0), pan=0.35)
-    if n16 % 2 == 0 and tt >= bar(0):
-        place(intro, bass_note(m("D", 2), S16 * 1.6, 260 + 700 * prog, accent=0.8 + 0.2 * (n16 % 8 == 0)), tt,
-              gain_db=-17 + 5 * prog)
-    if tt >= bar(2):
-        k = (n16 - int((bar(2) - bar(0) + 8 * S16) / S16)) % 16
-        tone = [m("D", 4), m("A", 3), m("F", 4)][k % 3]
-        place(intro, stac_note(tone, S16, 900 + 1800 * prog, accent=0.55 + 0.45 * ACC[k]), tt,
-              gain_db=-21 + 6 * prog)
-drone_n = int(SR * 9.6); tdr = np.arange(drone_n) / SR
+# 0. the station: a drone under the train; the reveal hit when it has gone; a tick and a riser under the push
+drone_n = int(SR * 13.6); tdr = np.arange(drone_n) / SR
 drone = (np.sin(2 * np.pi * hz(m("D", 1)) * tdr) + 0.4 * np.sin(2 * np.pi * hz(m("A", 1)) * tdr * 1.0015))
-drone *= np.clip(tdr / 3.0, 0, 1) * 0.12
+drone *= np.clip((tdr - 0.3) / 2.5, 0, 1) * 0.11
 place(intro, drone.astype(np.float32), 0.0)
+place(intro, revcym(0.8), bar(-1) - 0.8, gain_db=-24)
+place(intro, boom(3.0), bar(-1), gain_db=-7)
+place(intro, braam([m("D", 1), m("A", 1), D, F], dur=2.6, peak_fc=1300, attack=0.02, release=1.6), bar(-1), gain_db=-9)
+for n16 in range(16):                                           # the push: a tick, then the pulse on the last beats
+    tt = bar(-1) + n16 * S16
+    place(intro, hat(), tt, gain_db=-34 + 8 * n16 / 15 + (3 if n16 % 4 == 2 else 0), pan=0.35)
+    if n16 >= 8 and n16 % 2 == 0:
+        place(intro, bass_note(D, S16 * 1.6, 300 + 500 * (n16 - 8) / 8, accent=0.8), tt, gain_db=-18 + 3 * (n16 - 8) / 8)
+place(intro, riser(1.2), bar(0) - 1.2, gain_db=-17)
 
-# B. into the tunnel: braam + boom, and the ostinato digs in for a moment
-place(intro, braam([m("D", 1), m("A", 1), D, F], dur=2.4), 8.58, gain_db=-4)
-place(intro, boom(2.5), 8.58, gain_db=-5)
+# T. the titles: the groove, two bars, with a hit as each line lands
+for b in (0, 1):
+    t0 = bar(b)
+    root = "D" if b == 0 else "Bb"
+    tones = {"D": ["D", "F", "A"], "Bb": ["Bb", "D", "F"]}[root]
+    bn = m("D", 2) if root == "D" else m("Bb", 1)
+    for n16 in range(16):
+        tt = t0 + n16 * S16
+        place(intro, bass_note(bn + (12 if n16 in (3, 9, 14) else 0), S16 * 0.85, 1100, accent=0.6 + 0.4 * ACC[n16]), tt,
+              gain_db=-12)
+        sn = 12 * 5 + NOTE[tones[[0, 2, 1][n16 % 3]]]
+        place(intro, stac_note(sn, S16, 2400, accent=0.5 + 0.5 * ACC[n16]), tt, gain_db=-19)
+        place(intro, hat(open_=(n16 % 4 == 2)), tt, gain_db=-26 + (4 if n16 % 4 == 2 else 0), pan=0.35)
+        if n16 in (0, 6, 10): place(intro, kick(0.9), tt, gain_db=-7)
+        if n16 in (4, 12): place(intro, snare(), tt, gain_db=-13)
+    st = [12 * 3 + NOTE[t_] for t_ in tones] + [bn]
+    place(intro, braam(st, dur=0.9, peak_fc=2200, attack=0.008, release=0.5), t0, gain_db=-14)
+TITLE = [(bar(0) + 3 * BEAT, 0.0), (bar(1) + BEAT, 0.0), (bar(1) + 3 * BEAT, 3.0)]   # It answers. / And points. / Anywhere.
+for k, (h, up) in enumerate(TITLE):
+    place(intro, taiko(1.0 + 0.06 * k), h, gain_db=-9 + up); place(wet, taiko(1.0 + 0.06 * k), h, gain_db=-14 + up)
+    place(intro, braam([m("D", 2), m("A", 2), m("D", 3)], dur=0.9, peak_fc=2600, attack=0.006, release=0.45), h,
+          gain_db=-14 + up)
+place(intro, boom(2.4), TITLE[-1][0], gain_db=-8)                  # "Anywhere." lands hardest
+place(intro, pluck(m("A", 5), fc=4000), bar(1) + 2 * BEAT, gain_db=-17, pan=0.2)   # the point: a bright ping
+place(intro, pluck(m("D", 6), fc=4000), bar(1) + 2 * BEAT + S16, gain_db=-21, pan=0.3)
+
+# A. in the carriage: a tick, a pulse and the ostinato creeping up to the tunnel
+for n16 in range(int((T_TUNNEL - bar(2)) / S16) + 1):
+    tt = bar(2) + n16 * S16
+    if tt >= T0 + 0.05: continue
+    prog = np.clip((tt - bar(2)) / (T_TUNNEL - bar(2)), 0, 1)
+    place(intro, hat(), tt, gain_db=-30 + 7 * prog + (3 if n16 % 4 == 2 else 0), pan=0.35)
+    if n16 % 2 == 0:
+        place(intro, bass_note(D, S16 * 1.6, 300 + 700 * prog, accent=0.8 + 0.2 * (n16 % 8 == 0)), tt, gain_db=-16 + 4 * prog)
+    if tt >= bar(2) + 0.6:
+        k = n16 % 16
+        tone = [m("D", 4), m("A", 3), m("F", 4)][k % 3]
+        place(intro, stac_note(tone, S16, 900 + 1800 * prog, accent=0.55 + 0.45 * ACC[k]), tt, gain_db=-22 + 6 * prog)
+
+# B. into the tunnel: braam + boom
+place(intro, braam([m("D", 1), m("A", 1), D, F], dur=2.4), T_TUNNEL, gain_db=-4)
+place(intro, boom(2.5), T_TUNNEL, gain_db=-5)
 
 # C. the Wi-Fi dies: tape stop over 0.4 s into silence
 t = np.arange(N) / SR
-T0, T1 = 9.25, 9.65
 u = np.clip((t - T0) / (T1 - T0), 0, 1)
 speed = (1 - u) ** 1.7
 pos = np.where(t < T0, t, T0 + np.cumsum(np.where(t >= T0, speed, 0)) / SR)
@@ -266,9 +313,10 @@ dry += stopped
 dn = int(SR * 2.4); td = np.arange(dn) / SR
 dr2 = np.sin(2 * np.pi * hz(m("D", 1)) * td) + 0.5 * np.sin(2 * np.pi * hz(m("D", 1)) * 1.006 * td)
 dr2 *= np.sin(np.pi * np.clip(td / 2.4, 0, 1)) ** 2 * 0.10
-place(dry, dr2.astype(np.float32), 9.85)
+place(dry, dr2.astype(np.float32), 13.85)
 
 # E-G. Clack wakes on device: a heartbeat and a muted pluck; chords lift as it answers; the tick returns
+T_WAKE = 16.05
 CHORDS = {8: ("Bb", ["Bb", "D", "F", "C"]), 9: ("F", ["F", "A", "C", "G"]), 10: ("G", ["G", "Bb", "D", "A"]),
           11: ("D", ["D", "F", "A", "E"]), 12: ("Bb", ["Bb", "D", "F", "C"]), 13: ("C", ["C", "E", "G", "D"]),
           14: ("D", ["D", "F", "A", "E"]), 15: ("Bb", ["Bb", "D", "F", "C"])}
@@ -276,13 +324,13 @@ for b in range(6, 16):
     t0 = bar(b)
     for p16 in ((4, 6, 8, 10) if b == 6 else (0, 2, 8, 10)):  # lub-dub, twice a bar, from the clack
         tt = t0 + p16 * S16
-        if tt < 12.05: continue
+        if tt < T_WAKE: continue
         place(dry, kick(0.55 if p16 in (0, 8) else 0.35), tt, gain_db=-12)
     root, tones = CHORDS.get(b, ("D", ["D", "F", "A", "E"]))
     pl = [m(tones[0], 3), m(tones[1], 3), m(tones[2], 3), m(tones[3], 4)]
     for e8 in range(8):
         tt = t0 + e8 * 2 * S16
-        if tt < 12.05: continue
+        if tt < T_WAKE: continue
         place(dry, pluck(pl[[0, 2, 1, 3, 2, 0, 3, 1][e8]]), tt, gain_db=-26 + (2 if e8 == 0 else 0), pan=-0.3 + 0.6 * (e8 % 2))
     if b >= 8:
         chord = [m(tones[0], 3), m(tones[1], 3), m(tones[2], 3), m(tones[0], 2)]
@@ -312,26 +360,21 @@ for b in (16, 17):
 place(wet, riser(bar(18) - bar(16) - S16), bar(16), gain_db=-15)
 place(dry, kick(1.0), bar(16), gain_db=-6)
 
-# I. out of the tunnel: the drop
-ROOTS = {18: "D", 19: "Bb", 20: "F", 21: "C", 22: "D", 23: "Bb"}
+# I. out of the tunnel: the drop, four bars to the card
+ROOTS = {18: "D", 19: "Bb", 20: "F", 21: "C"}
 QUAL = {"D": ["D", "F", "A"], "Bb": ["Bb", "D", "F"], "F": ["F", "A", "C"], "C": ["C", "E", "G"]}
-LINE = {20: m("A", 4), 21: m("C", 5), 22: m("D", 5), 23: m("F", 5)}           # the rising line
-SUPER_HITS = [37.25, 39.05, 40.85]
-for b in range(18, 24):
+LINE = {19: m("A", 4), 20: m("C", 5), 21: m("D", 5)}                        # the rising line
+for b in range(18, 22):
     t0 = bar(b)
     root = ROOTS[b]
     tones = QUAL[root]
     for n16 in range(16):
         tt = t0 + n16 * S16
-        r = root
-        if b == 23 and n16 >= 8: r = "C"; tones_ = QUAL["C"]
-        else: tones_ = tones
-        oct_ = 2 if NOTE[r] <= NOTE["D"] or r in ("D",) else 1
-        bn = 12 * (oct_ + 1) + NOTE[r]
+        oct_ = 2 if NOTE[root] <= NOTE["D"] else 1
+        bn = 12 * (oct_ + 1) + NOTE[root]
         place(dry, bass_note(bn + (12 if n16 in (3, 9, 14) else 0), S16 * 0.85, 1500, accent=0.65 + 0.35 * ACC[n16]), tt,
               gain_db=-10)
-        k = n16 % 3
-        sn = 12 * 5 + NOTE[tones_[[0, 2, 1][k]]]
+        sn = 12 * 5 + NOTE[tones[[0, 2, 1][n16 % 3]]]
         place(dry, stac_note(sn, S16, 3200, accent=0.55 + 0.45 * ACC[n16]), tt, gain_db=-17, pan=0.0)
         place(dry, hat(open_=(n16 % 4 == 2)), tt, gain_db=-24 + (4 if n16 % 4 == 2 else 0), pan=0.35)
         if n16 in (0, 6, 10): place(dry, kick(1.0), tt, gain_db=-6)
@@ -339,7 +382,6 @@ for b in range(18, 24):
             place(dry, taiko(1.0), tt, gain_db=-10); place(wet, taiko(1.0), tt, gain_db=-12)
         if n16 in (4, 12):
             place(dry, snare(), tt, gain_db=-10); place(wet, snare(), tt, gain_db=-11)
-    # a stab on each downbeat
     st = [12 * 3 + NOTE[tones[0]], 12 * 3 + NOTE[tones[1]], 12 * 3 + NOTE[tones[2]], 12 * 2 + NOTE[tones[0]]]
     place(dry, braam(st, dur=0.9, peak_fc=2600, attack=0.008, release=0.5), t0, gain_db=-12)
     if b in LINE:
@@ -347,35 +389,40 @@ for b in range(18, 24):
         lead = unison(hz(LINE[b]), ln, 2400, voices=4, spread=8, width=0.7) * env_adsr(ln, a=0.12, d=0.6, s=0.8, r=0.3)[:, None]
         lead += unison(hz(LINE[b] - 12), ln, 1600, voices=3, spread=8) * env_adsr(ln, a=0.12, d=0.6, s=0.8, r=0.3)[:, None] * 0.6
         place(dry, lead, t0, gain_db=-16); place(wet, lead, t0, gain_db=-14)
-# the drop itself, and a hit under each super
+# the drop itself, and a hit under each title
 place(dry, braam([m("D", 1), m("A", 1), D, F, A], dur=2.2), bar(18), gain_db=-4)
 place(dry, boom(2.5), bar(18), gain_db=-3); place(wet, boom(2.5), bar(18), gain_db=-8)
-for i, h in enumerate(SUPER_HITS):
-    place(dry, boom(1.6), h, gain_db=-8 + 2 * i); place(wet, boom(1.6), h, gain_db=-12 + 2 * i)
-    place(dry, braam([m("D", 2), m("A", 2), m("D", 3)], dur=1.0, peak_fc=2800, attack=0.006, release=0.5), h, gain_db=-12 + 2 * i)
-# the last bar climbs: a snare roll and a riser into the cut
-for n16 in range(16):
-    place(dry, snare(), bar(23) + n16 * S16, gain_db=-20 + 10 * n16 / 15)
-place(wet, riser(1.8), bar(23), gain_db=-14)
+HITS = [(bar(19), -8), (bar(19) + 2 * BEAT, -10),                            # No Wi-Fi. / No cloud.
+        (bar(20) + 2 * BEAT, -9),                                            # ...your Mac.
+        (bar(21), -8), (bar(21) + BEAT, -7), (bar(21) + 2 * BEAT, -5)]       # Free. Private. Offline.
+for h, g in HITS:
+    place(dry, boom(1.6), h, gain_db=g); place(wet, boom(1.6), h, gain_db=g - 4)
+    place(dry, braam([m("D", 2), m("A", 2), m("D", 3)], dur=1.0, peak_fc=2800, attack=0.006, release=0.5), h, gain_db=g - 4)
+# the last beat climbs: a snare roll and a riser into the cut
+for n16 in range(12, 16):
+    place(dry, snare(), bar(21) + n16 * S16, gain_db=-18 + 3 * (n16 - 12))
+place(wet, riser(1.8), bar(21), gain_db=-15)
 
 # ------------------------------------------------------------------ mixdown
 mix = dry + reverb(wet, decay=2.8, hi=5500, predelay=0.025)
-# the cut to black: everything stops dead at 44.0 (a 15 ms fade so it does not click)
+# the cut to black: everything stops dead at 44.4 (a 15 ms fade so it does not click)
+T_CARD = bar(22)
 tt = np.arange(N) / SR
-mix *= np.clip((44.0 - tt) / 0.015, 0, 1)[:, None]
+mix *= np.clip((T_CARD - tt) / 0.015, 0, 1)[:, None]
 
 # J. the cursor clacks into the wordmark: D major, ringing out over the card
-fin = braam([m("D", 1), m("A", 1), m("D", 2), m("Gb", 2), m("A", 2), m("D", 3)], dur=4.5, peak_fc=2200, attack=0.01, release=3.2)
-place(end_hit, fin, 45.43, gain_db=-3)
-place(end_hit, boom(4.0), 45.43, gain_db=-2)
-shine = np.zeros((int(SR * 4.0), 2), np.float32)
+T_CLACK = T_CARD + 1.43
+fin = braam([m("D", 1), m("A", 1), m("D", 2), m("Gb", 2), m("A", 2), m("D", 3)], dur=4.0, peak_fc=2200, attack=0.01, release=3.0)
+place(end_hit, fin, T_CLACK, gain_db=-3)
+place(end_hit, boom(3.6), T_CLACK, gain_db=-2)
+shine = np.zeros((int(SR * 3.6), 2), np.float32)
 for mm in (m("D", 5), m("A", 5), m("Gb", 6)):
     shine += unison(hz(mm), shine.shape[0], 6000, voices=3, spread=6, kind="tri") * \
-        env_adsr(shine.shape[0], a=0.02, d=1.5, s=0.3, r=2.0)[:, None]
-place(end_hit, shine, 45.43, gain_db=-22)
-end_hit = end_hit + reverb(end_hit, decay=3.5, hi=6000) * 0.6
+        env_adsr(shine.shape[0], a=0.02, d=1.5, s=0.3, r=1.8)[:, None]
+place(end_hit, shine, T_CLACK, gain_db=-22)
+end_hit = end_hit + reverb(end_hit, decay=3.2, hi=6000) * 0.6
 mix += end_hit
-mix *= np.clip((DUR - tt) / 1.2, 0, 1)[:, None]
+mix *= np.clip((DUR - tt) / 1.0, 0, 1)[:, None]
 
 peak = np.abs(mix).max()
 mix = mix / peak * db(-1.0)

@@ -107,7 +107,7 @@ export const Open: React.FC = () => {
 
   // ---------------------------------------------------------------- the cursor's path
   const end1 = { x: x1 + w1[0] + w1[1] + 26, y: base }, end2 = { x: x2 + w2[0] + w2[1] + 26, y: base };
-  const pointAt = { x: x3 + w3[0] + w3[1] * 0.52, y: base + FS * 0.2 };
+  const pointAt = { x: x3 + w3[0] + w3[1] * 0.5, y: base + FS * 0.44 };   // tip just under the baseline
   let cur = { ...at(TIP0) }, cs = S, cglow = 0, cop = 1, crot = 0;
   const a1 = out3(ramp(f, 4, 17));
   cur = { x: lerp(at(TIP0).x, end1.x, a1), y: lerp(at(TIP0).y, end1.y, a1) - Math.sin(a1 * Math.PI) * 40 };

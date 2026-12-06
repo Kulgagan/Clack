@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { clamp, in3, lerp, noise, out3, out5, outExpo, ramp, settle } from "./anim";
+import { BEAT, clamp, in3, lerp, noise, out3, out5, outExpo, ramp, settle } from "./anim";
 import { MotionBlur, useFonts } from "./fx";
 
 // Transparent overlays (RGBA PNG sequences) that post/assemble.py lays over the 3D shots, under the film grade.
@@ -103,6 +103,7 @@ export const KeysDictate: React.FC = () =>
 export const DROP_FRAMES = 130;
 const B = 21.6;                            // half a bar (frames)
 const OFF_Y = 352;                         // "Offline." sits high, where the city's lights are in s08
+const OFF = 5 * B;                         // Free. Private. Offline. on beats 1, 2, 3 of the bar before the card
 const Slam: React.FC<{ f: number; at: number; children: React.ReactNode; style?: React.CSSProperties; from?: number }> =
   ({ f, at, children, style, from = 1.3 }) => {
     const t = ramp(f, at, at + 6);
@@ -132,7 +133,7 @@ export const Drop: React.FC = () => {
   const f = useCurrentFrame();
   const big = { fontFamily: "SF", fontWeight: 760, fontSize: 150, color: INK, letterSpacing: "-0.025em", lineHeight: 1 } as const;
   const serif = { fontFamily: "NY", fontWeight: 400, fontSize: 150, color: INK, lineHeight: 1 } as const;
-  const scrim = 0.5 * ramp(f, 0, 3) * (1 - ramp(f, 112, 115));
+  const scrim = 0.5 * ramp(f, 0, 3) * (1 - ramp(f, OFF - 3, OFF));
   // section 1: two negatives, a half bar each
   const s1 = f < 2 * B + 1, s1x = (g: number) => -1500 * in3(ramp(g, 2 * B - 3, 2 * B + 1));
   const sw = f >= B - 2 && f < B + 3 ? 1 : 0;                // the swap blurs
@@ -141,7 +142,7 @@ export const Drop: React.FC = () => {
   const s2 = f >= 2 * B && f < 4 * B + 1, s2x = (g: number) => -1500 * in3(ramp(g, 4 * B - 3, 4 * B + 1));
   // section 3: Free. Private. Offline.
   const s3 = f >= 4 * B;
-  const off = f >= 115.2;
+  const off = f >= OFF;
   return (
     <AbsoluteFill>
       <AbsoluteFill style={{ background: `linear-gradient(90deg, rgba(0,0,0,${scrim * 1.25}) 0%, rgba(0,0,0,${scrim * 0.8}) 55%, rgba(0,0,0,${scrim * 0.35}) 100%)` }} />
@@ -167,12 +168,12 @@ export const Drop: React.FC = () => {
       {s3 && !off && (
         <div style={{ position: "absolute", left: 150, top: H / 2 - 190 }}>
           <Slam f={f} at={4 * B}><div style={{ ...big, fontSize: 124 }}>Free.</div></Slam>
-          <Slam f={f} at={4 * B + 14.4}><div style={{ ...big, fontSize: 124, marginTop: 8 }}>Private.</div></Slam>
+          <Slam f={f} at={4 * B + BEAT}><div style={{ ...big, fontSize: 124, marginTop: 8 }}>Private.</div></Slam>
         </div>
       )}
       {/* Offline: black everywhere but the letters, through which the city shows */}
       {off && (() => {
-        const t = ramp(f, 115.2, 121), grow = lerp(1.18, 1, outExpo(t)) * lerp(1, 1.12, ramp(f, 121, 130));
+        const t = ramp(f, OFF, OFF + 5.8), grow = lerp(1.18, 1, outExpo(t)) * lerp(1, 1.14, ramp(f, OFF + 5.8, DROP_FRAMES));
         return (
           <AbsoluteFill>
             <svg width={W} height={H} style={{ position: "absolute" }}>
@@ -183,13 +184,24 @@ export const Drop: React.FC = () => {
                     fill="black" transform={`translate(${W / 2} ${OFF_Y - 120}) scale(${grow}) translate(${-W / 2} ${-(OFF_Y - 120)})`}>Offline.</text>
                 </mask>
               </defs>
-              <rect width={W} height={H} fill="#050605" mask="url(#knock)" opacity={ramp(f, 115.2, 116.5)} />
+              <rect width={W} height={H} fill="#050605" mask="url(#knock)" opacity={ramp(f, OFF, OFF + 1.3)} />
             </svg>
-            {/* a hairline rim on the letters so they read as cut out, not as a hole in the picture */}
-            <svg width={W} height={H} style={{ position: "absolute", opacity: 0.5 * ramp(f, 116, 120) }}>
-              <text x={W / 2} y={OFF_Y} textAnchor="middle" fontFamily="SF" fontWeight="800" fontSize="330" letterSpacing="-8"
-                fill="none" stroke={INK} strokeWidth="1.5"
-                transform={`translate(${W / 2} ${OFF_Y - 120}) scale(${grow}) translate(${-W / 2} ${-(OFF_Y - 120)})`}>Offline.</text>
+            {/* a faint veil in the letters and a hairline rim round their outside edge (a dilated mask, not a
+                stroke, so a glyph's overlapping contours draw no lines inside it): cut out, not a hole */}
+            <svg width={W} height={H} style={{ position: "absolute", opacity: ramp(f, OFF + 0.8, OFF + 4.8) }}>
+              <defs>
+                <filter id="rim" x="-10%" y="-30%" width="120%" height="160%" colorInterpolationFilters="sRGB">
+                  <feMorphology in="SourceAlpha" operator="dilate" radius="1.4" result="d" />
+                  <feComposite in="d" in2="SourceAlpha" operator="out" result="edge" />
+                  <feFlood floodColor={INK} />
+                  <feComposite in2="edge" operator="in" />
+                </filter>
+              </defs>
+              {[{ fill: INK, opacity: 0.1 }, { fill: "white", opacity: 0.55, filter: "url(#rim)" }].map((p, i) => (
+                <text key={i} x={W / 2} y={OFF_Y} textAnchor="middle" fontFamily="SF" fontWeight="800" fontSize="330"
+                  letterSpacing="-8" {...p}
+                  transform={`translate(${W / 2} ${OFF_Y - 120}) scale(${grow}) translate(${-W / 2} ${-(OFF_Y - 120)})`}>Offline.</text>
+              ))}
             </svg>
           </AbsoluteFill>
         );
