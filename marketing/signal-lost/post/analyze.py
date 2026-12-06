@@ -42,9 +42,12 @@ HITS = [(1.0, "the express's nose enters the frame"), (3.0, "reveal hit (bar -1)
         (37.2, "the drop"), (39.0, "No Wi-Fi."), (39.9, "No cloud."), (41.7, "...your Mac."), (42.6, "Free."),
         (43.05, "Private."), (44.4, "the express bursts out of the tunnel"), (46.2, "Offline."),
         (48.45, "the cursor clacks into the wordmark")]
-SILENT = [(47.6, 48.35, "the black before the clack")]      # (the tape stop silences the score only)
+SILENT = []                                                 # (the tape stop silences the score only)
+# no silence allowed: the score carries "Offline." through the black into the clack
+CONTINUOUS = [(46.2, 48.45, '"Offline." through the black into the clack')]
 HITS = [(t - HEAD / FPS, w) for t, w in HITS]
 SILENT = [(a - HEAD / FPS, b - HEAD / FPS, w) for a, b, w in SILENT]
+CONTINUOUS = [(a - HEAD / FPS, b - HEAD / FPS, w) for a, b, w in CONTINUOUS]
 
 
 def run(cmd, **kw):
@@ -179,6 +182,9 @@ def report(path, ref=None):
     for a0, a1, what in SILENT:
         quiet = any(s <= a0 + 0.15 and (e or dur) >= a1 - 0.15 for s, e in sil)
         L += [f"- expected silent {a0:.2f}-{a1:.2f} s ({what}): {ok(quiet)}"]
+    for a0, a1, what in CONTINUOUS:
+        gaps = [(s, e) for s, e in sil if s < a1 and (e or dur) > a0]
+        L += [f"- expected no silence {a0:.2f}-{a1:.2f} s ({what}): {ok(not gaps)}"]
     L += ["", "## Cuts (scdet) against the edit"]
     sc = [(f["t"], f.get("lavfi.scd.score", 0)) for f in frames]
     scores = np.array([s for _, s in sc]); times = np.array([t for t, _ in sc])

@@ -17,7 +17,8 @@ trims the film's first half second.
   tunnel    pressure whump going in, opening-up rush coming out, drips while stood in the dark
   exterior  s09, outside at night: rain, the express rising in the bore, the tunnel boom as its nose comes out,
             the pass as a line source 57 m away (blender/prod/portal.py) with doppler, the axles over the joints,
-            the pantograph's arcs, the signal's relay, the wake; it all closes with "Offline." to silence
+            the pantograph's arcs, the signal's relay, the wake; the rain dies away under the black as the score
+            carries "Offline." into the clack
   rain      ticks and hiss on the glass outside the tunnel
   room      the carriage HVAC, always there, the only thing left while the train is stuck
   foley     control+option and fn+control presses and releases (key-press.mp3)
@@ -289,7 +290,7 @@ ft = np.arange(FN) / SR
 T9 = 1044 / 24                                 # the cut outside (s09), beat 3 of bar 21
 T_CARD = 1142 / 24                             # the end card, from black; the cursor clacks in on bar 24, beat 2
 T_CLACK = 48.45
-T_SHUT0, T_SHUT1 = 47.0, 47.55                 # "Offline." closes to black: everything closes with it
+T_SHUT0, T_SHUT1 = 46.9, 48.3                  # the rain dies away under the black, gone just before the clack
 SEGS = [(8.4, 12.0, 5.15), (12.0, 36.0, 8.0), (36.0, 39.0, 32.0), (39.0, T9, 37.0)]   # (film from, to, story at)
 XF = 0.02
 
@@ -449,7 +450,7 @@ film["fx"] = fx
 # (no 0.17 s travel delay), with the doppler shift of a moving line source.
 V9, T_OUT9, XP9, L9, R9 = 50.0, 0.9, -12.5, 52.2, 57.5
 u9 = ft - T9
-on9 = (ft >= T9) & (ft < T_CARD)
+on9 = (ft >= T9) & (ft < T_SHUT1)
 nose9 = XP9 + V9 * (u9 - T_OUT9)
 tail9 = nose9 - L9
 ext = np.zeros((FN, 2), np.float32)
@@ -511,7 +512,7 @@ ext += wake * (np.clip((ft - T_TAIL9 + 0.5) / 0.5, 0, 1) * np.exp(-np.clip(ft - 
 rain9 = norm_rms(spectrum_filter(fnoise("pink", 530, width=0.9), lo=600, hi=9500), -33)
 rain9 += norm_rms(spectrum_filter(fnoise("white", 531, width=0.95), lo=3500, hi=11000), -40)
 drops9 = np.zeros((FN, 2), np.float32)
-for tk in rng.uniform(T9, T_CARD, rng.poisson(160 * (T_CARD - T9))):
+for tk in rng.uniform(T9, T_SHUT1, rng.poisson(160 * (T_SHUT1 - T9))):
     n = int(SR * 0.014)
     e = np.exp(-np.arange(n) / (SR * rng.uniform(0.0015, 0.004)))
     place(drops9, (rng.standard_normal(n) * e).astype(np.float32), tk, gain_db=rng.normal(-37, 4), pan=rng.uniform(-1, 1))
