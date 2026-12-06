@@ -34,7 +34,8 @@ def edit_cuts():
     return out
 
 
-SEAMLESS = {("s00", "open"), ("open", "s02b")}           # built to cut together invisibly
+SEAMLESS = {("s00", "open"), ("open", "s02b"),           # built to cut together invisibly
+            ("s09", "card")}                          # "Offline." closes to black; the card opens on black
 # sound written to picture: (edit time s, what) -- an onset should be there (film time = edit time - HEAD / FPS)
 HITS = [(1.0, "the express's nose enters the frame"), (3.0, "reveal hit (bar -1)"), (6.15, "It answers."),
         (7.05, "And points."), (7.95, "Anywhere."), (12.58, "into the tunnel: braam"), (15.93, "control+option press"),
