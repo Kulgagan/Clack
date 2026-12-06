@@ -113,8 +113,12 @@ def principled(name, color=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, **kw):
     return m
 
 
-def emission(name, color, strength):
+def emission(name, color, strength, sample=False):
+    """Emissive material. sample=False: seen by camera/reflections but not importance-sampled as a light
+    (cheap for decorative emitters; real illumination comes from explicit lamps)."""
     m = bpy.data.materials.new(name)
+    if not sample:
+        m.cycles.emission_sampling = "NONE"
     nt = m.node_tree; nt.nodes.clear()
     o = nt.nodes.new("ShaderNodeOutputMaterial"); e = nt.nodes.new("ShaderNodeEmission")
     e.inputs["Color"].default_value = (*color, 1); e.inputs["Strength"].default_value = strength

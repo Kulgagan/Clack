@@ -10,19 +10,35 @@ import numpy as np
 
 
 def skin_material():
+    """Hand skin for macro shots. Albedo: mottled, warmer knuckles and fingertips, darker creases, pink nails.
+    Relief, finest first: pores, the diamond crosshatch of skin lines, wobbly joint wrinkles, sculpted creases.
+    Specular: a broad lobe plus a thin oily coat; a little sheen for the vellus hair at grazing angles."""
     m = bpy.data.materials.new("skin")
     nt = m.node_tree; N = nt.nodes; L = nt.links
     p = N["Principled BSDF"]
     p.subsurface_method = "RANDOM_WALK_SKIN"
     p.inputs["Subsurface Weight"].default_value = 1.0
-    p.inputs["Subsurface Radius"].default_value = (1.0, 0.37, 0.19)
-    p.inputs["Subsurface Scale"].default_value = 0.0036
+    p.inputs["Subsurface Radius"].default_value = (1.0, 0.36, 0.17)
+    p.inputs["Subsurface Scale"].default_value = 0.0021
     p.inputs["Subsurface IOR"].default_value = 1.4
+    p.inputs["Subsurface Anisotropy"].default_value = 0.8
     p.inputs["Specular IOR Level"].default_value = 0.5
-    p.inputs["Coat Roughness"].default_value = 0.3
+    p.inputs["Coat Roughness"].default_value = 0.28
+    p.inputs["Coat IOR"].default_value = 1.45
+    p.inputs["Sheen Weight"].default_value = 0.12
+    p.inputs["Sheen Roughness"].default_value = 0.35
+    p.inputs["Sheen Tint"].default_value = (0.95, 0.85, 0.80, 1)
     tc = N.new("ShaderNodeAttribute"); tc.attribute_name = "rest"
     attr = lambda name: (lambda a: (setattr(a, "attribute_name", name), a)[1])(N.new("ShaderNodeAttribute"))
     nail, knuck, crease, ft = attr("nail"), attr("knuck"), attr("crease"), attr("ft")
+
+    def math_(op, a, b=None, c=None):
+        x = N.new("ShaderNodeMath"); x.operation = op
+        for i, v in enumerate((a, b, c)):
+            if v is None: continue
+            if isinstance(v, (int, float)): x.inputs[i].default_value = v
+            else: L.new(v, x.inputs[i])
+        return x.outputs[0]
 
     def mix(fac, a, b, kind="RGBA", blend="MIX"):
         x = N.new("ShaderNodeMix"); x.data_type = kind
@@ -34,62 +50,71 @@ def skin_material():
             else: L.new(v, x.inputs[sock])
         return x.outputs["Result"]
 
-    def noise(scale, detail=4, rough=0.5):
+    def noise(scale, detail=4, rough=0.5, vec=None):
         t = N.new("ShaderNodeTexNoise"); t.inputs["Scale"].default_value = scale
         t.inputs["Detail"].default_value = detail; t.inputs["Roughness"].default_value = rough
-        L.new(tc.outputs["Vector"], t.inputs["Vector"]); return t.outputs["Fac"]
+        L.new(vec or tc.outputs["Vector"], t.inputs["Vector"]); return t.outputs["Fac"]
 
-    # albedo: mottled tone, redder knuckles, darker creases, pink nails
+    def band(v, lo, hi):
+        r = N.new("ShaderNodeMapRange"); r.inputs["From Min"].default_value = lo; r.inputs["From Max"].default_value = hi
+        L.new(v, r.inputs["Value"]); return r.outputs["Result"]
+
+    # ---- albedo
     ramp = N.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.40, 0.235, 0.17, 1)
-    ramp.color_ramp.elements[1].color = (0.50, 0.32, 0.24, 1)
-    L.new(noise(55, 6), ramp.inputs["Fac"])
-    freck = N.new("ShaderNodeMapRange"); freck.inputs["From Min"].default_value = 0.62; freck.inputs["From Max"].default_value = 0.72
-    L.new(noise(420, 2), freck.inputs["Value"])
-    fm = N.new("ShaderNodeMath"); fm.operation = "MULTIPLY"; fm.inputs[1].default_value = 0.18
-    L.new(freck.outputs["Result"], fm.inputs[0])
-    col = mix(fm.outputs[0], ramp.outputs["Color"], (0.30, 0.16, 0.10))
-    km = N.new("ShaderNodeMath"); km.operation = "MULTIPLY"; km.inputs[1].default_value = 0.55
-    L.new(knuck.outputs["Fac"], km.inputs[0])
-    col = mix(km.outputs[0], col, (0.40, 0.19, 0.15))
-    col = mix(crease.outputs["Fac"], col, (0.62, 0.52, 0.50), blend="MULTIPLY")
-    col = mix(nail.outputs["Fac"], col, (0.60, 0.40, 0.36))
+    ramp.color_ramp.elements[0].color = (0.33, 0.175, 0.12, 1)
+    ramp.color_ramp.elements[1].color = (0.46, 0.27, 0.19, 1)
+    L.new(noise(48, 6), ramp.inputs["Fac"])
+    col = ramp.outputs["Color"]
+    col = mix(math_("MULTIPLY", band(noise(14, 3), 0.45, 0.75), 0.35), col, (0.42, 0.15, 0.12))        # blotchy flush
+    col = mix(math_("MULTIPLY", band(noise(420, 2), 0.62, 0.72), 0.22), col, (0.25, 0.13, 0.08))       # freckles
+    col = mix(math_("MULTIPLY", knuck.outputs["Fac"], 0.75), col, (0.40, 0.155, 0.13))                 # knuckles
+    tip = band(ft.outputs["Fac"], 0.80, 1.0)
+    col = mix(math_("MULTIPLY", tip, 0.45), col, (0.43, 0.17, 0.14))                                   # fingertips
+    col = mix(crease.outputs["Fac"], col, (0.58, 0.47, 0.45), blend="MULTIPLY")
+    col = mix(nail.outputs["Fac"], col, (0.62, 0.42, 0.38))
     L.new(col, p.inputs["Base Color"])
-    # roughness: skin 0.4-0.55, knuckles drier, nails glossy
-    rmap = N.new("ShaderNodeMapRange"); rmap.inputs["To Min"].default_value = 0.40; rmap.inputs["To Max"].default_value = 0.55
-    L.new(noise(140), rmap.inputs["Value"])
-    r = mix(knuck.outputs["Fac"], rmap.outputs["Result"], 0.62, "FLOAT")
-    r = mix(nail.outputs["Fac"], r, 0.16, "FLOAT")
-    L.new(r, p.inputs["Roughness"])
-    L.new(mix(nail.outputs["Fac"], 0.06, 0.7, "FLOAT"), p.inputs["Coat Weight"])
-    # micro relief: pores + fine noise
-    vor = N.new("ShaderNodeTexVoronoi"); vor.inputs["Scale"].default_value = 1700
-    L.new(tc.outputs["Vector"], vor.inputs["Vector"])
-    add = N.new("ShaderNodeMath"); add.operation = "ADD"
-    L.new(vor.outputs["Distance"], add.inputs[0]); L.new(noise(520, 8), add.inputs[1])
-    bump = N.new("ShaderNodeBump"); bump.inputs["Distance"].default_value = 0.00018
-    L.new(add.outputs["Value"], bump.inputs["Height"])
-    L.new(mix(nail.outputs["Fac"], 0.2, 0.03, "FLOAT"), bump.inputs["Strength"])
-    # knuckle wrinkles: bands across the finger at each joint, wobbled by noise
-    wob = N.new("ShaderNodeMath"); wob.operation = "MULTIPLY_ADD"
-    L.new(noise(160, 3), wob.inputs[0]); wob.inputs[1].default_value = 0.0012
-    L.new(ft.outputs["Fac"], wob.inputs[2])
-    ph = N.new("ShaderNodeMath"); ph.operation = "MULTIPLY"; ph.inputs[1].default_value = 2 * math.pi / 0.0016
-    L.new(wob.outputs[0], ph.inputs[0])
-    cs = N.new("ShaderNodeMath"); cs.operation = "COSINE"; L.new(ph.outputs[0], cs.inputs[0])
-    c1 = N.new("ShaderNodeMath"); c1.operation = "MULTIPLY_ADD"; c1.inputs[1].default_value = 0.5; c1.inputs[2].default_value = 0.5
-    L.new(cs.outputs[0], c1.inputs[0])
-    pw = N.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = 4.0
-    L.new(c1.outputs[0], pw.inputs[0])
-    wk = N.new("ShaderNodeMath"); wk.operation = "MULTIPLY"
-    L.new(pw.outputs[0], wk.inputs[0]); L.new(knuck.outputs["Fac"], wk.inputs[1])
-    cr = N.new("ShaderNodeMath"); cr.operation = "MULTIPLY_ADD"; cr.inputs[1].default_value = -0.8
-    L.new(crease.outputs["Fac"], cr.inputs[0]); L.new(wk.outputs[0], cr.inputs[2])
-    ng = N.new("ShaderNodeMath"); ng.operation = "MULTIPLY"; ng.inputs[1].default_value = -1.0
-    L.new(cr.outputs[0], ng.inputs[0])
-    bump2 = N.new("ShaderNodeBump"); bump2.inputs["Distance"].default_value = 0.00022; bump2.inputs["Strength"].default_value = 0.7
-    L.new(ng.outputs[0], bump2.inputs["Height"]); L.new(bump.outputs["Normal"], bump2.inputs["Normal"])
-    L.new(bump2.outputs["Normal"], p.inputs["Normal"])
+
+    # ---- specular: broad lobe varies, knuckles drier, nails glossy; a thin oily coat in patches
+    r = band(noise(120), 0.0, 1.0)
+    rm = N.new("ShaderNodeMapRange"); rm.inputs["To Min"].default_value = 0.36; rm.inputs["To Max"].default_value = 0.52
+    L.new(r, rm.inputs["Value"])
+    rr = mix(knuck.outputs["Fac"], rm.outputs["Result"], 0.6, "FLOAT")
+    rr = mix(nail.outputs["Fac"], rr, 0.14, "FLOAT")
+    L.new(rr, p.inputs["Roughness"])
+    oil = math_("MULTIPLY", band(noise(26, 3), 0.35, 0.8), 0.22)
+    L.new(mix(nail.outputs["Fac"], oil, 0.75, "FLOAT"), p.inputs["Coat Weight"])
+
+    # ---- relief
+    v = tc.outputs["Vector"]
+    # pores: small pits
+    vor = N.new("ShaderNodeTexVoronoi"); vor.inputs["Scale"].default_value = 2600; vor.feature = "F1"
+    L.new(v, vor.inputs["Vector"])
+    pores = math_("POWER", math_("MINIMUM", math_("MULTIPLY", vor.outputs["Distance"], 2.2), 1.0), 0.5)
+    # skin lines: two sets of wobbly stripes ~0.9 mm apart crossing at about 70 degrees
+    def stripes(axis, period, seed):
+        sep = N.new("ShaderNodeSeparateXYZ"); L.new(v, sep.inputs[0])
+        a = math_("ADD", math_("MULTIPLY", sep.outputs[axis[0]], axis[1]), math_("MULTIPLY", sep.outputs[axis[2]], axis[3]))
+        a = math_("ADD", a, math_("MULTIPLY", noise(300, 2, vec=None), 0.0009 + 0.0001 * seed))
+        s_ = math_("SINE", math_("MULTIPLY", a, 2 * math.pi / period))
+        return math_("POWER", math_("MULTIPLY_ADD", s_, 0.5, 0.5), 3.0)
+    l1 = stripes((0, 0.82, 1, 0.57), 0.0009, 1)
+    l2 = stripes((0, 0.82, 1, -0.57), 0.0011, 2)
+    lines = math_("MULTIPLY", math_("MAXIMUM", l1, l2), band(noise(9, 2), 0.3, 0.9))
+    fine = math_("ADD", math_("MULTIPLY", pores, 0.6), math_("MULTIPLY", lines, -0.5))
+    fine = math_("ADD", fine, math_("MULTIPLY", noise(700, 6), 0.35))
+    b1 = N.new("ShaderNodeBump"); b1.inputs["Distance"].default_value = 0.00010
+    L.new(fine, b1.inputs["Height"])
+    L.new(mix(nail.outputs["Fac"], 0.55, 0.05, "FLOAT"), b1.inputs["Strength"])
+    # joint wrinkles: bands across the finger at each knuckle, wobbled
+    wob = math_("MULTIPLY_ADD", noise(160, 3), 0.0014, ft.outputs["Fac"])
+    cs = math_("COSINE", math_("MULTIPLY", wob, 2 * math.pi / 0.0017))
+    wk = math_("MULTIPLY", math_("POWER", math_("MULTIPLY_ADD", cs, 0.5, 0.5), 3.0), knuck.outputs["Fac"])
+    wk = math_("MULTIPLY", wk, band(noise(40, 2), 0.25, 0.75))
+    h2 = math_("MULTIPLY", math_("MULTIPLY_ADD", crease.outputs["Fac"], -0.8, wk), -1.0)
+    b2 = N.new("ShaderNodeBump"); b2.inputs["Distance"].default_value = 0.00032; b2.inputs["Strength"].default_value = 0.85
+    L.new(h2, b2.inputs["Height"]); L.new(b1.outputs["Normal"], b2.inputs["Normal"])
+    L.new(b2.outputs["Normal"], p.inputs["Normal"])
+    L.new(b2.outputs["Normal"], p.inputs["Coat Normal"])
     return m
 
 

@@ -17,3 +17,6 @@ marketing/signal-lost/blender/**/*.blend1
 marketing/signal-lost/blender/assets/tex/
 marketing/signal-lost/blender/assets/hdri/
 marketing/signal-lost/blender/assets/*.blend
+marketing/signal-lost/renders/
+marketing/signal-lost/screens/seq/
+marketing/signal-lost/screens/snap/
