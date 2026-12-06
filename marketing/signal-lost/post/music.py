@@ -1,0 +1,383 @@
+"""Signal Lost: the score. A hybrid action cue written to the cut -> audio/music.wav (50 s, 48 kHz stereo).
+
+133 1/3 BPM in D minor: the tunnel exit (33.2 s) and the cut to the card (44.0 s) both fall on downbeats, so
+the grid is bar n = 0.8 + 1.8 n s. The music tells the story with the picture:
+
+  0.0   the city in the rain: a clock-like tick, a low pulse, a staccato ostinato creeping in
+  8.58  into the tunnel: a braam and a boom
+  9.25  the Wi-Fi dies (the insert): the whole score tape-stops into silence. Signal lost.
+  10.0  stranded: a low drone, nothing else
+  12.05 control+option: Clack wakes, on device. A heartbeat pulse and a muted pluck
+  15.2  Clack answers: warm chords lift (Bb F Gm Dm Bb C), kept low under the voices
+  26.0  dictation: the tick comes back, quiet urgency
+  29.6  the train moves: two bars of build (toms, the ostinato opening, a riser) and a breath
+  33.2  out of the tunnel: the drop. Drums, a 3-3-3-3-2-2 ostinato, stabs, a rising line
+  37.25 39.05 40.85  a hit under each super ("No Wi-Fi. No cloud." / ... / "Free. Private. Offline.")
+  42.2  a bar of crescendo, then a hard cut to black at 44.0
+  45.43 the cursor clacks into the wordmark: the last hit, D major, ringing out
+
+Every sound is synthesised here (band-limited additive oscillators, membrane drums, convolution reverb).
+"""
+import os
+import numpy as np
+import soundfile as sf
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "..", "audio")
+SR, DUR = 48000, 50.0
+N = int(SR * DUR)
+BEAT = 0.45
+S16 = BEAT / 4
+def bar(n): return 0.8 + 1.8 * n
+rng = np.random.default_rng(77)
+
+def db(x): return 10 ** (x / 20)
+def hz(m): return 440.0 * 2 ** ((m - 69) / 12)
+NOTE = {n: i for i, n in enumerate(["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"])}
+def m(name, octave): return 12 * (octave + 1) + NOTE[name]
+
+
+# ------------------------------------------------------------------ dsp
+def spectrum_filter(x, lo=None, hi=None, order=2, peak=None):
+    n = x.shape[0]
+    X = np.fft.rfft(x, axis=0)
+    f = np.fft.rfftfreq(n, 1 / SR); f[0] = 1e-3
+    H = np.ones_like(f)
+    if lo: H *= 1 / np.sqrt(1 + (lo / f) ** (2 * order))
+    if hi: H *= 1 / np.sqrt(1 + (f / hi) ** (2 * order))
+    if peak:                                          # (centre, gain dB, width octaves)
+        c, g, w = peak
+        H *= 1 + (db(g) - 1) * np.exp(-0.5 * (np.log2(f / c) / w) ** 2)
+    if x.ndim == 2: H = H[:, None]
+    return np.fft.irfft(X * H, n=n, axis=0).astype(np.float32)
+
+
+def reverb(x, decay=2.5, hi=5000, predelay=0.02, seed=3):
+    """Wet-only convolution reverb, stereo-decorrelated."""
+    n_ir = int(SR * decay * 1.5)
+    tt = np.arange(n_ir) / SR
+    g = np.random.default_rng(seed)
+    ir = g.standard_normal((n_ir, 2)).astype(np.float32) * np.exp(-6.9 * tt / decay)[:, None]
+    ir = spectrum_filter(ir, lo=150, hi=hi, order=1)
+    ir = np.concatenate([np.zeros((int(SR * predelay), 2), np.float32), ir])
+    ir /= np.sqrt(np.sum(ir ** 2, axis=0, keepdims=True))
+    xs = x if x.ndim == 2 else np.stack([x, x], 1)
+    L = xs.shape[0] + ir.shape[0] - 1
+    nf = 1 << (L - 1).bit_length()
+    y = np.fft.irfft(np.fft.rfft(xs, nf, axis=0) * np.fft.rfft(ir, nf, axis=0), nf, axis=0)[:xs.shape[0]]
+    return y.astype(np.float32)
+
+
+def place(bus, clip, at, gain_db=0.0, pan=0.0):
+    i = int(round(at * SR))
+    if clip.ndim == 1:
+        clip = np.stack([clip * np.sqrt(1 - pan), clip * np.sqrt(1 + pan)], 1)
+    j0, j1 = max(i, 0), min(i + clip.shape[0], bus.shape[0])
+    if j1 > j0: bus[j0:j1] += clip[j0 - i:j1 - i] * db(gain_db)
+
+
+def env_adsr(n, a=0.005, d=0.1, s=0.6, r=0.1, hold=None):
+    """Attack/decay/sustain then release over the last r seconds (hold = note length before release)."""
+    t = np.arange(n) / SR
+    hold = (n / SR - r) if hold is None else hold
+    e = np.where(t < a, t / max(a, 1e-4), s + (1 - s) * np.exp(-(t - a) / max(d, 1e-4)))
+    rel = np.clip(1 - (t - hold) / max(r, 1e-4), 0, 1)
+    return (e * np.where(t > hold, rel, 1)).astype(np.float32)
+
+
+def osc(freq, n, fc, kind="saw", order=2, detune_cents=0.0, phase=None, fmax=16000):
+    """Band-limited additive oscillator with a time-varying low-pass (fc: scalar or array of length n)."""
+    f0 = freq * 2 ** (detune_cents / 1200)
+    t = np.arange(n) / SR
+    fc = np.broadcast_to(np.asarray(fc, np.float32), (n,))
+    K = min(int(min(fmax, 3.5 * float(fc.max())) / f0), 160)
+    out = np.zeros(n, np.float32)
+    ph0 = rng.uniform(0, 2 * np.pi) if phase is None else phase
+    for k in range(1, max(K, 1) + 1):
+        if kind == "square" and k % 2 == 0: continue
+        if kind == "tri" and k % 2 == 0: continue
+        a = (1.0 / k) if kind != "tri" else (1.0 / (k * k))
+        g = a / np.sqrt(1 + (k * f0 / fc) ** (2 * order))
+        out += g * np.sin(2 * np.pi * k * f0 * t + ph0 * k)
+    return out
+
+
+def unison(freq, n, fc, voices=3, spread=10.0, kind="saw", width=0.8):
+    """Detuned stack, spread across the stereo field."""
+    L = np.zeros(n, np.float32); R = np.zeros(n, np.float32)
+    for v in range(voices):
+        d = (v - (voices - 1) / 2) / max((voices - 1) / 2, 1) * spread
+        p = (v - (voices - 1) / 2) / max((voices - 1) / 2, 1) * width
+        s = osc(freq, n, fc, kind=kind, detune_cents=d)
+        L += s * np.sqrt((1 - p) / 2); R += s * np.sqrt((1 + p) / 2)
+    return np.stack([L, R], 1) / voices
+
+
+# ------------------------------------------------------------------ instruments
+def kick(gain=1.0):
+    n = int(SR * 0.6); t = np.arange(n) / SR
+    f = 45 + 110 * np.exp(-t / 0.035)
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.22)
+    click = rng.standard_normal(n) * np.exp(-t / 0.003) * 0.3
+    return ((body + click) * gain).astype(np.float32)
+
+
+def taiko(pitch=1.0):
+    n = int(SR * 1.2); t = np.arange(n) / SR
+    f = (58 + 70 * np.exp(-t / 0.05)) * pitch
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.35)
+    skin = spectrum_filter(rng.standard_normal(n).astype(np.float32), 120, 900) * np.exp(-t / 0.08) * 0.5
+    return np.tanh(1.6 * (body + skin)).astype(np.float32)
+
+
+def tom(pitch=1.0):
+    n = int(SR * 0.7); t = np.arange(n) / SR
+    f = (95 + 60 * np.exp(-t / 0.04)) * pitch
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.18)
+    skin = spectrum_filter(rng.standard_normal(n).astype(np.float32), 200, 2500) * np.exp(-t / 0.03) * 0.35
+    return (body + skin).astype(np.float32)
+
+
+def snare():
+    n = int(SR * 0.5); t = np.arange(n) / SR
+    tone = np.sin(2 * np.pi * 185 * t) * np.exp(-t / 0.05) * 0.6
+    nz = spectrum_filter(rng.standard_normal(n).astype(np.float32), 900, 7500) * np.exp(-t / 0.11)
+    return (tone + nz * 0.9).astype(np.float32)
+
+
+def hat(open_=False):
+    n = int(SR * (0.25 if open_ else 0.06)); t = np.arange(n) / SR
+    nz = spectrum_filter(rng.standard_normal(n).astype(np.float32), 7000, 15000)
+    return (nz * np.exp(-t / (0.08 if open_ else 0.014))).astype(np.float32)
+
+
+def boom(dur=3.0):
+    """Trailer impact: a sub drop with a cracked transient."""
+    n = int(SR * dur); t = np.arange(n) / SR
+    f = 30 + 90 * np.exp(-t / 0.09)
+    sub = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.9)
+    crack = spectrum_filter(rng.standard_normal(n).astype(np.float32), 300, 6000) * np.exp(-t / 0.05)
+    return np.tanh(1.4 * (sub + 0.5 * crack)).astype(np.float32)
+
+
+def braam(notes, dur=2.6, peak_fc=1800, attack=0.05, release=1.2):
+    """The brassy low cluster of a trailer hit: detuned saws through an opening-closing filter, saturated."""
+    n = int(SR * dur); t = np.arange(n) / SR
+    fc = 160 + (peak_fc - 160) * (1 - np.exp(-t / 0.06)) * np.exp(-t / 0.9)
+    out = np.zeros((n, 2), np.float32)
+    for mm in notes:
+        out += unison(hz(mm), n, fc, voices=5, spread=14)
+    e = env_adsr(n, a=attack, d=0.8, s=0.55, r=release)
+    out = np.tanh(2.2 * out * e[:, None]) * 0.6
+    return spectrum_filter(out, lo=28, peak=(650, 5, 0.7))
+
+
+def bass_note(mm, length, fc, accent=1.0):
+    n = int(SR * (length + 0.06))
+    fce = fc * (0.55 + 0.9 * accent * np.exp(-np.arange(n) / SR / 0.05))
+    s = osc(hz(mm), n, fce, kind="saw") * 0.7 + osc(hz(mm - 12), n, fc * 0.6, kind="square") * 0.5
+    return (np.tanh(1.5 * s) * env_adsr(n, a=0.003, d=0.08, s=0.55, r=0.05, hold=length) * accent).astype(np.float32)
+
+
+def stac_note(mm, length, fc, accent=1.0):
+    """Staccato 'strings' ostinato voice."""
+    n = int(SR * (length + 0.08))
+    return unison(hz(mm), n, fc * (0.6 + 0.6 * accent), voices=3, spread=9, width=0.6) * \
+        (env_adsr(n, a=0.004, d=0.06, s=0.35, r=0.06, hold=length * 0.7) * accent)[:, None]
+
+
+def pluck(mm, fc=2200):
+    n = int(SR * 0.9); t = np.arange(n) / SR
+    s = osc(hz(mm), n, 300 + fc * np.exp(-t / 0.08), kind="tri") * np.exp(-t / 0.35)
+    return s.astype(np.float32)
+
+
+def pad(chord, dur, fc=1100, attack=0.9):
+    n = int(SR * (dur + 1.2))
+    out = np.zeros((n, 2), np.float32)
+    for mm in chord:
+        out += unison(hz(mm), n, fc, voices=3, spread=12, width=0.9)
+    return out * env_adsr(n, a=attack, d=1.0, s=0.9, r=1.2, hold=dur)[:, None] / len(chord)
+
+
+def riser(dur):
+    n = int(SR * dur); t = np.arange(n) / SR; u = t / dur
+    nz = rng.standard_normal((n, 2)).astype(np.float32)
+    out = np.zeros((n, 2), np.float32)
+    segs = 16
+    for i in range(segs):                         # band-pass sweeping upward, crossfaded in segments
+        c = 250 * (40 ** (i / (segs - 1)))
+        band = spectrum_filter(nz, c / 1.6, c * 1.6)
+        w = np.clip(1 - np.abs(u * (segs - 1) - i), 0, 1)
+        out += band * w[:, None]
+    f = 110 * 2 ** (3 * u ** 1.6)                 # and a pitch climbing three octaves
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.35
+    out += np.stack([tone, tone], 1)
+    return (out * (u ** 2.2)[:, None]).astype(np.float32)
+
+
+# ------------------------------------------------------------------ the cue
+dry = np.zeros((N, 2), np.float32)        # tight elements
+wet = np.zeros((N, 2), np.float32)        # sent to the big hall
+intro = np.zeros((N, 2), np.float32)      # everything up to the tape stop (0 .. 9.65 s)
+end_hit = np.zeros((N, 2), np.float32)    # the last hit on the card
+
+D, F, A = m("D", 2), m("F", 2), m("A", 2)
+GROUP = [3, 3, 3, 3, 2, 2]                # the 16th-note accent grouping
+ACC = np.zeros(16); i0 = 0
+for g in GROUP: ACC[i0] = 1; i0 += g
+
+# A. the city: a tick, a pulse, an ostinato creeping in
+for n16 in range(int((8.58 - 0.8) / S16) + 8):
+    tt = bar(0) - 8 * S16 + n16 * S16
+    if tt < 0.15 or tt >= 9.3: continue
+    prog = np.clip((tt - 0.5) / 8.0, 0, 1)
+    place(intro, hat(), tt, gain_db=-30 + 9 * prog + (3 if n16 % 4 == 2 else 0), pan=0.35)
+    if n16 % 2 == 0 and tt >= bar(0):
+        place(intro, bass_note(m("D", 2), S16 * 1.6, 260 + 700 * prog, accent=0.8 + 0.2 * (n16 % 8 == 0)), tt,
+              gain_db=-17 + 5 * prog)
+    if tt >= bar(2):
+        k = (n16 - int((bar(2) - bar(0) + 8 * S16) / S16)) % 16
+        tone = [m("D", 4), m("A", 3), m("F", 4)][k % 3]
+        place(intro, stac_note(tone, S16, 900 + 1800 * prog, accent=0.55 + 0.45 * ACC[k]), tt,
+              gain_db=-21 + 6 * prog)
+drone_n = int(SR * 9.6); tdr = np.arange(drone_n) / SR
+drone = (np.sin(2 * np.pi * hz(m("D", 1)) * tdr) + 0.4 * np.sin(2 * np.pi * hz(m("A", 1)) * tdr * 1.0015))
+drone *= np.clip(tdr / 3.0, 0, 1) * 0.12
+place(intro, drone.astype(np.float32), 0.0)
+
+# B. into the tunnel: braam + boom, and the ostinato digs in for a moment
+place(intro, braam([m("D", 1), m("A", 1), D, F], dur=2.4), 8.58, gain_db=-4)
+place(intro, boom(2.5), 8.58, gain_db=-5)
+
+# C. the Wi-Fi dies: tape stop over 0.4 s into silence
+t = np.arange(N) / SR
+T0, T1 = 9.25, 9.65
+u = np.clip((t - T0) / (T1 - T0), 0, 1)
+speed = (1 - u) ** 1.7
+pos = np.where(t < T0, t, T0 + np.cumsum(np.where(t >= T0, speed, 0)) / SR)
+ia = (pos * SR).clip(0, N - 1)
+stopped = np.stack([np.interp(ia, np.arange(N), intro[:, c]) for c in range(2)], 1).astype(np.float32)
+stopped *= np.clip((T1 - t) / 0.02, 0, 1)[:, None]          # silent from T1, without a click
+wet += stopped * 0.35
+dry += stopped
+
+# D. stranded: a low drone
+dn = int(SR * 2.4); td = np.arange(dn) / SR
+dr2 = np.sin(2 * np.pi * hz(m("D", 1)) * td) + 0.5 * np.sin(2 * np.pi * hz(m("D", 1)) * 1.006 * td)
+dr2 *= np.sin(np.pi * np.clip(td / 2.4, 0, 1)) ** 2 * 0.10
+place(dry, dr2.astype(np.float32), 9.85)
+
+# E-G. Clack wakes on device: a heartbeat and a muted pluck; chords lift as it answers; the tick returns
+CHORDS = {8: ("Bb", ["Bb", "D", "F", "C"]), 9: ("F", ["F", "A", "C", "G"]), 10: ("G", ["G", "Bb", "D", "A"]),
+          11: ("D", ["D", "F", "A", "E"]), 12: ("Bb", ["Bb", "D", "F", "C"]), 13: ("C", ["C", "E", "G", "D"]),
+          14: ("D", ["D", "F", "A", "E"]), 15: ("Bb", ["Bb", "D", "F", "C"])}
+for b in range(6, 16):
+    t0 = bar(b)
+    for p16 in ((4, 6, 8, 10) if b == 6 else (0, 2, 8, 10)):  # lub-dub, twice a bar, from the clack
+        tt = t0 + p16 * S16
+        if tt < 12.05: continue
+        place(dry, kick(0.55 if p16 in (0, 8) else 0.35), tt, gain_db=-12)
+    root, tones = CHORDS.get(b, ("D", ["D", "F", "A", "E"]))
+    pl = [m(tones[0], 3), m(tones[1], 3), m(tones[2], 3), m(tones[3], 4)]
+    for e8 in range(8):
+        tt = t0 + e8 * 2 * S16
+        if tt < 12.05: continue
+        place(dry, pluck(pl[[0, 2, 1, 3, 2, 0, 3, 1][e8]]), tt, gain_db=-26 + (2 if e8 == 0 else 0), pan=-0.3 + 0.6 * (e8 % 2))
+    if b >= 8:
+        chord = [m(tones[0], 3), m(tones[1], 3), m(tones[2], 3), m(tones[0], 2)]
+        place(wet, pad(chord, 1.8, fc=900 + 60 * (b - 8)), t0, gain_db=-20)
+        place(dry, pad(chord, 1.8, fc=900 + 60 * (b - 8)), t0, gain_db=-22)
+    if b >= 14:                                                # dictation: the tick comes back
+        for n16 in range(16):
+            place(dry, hat(), t0 + n16 * S16, gain_db=-31 + (3 if n16 % 4 == 2 else 0) + 2 * (b - 14), pan=0.35)
+
+# H. the train moves: two bars of build, then a breath
+for b in (16, 17):
+    t0 = bar(b)
+    hits = [0, 4, 8, 12] if b == 16 else [0, 2, 4, 6, 8, 9, 10, 11, 12, 13, 14, 15]
+    for p16 in hits:
+        lvl = -14 + 7 * ((b - 16) * 16 + p16) / 32
+        place(wet, tom(1.0 + 0.15 * (p16 % 3 == 0)), t0 + p16 * S16, gain_db=lvl - 4)
+        place(dry, tom(1.0 + 0.15 * (p16 % 3 == 0)), t0 + p16 * S16, gain_db=lvl)
+    for n16 in range(16):
+        tt = t0 + n16 * S16
+        if b == 17 and n16 == 15: continue                     # the breath before the drop
+        prog = ((b - 16) * 16 + n16) / 32
+        place(dry, bass_note(m("D", 2), S16 * 0.9, 300 + 1500 * prog, accent=0.6 + 0.4 * ACC[n16]), tt, gain_db=-12 + 4 * prog)
+        place(dry, hat(), tt, gain_db=-27 + 6 * prog, pan=0.35)
+    if b == 17:
+        for n16 in range(12, 15):
+            place(dry, snare(), t0 + n16 * S16, gain_db=-14 + 2 * (n16 - 12))
+place(wet, riser(bar(18) - bar(16) - S16), bar(16), gain_db=-15)
+place(dry, kick(1.0), bar(16), gain_db=-6)
+
+# I. out of the tunnel: the drop
+ROOTS = {18: "D", 19: "Bb", 20: "F", 21: "C", 22: "D", 23: "Bb"}
+QUAL = {"D": ["D", "F", "A"], "Bb": ["Bb", "D", "F"], "F": ["F", "A", "C"], "C": ["C", "E", "G"]}
+LINE = {20: m("A", 4), 21: m("C", 5), 22: m("D", 5), 23: m("F", 5)}           # the rising line
+SUPER_HITS = [37.25, 39.05, 40.85]
+for b in range(18, 24):
+    t0 = bar(b)
+    root = ROOTS[b]
+    tones = QUAL[root]
+    for n16 in range(16):
+        tt = t0 + n16 * S16
+        r = root
+        if b == 23 and n16 >= 8: r = "C"; tones_ = QUAL["C"]
+        else: tones_ = tones
+        oct_ = 2 if NOTE[r] <= NOTE["D"] or r in ("D",) else 1
+        bn = 12 * (oct_ + 1) + NOTE[r]
+        place(dry, bass_note(bn + (12 if n16 in (3, 9, 14) else 0), S16 * 0.85, 1500, accent=0.65 + 0.35 * ACC[n16]), tt,
+              gain_db=-10)
+        k = n16 % 3
+        sn = 12 * 5 + NOTE[tones_[[0, 2, 1][k]]]
+        place(dry, stac_note(sn, S16, 3200, accent=0.55 + 0.45 * ACC[n16]), tt, gain_db=-17, pan=0.0)
+        place(dry, hat(open_=(n16 % 4 == 2)), tt, gain_db=-24 + (4 if n16 % 4 == 2 else 0), pan=0.35)
+        if n16 in (0, 6, 10): place(dry, kick(1.0), tt, gain_db=-6)
+        if n16 in (0, 8):
+            place(dry, taiko(1.0), tt, gain_db=-10); place(wet, taiko(1.0), tt, gain_db=-12)
+        if n16 in (4, 12):
+            place(dry, snare(), tt, gain_db=-10); place(wet, snare(), tt, gain_db=-11)
+    # a stab on each downbeat
+    st = [12 * 3 + NOTE[tones[0]], 12 * 3 + NOTE[tones[1]], 12 * 3 + NOTE[tones[2]], 12 * 2 + NOTE[tones[0]]]
+    place(dry, braam(st, dur=0.9, peak_fc=2600, attack=0.008, release=0.5), t0, gain_db=-12)
+    if b in LINE:
+        ln = int(SR * 1.9)
+        lead = unison(hz(LINE[b]), ln, 2400, voices=4, spread=8, width=0.7) * env_adsr(ln, a=0.12, d=0.6, s=0.8, r=0.3)[:, None]
+        lead += unison(hz(LINE[b] - 12), ln, 1600, voices=3, spread=8) * env_adsr(ln, a=0.12, d=0.6, s=0.8, r=0.3)[:, None] * 0.6
+        place(dry, lead, t0, gain_db=-16); place(wet, lead, t0, gain_db=-14)
+# the drop itself, and a hit under each super
+place(dry, braam([m("D", 1), m("A", 1), D, F, A], dur=2.2), bar(18), gain_db=-4)
+place(dry, boom(2.5), bar(18), gain_db=-3); place(wet, boom(2.5), bar(18), gain_db=-8)
+for i, h in enumerate(SUPER_HITS):
+    place(dry, boom(1.6), h, gain_db=-8 + 2 * i); place(wet, boom(1.6), h, gain_db=-12 + 2 * i)
+    place(dry, braam([m("D", 2), m("A", 2), m("D", 3)], dur=1.0, peak_fc=2800, attack=0.006, release=0.5), h, gain_db=-12 + 2 * i)
+# the last bar climbs: a snare roll and a riser into the cut
+for n16 in range(16):
+    place(dry, snare(), bar(23) + n16 * S16, gain_db=-20 + 10 * n16 / 15)
+place(wet, riser(1.8), bar(23), gain_db=-14)
+
+# ------------------------------------------------------------------ mixdown
+mix = dry + reverb(wet, decay=2.8, hi=5500, predelay=0.025)
+# the cut to black: everything stops dead at 44.0 (a 15 ms fade so it does not click)
+tt = np.arange(N) / SR
+mix *= np.clip((44.0 - tt) / 0.015, 0, 1)[:, None]
+
+# J. the cursor clacks into the wordmark: D major, ringing out over the card
+fin = braam([m("D", 1), m("A", 1), m("D", 2), m("Gb", 2), m("A", 2), m("D", 3)], dur=4.5, peak_fc=2200, attack=0.01, release=3.2)
+place(end_hit, fin, 45.43, gain_db=-3)
+place(end_hit, boom(4.0), 45.43, gain_db=-2)
+shine = np.zeros((int(SR * 4.0), 2), np.float32)
+for mm in (m("D", 5), m("A", 5), m("Gb", 6)):
+    shine += unison(hz(mm), shine.shape[0], 6000, voices=3, spread=6, kind="tri") * \
+        env_adsr(shine.shape[0], a=0.02, d=1.5, s=0.3, r=2.0)[:, None]
+place(end_hit, shine, 45.43, gain_db=-22)
+end_hit = end_hit + reverb(end_hit, decay=3.5, hi=6000) * 0.6
+mix += end_hit
+mix *= np.clip((DUR - tt) / 1.2, 0, 1)[:, None]
+
+peak = np.abs(mix).max()
+mix = mix / peak * db(-1.0)
+sf.write(os.path.join(OUT, "music.wav"), mix, SR, subtype="FLOAT")
+print("wrote audio/music.wav; peak normalised from", round(20 * np.log10(peak), 1), "dBFS")

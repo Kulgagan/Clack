@@ -12,7 +12,7 @@
   @font-face { font-family: "NY"; src: url("../../launch-video/assets/fonts/NewYork.ttf") format("truetype"); font-weight: 1 1000; }
   html, body { margin: 0; background: transparent; }
   #root { position: relative; width: 1920px; height: 804px; overflow: hidden; }
-  .sup { position: absolute; left: 150px; top: 362px; font-family: "NY", serif; font-size: 46px; line-height: 1.15;
+  .sup { position: absolute; left: 150px; transform-origin: 0 50%; top: 362px; font-family: "NY", serif; font-size: 46px; line-height: 1.15;
     color: #f2ede4; letter-spacing: 0.005em; white-space: nowrap; opacity: 0;
     text-shadow: 0 0 2px rgba(0, 0, 0, 0.35), 0 0 30px rgba(0, 0, 0, 0.55); }
 </style>
@@ -27,14 +27,16 @@
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ramp = (T, a, b) => clamp((T - a) / (b - a));
 const out2 = (t) => 1 - (1 - t) ** 2, in2 = (t) => t * t;
-// [in start, in end, out start, out end] in s08 seconds
-const TIMES = { s1: [0.45, 1.05, 2.0, 2.4], s2: [2.6, 3.2, 4.25, 4.65], s3: [4.85, 5.45, 6.7, 7.0] };
+// [in start, in end, out start, out end] in s08 seconds (s08 starts at film 37.0). Each super lands on a hit in
+// the score (37.25, 39.05, 40.85: beat two of bars 20-22): half-way in on the hit, settled a beat later. The
+// last one holds into the hard cut to black at 7.0 (film 44.0).
+const TIMES = { s1: [0.17, 0.45, 1.58, 1.85], s2: [1.97, 2.25, 3.38, 3.65], s3: [3.77, 4.05, 7.2, 7.4] };
 window.render = (T) => {
   for (const id in TIMES) {
     const [a, b, c, d] = TIMES[id], el = document.getElementById(id);
     const i = out2(ramp(T, a, b)), o = in2(ramp(T, c, d));
     el.style.opacity = i * (1 - o);
-    el.style.transform = `translateY(${(1 - i) * 8 - o * 4}px)`;
+    el.style.transform = `translateY(${(1 - i) * 8 - o * 4}px) scale(${1 + (1 - i) * 0.035})`;
     el.style.filter = `blur(${(1 - i) * 7 + o * 6}px)`;
   }
 };
