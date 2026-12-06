@@ -40,6 +40,12 @@ class Person:
         self.parts = dst.objects[1:]
         for ob in dst.objects:
             c.objects.link(ob)
+        # the skin shader lives in anatomy.py: rebuild it so shading changes need no new person.blend
+        from .anatomy import skin_material
+        skin = skin_material()
+        for ob in self.parts:
+            if ob.name.startswith("person_skin"):
+                for i, sl in enumerate(ob.material_slots): ob.data.materials[i] = skin
         self.c = c
         self.pb = self.rig.pose.bones
         self.B = self.rig.data.bones
