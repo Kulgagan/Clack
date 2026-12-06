@@ -5,7 +5,11 @@ motion-blurred stainless steel and lit windows. When it has gone the same billbo
 then pushes across the tracks until the billboard's screen fills the frame exactly, which is the first frame
 of Open (the Remotion title sequence, motion/src/Open.tsx).
 
+Before the train (s00i, the pre-roll): the creator's ident (assets/ident.mov, 2.79 s) plays on the same billboard,
+station frames -32..16; its fade to black ends eight frames before the nose comes in. Its white frames light the hall.
+
 Run:  blender-python station.py [preview=1] [frames=1,40,80,120] [spp=16] [res=1920x804]
+      blender-python station.py pre=1 [range=1-49]       (s00i: output frame k is station frame k - 33)
 World: x along the track (the train runs +x, left to right on screen), y away from the camera, z up,
 z = 0 is the platform floor. Every random choice is seeded, so ranges rendered on different machines cut together.
 """
@@ -51,6 +55,14 @@ F_PUSH0, F_PUSH1 = 97, 120   # the push into the billboard
 PUSH_END_V = 0.4             # end speed of the push, as a fraction of its mean (Open carries it on)
 
 OUT = os.path.join(ROOT, "renders", "s00")
+
+# the pre-roll: the ident on the billboard (16:9, cropped to the screen's 2.39:1: its type sits inside rows 190-865)
+IDENT = os.path.join(ASSETS, "ident.mov")
+IDENT_DIR = os.path.join(ASSETS, "ident")          # its 67 frames as PNG, made from IDENT when missing
+IDENT_AT = -42                                     # the station frame that shows the ident's frame 0
+PRE_A, PRE_B = -32, 16                             # rendered with the ident: its frames 10..58 (59 on is black)
+OUT_PRE = os.path.join(ROOT, "renders", "s00i")     # output frame k = station frame PRE_A + k - 1
+IDENT_STRENGTH = 3.6                               # as the logo: its white frames light the hall
 GREEN_WHITE = (0.84, 1.0, 0.86)     # cool-white fluorescent with the green spike of old tubes
 
 
@@ -562,7 +574,7 @@ class Train:
 
     def animate(self):
         interp("LINEAR")
-        for fr in (-30, N + 30):
+        for fr in (PRE_A - 30, N + 30):
             self.rig.location = (nose_x(fr), 0, 0)
             self.rig.keyframe_insert("location", frame=fr)
         set_interp(self.rig, "LINEAR")
@@ -580,8 +592,29 @@ def push_y(f):
     return y_end * ((-2 * s ** 3 + 3 * s ** 2) + v1 * (s ** 3 - s ** 2))
 
 
-def build():
+def ident_frames():
+    """The ident's frames, cropped to 1920x804, as assets/ident/0001.png .. 0067.png (frame i is file i + 1)."""
+    if len([f for f in os.listdir(IDENT_DIR) if f.endswith(".png")] if os.path.isdir(IDENT_DIR) else []) < 67:
+        import subprocess
+        os.makedirs(IDENT_DIR, exist_ok=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", IDENT, "-vf", "crop=1920:804:0:138", "-pix_fmt", "rgb24",
+                        "-start_number", "1", os.path.join(IDENT_DIR, "%04d.png")], check=True)
+    return [os.path.join(IDENT_DIR, f"{i + 1:04d}.png") for i in range(67)]
+
+
+def show_ident(st, fr, files):
+    """Put the ident frame for station frame fr on the billboard (black before and after it)."""
+    i = min(max(fr - IDENT_AT, 0), len(files) - 1)
+    t = st.screen.node_tree.nodes[st.screen["tex"]]
+    t.image = bpy.data.images.load(files[i], check_existing=True)
+
+
+def build(pre=False):
     st = Station()
+    if pre:                                       # the screen shows the ident, not the logo (frames < 17 only)
+        st.screen.node_tree.animation_data_clear()
+        e = next(n for n in st.screen.node_tree.nodes if n.type == "EMISSION")
+        e.inputs["Strength"].default_value = IDENT_STRENGTH
     tr = Train(st.c)
     tr.animate()
     cam = st.cam
@@ -619,11 +652,27 @@ def render_settings(s, spp, res, preview):
 if __name__ == "__main__":
     args = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     preview = args.get("preview") == "1"
-    st, tr = build()
+    pre = args.get("pre") == "1"
+    st, tr = build(pre)
     res = tuple(int(v) for v in args.get("res", "960x402" if preview else "1920x804").split("x"))
     render_settings(st.s, int(args.get("spp", 8 if preview else SPP)), res, preview)
     if args.get("save"): bpy.ops.wm.save_as_mainfile(filepath=args["save"])
-    if preview:
+    if pre:                                      # s00i: one still per frame, the ident's frame swapped in each time
+        files = ident_frames()
+        d = args.get("out", OUT_PRE)
+        os.makedirs(d, exist_ok=True)
+        if preview: ks = [int(x) for x in args.get("frames", "12").split(",")]
+        else:
+            a, b = (int(x) for x in args.get("range", f"1-{PRE_B - PRE_A + 1}").split("-")); ks = range(a, b + 1)
+        for k in ks:
+            path = os.path.join(d, f"{k:04d}.png")
+            if os.path.exists(path) and os.path.getsize(path) > 0: continue
+            fr = PRE_A + k - 1
+            st.s.frame_set(fr)
+            show_ident(st, fr, files)
+            st.s.render.filepath = path
+            bpy.ops.render.render(write_still=True)
+    elif preview:
         d = args.get("out", "/tmp/claude-0/s/457203548333/scratchpad/pv")
         os.makedirs(d, exist_ok=True)
         for fr in [int(x) for x in args.get("frames", "1").split(",")]:
