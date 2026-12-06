@@ -21,8 +21,12 @@ FPS = 24
 SEQ_T0 = 4.0
 SEQ_N = 672
 #            start (s), frames, motion blur
-SHOTS = {"s01": (0.0, 96, True), "s02": (4.0, 96, False), "s03": (8.0, 30, True), "s04": (10.0, 72, False),
-         "s05": (13.0, 288, False), "s06": (25.0, 168, False), "s07": (32.0, 120, True), "s08": (37.0, 168, True)}
+# name: (start s, frames, motion blur, final samples). Samples are per shot: OIDN at 8 spp matches 16 spp on the
+# bright screen-lit close-ups (checked on s05 f200); the dark, motion-blurred shots keep more. s01's bokeh is
+# ~200 px soft already, so motion blur there only doubled the cost.
+SHOTS = {"s01": (0.0, 96, False, 12), "s02": (4.0, 96, False, 10), "s03": (8.0, 30, True, 12),
+         "s04": (10.0, 72, False, 10), "s05": (13.0, 288, False, 8), "s06": (25.0, 168, False, 8),
+         "s07": (32.0, 120, True, 12), "s08": (37.0, 168, True, 12)}
 OUT = os.path.join(ROOT, "renders")
 TP = LAPTOP_AT + Vector((-0.0555, 0.0, LAP_H))          # trackpad centre (world)
 
@@ -50,7 +54,7 @@ def interp(kind):
 class Shot:
     def __init__(self, name, rain_on=True):
         self.name = name
-        self.T0, self.N, self.mblur = SHOTS[name]
+        self.T0, self.N, self.mblur, self.spp = SHOTS[name]
         self.sc = sc = Scene(screen=self._screen_path(), sequence_frames=self._seq_frames(), rain_on=rain_on)
         if self._seq_frames():
             node = sc.screen_mat.node_tree.nodes[sc.screen_mat["tex"]]
@@ -334,7 +338,7 @@ if __name__ == "__main__":
     sh = BUILD[name]()
     preview = args.get("preview") == "1"
     res = tuple(int(v) for v in args.get("res", "960x402" if preview else "1920x804").split("x"))
-    sh.output(spp=int(args.get("spp", 8 if preview else 16)), res=res, preview=preview)
+    sh.output(spp=int(args.get("spp", 8 if preview else sh.spp)), res=res, preview=preview)
     if args.get("save"): bpy.ops.wm.save_as_mainfile(filepath=args["save"])
     if preview:
         d = args.get("out", "/tmp/claude-0/s/457203548333/scratchpad/pv")

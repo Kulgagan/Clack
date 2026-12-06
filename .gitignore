@@ -20,3 +20,6 @@ marketing/signal-lost/blender/assets/*.blend
 marketing/signal-lost/renders/
 marketing/signal-lost/screens/seq/
 marketing/signal-lost/screens/snap/
+marketing/signal-lost/audio/mix*.wav
+marketing/signal-lost/audio/mix_stems/
+marketing/signal-lost/signal-lost*.mp4
