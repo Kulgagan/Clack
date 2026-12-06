@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Signal Lost: end card (dark)</title>
+<!--
+  The dark end card, 68 frames (2.83 s) at 24 fps, 1920x1080 (the lockup sits inside the 2.39:1 picture area).
+  It opens on the black that "Offline." closes to: the wordmark arrives alone, the haloed cursor flies in and
+  clacks into it on the beat (bar 24, beat 2: 0.867 s in), then "for macOS", and the lockup blurs away to black.
+  Deterministic: window.render(T) draws time T in seconds. Shot by `node seq.js page endcard.html ...`.
+-->
+<style>
+  @font-face { font-family: "NY"; src: url("../../launch-video/assets/fonts/NewYork.ttf") format("truetype"); font-weight: 1 1000; }
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #060607; }
+  /* a breath of the night outside: a faint warm glow low in frame, cooler at the top */
+  #glow { position: absolute; inset: 0;
+    background: radial-gradient(60% 46% at 50% 92%, rgba(255, 140, 60, 0.075), transparent 70%),
+                radial-gradient(70% 60% at 50% 18%, rgba(90, 110, 160, 0.045), transparent 70%); }
+  #group { position: absolute; inset: 0; }
+  /* the lockup, cut from assets/Logo with wordmark@2x.png at 0.45x, centred (as the light card) */
+  #word { position: absolute; left: 814px; top: 428.4px; width: 507.6px; height: 155.25px; filter: invert(1) brightness(0.96) sepia(0.06); }
+  .cur { position: absolute; left: 598.4px; top: 356.4px; width: 165.6px; height: 226.35px; transform-origin: 50% 100%;
+    filter: invert(1) brightness(0.96) sepia(0.06); mix-blend-mode: plus-lighter; }
+  #halo { position: absolute; left: 560px; top: 330px; width: 160px; height: 110px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 236, 200, 0.55), rgba(255, 220, 170, 0.12) 55%, transparent);
+    filter: blur(14px); opacity: 0; mix-blend-mode: plus-lighter; }
+  #sub { position: absolute; left: 0; width: 1920px; top: 636px; text-align: center; font-family: "NY", serif;
+    font-size: 42px; color: #b3ada3; letter-spacing: 0.05em; white-space: nowrap; }
+  #sub .w { display: inline-block; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="glow"></div>
+  <div id="group">
+    <img id="word" src="../../launch-video/assets/logo-word.png" alt="Clack">
+    <div id="curs"></div>
+    <div id="halo"></div>
+    <div id="sub"><span class="w">for</span> <span class="w">macOS</span></div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (T, a, b) => clamp((T - a) / (b - a));
+const lerp = (a, b, t) => a + (b - a) * t;
+const in3 = (t) => t * t * t, out3 = (t) => 1 - (1 - t) ** 3, out2 = (t) => 1 - (1 - t) ** 2;
+const io2 = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+// motion blur for the cursor's flight: N copies across a 180-degree shutter, added together on black
+const NSUB = 28, SHUTTER = 0.5 / 24;
+$("curs").innerHTML = Array.from({ length: NSUB }, () => `<img class="cur" src="../../launch-video/assets/logo-cursor.png" alt="">`).join("");
+const curs = [...document.querySelectorAll(".cur")];
+const words = [...document.querySelectorAll("#sub .w")];
+
+const HIT = 20.8 / 24, FLY = 0.43;                // the clack, and the cursor's flight time
+function cursorAt(T) {
+  if (T < HIT) {                                   // accelerating in from the left, levelling as it lands
+    const t = in3(ramp(T, HIT - FLY, HIT));
+    return { x: lerp(-760, 0, t), y: lerp(26, 0, t), r: lerp(-9, 0, t), seen: T >= HIT - FLY };
+  }
+  const k = ramp(T, HIT, HIT + 0.13), s = io2(ramp(T, HIT + 0.13, HIT + 0.53));
+  const x = T < HIT + 0.13 ? lerp(0, -12, out2(k)) : lerp(-12, 0, s);
+  const r = T < HIT + 0.13 ? lerp(0, -5, out2(k)) : lerp(-5, 0, s);
+  return { x, y: 0, r, seen: true };
+}
+
+window.render = (T) => {
+  // the wordmark alone, centred where the full lockup will sit (shifted left), then knocked right on the hit
+  const wIn = out2(ramp(T, 0.0, 0.45));
+  let wx = -50;
+  if (T >= HIT) wx = T < HIT + 0.16 ? lerp(-50, 14, out3(ramp(T, HIT, HIT + 0.16))) : lerp(14, 0, io2(ramp(T, HIT + 0.16, HIT + 0.58)));
+  const word = $("word");
+  word.style.opacity = wIn;
+  word.style.transform = `translateX(${wx}px)`;
+  word.style.filter = `invert(1) brightness(0.96) sepia(0.06) blur(${(1 - wIn) * 10}px)`;
+
+  // the cursor, as the sum of sub-frame copies (fast in flight, a single sharp image once landed)
+  const moving = T > HIT - FLY - 0.02 && T < HIT + 0.6;
+  curs.forEach((im, i) => {
+    const t = moving ? T + (i / (NSUB - 1) - 0.5) * SHUTTER : T;
+    const c = cursorAt(t);
+    im.style.opacity = c.seen ? 1 / NSUB : 0;
+    im.style.transform = `translate(${c.x}px, ${c.y}px) rotate(${c.r}deg)`;
+  });
+  // brightness of each copy is 1/N, so the sum is the cursor; plus-lighter adds them
+  // a soft flare on the halo at the moment of the clack
+  const h = T < HIT ? 0 : Math.exp(-(T - HIT) / 0.35) * 0.9 + 0.12 * ramp(T, HIT, HIT + 0.6);
+  $("halo").style.opacity = h;
+  $("halo").style.transform = `translate(${cursorAt(T).x}px, 0)`;
+
+  // "for macOS", word by word
+  words.forEach((w, i) => {
+    const t = out2(ramp(T, 1.1 + i * 0.1, 1.5 + i * 0.1));
+    w.style.opacity = t; w.style.transform = `translateY(${(1 - t) * 10}px)`; w.style.filter = `blur(${(1 - t) * 6}px)`;
+  });
+
+  // out: the lockup blurs away into black
+  const o = io2(ramp(T, 2.22, 2.79));                // black by the last frame (T = 67/24)
+  $("group").style.opacity = 1 - o;
+  $("group").style.filter = `blur(${o * 22}px)`;
+  $("glow").style.opacity = 1 - io2(ramp(T, 2.15, 2.79));
+};
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map((im) => im.decode().catch(() => {}))]);
+</script>
+</body>
+</html>

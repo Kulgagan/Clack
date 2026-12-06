@@ -1,0 +1,2 @@
+MakeHuman 1.x base mesh, default skeleton and weights (CC0), from
+https://github.com/makehumancommunity/makehuman (makehuman/data). Used by ../../build_body.py.

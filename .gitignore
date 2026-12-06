@@ -12,3 +12,19 @@ bench/fixtures/dictation/
 
 # release builds (scripts/build-release.sh) go to GitHub Releases, never the repo
 dist/
+marketing/signal-lost/blender/*.blend
+marketing/signal-lost/blender/**/*.blend1
+marketing/signal-lost/blender/assets/tex/
+marketing/signal-lost/blender/assets/hdri/
+marketing/signal-lost/blender/assets/*.blend
+marketing/signal-lost/renders/
+marketing/signal-lost/screens/seq/
+marketing/signal-lost/screens/snap/
+marketing/signal-lost/audio/mix*.wav
+marketing/signal-lost/audio/mix_stems/
+marketing/signal-lost/signal-lost*.mp4
+marketing/signal-lost/audio/music.wav
+marketing/signal-lost/transfer/
+marketing/signal-lost/motion/node_modules/
+marketing/signal-lost/motion/public/
+marketing/signal-lost/blender/assets/ident/
