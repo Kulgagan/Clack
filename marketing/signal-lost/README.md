@@ -22,8 +22,8 @@ out of the black, dead centre, and the cursor clacks into the wordmark.
 | 7 | 0:29–0:36 | OTS: fn ⌃ dictation ("HOLD fn ⌃ and speak.") | Key press, typing, the tick |
 | 8 | 0:36–0:39 | Train exits the tunnel | The drop |
 | 9 | 0:39–0:43.5 | The city through the window under the titles: "No Wi-Fi." / "No cloud." / "Everything runs on your Mac." / "Free." "Private." | A hit under each title |
-| 10 | 0:43.5–0:47.6 | Outside at night, side-on and locked off (s09): rain, a floodlit tunnel portal, a town in the valley; the express bursts out on the downbeat, crosses the frame in 1.7 s and is gone; "Offline." is cut out of black over the empty, rainy scene, dead centre, and closes to black | The groove drops out for the rain and a snare roll; the tunnel boom and the drop again as it comes out; the pass, the pantograph's arcs; a last hit on "Offline.", closing to silence |
-| 11 | 0:47.6–0:50.4 | End card: the wordmark, the cursor clacks in, "for macOS" | The clack and the last hit |
+| 10 | 0:43.5–0:47.6 | Outside at night, side-on and locked off (s09): rain, a floodlit tunnel portal, a town in the valley; the express bursts out on the downbeat, crosses the frame in 1.7 s and is gone; "Offline." is cut out of black over the empty, rainy scene, dead centre, and closes to black | The groove drops out for the rain and a snare roll; the tunnel boom and the drop again as it comes out; the pass, the pantograph's arcs; a last hit on "Offline.", ringing out over a drone that carries through the black into the card |
+| 11 | 0:47.6–0:50.4 | End card: the wordmark, the cursor clacks in, "for macOS" | The drone swells into the clack and the last hit, D major |
 
 Times are on the edit clock; the film starts half a second in (the station's first 12 frames are trimmed), so it
 runs 1198 frames, 49.92 s.
@@ -90,7 +90,8 @@ Everything is regenerated from code; renders, image sequences and the mix are gi
    the express out of the second tunnel (44.4 s) and "Offline." (46.2 s) on downbeats. A reveal hit when the train
    has gone, a groove under the titles with a hit as each line lands, a tape stop into silence when the Wi-Fi dies,
    a heartbeat when Clack answers on device, the drop on the tunnel exit with a hit under each title, a snare roll
-   over the rain outside, the drop again for the express, a last hit on "Offline." and the clack on the card.
+   over the rain outside, the drop again for the express, a last hit on "Offline." that rings out over a low
+   drone through the black and swells into the clack on the card (no gap: the open fifth resolves to D major).
    The exterior's sound follows `portal.py`: the express rising in the bore, the tunnel boom, the pass as a line
    source 57 m away with doppler, the axles over the joints, the arcs, the wake, the rain. `post/remix.py` ducks
    the score under the voices, balances, trims the film's first half second and masters to `audio/mix.wav`

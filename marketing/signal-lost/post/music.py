@@ -20,8 +20,9 @@ of the tunnel (44.4 s) and "Offline." (46.2 s) on downbeats: bar n = 4.8 + 1.8 n
         of the last bar
   43.5  the cut outside (beat 3): the groove drops out; a snare roll, a riser and a reversed cymbal over the rain
   44.4  the express bursts out of the tunnel: the drop again, on D, for the one bar it takes to cross the frame
-  46.2  "Offline.": a last hit as the letters punch out of the black, closing with them to silence by 47.55
-  48.45 the cursor clacks into the wordmark: the last hit, D major, ringing out
+  46.2  "Offline.": a last hit as the letters punch out of the black; it rings out over a low D-A drone that holds
+        through the black and swells (the filter opening, a reversed cymbal, the clack's chord reversed) into
+  48.45 the cursor clacking into the wordmark: the last hit, the drone's open fifth resolving to D major, ringing out
 
 Every sound is synthesised here (band-limited additive oscillators, membrane drums, convolution reverb).
 """
@@ -417,16 +418,38 @@ place(wet, riser(1.8), bar(21), gain_db=-15)
 place(wet, revcym(2 * BEAT), bar(22) - 2 * BEAT, gain_db=-14)
 
 # ------------------------------------------------------------------ mixdown
-mix = dry + reverb(wet, decay=2.8, hi=5500, predelay=0.025)
-# "Offline." closes to black (its letters shut 47.08-47.5): the music closes with it, silent by 47.55
-T_SHUT0, T_SHUT1 = 47.0, 47.55
+mix = dry + reverb(wet, decay=2.8, hi=5500, predelay=0.025)       # ("Offline." rings out: no gap before the card)
 tt = np.arange(N) / SR
-mix *= (0.5 + 0.5 * np.cos(np.pi * np.clip((tt - T_SHUT0) / (T_SHUT1 - T_SHUT0), 0, 1)))[:, None]
 
 # J. the cursor clacks into the wordmark on bar 24, beat 2 (the card starts at 47.58): D major, ringing out
 T_CARD = 1142 / 24
 T_CLACK = bar(24) + BEAT
 fin = braam([m("D", 1), m("A", 1), m("D", 2), m("Gb", 2), m("A", 2), m("D", 3)], dur=4.0, peak_fc=2200, attack=0.01, release=3.0)
+
+# K. from "Offline." to the clack without a gap: a low open fifth (D-A, no third) enters under the hit and holds
+# through the black, then swells over the last 1.15 s, its filter opening, into the clack, which brings the major
+# third. A reversed cymbal and the clack's own chord, reverberated and reversed, swell into the same instant.
+T_OFF = bar(23)
+SWELL = 1.15
+bridge = np.zeros((N, 2), np.float32)
+nb = int(SR * (T_CLACK - T_OFF + 0.06)); tb = np.arange(nb) / SR
+u = np.clip((tb - (T_CLACK - T_OFF - SWELL)) / SWELL, 0, 1)
+fcb = 360 + 2400 * u ** 2.2
+drone = np.zeros((nb, 2), np.float32)
+for mm, g in ((m("D", 2), 1.0), (m("A", 2), 0.7), (m("D", 3), 0.5), (m("A", 3), 0.25)):
+    drone += unison(hz(mm), nb, fcb, voices=3, spread=9, width=0.9) * g
+lvl = db(-25 + 18 * u ** 1.6) * (1 - np.exp(-tb / 0.35))
+lvl[tb > T_CLACK - T_OFF] *= np.clip(1 - (tb[tb > T_CLACK - T_OFF] - (T_CLACK - T_OFF)) / 0.05, 0, 1)   # the clack takes over
+drone *= lvl[:, None]
+drone[:, 0] += np.sin(2 * np.pi * hz(m("D", 1)) * tb).astype(np.float32) * lvl * 0.5   # and a sub D under it
+drone[:, 1] += np.sin(2 * np.pi * hz(m("D", 1)) * tb).astype(np.float32) * lvl * 0.5
+place(bridge, drone, T_OFF)
+place(bridge, revcym(1.0), T_CLACK - 1.0, gain_db=-12)
+seed_ = np.zeros((int(SR * 1.6), 2), np.float32); seed_[:int(SR * 0.3)] = fin[:int(SR * 0.3)]
+rev = reverb(seed_, decay=1.8, hi=5000)[::-1].copy()                # the clack's chord, swelling backwards
+place(bridge, rev / (np.abs(rev).max() + 1e-9), T_CLACK - rev.shape[0] / SR, gain_db=-10)
+mix += bridge + reverb(bridge, decay=2.2, hi=4500) * 0.35
+
 place(end_hit, fin, T_CLACK, gain_db=-3)
 place(end_hit, boom(3.6), T_CLACK, gain_db=-2)
 shine = np.zeros((int(SR * 3.6), 2), np.float32)
