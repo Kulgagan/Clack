@@ -4,6 +4,7 @@
 //     AXSnapshot, ScreenCapture, ScreenText (OCR for turn.screen_text), Displays, StrokeClassifier (mouse trail -> turn.stroke),
 //     BrainClient (send messages and audio), OverlayManager (overlays, bubble, cards, 3D, jobs),
 //     TextInserter + EditWatcher (insert.text and vocabulary learning), DriveSession (agents),
+//     QuickActions (action.request: open an app, read the calendar or reminders),
 //     TextBoxPanel / PromptPanel (Overlay/), Permissions.
 // Needs: Microphone, Screen Recording, Accessibility and Input Monitoring permissions; brain
 //     messages decoded by Core/Messages.swift; its counterpart is brain/clack_brain/turn.py.
@@ -46,6 +47,7 @@ final class TurnController {
     private let editWatcher = EditWatcher()
     private let axQueue = DispatchQueue(label: "clack.ax", qos: .userInitiated)
     private var lastAXRefs: [Int: AXUIElement] = [:]
+    private let quickActions = QuickActions()
     private var homeCombo: (ModifierSet, String) = ([.control, .command], "a")
 
     // stroke tracking
@@ -400,6 +402,9 @@ final class TurnController {
         case .speak: break
         case .settingsUpdate(let s): applySettings(s.values)
         case .modelsProgress(let p): onProgress?(p)
+        case .actionRequest(let r):
+            let client = self.client, actions = quickActions
+            Task { client.send(await actions.perform(r)) }
         case .unknown(let t): NSLog("Clack: unknown brain message \(t)")
         }
     }
