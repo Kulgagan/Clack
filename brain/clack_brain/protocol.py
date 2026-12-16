@@ -11,7 +11,7 @@ it and who handles it.
 Calls: pydantic only.
 Needs: nothing from other Clack files.
 Used by: server.py (parse_shell_message, Brain.send), turn.py, dictation/flow.py,
-    scene3d/manager.py, agents/loop.py, home_api.py (build messages);
+    scene3d/manager.py, agents/loop.py, actions.py, home_api.py (build messages);
     protocol/gen_fixtures.py (writes the fixtures); tests.
 """
 
@@ -288,6 +288,37 @@ class CaptureResult(Msg):
     error: str | None = None
 
 
+class DataItem(Msg):
+    """One calendar event or reminder read on the Mac (EventKit, shell/Clack/Control/QuickActions.swift).
+    Times are local, "YYYY-MM-DDTHH:MM"; empty when there is none (a reminder without a due date)."""
+
+    title: str
+    start: str = ""  # event start, or a reminder's due date
+    end: str = ""
+    all_day: bool = False
+    source: str = ""  # the calendar or reminder list
+    location: str = ""
+
+
+class ActionResult(Msg):
+    """Reply to action.request: the calendar or reminder items, or, after opening an app, what is on
+    screen now (Accessibility elements and the text read off a fresh screenshot; no image).
+
+    Shell -> brain. Handled by actions.ShellRequests (resolves the waiting request).
+    error: "access_denied" when Calendars or Reminders access is off, "not_found" for an unknown app.
+    """
+
+    type: Literal["action.result"] = "action.result"
+    request_id: str
+    ok: bool = True
+    items: list[DataItem] = []
+    app: FrontApp = FrontApp()
+    window_title: str = ""
+    elements: list[AXElement] = []
+    screen_text: list[ScreenTextItem] = []
+    error: str | None = None
+
+
 class DriveResult(Msg):
     """Phase 6: reply to a drive.* action.
 
@@ -328,7 +359,7 @@ ShellMessage = Annotated[
         Hello, TurnBegin, TurnScreenshot, TurnAXSnapshot, TurnScreenText, TurnStroke, TurnText, TurnEnd,
         PartClicked, SceneClosed, CardClosed, Interrupt, DictationEditObserved,
         InsertResult, SettingsChanged, PermissionResponse, CaptureResult, DriveResult, DriveKilled,
-        JobControl,
+        JobControl, ActionResult,
     ],
     Field(discriminator="type"),
 ]
@@ -601,6 +632,28 @@ class DriveAction(Msg):
     dy: float | None = None
 
 
+class ActionRequest(Msg):
+    """A quick action inside a talk turn (actions.py): open an app or website, or read the calendar or
+    reminders. Only these; nothing here changes the user's data.
+
+    Brain -> shell (shell/Clack/Control/QuickActions.swift); answered with action.result.
+    open: target is an app name or an http(s) URL. Once it is in front, the shell reads the display
+    display_id (Accessibility and on-screen text). For Calendar, view ("day" | "week") and day
+    (YYYY-MM-DD) switch it to that view and date first.
+    calendar: start and end ("YYYY-MM-DDTHH:MM", local). reminders: the open ones.
+    """
+
+    type: Literal["action.request"] = "action.request"
+    request_id: str
+    kind: Literal["open", "calendar", "reminders"]
+    target: str = ""
+    start: str = ""
+    end: str = ""
+    view: str = ""
+    day: str = ""
+    display_id: int | None = None
+
+
 class DriveSessionMsg(Msg):
     """Phase 6: drive mode on/off (arms the kill switch). Brain -> shell."""
 
@@ -673,7 +726,7 @@ BrainMessage = Annotated[
         OverlayPoint, OverlayDraw, OverlayClear, CardShow, SceneShow, SceneFocus, DiagramShow, DiagramFocus,
         InsertText, ErrorMsg,
         PermissionRequest, PermissionDismiss, CaptureRequest, DriveAction, DriveSessionMsg, JobUpdate,
-        HomeURL, Speak, SettingsUpdate, ModelsProgress,
+        HomeURL, Speak, SettingsUpdate, ModelsProgress, ActionRequest,
     ],
     Field(discriminator="type"),
 ]

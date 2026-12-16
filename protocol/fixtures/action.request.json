@@ -1,0 +1,9 @@
+{
+  "type": "action.request",
+  "request_id": "act_1",
+  "kind": "open",
+  "target": "Calendar",
+  "view": "day",
+  "day": "2026-12-16",
+  "display_id": 1
+}

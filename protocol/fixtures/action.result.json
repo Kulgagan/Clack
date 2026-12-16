@@ -1,0 +1,57 @@
+{
+  "type": "action.result",
+  "request_id": "act_1",
+  "ok": true,
+  "items": [
+    {
+      "title": "Standup",
+      "start": "2026-12-16T09:00",
+      "end": "2026-12-16T09:30",
+      "all_day": false,
+      "source": "Work",
+      "location": ""
+    },
+    {
+      "title": "Mom's birthday",
+      "start": "2026-12-16T00:00",
+      "end": "2026-12-17T00:00",
+      "all_day": true,
+      "source": "Family"
+    }
+  ],
+  "app": {
+    "bundle_id": "com.apple.iCal",
+    "name": "Calendar",
+    "pid": 812
+  },
+  "window_title": "Calendar",
+  "elements": [
+    {
+      "id": 4,
+      "role": "AXButton",
+      "subrole": "",
+      "title": "Today",
+      "description": "",
+      "value": "",
+      "help": "",
+      "frame": [
+        610,
+        40,
+        52,
+        24
+      ],
+      "enabled": true
+    }
+  ],
+  "screen_text": [
+    {
+      "text": "Standup",
+      "frame": [
+        300,
+        240,
+        80,
+        16
+      ]
+    }
+  ]
+}

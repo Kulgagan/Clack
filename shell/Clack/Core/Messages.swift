@@ -314,6 +314,71 @@ public struct JobControl: ShellMessage, Codable { public static let type = "job.
     }
 }
 
+/// Shared: one calendar event or reminder read with EventKit (Control/QuickActions.swift). Times are local
+/// "YYYY-MM-DDTHH:MM", empty when there is none. Sent inside action.result.
+public struct DataItem: Codable, Equatable, Sendable {
+    public var title: String; public var start: String; public var end: String
+    public var allDay: Bool; public var source: String; public var location: String
+    enum CodingKeys: String, CodingKey { case title, start, end, allDay = "all_day", source, location }
+    /// Calls: nothing. Needs: nothing.
+    public init(title: String, start: String = "", end: String = "", allDay: Bool = false, source: String = "", location: String = "") {
+        self.title = title; self.start = start; self.end = end; self.allDay = allDay; self.source = source; self.location = location
+    }
+    /// Missing keys take their defaults. Calls: Decoder. Needs: nothing.
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        title = try c.decode(String.self, forKey: .title)
+        start = try c.decodeIfPresent(String.self, forKey: .start) ?? ""
+        end = try c.decodeIfPresent(String.self, forKey: .end) ?? ""
+        allDay = try c.decodeIfPresent(Bool.self, forKey: .allDay) ?? false
+        source = try c.decodeIfPresent(String.self, forKey: .source) ?? ""
+        location = try c.decodeIfPresent(String.self, forKey: .location) ?? ""
+    }
+
+    /// A date as the wire wants it: local time, "YYYY-MM-DDTHH:MM". Calls: DateFormatter. Needs: nothing.
+    public static func wireTime(_ date: Date, timeZone: TimeZone = .current) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = timeZone
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return f.string(from: date)
+    }
+
+    /// Parse a wire time ("YYYY-MM-DDTHH:MM", or a bare "YYYY-MM-DD" as midnight) in local time.
+    /// Calls: DateFormatter. Needs: nothing; nil for anything else.
+    public static func parseWireTime(_ s: String, timeZone: TimeZone = .current) -> Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = timeZone
+        for fmt in ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd"] {
+            f.dateFormat = fmt
+            if let d = f.date(from: s) { return d }
+        }
+        return nil
+    }
+}
+
+/// Shell -> brain: reply to action.request (calendar or reminder items, or what is on screen after
+/// opening an app: AX elements and OCR text, no image). From Control/QuickActions.swift.
+public struct ActionResult: ShellMessage, Codable, Sendable { public static let type = "action.result"
+    public var requestId: String; public var ok: Bool; public var items: [DataItem]; public var app: FrontApp
+    public var windowTitle: String; public var elements: [AXElementInfo]; public var screenText: [ScreenTextItem]
+    public var error: String?
+    enum CodingKeys: String, CodingKey {
+        case requestId = "request_id", ok, items, app, windowTitle = "window_title", elements, screenText = "screen_text", error
+    }
+    /// Calls: nothing. Needs: nothing.
+    public init(requestId: String, ok: Bool = true, items: [DataItem] = [], app: FrontApp = FrontApp(), windowTitle: String = "",
+                elements: [AXElementInfo] = [], screenText: [ScreenTextItem] = [], error: String? = nil) {
+        self.requestId = requestId; self.ok = ok; self.items = items; self.app = app; self.windowTitle = windowTitle
+        self.elements = elements; self.screenText = screenText; self.error = error
+    }
+    /// A failed request. Calls: nothing. Needs: nothing.
+    public static func failed(_ requestId: String, _ error: String) -> ActionResult {
+        ActionResult(requestId: requestId, ok: false, error: error)
+    }
+}
+
 /// Wire type -> struct for every shell message (used by the fixture tests). Calls: nothing. Needs: nothing.
 public let shellMessageTypes: [String: Decodable.Type] = [
     Hello.type: Hello.self, TurnBegin.type: TurnBegin.self, TurnScreenshot.type: TurnScreenshot.self,
@@ -324,7 +389,7 @@ public let shellMessageTypes: [String: Decodable.Type] = [
     DictationEditObserved.type: DictationEditObserved.self, InsertResult.type: InsertResult.self,
     SettingsChanged.type: SettingsChanged.self, PermissionResponse.type: PermissionResponse.self,
     CaptureResult.type: CaptureResult.self, DriveResult.type: DriveResult.self, DriveKilled.type: DriveKilled.self,
-    JobControl.type: JobControl.self,
+    JobControl.type: JobControl.self, ActionResult.type: ActionResult.self,
 ]
 
 // MARK: - Brain -> Shell
@@ -426,6 +491,20 @@ public struct DriveAction: Codable, Sendable { public var requestId: String; pub
     public var dx: Double?; public var dy: Double?
     enum CodingKeys: String, CodingKey { case requestId = "request_id", action, displayId = "display_id", x, y, axId = "ax_id", text, combo, dx, dy }
 }
+/// Brain -> shell: a quick action inside a talk turn (brain/clack_brain/actions.py): open an app or website,
+/// or read the calendar or reminders. Handled by Control/QuickActions.swift; answered with action.result.
+public struct ActionRequest: Codable, Sendable {
+    public var requestId: String; public var kind: String; public var target: String?
+    public var start: String?; public var end: String?; public var view: String?; public var day: String?
+    public var displayId: UInt32?
+    enum CodingKeys: String, CodingKey { case requestId = "request_id", kind, target, start, end, view, day, displayId = "display_id" }
+    /// Calls: nothing. Needs: nothing.
+    public init(requestId: String, kind: String, target: String? = nil, start: String? = nil, end: String? = nil,
+                view: String? = nil, day: String? = nil, displayId: UInt32? = nil) {
+        self.requestId = requestId; self.kind = kind; self.target = target; self.start = start; self.end = end
+        self.view = view; self.day = day; self.displayId = displayId
+    }
+}
 /// Brain -> shell: drive mode on/off (arms the kill switch).
 public struct DriveSessionMsg: Codable, Sendable { public var active: Bool; public var jobId: String?
     enum CodingKeys: String, CodingKey { case active, jobId = "job_id" }
@@ -481,7 +560,7 @@ public enum BrainMessage: Sendable {
     case insertText(InsertText), error(ErrorMsg)
     case permissionRequest(PermissionRequest), permissionDismiss(RequestRef), captureRequest(CaptureRequest)
     case driveAction(DriveAction), driveSession(DriveSessionMsg), jobUpdate(JobUpdate), homeURL(HomeURL), speak(SpeakMsg)
-    case settingsUpdate(SettingsUpdate), modelsProgress(ModelsProgress)
+    case settingsUpdate(SettingsUpdate), modelsProgress(ModelsProgress), actionRequest(ActionRequest)
     case unknown(String)
 
     /// Wire types the shell understands. Calls: nothing. Needs: nothing.
@@ -490,7 +569,7 @@ public enum BrainMessage: Sendable {
         "overlay.point", "overlay.draw", "overlay.clear", "card.show", "scene.show", "scene.focus", "diagram.show",
         "diagram.focus", "insert.text", "error",
         "permission.request", "permission.dismiss", "capture.request", "drive.action", "drive.session", "job.update",
-        "home.url", "speak", "settings.update", "models.progress",
+        "home.url", "speak", "settings.update", "models.progress", "action.request",
     ]
 
     /// Decode a JSON frame by its `type` field into the matching case.
@@ -530,6 +609,7 @@ public enum BrainMessage: Sendable {
         case "speak": return .speak(try dec(SpeakMsg.self))
         case "settings.update": return .settingsUpdate(try dec(SettingsUpdate.self))
         case "models.progress": return .modelsProgress(try dec(ModelsProgress.self))
+        case "action.request": return .actionRequest(try dec(ActionRequest.self))
         default: return .unknown(t)
         }
     }

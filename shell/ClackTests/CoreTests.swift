@@ -223,6 +223,54 @@ import Testing
     }
 }
 
+@Suite struct AppMatchTests {
+    @Test func keysDropFillerWords() {
+        #expect(AppMatch.key("my System Settings app") == "systemsettings")
+        #expect(AppMatch.key("Calendar.app") == "calendar")
+        #expect(AppMatch.key("App Store") == "appstore")
+        #expect(AppMatch.key("the Calendar") == "calendar")
+    }
+
+    @Test func bestMatchesExactThenPrefixThenContainsThenInside() {
+        let names = ["Visual Studio Code", "Spotify", "Notes", "Notion", "Google Chrome"]
+        #expect(AppMatch.best("notes", among: names) == 2)
+        #expect(AppMatch.best("Noti", among: names) == 3)
+        #expect(AppMatch.best("studio", among: names) == 0)
+        #expect(AppMatch.best("spotify music", among: names) == 1)
+        #expect(AppMatch.best("no", among: names) == nil)  // too short to guess
+        #expect(AppMatch.best("noti", among: names, exactOnly: true) == nil)
+        #expect(AppMatch.best("Photoshop", among: names) == nil)
+    }
+
+    @Test func onlyWebsitesBecomeURLs() {
+        #expect(AppMatch.webURL("github.com")?.absoluteString == "https://github.com")
+        #expect(AppMatch.webURL("https://example.com/a?b=1")?.host == "example.com")
+        #expect(AppMatch.webURL("Calendar") == nil)
+        #expect(AppMatch.webURL("System Settings") == nil)
+        #expect(AppMatch.webURL("file:///etc/hosts") == nil)
+        #expect(AppMatch.webURL("javascript:alert(1)") == nil)
+        #expect(AppMatch.webURL("ftp://example.com") == nil)
+    }
+}
+
+@Suite struct DataItemTests {
+    @Test func wireTimesRoundTripInLocalTime() throws {
+        let tz = TimeZone(identifier: "America/Toronto")!
+        let d = try #require(DataItem.parseWireTime("2026-12-16T09:30", timeZone: tz))
+        #expect(DataItem.wireTime(d, timeZone: tz) == "2026-12-16T09:30")
+        let midnight = try #require(DataItem.parseWireTime("2026-12-16", timeZone: tz))
+        #expect(DataItem.wireTime(midnight, timeZone: tz) == "2026-12-16T00:00")
+        #expect(DataItem.parseWireTime("tomorrow") == nil)
+    }
+
+    @Test func actionResultFixtureKeepsItsItems() throws {
+        let data = try Data(contentsOf: FixtureTests.fixturesDir.appendingPathComponent("action.result.json"))
+        let r = try JSONDecoder().decode(ActionResult.self, from: data)
+        #expect(r.items.count == 2 && r.items[1].allDay && r.items[1].location == "")
+        #expect(r.screenText.first?.text == "Standup")
+    }
+}
+
 @Suite struct CaptionPagerTests {
     /// 10 pt per character, 5 pt per space, 200 pt lines: about 20 characters a line.
     static func pages(_ text: String, lines: Int = 2) -> [String] {
