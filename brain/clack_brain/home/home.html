@@ -683,6 +683,7 @@ async function renderSettings() {
     <div class="actions">${btn("Start a new conversation now", `id="newChat"`)}</div>
   </section>
   <section class="group"><h2>Agents</h2><div class="rows">
+    ${toggle("actions.enabled", "Quick actions", "Open apps and read your calendar and reminders while answering. Nothing is changed")}
     ${toggle("agents.enabled", "Enable agents", "Multi-step tasks, routines and drive mode, always with permission prompts")}
     ${toggle("agents.quality_when_idle", "Use Quality for jobs when idle", "Swaps models after 2 minutes idle")}
     ${toggle("agents.web_fetch", "Allow web fetch tool", "Network access for agents, asks each time")}

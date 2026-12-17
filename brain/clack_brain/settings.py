@@ -29,6 +29,8 @@ DEFAULTS: dict[str, Any] = {
     "pointing": {"zoom": True, "ax_in_prompt": False, "snap": True, "ground": True},
     "visuals": {"models_3d": False},  # False: quick 2D diagrams; True: the old 3D models (about 2 min each)
     "conversation": {"idle_reset_min": 10, "history_turns": 20},
+    # Quick actions in a talk reply (actions.py): open an app or website, read the calendar or reminders.
+    "actions": {"enabled": True},
     "agents": {
         "enabled": False,
         "quality_when_idle": False,

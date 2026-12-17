@@ -1192,3 +1192,140 @@ only checked between jobs. The vision tower ran as one job of 1.3 to 1.8 s, so a
 **Not changed:** the 128-token prefill chunk. A drop during the chunk phase still waits for the rest of
 that chunk (~0.3 s on average). The chunk size was chosen in Phase 0, and smaller chunks would slow every
 screenshot read.
+
+## 22. Quick actions: open an app, read the calendar or reminders, inside the answer
+
+*2026-12-16. The protocol, shell and fixtures were committed in `e5658c5`; the brain side, tests, benchmarks
+and docs are not committed yet.*
+
+**What was asked.** Can Clack do things on the Mac, still fully locally, and fast enough to use? For
+example "open my calendar and tell me what I have to do today" should open Calendar and then go through the
+day.
+
+**What was there.** The Phase 6 agents could already read today's calendar and click around (drive mode),
+but only as a background job: the answer first says one sentence and writes `[AGENT:...]`, then a separate
+tool loop with its own ~2,000-token prompt runs at background priority, and the result lands on a card.
+That was measured at 14 to 23 s for one tool call (`docs/reports/phase-6.md`). Its calendar read also
+used an AppleScript `whose` query, which is slow and misses repeating events.
+
+**What sets the speed.** Reading a new screenshot costs the 9B 6 to 9 s (1,040 image tokens). Text costs
+about 195 tokens a second. So the fast path never looks at the screen again after acting: the data comes
+from the Mac (EventKit), and pointing on the opened app uses the text on screen.
+
+**What changed**
+- **The words decide, with no model call** (`actions.py`: `intent`, `direct_open`, `asks_to_open`):
+  - **A plain question about the calendar or reminders** ("open my calendar and tell me what I have today",
+    "any meetings on Friday?", "read me my reminders"; not how-to questions or plain mentions):
+    1. Clack says "Let me check your calendar." (or "Opening your calendar.") itself, as soon as the words are in.
+    2. It reads the data, and opens the app if the words say to.
+    3. It stops reading the screenshot and leaves it out of the turn (the answer does not need it).
+    4. The model's only step is the answer from the data.
+  - **A plain request to open something** ("Open Safari.", "launch the Notes app"): Clack opens it and says
+    "Opening Safari." with no model at all.
+  - **Other requests to open something** ("open Spotify and play some jazz") get a one-line note naming
+    `[OPEN:...]`, and the model writes it.
+- **The system prompt does not mention any of it.** A first version put the rule there (about 170 tokens).
+  The pointing A/B against the committed prompt showed grounding unchanged: 32 of 40 points identical,
+  ground 15% to 15%, after zoom 45% to 48%. But explanations of the screen drew a new diagram more often: 14% to
+  23% of replies; "how does this work" went from 0/14 to 3/14, with every screen the same or worse. Since
+  pointing is the main feature, the rule came out, and every turn that is not an action reads exactly what
+  it read before.
+- **The model can still write the tags itself** (`parse/tags.py`, `turn.py` `_generate` / `_lookup_step`):
+  - **`[OPEN:app or https://...]`** opens right away, without waiting for the model.
+  - **`[LOOKUP:calendar today|tomorrow|week|<weekday>]` or `[LOOKUP:reminders]`** stops the answer at the tag.
+    1. What it has said so far is spoken at once. The chunker holds a first sentence under 4 words until
+       more text comes, so it is flushed.
+    2. The data is read, and the same answer continues with it as a `<tool_response>` message.
+  - Qwen3.5's template writes a past assistant message with the same empty think block as the generation
+    prompt, so the next step only reads the new tokens (180 to 290), never the screenshot again.
+  - What the model wrote past the tag is dropped.
+  - At most 2 lookups per answer. A lookup it already has is ignored (the 9B sometimes writes the tag again).
+  - A step that says nothing is asked once more.
+  - Esc while reading stops before the next step.
+- **The data as the model reads it best** (`format_calendar`, `format_reminders`, `result_text`):
+  - **Start time as it is said, plus a length** ("11 am: Design review, 1 hour"). With "11:00 am to 12:00 pm"
+    ranges the 9B misread times.
+  - **"It is 6:40 pm now" only when the day asked about is today.** With it, a Friday answer said the event
+    "already passed since it's Wednesday evening".
+  - **"3 reminders still to do"**, not "Open reminders, 3". After "Opening Reminders." the model took that
+    for done and said nothing.
+  - **The instruction says any item counts, whatever it is called.** "No meetings on Friday" had been said
+    over an event not named a meeting.
+  - **Past items get a few words each, still by name.** "Say little about them" got "You finished that at
+    nine".
+- **Pointing on the opened app** (`actions.anchors` / `anchor_for`, `turn.py` auto_point):
+  - After an open, the shell sends the new screen's Accessibility elements and the text read off a fresh
+    screenshot, with no image to the model.
+  - Each item read is placed on the screen text that shows its title, and the buddy moves to it when a
+    sentence names it.
+  - Coordinate tags written after an open refer to the old screenshot and are dropped.
+- **The shell** (`Control/QuickActions.swift`):
+  - Reads events with EventKit (repeating events expanded) and open reminders. Access is asked on first use.
+  - Opens apps by alias, bundle id, exact name or closest name (`Core/AppMatch.swift`), and http(s) websites.
+  - Waits until the app is in front with a window, then reads the screen.
+  - For Calendar it presses Cmd+1 or Cmd+2, Cmd+T and Cmd+Right, and only while Calendar is in front. This
+    needs no Automation permission.
+- **Setting:** `actions.enabled`, on by default, with a Home toggle (Settings > Agents > Quick actions).
+- **The agent tools `calendar_today` and `list_reminders`** read through the same EventKit path. AppleScript
+  is kept as the fallback.
+
+**Files**
+- New: `brain/clack_brain/actions.py`, `brain/tests/test_actions.py`, `bench/quick_action_eval.py`.
+- Changed:
+  - Brain: `brain/clack_brain/{turn.py,server.py,settings.py}`, `parse/tags.py`, `agents/tools/builtin.py`,
+    `home/home.html`.
+  - Bench and docs: `bench/fake_shell.py` (`--actions`), `README.md`.
+- In `e5658c5`: `protocol.py`, `protocol/gen_fixtures.py` and the two fixtures,
+  `shell/Clack/Control/QuickActions.swift`, `Core/AppMatch.swift`, `Core/Messages.swift`,
+  `App/TurnController.swift`, `Info.plist`, `Package.swift`, `ClackTests/CoreTests.swift`.
+  `QuickActions.swift` changed again since then (bundle ids).
+
+**Checked**
+- 355 brain tests pass (334 + 21 new). 49 Swift tests pass (44 + 5).
+- With actions off, or for any turn that is not an action, the system prompt is byte-identical to before.
+- `bench/quick_action_eval.py --samples 2`, real 9B, made-up data (`bench/results/quick_actions_*`):
+
+  | Version | Should act | Should not act | Notes |
+  |---|---|---|---|
+  | First version: rule in the system prompt (`try1`) | 6/12 | 4/5 | Refused ("I cannot read your reminders"), opened Preview unasked |
+  | Rule reworded, notes, backstop (`v3`) | 24/24 | 10/10 | Hurt explanations (above) |
+  | Final (`release`, 22 questions) | 32/32 | 12/12 | |
+
+  In the final run:
+  - No refusals, empty answers or invented events.
+  - 0 image tokens re-read.
+  - The `past` run checks that items already over are still named.
+- End to end with `bench/fake_shell.py --actions` against a brain on a scratch `CLACK_HOME` (real speech to
+  text, the 9B and the voice; the shell side answered from a made-up day):
+
+  | Question | First audio | First item |
+  |---|---|---|
+  | "Open my calendar and tell me what I have to do today" | 0.94 s | 3.3 to 3.6 s, buddy on "Dentist" in the opened app |
+  | "Read me my reminders" | 1.38 s | 3.1 s |
+  | "Do I have any meetings on Friday?" | 1.08 s | 3.1 s |
+  | "Open Safari." | 1.37 s, opened | |
+  | "Can you open Spotify and play some jazz?" | 1.99 s, opened by the model | |
+  | A normal question about the screen | 2.12 s, unchanged | |
+
+  Times are measured from letting go.
+
+**Not done**
+- **Not tried in the real app.** Opening apps for real, Calendar's shortcuts, and the Calendars and Reminders
+  permission prompts have not been run in the real app. They need the owner's Mac and permissions (see
+  below).
+- **No new look at an app's screen.** "Open Slack and tell me my unread messages" would need a new image,
+  about 3 to 4 s with a window crop.
+- **Multi-step clicking stays with the agents**, at 5 to 10 s or more per step.
+- **Phrasings the words do not catch go to the model as before.** "Pull up what I've got going on" gets no
+  action.
+
+**Owner checks**
+1. Build and open Clack, hold the talk keys and say "open my calendar and tell me what I have to do today".
+   - The first time, macOS asks for Calendars access. After that, Calendar should come up on today's day
+     view and the answer should go through the events, with the buddy on each.
+2. Try:
+   - "read me my reminders" (asks for Reminders access once).
+   - "open Safari" and "open github.com".
+   - "how does this work?" on a diagram, which should point as before and open nothing.
+3. Times are in `~/Library/Application Support/Clack/metrics/turns.jsonl`: `t_first_audio`,
+   `t_resume_first_token`, `canned`, `screen_skipped`, `hops`.

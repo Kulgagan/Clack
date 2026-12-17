@@ -133,14 +133,18 @@ actor QuickActions {
     /// An app bundle or a website to open.
     private enum Target { case app(URL), web(URL) }
 
-    /// What a target names: an http(s) URL, a known app name (aliases), an installed app of exactly that
-    /// name, a bare domain, or the closest installed app name. Calls: AppMatch, installedApps,
+    /// What a target names: an http(s) URL, an app's bundle id, a known app name (aliases), an installed app of
+    /// exactly that name, a bare domain, or the closest installed app name. Calls: AppMatch, installedApps,
     /// NSWorkspace.urlForApplication. Needs: nothing.
     private func resolve(_ target: String) -> Target? {
         guard !target.isEmpty else { return nil }
         let lower = target.lowercased()
         if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
             return AppMatch.webURL(target).map { .web($0) }
+        }
+        if target.split(separator: ".").count >= 3, !target.contains(" "), !target.contains("/"),
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: target) {
+            return .app(url)  // a bundle id: "com.apple.Safari"
         }
         if let bundle = AppMatch.aliases[AppMatch.key(target)],
            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) {
