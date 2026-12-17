@@ -492,17 +492,20 @@ public struct DriveAction: Codable, Sendable { public var requestId: String; pub
     enum CodingKeys: String, CodingKey { case requestId = "request_id", action, displayId = "display_id", x, y, axId = "ax_id", text, combo, dx, dy }
 }
 /// Brain -> shell: a quick action inside a talk turn (brain/clack_brain/actions.py): open an app or website,
-/// or read the calendar or reminders. Handled by Control/QuickActions.swift; answered with action.result.
+/// read the calendar or reminders (Control/QuickActions.swift), or read the front window's controls for a reply
+/// that clicks through it ("controls", App/TurnController.swift). Answered with action.result.
 public struct ActionRequest: Codable, Sendable {
     public var requestId: String; public var kind: String; public var target: String?
     public var start: String?; public var end: String?; public var view: String?; public var day: String?
-    public var displayId: UInt32?
-    enum CodingKeys: String, CodingKey { case requestId = "request_id", kind, target, start, end, view, day, displayId = "display_id" }
+    public var displayId: UInt32?; public var withText: Bool?
+    enum CodingKeys: String, CodingKey {
+        case requestId = "request_id", kind, target, start, end, view, day, displayId = "display_id", withText = "with_text"
+    }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, kind: String, target: String? = nil, start: String? = nil, end: String? = nil,
-                view: String? = nil, day: String? = nil, displayId: UInt32? = nil) {
+                view: String? = nil, day: String? = nil, displayId: UInt32? = nil, withText: Bool? = nil) {
         self.requestId = requestId; self.kind = kind; self.target = target; self.start = start; self.end = end
-        self.view = view; self.day = day; self.displayId = displayId
+        self.view = view; self.day = day; self.displayId = displayId; self.withText = withText
     }
 }
 /// Brain -> shell: drive mode on/off (arms the kill switch).

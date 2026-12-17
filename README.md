@@ -70,7 +70,8 @@ curl -fsSL https://raw.githubusercontent.com/Kulgagan/Clack/main/scripts/install
         <li><b>Sketch a diagram</b> when there's nothing on screen to point at, and walk you through a task one step at a time.</li>
         <li><b>Build a 3D model</b> you can turn and click, then answer questions about the part you clicked.</li>
         <li><b>Draft a reply</b> straight into the app you're in: "reply saying I can make Thursday".</li>
-        <li><b>Open apps and check your day:</b> "open my calendar and tell me what I have today" opens Calendar, reads your events and points at each one as it says it.</li>
+        <li><b>Open apps and check your day:</b> "what do I have today?" opens Calendar, reads your events and points at each one as it says it.</li>
+        <li><b>Do things for you:</b> "turn on dark mode" or "open Notes and start a note that says buy eggs". The buddy clicks through the app while you watch; move the mouse to take over.</li>
         <li><b>Remember you</b> in plain markdown files you can read and edit.</li>
         <li><b>Run tasks</b> (opt-in): reminders, notes, calendar, routines and MCP tools, asking before it changes anything.</li>
       </ul>
@@ -220,7 +221,8 @@ free the space (about 13 GB):
 | Type a question instead | Double-tap <kbd>⌃</kbd> |
 | Dictate into any text field | Hold <kbd>fn</kbd> <kbd>⌃</kbd>; double-tap it for hands-free |
 | Draft a reply into the focused field | Hold <kbd>⌃</kbd> <kbd>⌥</kbd>: "reply saying I can make Thursday" |
-| Open an app, or check your day | Hold <kbd>⌃</kbd> <kbd>⌥</kbd>: "open Spotify", "open my calendar and tell me what I have today" |
+| Open an app, or check your day | Hold <kbd>⌃</kbd> <kbd>⌥</kbd>: "open Spotify", "what do I have today?" |
+| Have it do something | Hold <kbd>⌃</kbd> <kbd>⌥</kbd>: "turn on dark mode", "add call mom to my reminders". Move the mouse or press <kbd>Esc</kbd> to stop it |
 | Stop it talking | <kbd>Esc</kbd>, or press the keys again |
 | Settings, history, memory, dictionary, routines | Menu bar > Open Home, or <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>A</kbd> |
 | Agents (off by default) | Home > Settings > Agents, then "add a reminder to..." |
@@ -241,7 +243,7 @@ Every hotkey can be rebound in Home > Settings.
 | **Python 3.12, FastAPI, uv** | The brain, its local WebSocket server, and its packaging |
 | **MLX, mlx-lm, mlx-vlm, parakeet-mlx, mlx-audio** | Every model, on the Apple GPU |
 | **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
-| **pytest, Swift Testing, `bench/`** | 355 Python tests, 49 Swift tests and 15 benchmark scripts |
+| **pytest, Swift Testing, `bench/`** | 359 Python tests, 49 Swift tests and 16 benchmark scripts |
 | **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
 | **GitHub Actions** | Builds and publishes the app for every version tag, for the install command to fetch |
 
@@ -330,14 +332,25 @@ log of what was on screen and writes a summary of each day.
 labeled parts). Clack checks it, gives the model one chance to repair any errors, and shows it
 with Three.js. Click a part and Clack answers about that part.
 
-**Quick actions.** "Open my calendar and tell me what I have today" is understood from the words alone, with no
-model call. As soon as you let go, Clack says "Opening your calendar.", opens Calendar on today, and reads your
-events with Apple's EventKit (a few milliseconds). Then the model writes the answer from those events and
+**Quick actions.** "What do I have today?" is understood from the words alone, with no model call. As soon
+as you let go, Clack says "Opening your calendar.", opens Calendar on today, and reads your events with
+Apple's EventKit (a few milliseconds). Then the model writes the answer from those events and
 nothing else: it never reads the screen again, which would cost it 6 to 9 s. While it talks, the buddy points at
 each event in Calendar, found by its title in the text on screen. "Open Safari." just opens Safari. For other
 requests the model can write the same `[OPEN:...]` and `[LOOKUP:...]` tags itself. Quick actions only open
-things and read; anything that changes something stays with the agents. They are on by default (Home >
-Settings > Agents > Quick actions).
+things and read. They are on by default (Home > Settings > Agents > Quick actions).
+
+**Doing things for you.** An order like "turn on dark mode" is done one step at a time.
+1. Clack says "On it.".
+2. The model gets the front window's buttons, switches and fields as a numbered text list (from the
+   Accessibility API, much cheaper for it than a screenshot) and picks one: `[OPEN:System Settings]`,
+   `[CLICK:#9]`, `[TYPE:buy eggs]` or `[KEY:return]`.
+3. The buddy flies to the control and presses it.
+4. Clack reads the window again, and the model takes the next step.
+
+Each step takes about 3 s on the 9B, so dark mode (open System Settings, Appearance, Dark) is done in about
+10 to 13 s. It never asks before clicking: moving the mouse or pressing Esc stops it at once ("Okay, you've
+got it."). "How do I..." questions still get the pointing walkthrough instead.
 
 **Agents (opt-in).** A local tool loop with jobs, routines, MCP connectors and Apple's
 Reminders, Notes and Calendar. Anything that changes something asks first (you can answer

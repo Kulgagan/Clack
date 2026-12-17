@@ -235,10 +235,22 @@ class Brain:
 
     async def send(self, m):
         self.sent.append(m)
-        if isinstance(m, P.ActionRequest):
+        if isinstance(m, (P.ActionRequest, P.DriveAction)):
             asyncio.get_running_loop().call_soon(lambda: asyncio.ensure_future(self._answer(m)))
 
+    windows: list = []  # (app, window, elements) the act loop's controls reads return, in order
+
     async def _answer(self, m):
+        if isinstance(m, P.DriveAction):
+            self.requests.resolve(P.DriveResult(request_id=m.request_id, ok=True, method="ax"))
+            return
+        if m.kind == "controls":  # a read with text is the same window again, plus its text
+            if not m.with_text:
+                self.last_window = self.windows.pop(0) if self.windows else ("Finder", "", [])
+            app, win, els = self.last_window
+            self.requests.resolve(P.ActionResult(request_id=m.request_id, app=P.FrontApp(name=app), window_title=win,
+                                                 elements=els))
+            return
         if m.kind == "open":
             res = (P.ActionResult(request_id=m.request_id, ok=False, error=self.open_error) if self.open_error else
                    P.ActionResult(request_id=m.request_id, app=P.FrontApp(name="Calendar"), screen_text=[
@@ -475,4 +487,100 @@ def test_a_calendar_question_stops_the_screenshot_read_and_leaves_it_out():
     assert eng.cancelled >= 1 and t.metrics["screen_skipped"] and t.metrics["canned"]
     user, assistant, result = eng.frags[0].messages
     assert len(user.content) == 1 and "read me my reminders" in user.content[0].text  # no screenshot, no screen line
-    assert assistant.content == "Let me check your reminders. [LOOKUP:reminders]" and "reminders still to do" in result.content
+    assert assistant.content == "Opening Reminders. [OPEN:Reminders] [LOOKUP:reminders]"  # it comes up on screen too
+    assert "reminders still to do" in result.content
+
+
+
+# ------------------------------------------------------------------ the act loop
+def ax(i, role, title, y, value=""):
+    return P.AXElement(id=i, role=role, title=title, value=value, frame=[100, y, 160, 22])
+
+
+def test_orders_start_the_act_loop_and_questions_do_not():
+    for q in ("turn on dark mode", "Open Notes and start a new note", "click the blue button", "go back",
+              "can you turn off bluetooth", "add buy milk to my reminders list"):
+        assert A.do_intent(q), q
+    assert A.changes_something("add buy milk to my reminders") and not A.changes_something("open my calendar and read it")
+    for q in ("how do I turn on dark mode?", "what is this?", "explain this diagram", "reply saying I can make it",
+              "where is the export button?", "find the export button", "why is it slow?"):
+        assert not A.do_intent(q), q
+
+
+def test_controls_are_numbered_in_reading_order_with_their_state():
+    els = [Element.from_dict(e.model_dump()) for e in (
+        ax(7, "AXRadioButton", "Dark", 300, "0"), ax(3, "AXButton", "Back", 40), ax(9, "AXStaticText", "Appearance", 120),
+        ax(4, "AXTextField", "", 40, "flights"), ax(5, "AXGroup", "ignored", 60), ax(8, "AXRadioButton", "Light", 300, "1"))]
+    cs = A.controls_from(els, [])
+    assert [c.line() for c in cs] == ['#1 button "Back"', '#2 field "field" (now: flights)', '#3 text "Appearance"',
+                                      '#4 option "Dark" (off)', '#5 option "Light" (on)']
+    assert A.find_control("#4", cs).label == "Dark" and A.find_control("light", cs).n == 5
+    assert A.find_control("#40", cs) is None
+    # few Accessibility controls (a web page): lines of screen text become clickable too
+    words = [Element(id=1_000_000, role="AXStaticText", frame=(10, 500, 80, 16), title="Sign in")]
+    assert A.controls_from(els[:1], words)[-1].line() == '#2 text "Sign in"'
+
+
+def test_the_act_loop_clicks_through_an_app_step_by_step():
+    b = Brain()
+    b.windows = [
+        ("System Settings", "Wi-Fi", [ax(1, "AXStaticText", "Wi-Fi", 100), ax(2, "AXStaticText", "Appearance", 140)]),
+        ("System Settings", "Appearance", [ax(1, "AXRadioButton", "Light", 300, "1"), ax(2, "AXRadioButton", "Dark", 300, "0")]),
+        ("System Settings", "Appearance", [ax(1, "AXRadioButton", "Light", 300, "0"), ax(2, "AXRadioButton", "Dark", 300, "1")]),
+    ]
+    b, eng, t = run_reply([
+        "Opening System Settings. [OPEN:System Settings] Then I will",
+        "Going to Appearance. [CLICK:#2]",
+        "Turning on Dark. [CLICK:Dark]",
+        "Dark mode is on now. [SEEN:x]",
+    ], brain=b, transcript="turn on dark mode")
+    assert t.metrics["act"] and t.metrics["act_steps"] == 3 and len(eng.frags) == 4
+    assert sentences(b) == ["On it.", "Opening System Settings.", "Going to Appearance.", "Turning on Dark.",
+                            "Dark mode is on now."]
+    first_result = eng.frags[1].messages[1].content
+    assert "Opened System Settings." in first_result and '#2 text "Appearance"' in first_result
+    assert "Clicked option \"Dark\"." in eng.frags[3].messages[1].content and '"Dark" (on)' in eng.frags[3].messages[1].content
+    clicks = [m for m in b.sent if isinstance(m, P.DriveAction)]
+    assert [(c.action, c.ax_id) for c in clicks] == [("press", 2), ("press", 2)]
+    sessions = [m.active for m in b.sent if isinstance(m, P.DriveSessionMsg)]
+    assert sessions == [True, False]  # armed for the clicks, off when the reply ends
+    assert not [m for m in b.sent if isinstance(m, P.OverlayPoint)]  # the buddy leads the clicks instead
+
+
+def test_moving_the_mouse_stops_the_act_loop():
+    async def go():
+        b = Brain()
+        b.windows = [("Notes", "Notes", [ax(1, "AXButton", "New Note", 40)])] * 3
+        o = TurnOrchestrator(b)
+        eng = StepEngine(["Opening Notes. [OPEN:Notes]", "Making a new note. [CLICK:#1]", "Done. [SEEN:x]"])
+        o.conv_engine, o.conv = eng, Conv()
+        b.speak_lines = []
+
+        async def speak(text):
+            b.speak_lines.append(text)
+
+        b.speak = speak
+
+        async def finish(t, *a):
+            pass
+
+        o._finish = finish
+        begin = P.TurnBegin.model_validate(json.loads((FIXTURES / "turn.begin.json").read_text()))
+        t = Turn(id="t1", mode="talk", begin=begin)
+        t.transcript = "open notes and make a new note"
+        t.actions = A.TurnActions(o, t)
+        t.actions.plan(t.transcript)
+        o.replying = t
+        t.gen_task = asyncio.create_task(o._generate(t, []))
+        for _ in range(200):
+            await asyncio.sleep(0.01)
+            if t.actions.driving:
+                break
+        handled = await o.on_drive_killed("mouse_moved")
+        await asyncio.wait_for(t.gen_task, 5)
+        return b, eng, t, handled
+
+    b, eng, t, handled = asyncio.run(go())
+    assert handled and t.interrupted and t.actions.killed
+    assert b.speak_lines == ["Okay, you've got it."]
+    assert len(eng.frags) <= 3 and "Done." not in " ".join(sentences(b))

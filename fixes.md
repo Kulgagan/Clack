@@ -1329,3 +1329,87 @@ from the Mac (EventKit), and pointing on the opened app uses the text on screen.
    - "how does this work?" on a diagram, which should point as before and open nothing.
 3. Times are in `~/Library/Application Support/Clack/metrics/turns.jsonl`: `t_first_audio`,
    `t_resume_first_token`, `canned`, `screen_skipped`, `hops`.
+
+## 23. Clack clicks through apps for you (the act loop), and calendar questions open Calendar
+
+*2026-12-16, not committed yet*
+
+**What was asked.** After entry 22 the owner asked whether they had anything to do on their calendar.
+Clack answered from the data, but Calendar never came up. They want Clack to open the app on screen, and,
+more generally, "click what is necessary to do the action".
+
+**Owner's decision.** No permission prompts for clicks, not even for send or delete buttons. Moving the
+mouse or pressing Esc stops it at once.
+
+**What changed**
+- **Calendar and reminder questions always open the app.** "Do I have anything on my calendar?" now opens
+  Calendar on the day asked about, the same way "open my calendar and ..." did. "Don't open it" still keeps
+  it closed.
+- **The act loop** (`actions.py` `do_intent`, `TurnActions.act` / `read_controls` / `do_note`, `turn.py`). An
+  order ("turn on dark mode", "open Notes and start a new note that says ...", "add call mom to my
+  reminders", "click the blue button") is done step by step:
+  1. Clack says "On it." at once, and the model's reply starts with the same words.
+  2. The prompt gets a note with the rules and the front window's controls as numbered text lines, such as
+     `#18 checkbox "Wi-Fi" (on)`. They come from the Accessibility snapshot taken at the start of the turn.
+     The screenshot is left out if it is not read yet.
+  3. The model writes a few words and one tag: `[OPEN:app]`, `[CLICK:#n]`, `[TYPE:text]` (or `[WRITE:...]`)
+     or `[KEY:combo]`.
+  4. The reply stops there. The buddy flies to the control and it is pressed (an Accessibility press, else
+     a click). Clack waits 0.5 s, then reads the window's controls again: screen text too when Accessibility
+     names fewer than 6, as on web pages.
+  5. The result comes back as a tool response ("Clicked option "Dark". Now in System Settings (Appearance):
+     ..."), with "Nothing changed on screen" when that is so.
+  6. At most 8 steps. It ends when the reply says it is done without a tag.
+  - Questions ("how do I turn on dark mode?") still get the pointing walkthrough, and drafts ("reply
+    saying ...") still go into `[TYPE]...[/TYPE]`.
+  - An order that changes something ("add ... to my reminders") goes to the act loop, not the reminders read.
+  - Name-based auto-pointing is off in an act reply: the buddy leads the clicks instead.
+- **Taking over.** Drive mode (`DriveSession.swift`, Phase 6) is armed for the reply's clicks and turned off
+  when it ends. Its kill switch (mouse moved over 5 pt, Esc, the talk chord) now goes to the reply
+  (`TurnOrchestrator.on_drive_killed`): it stops at once and says "Okay, you've got it." Agent jobs still get
+  their own kill.
+- **Shell:** `action.request` kind `controls` (`App/TurnController.swift` `readControls`). It reads the front
+  window's Accessibility elements and makes their ids the ones `drive.action` presses, with an optional text
+  read (`with_text`). `drive.result` replies go to the waiting reply (`ShellRequests.owns`).
+- **The system prompt is still unchanged.** The rules only go into an act reply's prompt.
+
+**What made the 9B able to do it** (`bench/act_eval.py`: a simulated Mac where System Settings, Notes,
+Reminders and Safari are small state machines answering like the shell; the real model and the real
+`TurnActions.act`; 8 tasks x 2):
+- **At first 3 of 16 were done.** It argued instead of acting ("I can't turn off Wi-Fi from the Safari
+  controls you have open"), wrote `[TYPE:...]` for typing, and clicked the same control again and again.
+- **Fixes:**
+  - "You can open any app and click anything; never say you cannot".
+  - Where Mac settings live.
+  - A worked example on a task the eval does not test (Do Not Disturb).
+  - `[TYPE:text]` accepted.
+  - "Nothing changed on screen".
+  - The reply starting "On it." (the remaining refusals were all first steps).
+- **Now 14 of 16, median 3 steps per task.** Dark mode, Bluetooth, mute, Wi-Fi, a new note with text, and a
+  reminder all go through System Settings or the app. The two misses come partly from the simulation: its
+  Back button changes nothing, and its address bar ignores typing until it is clicked.
+- **Times.** The first step's tag comes 2.4 s after the words are in (median). Each later step is 2.0 s of
+  model time. In the app each click adds about 0.45 s of buddy flight, 0.5 s of settling and about 0.3 s to
+  read the window, so a 3-step task like dark mode takes about 10 to 13 s. "On it." is said within about
+  1 s.
+
+**Files**
+- Brain: `brain/clack_brain/{actions.py,turn.py,server.py,protocol.py}`, `parse/tags.py`.
+- Shell: `shell/Clack/{App/TurnController.swift,Core/Messages.swift}`.
+- Protocol: `protocol/gen_fixtures.py`, `protocol/fixtures/action.request.json`.
+- Bench: `bench/act_eval.py` (new).
+- Tests: `brain/tests/test_actions.py`, 4 more:
+  - Orders vs questions.
+  - Controls in reading order with their state.
+  - The loop clicking through System Settings with a fake shell (drive mode on, then off).
+  - Moving the mouse stops it.
+
+**Checked**
+- 359 brain tests and 49 Swift tests pass. `build/Clack.app` builds and signs.
+
+**Not done**
+- **Not run in the real app on real windows.** How each app exposes its controls through Accessibility is
+  only known once the owner tries it.
+- **Apps that name little through Accessibility** (some Electron apps, canvases) fall back to clicking
+  screen text, and the model never sees an image during the loop.
+- **Menus in the menu bar are not listed.** Keyboard shortcuts (`[KEY:cmd+n]`) cover the common ones.

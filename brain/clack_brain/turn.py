@@ -29,6 +29,7 @@ Used by: server.Brain (brain.turns; routes turn messages and audio here),
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 import re
 import time
@@ -643,6 +644,20 @@ class TurnOrchestrator:
         if not quiet:
             await self.status("idle")
 
+    async def on_drive_killed(self, reason: str) -> bool:
+        """drive.killed while a reply was clicking for the user (they moved the mouse or pressed Esc): stop it
+        and say so. False when no reply was driving (an agent job's drive, agents/loop.py).
+        Calls: interrupt, Brain.speak. Needs: the reply's TurnActions."""
+        r = self.replying
+        if r is None or r.actions is None or not r.actions.driving:
+            return False
+        r.actions.killed = True
+        r.actions.driving = False  # the shell has already turned drive mode off
+        await self.interrupt("drive_killed", quiet=True)
+        await self.status("idle")
+        await self.b.speak("Okay, you've got it.")
+        return True
+
     async def _abandon(self, t: Turn) -> None:
         """Cancel quietly: no reply, nothing added to history. A screenshot, crop or screen line of this
         turn still being read is stopped (at the next 128-token chunk), so the next turn does not wait for it.
@@ -762,7 +777,8 @@ class TurnOrchestrator:
             # there when the reply asks for it with [LOOKUP].
             t.actions = A.TurnActions(self, t)
             t.actions.plan(t.transcript)
-            if t.actions.without_model and not t.strokes:
+            act_unread = t.actions.doing and "t_warm_done" not in t.metrics  # its screenshot is still being read
+            if (t.actions.without_model or act_unread) and not t.strokes:
                 # The answer comes from the data (or there is none: "Open Safari."), not the screen: stop reading
                 # the screenshot (it can still take a few seconds after a short question) and leave it out.
                 t.skip_screen = True
@@ -802,7 +818,8 @@ class TurnOrchestrator:
             async with self._conv_lock:  # back to the history: this turn's message is only the words
                 await self.conv_engine.rollback(self.conv, self.l2_mark)
             t.l3 = []
-            await self._generate(t, [TextPart(builder.user_said(t.transcript))])
+            note = t.actions.hint()  # the act loop's rules and controls; "" for the others
+            await self._generate(t, ([TextPart(note)] if note else []) + [TextPart(builder.user_said(t.transcript))])
             return
         if not t.l3:
             # no screenshot (capture failed or typed turn without one): text-only turn
@@ -1035,8 +1052,8 @@ class TurnOrchestrator:
             """
             nonlocal n_auto
             due, auto_due[0] = auto_due[0], None
-            if due is None or not (auto_on or t.screen_changed):
-                return
+            if due is None or not (auto_on or t.screen_changed) or (t.actions is not None and t.actions.doing):
+                return  # (in an act reply the buddy leads each click instead)
             idx, text = due
             if (idx in tagged or t.diagram_id or t.spoken_idx > idx or n_visual + n_auto >= MAX_VISUAL_TAGS
                     or not (t.strokes or n_visual or asked_about_screen or t.screen_changed
@@ -1151,18 +1168,22 @@ class TurnOrchestrator:
                         pending.append((idx, msg))
                 elif p.name == "AGENT":
                     t.agent_tasks.append(p.text)
+                elif t.actions is not None and t.actions.is_step(p.name):
+                    t.mark("t_first_step")
+                    lookup[0] = (p.name, p.text, ev.raw)  # act loop: the loop below does it and goes on from there
                 elif p.name == "OPEN" and t.actions is not None:
                     t.actions.open(p.text)
                 elif p.name == "LOOKUP" and t.actions is not None and hops < A.MAX_HOPS and t.actions.is_new(p.text):
                     t.mark("t_lookup")
-                    lookup[0] = (p.text, ev.raw)  # the loop below stops the reply here and goes on with the result
+                    lookup[0] = ("LOOKUP", p.text, ev.raw)  # the loop below stops the reply here, goes on with the result
 
         gen_stats = None
-        lookup: list[tuple[str, str] | None] = [None]  # (argument, raw tag) of a [LOOKUP] the reply just wrote
+        lookup: list[tuple[str, str, str] | None] = [None]  # (tag, argument, raw) of a [LOOKUP] or act step just written
         hops = 0
         step_start = 0  # where this step's text starts in t.full_text (each step is its own assistant message)
         frag = Fragment(open_parts=final)
         canned = t.actions.canned() if t.actions is not None else None
+        first_params = params
         retried = False  # a step after a [LOOKUP] that said nothing is asked once more
         said_before = 0
         if canned is not None:
@@ -1174,7 +1195,15 @@ class TurnOrchestrator:
             t.tags_log += [{"name": e.name, "args": e.args} for e in parse_all(written) if isinstance(e, Tag)]
             await say(said)
             if arg:
-                lookup[0] = (arg, f"[LOOKUP:{arg}]")
+                lookup[0] = ("LOOKUP", arg, f"[LOOKUP:{arg}]")
+        elif t.actions is not None and t.actions.doing:
+            # The act loop: say something at once (its first step needs the window's controls read, ~2 s), and
+            # start the model's reply with the same words, so it acts instead of explaining why it can't.
+            await say(A.ACK.strip())
+            for c in chunker.flush():
+                await emit_chunk(c)
+            t.full_text = A.ACK
+            first_params = dataclasses.replace(params, answer_prefix=A.ACK)
         try:
             try:
                 while True:
@@ -1182,7 +1211,7 @@ class TurnOrchestrator:
                         canned = None  # nothing to generate before the read: straight to it
                         stream = None
                     else:
-                        stream = eng.generate(conv, frag, params)
+                        stream = eng.generate(conv, frag, first_params if hops == 0 else params)
                     try:
                         async for piece in (stream if stream is not None else _no_pieces()):
                             t.mark("t_first_token")
@@ -1209,7 +1238,7 @@ class TurnOrchestrator:
                         continue
                     if t.interrupted or lookup[0] is None:
                         break
-                    (arg, raw), lookup[0] = lookup[0], None
+                    (tag, arg, raw), lookup[0] = lookup[0], None
                     hops += 1
                     # Say what is written so far ("Opening your calendar.") while the data is read: the chunker
                     # would hold a first sentence this short until more text came, after the read.
@@ -1218,7 +1247,7 @@ class TurnOrchestrator:
                         await emit_chunk(c)
                     if gen_stats is None and stream is not None:
                         gen_stats = conv.last_stats  # the turn's metrics keep the first step's prompt read
-                    frag = await self._lookup_step(t, arg, raw, step_start, user_parts=final if hops == 1 and
+                    frag = await self._lookup_step(t, tag, arg, raw, step_start, user_parts=final if hops == 1 and
                                                    t.metrics.get("canned") else None)
                     if frag is None:  # interrupted while reading
                         break
@@ -1241,6 +1270,8 @@ class TurnOrchestrator:
             if gen_stats is None and t.metrics.get("t_first_token") is not None:  # the model ran in this reply
                 gen_stats = conv.last_stats
         finally:
+            if t.actions is not None:
+                await t.actions.stop_driving()
             if not t.interrupted:
                 for ev in parser.finish():
                     await handle(ev)
@@ -1273,11 +1304,12 @@ class TurnOrchestrator:
             await asyncio.gather(*visual_tasks, return_exceptions=True)
         await self._finish(t, gen_stats, spec)
 
-    async def _lookup_step(self, t: Turn, arg: str, raw: str, start: int = 0,
+    async def _lookup_step(self, t: Turn, tag: str, arg: str, raw: str, start: int = 0,
                            user_parts: list | None = None) -> Fragment | None:
-        """After a [LOOKUP]: read the data (usually read ahead at release), then the next step of the same
-        reply: what this step wrote (from `start` in t.full_text) up to the tag, and the result as a tool
-        response. Only those tokens are new to the model. None if the turn was interrupted while waiting.
+        """After a [LOOKUP] or an act-loop step ([OPEN], [CLICK], [WRITE], [KEY] in an act reply): read the data
+        (usually read ahead at release) or do the step, then the next step of the same reply: what this step
+        wrote (from `start` in t.full_text) up to the tag, and the result as a tool response. Only those tokens
+        are new to the model. None if the turn was interrupted (or the user took over) while waiting.
         user_parts: a reply Clack started itself (canned) has not closed the user's message yet; these are its
         last parts (screen line, words), closed here in front of the reply's start.
 
@@ -1286,7 +1318,7 @@ class TurnOrchestrator:
         cut = t.full_text.rfind(raw, start)
         if cut >= 0:
             t.full_text = t.full_text[: cut + len(raw)]
-        reading = asyncio.create_task(t.actions.lookup(arg))
+        reading = asyncio.create_task(t.actions.lookup(arg) if tag == "LOOKUP" else t.actions.act(tag, arg))
         while not reading.done():
             await asyncio.wait({reading}, timeout=0.1)
             if t.interrupted:
@@ -1294,6 +1326,8 @@ class TurnOrchestrator:
                 return None
         t.mark("t_lookup_data")
         text = reading.result()
+        if t.actions.killed:
+            return None
         msgs = [ChatMessage("assistant", t.full_text[start:]), A.tool_message(text)]
         if user_parts is not None:  # the screenshot stays read: only what follows it is new
             conv = self.conv

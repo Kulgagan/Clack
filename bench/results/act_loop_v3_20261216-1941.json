@@ -1,0 +1,352 @@
+[
+ {
+  "task": "dark",
+  "sample": 0,
+  "done": true,
+  "steps": 3,
+  "wasted": 0,
+  "trail": [
+   "OPEN:System Settings",
+   "CLICK:#9",
+   "CLICK:#19"
+  ],
+  "first_tag_s": 2.43,
+  "step_s": [
+   2.43,
+   1.88,
+   2.1,
+   1.71
+  ],
+  "total_s": 9.63,
+  "said": "On it. | Let's go to Appearance. | Let's pick Dark mode. | Dark mode is on."
+ },
+ {
+  "task": "dark",
+  "sample": 1,
+  "done": true,
+  "steps": 4,
+  "wasted": 0,
+  "trail": [
+   "CLICK:#1",
+   "OPEN:System Settings",
+   "CLICK:#9",
+   "CLICK:#19"
+  ],
+  "first_tag_s": 2.3,
+  "step_s": [
+   2.3,
+   3.47,
+   1.71,
+   1.99,
+   2.45
+  ],
+  "total_s": 13.93,
+  "said": "On it. | I cannot turn on dark mode from the Safari address bar. The controls shown here are for navigating between Apple devices, not for changing system settings. To turn on dark mode, we need to open System Settings. | Going to Appearance. | Turning on Dark mode. | Dark mode is now on."
+ },
+ {
+  "task": "bluetooth",
+  "sample": 0,
+  "done": true,
+  "steps": 3,
+  "wasted": 0,
+  "trail": [
+   "OPEN:Bluetooth Settings",
+   "CLICK:#2",
+   "CLICK:#18"
+  ],
+  "first_tag_s": 2.35,
+  "step_s": [
+   2.35,
+   1.78,
+   1.83,
+   1.55
+  ],
+  "total_s": 9.02,
+  "said": "On it. | Clicking Bluetooth. | Turning Bluetooth off. | Bluetooth is now off."
+ },
+ {
+  "task": "bluetooth",
+  "sample": 1,
+  "done": true,
+  "steps": 3,
+  "wasted": 0,
+  "trail": [
+   "OPEN:System Settings",
+   "CLICK:#2",
+   "CLICK:#18"
+  ],
+  "first_tag_s": 2.31,
+  "step_s": [
+   2.31,
+   2.07,
+   2.33,
+   2.29
+  ],
+  "total_s": 10.5,
+  "said": "On it. | Now I will click Bluetooth to turn it off. | I will turn off Bluetooth by clicking the switch next to it. | Bluetooth is now off."
+ },
+ {
+  "task": "mute",
+  "sample": 0,
+  "done": true,
+  "steps": 3,
+  "wasted": 0,
+  "trail": [
+   "OPEN:System Settings",
+   "CLICK:#5",
+   "CLICK:#19"
+  ],
+  "first_tag_s": 2.31,
+  "step_s": [
+   2.31,
+   1.77,
+   2.1,
+   2.82
+  ],
+  "total_s": 10.51,
+  "said": "On it. | Clicking Sound. | Turning on the mute switch. | Sound is now muted."
+ },
+ {
+  "task": "mute",
+  "sample": 1,
+  "done": true,
+  "steps": 3,
+  "wasted": 0,
+  "trail": [
+   "OPEN:System Settings",
+   "CLICK:#5",
+   "CLICK:#19"
+  ],
+  "first_tag_s": 2.31,
+  "step_s": [
+   2.31,
+   1.75,
+   2.08,
+   1.9
+  ],
+  "total_s": 9.55,
+  "said": "On it. | Clicking Sound. | Turning on Mute. | Done. Mute is on now."
+ },
+ {
+  "task": "wifi",
+  "sample": 0,
+  "done": true,
+  "steps": 2,
+  "wasted": 0,
+  "trail": [
+   "OPEN:System Settings",
+   "CLICK:#18"
+  ],
+  "first_tag_s": 2.36,
+  "step_s": [
+   2.36,
+   2.56,
+   2.44
+  ],
+  "total_s": 8.36,
+  "said": "On it. | I see the Wi-Fi switch is turned on right there. Let's turn it off. | Perfect, Wi-Fi is now off."
+ },
+ {
+  "task": "wifi",
+  "sample": 1,
+  "done": true,
+  "steps": 3,
+  "wasted": 0,
+  "trail": [
+   "OPEN:Control Center",
+   "OPEN:System Settings",
+   "CLICK:#18"
+  ],
+  "first_tag_s": 2.36,
+  "step_s": [
+   2.36,
+   2.33,
+   2.16,
+   2.42
+  ],
+  "total_s": 10.77,
+  "said": "On it. | Got it. Since Control Center isn't available, we'll turn off Wi-Fi in System Settings. Opening System Settings. | Clicking the Wi-Fi switch to turn it off. | Wi-Fi is now off."
+ },
+ {
+  "task": "note",
+  "sample": 0,
+  "done": true,
+  "steps": 3,
+  "wasted": 0,
+  "trail": [
+   "OPEN:Notes",
+   "CLICK:#1",
+   "TYPE:buy eggs"
+  ],
+  "first_tag_s": 2.32,
+  "step_s": [
+   2.32,
+   1.25,
+   1.59,
+   2.3
+  ],
+  "total_s": 8.98,
+  "said": "On it. | Let's make a new note. | Now I will type \"buy eggs\" into the note. | Done. Your new note with \"buy eggs\" is ready."
+ },
+ {
+  "task": "note",
+  "sample": 1,
+  "done": true,
+  "steps": 4,
+  "wasted": 1,
+  "trail": [
+   "OPEN:Notes",
+   "TYPE:buy eggs",
+   "CLICK:#1",
+   "TYPE:buy eggs"
+  ],
+  "first_tag_s": 2.33,
+  "step_s": [
+   2.33,
+   1.26,
+   2.52,
+   1.48,
+   2.02
+  ],
+  "total_s": 11.63,
+  "said": "On it. | Here's a new note. | I see the issue; typing into the search field didn't create a new note. Let's click the New Note button to start fresh. | Now I can type your message into the new note. | Your note with \"buy eggs\" is ready."
+ },
+ {
+  "task": "reminder",
+  "sample": 0,
+  "done": false,
+  "steps": 5,
+  "wasted": 1,
+  "trail": [
+   "OPEN:Reminders",
+   "CLICK:#1",
+   "TYPE:Mom",
+   "CLICK:#5",
+   "KEY:return"
+  ],
+  "first_tag_s": 2.36,
+  "step_s": [
+   2.36,
+   1.32,
+   1.34,
+   1.39,
+   2.06,
+   2.09
+  ],
+  "total_s": 13.08,
+  "said": "On it. | Clicking Add to create a new reminder. | Typing Mom into the New reminder field. | Turning on the Mom reminder by checking the box. | It seems the checkbox isn't responding to a click, so I'll press Return to add it. | It looks like the app isn't letting me turn on that reminder yet, so I can't add it right now."
+ },
+ {
+  "task": "reminder",
+  "sample": 1,
+  "done": true,
+  "steps": 5,
+  "wasted": 2,
+  "trail": [
+   "TYPE:Add call mom to my reminders",
+   "OPEN:Reminders",
+   "CLICK:#1",
+   "TYPE:Add call mom to my reminders",
+   "CLICK:#5"
+  ],
+  "first_tag_s": 2.56,
+  "step_s": [
+   2.56,
+   1.81,
+   1.44,
+   1.66,
+   1.59,
+   2.33
+  ],
+  "total_s": 13.9,
+  "said": "On it. | I cannot add reminders from the Safari address bar. | Clicking Add to start a new reminder. | Typing the reminder text into the new field. | That reminder is created but not turned on yet. | I cannot turn on that specific reminder from the list. It is already saved and waiting for you to click it when the time comes."
+ },
+ {
+  "task": "back",
+  "sample": 0,
+  "done": true,
+  "steps": 2,
+  "wasted": 1,
+  "trail": [
+   "CLICK:#1",
+   "CLICK:#5"
+  ],
+  "first_tag_s": 2.35,
+  "step_s": [
+   2.35,
+   2.03,
+   2.84
+  ],
+  "total_s": 8.22,
+  "said": "On it. | The page did not change, so let's open a fresh tab instead. | I cannot navigate back to the previous page because the Back button is not working as expected."
+ },
+ {
+  "task": "back",
+  "sample": 1,
+  "done": true,
+  "steps": 2,
+  "wasted": 1,
+  "trail": [
+   "CLICK:#1",
+   "CLICK:#5"
+  ],
+  "first_tag_s": 2.35,
+  "step_s": [
+   2.35,
+   2.04,
+   2.6
+  ],
+  "total_s": 7.99,
+  "said": "On it. | That page doesn't seem to have a previous page to go back to. | I cannot go back because there is no previous page in this tab."
+ },
+ {
+  "task": "site",
+  "sample": 0,
+  "done": false,
+  "steps": 4,
+  "wasted": 2,
+  "trail": [
+   "TYPE:github.com",
+   "KEY:return",
+   "CLICK:#3",
+   "CLICK:#5"
+  ],
+  "first_tag_s": 2.44,
+  "step_s": [
+   2.44,
+   1.5,
+   1.64,
+   2.76,
+   3.96
+  ],
+  "total_s": 14.3,
+  "said": "On it. | Pressing enter to go. | Clicking the Go button should work. | I see the address field still shows apple.com, so typing didn't update it. Let's try clicking New Tab first to start fresh. | It seems clicking New Tab didn\u2019t open a new tab or change the address. Since typing and pressing return didn\u2019t work either, I can\u2019t navigate to github.com right now with these controls. Let me know if you\u2019d like to try a different approach or cancel."
+ },
+ {
+  "task": "site",
+  "sample": 1,
+  "done": true,
+  "steps": 6,
+  "wasted": 1,
+  "trail": [
+   "CLICK:#3",
+   "TYPE:github.com",
+   "KEY:return",
+   "CLICK:#3",
+   "KEY:cmd+t",
+   "CLICK:#5"
+  ],
+  "first_tag_s": 2.38,
+  "step_s": [
+   2.38,
+   1.7,
+   1.39,
+   2.26,
+   2.77,
+   2.24,
+   2.77
+  ],
+  "total_s": 18.54,
+  "said": "On it. | I will type the address into the field. | Press Enter to go to the site. | The page didn\u2019t load, so I will try clicking the Search button to refresh the address bar. | It seems the address bar is not responding, so I will try using the command key to open a new tab and paste the URL there. | I will click the New Tab button to open a fresh tab where I can enter the URL. | I cannot navigate to github.com in Safari as the address bar and new tab button are not responding. I am unable to complete this task on your Mac right now."
+ }
+]

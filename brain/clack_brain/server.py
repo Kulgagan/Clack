@@ -341,8 +341,10 @@ class Brain:
                 log.warning("draft insert failed: %s", msg.error)
         elif t == "settings.changed":
             await self.change_setting(msg.key, msg.value)
-        elif t == "action.result":
-            self.requests.resolve(msg)
+        elif t == "action.result" or (t == "drive.result" and self.requests.owns(msg.request_id)):
+            self.requests.resolve(msg)  # quick actions and the act loop's clicks (actions.py)
+        elif t == "drive.killed" and await self.turns.on_drive_killed(msg.reason):
+            pass  # the user took over from a reply that was clicking for them
         elif t in ("permission.response", "capture.result", "drive.result", "drive.killed", "job.control"):
             agents = self._ensure_agents()
             await agents.on_shell_message(msg)

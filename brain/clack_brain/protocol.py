@@ -641,17 +641,21 @@ class ActionRequest(Msg):
     display_id (Accessibility and on-screen text). For Calendar, view ("day" | "week") and day
     (YYYY-MM-DD) switch it to that view and date first.
     calendar: start and end ("YYYY-MM-DDTHH:MM", local). reminders: the open ones.
+    controls: what the front app's window has now, for a reply that clicks through it (the act loop in
+    actions.py): its Accessibility elements, whose ids drive.action can press, and with with_text the text
+    read off a fresh screenshot of display_id. Handled by App/TurnController.swift (it owns the id map).
     """
 
     type: Literal["action.request"] = "action.request"
     request_id: str
-    kind: Literal["open", "calendar", "reminders"]
+    kind: Literal["open", "calendar", "reminders", "controls"]
     target: str = ""
     start: str = ""
     end: str = ""
     view: str = ""
     day: str = ""
     display_id: int | None = None
+    with_text: bool = False
 
 
 class DriveSessionMsg(Msg):
