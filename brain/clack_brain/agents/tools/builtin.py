@@ -118,6 +118,25 @@ def strip_html(text: str) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", text).strip()
 
 
+async def read_local(job: "Job", lookup) -> str | None:
+    """Read the calendar or reminders through the shell (EventKit: fast, repeating events included) and
+    format them as the talk reply gets them. None when the shell could not read them (no access, or no
+    shell), so the caller falls back to AppleScript.
+
+    Calls: actions.ShellRequests.ask, actions.format_calendar / format_reminders. Needs: Brain.requests.
+    """
+    from ...actions import format_calendar, format_reminders
+
+    requests = getattr(job.m.b, "requests", None)
+    if requests is None:
+        return None
+    res = await requests.ask(lookup.request(), timeout=10)
+    if not res.ok:
+        return None
+    now = datetime.now()
+    return format_calendar(lookup, res.items, now) if lookup.kind == "calendar" else format_reminders(res.items, now)
+
+
 # ------------------------------------------------------------------- tools
 def _screenshot() -> Tool:
     """screenshot (auto): image of the current display plus clickable element ids.
@@ -274,10 +293,16 @@ def _add_reminder() -> Tool:
 def _list_reminders() -> Tool:
     """list_reminders (auto): list open Apple Reminders with due dates.
 
-    Calls: osascript. Needs: macOS Reminders and Automation permission.
+    Calls: read_local (the shell's EventKit read), else osascript.
+    Needs: Reminders access (EventKit), or Automation permission for the AppleScript fallback.
     """
     async def run(job, args):
-        """Calls: osascript (20 s timeout). Needs: nothing else."""
+        """Calls: read_local (EventKit), else osascript (20 s timeout). Needs: nothing else."""
+        from ...actions import Lookup
+
+        local = await read_local(job, Lookup("reminders", span="", label="open reminders"))
+        if local is not None:
+            return local
         script = ('tell application "Reminders"\nset out to ""\nrepeat with r in (reminders whose completed is false)\n'
                   'set out to out & name of r\ntry\nset out to out & " (due " & (due date of r as string) & ")"\nend try\n'
                   'set out to out & linefeed\nend repeat\nreturn out\nend tell')
@@ -305,10 +330,17 @@ def _create_note() -> Tool:
 def _calendar_today() -> Tool:
     """calendar_today (auto): today's events from every calendar.
 
-    Calls: osascript. Needs: macOS Calendar and Automation permission.
+    Calls: read_local (the shell's EventKit read, repeating events included), else osascript (slow, and it
+        misses repeating events). Needs: Calendars access (EventKit), or Automation for the fallback.
     """
     async def run(job, args):
-        """Calls: osascript (25 s timeout). Needs: nothing else."""
+        """Calls: read_local (EventKit), else osascript (25 s timeout). Needs: nothing else."""
+        from ...actions import Lookup, span_range
+
+        start, end, label = span_range("today", datetime.now())
+        local = await read_local(job, Lookup("calendar", span="today", start=start, end=end, label=label))
+        if local is not None:
+            return local
         script = ('set s to current date\nset hours of s to 0\nset minutes of s to 0\nset seconds of s to 0\nset e to s + 1 * days\n'
                   'set out to ""\ntell application "Calendar"\nrepeat with c in calendars\n'
                   'repeat with ev in (every event of c whose start date >= s and start date < e)\n'

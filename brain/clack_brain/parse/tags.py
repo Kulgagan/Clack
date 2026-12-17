@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 
 TAG_NAMES = (
     "POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE", "CARD", "SCENE3D", "FOCUS3D", "DIAGRAM", "MAP", "FOCUS",
-    "REMEMBER", "FORGET", "SEEN", "AGENT",
+    "REMEMBER", "FORGET", "SEEN", "AGENT", "OPEN", "LOOKUP",
 )
 VISUAL_TAGS = {"POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE"}
 MAX_BRACKET = 1400  # a [DIAGRAM] with 8 boxes is about 400 characters, a [MAP] with 16 steps about 900

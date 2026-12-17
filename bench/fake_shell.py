@@ -4,9 +4,14 @@ Synthesizes the user's question with Kokoro, streams it as 20 ms PCM16 frames
 in real time, sends a screenshot (synthetic UI or a PNG/JPEG file), and reports
 latency from chord-up to the first speech.sentence_start.
 
+With --actions it answers action.request like shell/Clack/Control/QuickActions.swift, from a made-up
+day (nothing on this Mac is opened or read), and prints when each sentence starts playing, so the time to
+the first calendar item can be read off.
+
 Usage:
   uv run --project brain python bench/fake_shell.py --url ws://127.0.0.1:8765/ws --token dev \
       --say "where is the export button" [--image shot.png] [--turns 3] [--circle 300,200,900,800]
+  ... --actions --say "open my calendar and tell me what I have today" --turns 1
 """
 
 from __future__ import annotations
@@ -28,6 +33,35 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 from synth_ui import make_screen  # noqa: E402
+
+
+FAKE_DAY = [("Standup", 9, 0, 30, "Work"), ("Design review", 11, 0, 60, "Work"), ("Lunch with Sam", 12, 30, 60, ""),
+            ("Dentist", 16, 0, 45, "")]
+FAKE_REMINDERS = [("Pay rent", -1, 9), ("Call the plumber", 1, 10), ("Buy milk", None, None)]
+
+
+def fake_action_result(m: dict) -> dict:
+    """What QuickActions.swift would send back for an action.request, from the made-up day above."""
+    from datetime import datetime, timedelta
+
+    def at(d, h, mi):
+        return d.replace(hour=h, minute=mi, second=0, microsecond=0)
+
+    res = {"type": "action.result", "request_id": m["request_id"], "ok": True}
+    if m["kind"] == "calendar":
+        d0 = datetime.fromisoformat(m["start"])
+        res["items"] = [{"title": t, "start": at(d0, h, mi).strftime("%Y-%m-%dT%H:%M"),
+                         "end": (at(d0, h, mi) + timedelta(minutes=dur)).strftime("%Y-%m-%dT%H:%M"), "source": src}
+                        for t, h, mi, dur, src in FAKE_DAY]
+    elif m["kind"] == "reminders":
+        now = datetime.now()
+        res["items"] = [{"title": t, "start": "" if dd is None else at(now + timedelta(days=dd), h, 0).strftime("%Y-%m-%dT%H:%M")}
+                        for t, dd, h in FAKE_REMINDERS]
+    else:  # open: the app's window, with each title on screen
+        res["app"] = {"bundle_id": "com.example.opened", "name": m.get("target", ""), "pid": 2}
+        titles = [t for t, *_ in FAKE_DAY] + [t for t, *_ in FAKE_REMINDERS]
+        res["screen_text"] = [{"text": t, "frame": [400, 150 + 60 * i, 160, 18]} for i, t in enumerate(titles)]
+    return res
 
 
 def jpeg_b64(img: Image.Image) -> str:
@@ -114,6 +148,7 @@ async def run(a) -> None:
             await ws.send(json.dumps({"type": "turn.end", "turn_id": tid, "reason": "released"}))
             t_up = time.monotonic()
             first_audio = None
+            starts = []
             sentences = []
             got_final = False
             point = None
@@ -130,8 +165,16 @@ async def run(a) -> None:
                     print(f"  stt.final +{time.monotonic() - t_up:.2f}s: {msg['text']}")
                 elif kind == "assistant.sentence":
                     sentences.append(msg["text"])
+                elif kind == "action.request":
+                    print(f"   action.request {msg['kind']} {msg.get('target') or msg.get('start', '')} "
+                          f"+{time.monotonic() - t_up:.2f}s" + ("" if a.actions else " (not answered: no --actions)"))
+                    if a.actions:
+                        await ws.send(json.dumps(fake_action_result(msg)))
+                elif kind == "speech.sentence_start" and first_audio is not None:
+                    starts.append((msg["idx"], round(time.monotonic() - t_up, 2)))
                 elif kind == "speech.sentence_start" and first_audio is None:
                     first_audio = time.monotonic() - t_up
+                    starts.append((msg["idx"], round(first_audio, 2)))
                     if a.barge and turn_i % 2 == 0 and turn_i + 1 < a.turns:
                         print("  (barging in: next turn starts while this one speaks)")
                         break
@@ -167,6 +210,7 @@ async def run(a) -> None:
             fa = None if first_audio is None else round(first_audio, 2)
             print(f"turn {turn_i}: held {t_up - t_start:.1f}s, chord-up -> first audio {fa}s, point hit: {hit}")
             print("  reply:", " ".join(sentences))
+            print("  sentence starts after chord-up (idx, s):", starts)
             if first_audio is not None:
                 latencies.append(first_audio)
             if not (a.barge and turn_i % 2 == 0):
@@ -191,6 +235,7 @@ def main():
     ap.add_argument("--circle", default=None, help="x1,y1,x2,y2 in display points: circle it while talking")
     ap.add_argument("--circle-at", type=float, default=1.0, help="seconds into the question when the circle is sent")
     ap.add_argument("--barge", action="store_true", help="start every second turn while the previous one is speaking")
+    ap.add_argument("--actions", action="store_true", help="answer action.request with a made-up day (QuickActions.swift)")
     asyncio.run(run(ap.parse_args()))
 
 

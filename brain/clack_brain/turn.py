@@ -6,7 +6,9 @@ Runs every talk / typed / 3D-part-click turn:
   3. chord up (turn.end): finalize STT, add the screen line / strokes / 3D line /
      transcript and generate;
   4. stream the reply through the tag parser and sentence chunker into speech,
-     turn visual tags into overlays tied to sentence indexes (pointing.py);
+     turn visual tags into overlays tied to sentence indexes (pointing.py); quick
+     actions (actions.py): [OPEN] opens an app, [LOOKUP] stops the reply, reads the
+     calendar or reminders and goes on with the result;
   5. finish: commit the turn to L2 in idle time, apply memory tags, log the turn
      record and metrics, hand [AGENT] tasks to the agents.
 Dictation turns are delegated to dictation/flow.py.
@@ -14,6 +16,7 @@ Dictation turns are delegated to dictation/flow.py.
 Calls: the talk engine (MLXEngine / OpenAICompatEngine: open_conversation, extend,
     mark, rollback, generate, cancel, prefill_ahead), prompt.builder, parse.tags,
     tts.chunker.SentenceChunker, tts.player.SpeechPipeline, pointing.Pointing (visual tags),
+    actions.TurnActions (quick actions),
     vision.coords / vision.images / vision.snap (Element), dictation.guards (drafts),
     protocol messages, and Brain subsystems: models, memory, scenes, diagrams, dictation,
     agents, settings, send.
@@ -34,10 +37,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from . import actions as A
 from . import protocol as P
-from .llm.engine import ConvHandle, Fragment, GenerationCancelled, GenParams, ImagePart, MarkId, TextPart
-from .parse.tags import (LABEL_TAGS, VISUAL_TAGS, InlineLabels, Tag, TagParser, Text, TypeBlock, parse_tag,
-                         sanitize_for_speech, strip_tags)
+from .llm.engine import ChatMessage, ConvHandle, Fragment, GenerationCancelled, GenParams, ImagePart, MarkId, TextPart
+from .parse.tags import (LABEL_TAGS, VISUAL_TAGS, InlineLabels, Tag, TagParser, Text, TypeBlock, parse_all,
+                         parse_tag, sanitize_for_speech, strip_tags)
 from .pointing import SCREEN_TALK, Pointing, named_element, words_key
 from .prompt import builder
 from .tasks import spawn
@@ -110,6 +114,12 @@ def task_msgs(task: asyncio.Future) -> list:
     return task.result()
 
 
+async def _no_pieces():
+    """An empty reply stream (a step with nothing to generate). Calls: nothing."""
+    return
+    yield  # noqa: unreachable; makes this an async generator
+
+
 def now_ms() -> float:
     """Monotonic clock in milliseconds (turn metrics). Calls: nothing. Needs: nothing."""
     return time.monotonic() * 1000
@@ -165,6 +175,10 @@ class Turn:
     crop_lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one crop read at a time (_read_stroke_crop)
     crop_task: asyncio.Task | None = None  # reading the latest stroke's crop while the user talks
     prefilling: bool = False  # this turn's screenshot / crop / screen line is being read now (_abandon cancels it)
+    actions: A.TurnActions | None = None  # quick actions (open an app, read the calendar); actions.enabled
+    screen_changed: bool = False  # the reply opened an app: the screenshot is out of date, point by name only
+    anchors: list[Element] = field(default_factory=list)  # calendar / reminder items on the opened app's screen
+    skip_screen: bool = False  # answered from the calendar or reminders: the screenshot is not read (or no further)
 
     def started(self, idx: int) -> asyncio.Event:
         """An event set once sentence idx has started playing (or speech has ended).
@@ -409,6 +423,8 @@ class TurnOrchestrator:
             prompt.builder.screen_line, engine.extend / mark(keep=True).
         Needs: the talk model spec (max_image_side, image_multiple) and turn.begin's display.
         """
+        if t.skip_screen:
+            return
         spec = self.mm.spec("talk")
         full = await asyncio.to_thread(decode_jpeg_b64, m.full.jpeg_b64)
         mimg = await asyncio.to_thread(make_model_image, full, spec.max_image_side, spec.image_multiple)
@@ -439,7 +455,7 @@ class TurnOrchestrator:
             t.prefilling = True
             try:
                 await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
-                if t.cancelled:  # _abandon cancelled the read; nothing of this turn is used
+                if t.cancelled or t.skip_screen:  # _abandon or _reply stopped the read; nothing of it is used
                     return
                 if hasattr(self.conv_engine, "fork"):
                     t.l3_mark = await self.conv_engine.mark(self.conv, keep=True)
@@ -476,7 +492,7 @@ class TurnOrchestrator:
     async def on_ax_snapshot(self, m: P.TurnAXSnapshot) -> None:
         """turn.ax_snapshot: store the elements for snapping. Calls: Element.from_dict. Needs: the open turn."""
         t = self._turn(m.turn_id)
-        if t is None:
+        if t is None or t.screen_changed:  # an app opened since: keep its elements
             return
         t.ax = [Element.from_dict(e.model_dump()) for e in m.elements]
 
@@ -485,7 +501,7 @@ class TurnOrchestrator:
         diagrams, PDFs and images snap to the words they name. Calls: Element. Needs: the open turn.
         """
         t = self._turn(m.turn_id)
-        if t is None:
+        if t is None or t.screen_changed:  # an app opened since: keep its screen text
             return
         t.screen_words = [Element(id=OCR_ID_BASE + i, role="AXStaticText", frame=tuple(it.frame), title=it.text)  # type: ignore[arg-type]
                          for i, it in enumerate(m.items) if it.text.strip() and len(it.frame) == 4]
@@ -635,6 +651,8 @@ class TurnOrchestrator:
         """
         t.cancelled = True
         t.finished = True
+        if t.actions is not None:
+            t.actions.cancel()
         if t.prefilling and self.conv_engine is not None and self.conv is not None:
             await self.conv_engine.cancel(self.conv)
         if t.stt is not None:
@@ -739,6 +757,18 @@ class TurnOrchestrator:
             await self._abandon(t)
             return
         t.transcript = user_text or ""
+        if t.mode in ("talk", "type") and self.settings("actions.enabled", True):
+            # Read what the question asks for now (calendar, reminders: milliseconds, no model), so it is
+            # there when the reply asks for it with [LOOKUP].
+            t.actions = A.TurnActions(self, t)
+            t.actions.plan(t.transcript)
+            if t.actions.without_model and not t.strokes:
+                # The answer comes from the data (or there is none: "Open Safari."), not the screen: stop reading
+                # the screenshot (it can still take a few seconds after a short question) and leave it out.
+                t.skip_screen = True
+                t.metrics["screen_skipped"] = True
+                if t.prefilling and self.conv_engine is not None and self.conv is not None:
+                    await self.conv_engine.cancel(self.conv)
         if t.mode in ("talk",):
             await self.send(P.SttFinal(turn_id=t.id, text=t.transcript))
         if t.transcript.lower().strip(" .!?") in NEW_CHAT_PHRASES:
@@ -767,6 +797,12 @@ class TurnOrchestrator:
             except Exception:  # noqa: BLE001
                 log.exception("screenshot ingest failed")
         if t.cancelled:
+            return
+        if t.skip_screen:
+            async with self._conv_lock:  # back to the history: this turn's message is only the words
+                await self.conv_engine.rollback(self.conv, self.l2_mark)
+            t.l3 = []
+            await self._generate(t, [TextPart(builder.user_said(t.transcript))])
             return
         if not t.l3:
             # no screenshot (capture failed or typed turn without one): text-only turn
@@ -803,6 +839,8 @@ class TurnOrchestrator:
         diagram_txt = self.b.diagrams.open_line()
         if diagram_txt:
             final.append(TextPart(diagram_txt))
+        if t.actions is not None and t.actions.hint():
+            final.append(TextPart(t.actions.hint()))
         final.append(TextPart(builder.user_said(t.transcript)))
         await self._generate(t, final)
 
@@ -997,16 +1035,20 @@ class TurnOrchestrator:
             """
             nonlocal n_auto
             due, auto_due[0] = auto_due[0], None
-            if due is None or not auto_on:
+            if due is None or not (auto_on or t.screen_changed):
                 return
             idx, text = due
             if (idx in tagged or t.diagram_id or t.spoken_idx > idx or n_visual + n_auto >= MAX_VISUAL_TAGS
-                    or not (t.strokes or n_visual or asked_about_screen or SCREEN_TALK.search(" ".join(t.said)))):
+                    or not (t.strokes or n_visual or asked_about_screen or t.screen_changed
+                            or SCREEN_TALK.search(" ".join(t.said)))):
                 return
             skip = set(auto_used)
             if last_pointed[0] is not None:
                 skip.add(words_key(last_pointed[0][1]))  # the buddy is there already
-            hit = named_element(text, t.screen_words + t.ax, skip, stroke_box)
+            # After an [OPEN]: the calendar or reminder items the reply names first, then any screen text.
+            hit = A.anchor_for(text, t.anchors, skip) if t.anchors else None
+            if hit is None:
+                hit = named_element(text, t.screen_words + t.ax, skip, None if t.screen_changed else stroke_box)
             if hit is None:
                 return
             el, key = hit
@@ -1052,6 +1094,10 @@ class TurnOrchestrator:
                 if p.name in LABEL_TAGS:
                     before = chunker.buf if chunker.buf.strip() else (last_chunk[0][1] if last_chunk[0] else "")
                     await say(labels.tag(self._tag_label(t, p), before))
+                if p.name in VISUAL_TAGS and t.screen_changed:
+                    # The reply opened an app: image 1 no longer shows the screen. Items are pointed at by name.
+                    t.metrics["stale_tags"] = t.metrics.get("stale_tags", 0) + 1
+                    return
                 if p.name in VISUAL_TAGS:
                     if p.name == "POINT":
                         key = p.label.strip().lower()
@@ -1105,17 +1151,80 @@ class TurnOrchestrator:
                         pending.append((idx, msg))
                 elif p.name == "AGENT":
                     t.agent_tasks.append(p.text)
+                elif p.name == "OPEN" and t.actions is not None:
+                    t.actions.open(p.text)
+                elif p.name == "LOOKUP" and t.actions is not None and hops < A.MAX_HOPS and t.actions.is_new(p.text):
+                    t.mark("t_lookup")
+                    lookup[0] = (p.text, ev.raw)  # the loop below stops the reply here and goes on with the result
 
         gen_stats = None
+        lookup: list[tuple[str, str] | None] = [None]  # (argument, raw tag) of a [LOOKUP] the reply just wrote
+        hops = 0
+        step_start = 0  # where this step's text starts in t.full_text (each step is its own assistant message)
+        frag = Fragment(open_parts=final)
+        canned = t.actions.canned() if t.actions is not None else None
+        retried = False  # a step after a [LOOKUP] that said nothing is asked once more
+        said_before = 0
+        if canned is not None:
+            # A plain question about the calendar or reminders: Clack starts the reply itself ("Let me check your
+            # calendar."), said now, and the model's first step is the answer from the data (actions.canned).
+            said, written, arg = canned
+            t.metrics["canned"] = True
+            t.full_text = written
+            t.tags_log += [{"name": e.name, "args": e.args} for e in parse_all(written) if isinstance(e, Tag)]
+            await say(said)
+            if arg:
+                lookup[0] = (arg, f"[LOOKUP:{arg}]")
         try:
             try:
-                async for piece in eng.generate(conv, Fragment(open_parts=final), params):
-                    t.mark("t_first_token")
-                    t.full_text += piece
-                    for ev in parser.feed(piece):
-                        await handle(ev)
-                    if t.interrupted:
+                while True:
+                    if canned is not None:
+                        canned = None  # nothing to generate before the read: straight to it
+                        stream = None
+                    else:
+                        stream = eng.generate(conv, frag, params)
+                    try:
+                        async for piece in (stream if stream is not None else _no_pieces()):
+                            t.mark("t_first_token")
+                            if hops:
+                                t.mark("t_resume_first_token")
+                            t.full_text += piece
+                            for ev in parser.feed(piece):
+                                await handle(ev)
+                                if lookup[0] is not None:
+                                    break  # what follows the tag was written without the result: dropped
+                            if t.interrupted or lookup[0] is not None:
+                                break
+                    finally:
+                        if stream is not None and hasattr(stream, "aclose"):
+                            await stream.aclose()  # frees the conversation's cache lock for the next step
+                    if (hops and not retried and not t.interrupted and lookup[0] is None
+                            and len(t.said) == said_before and not chunker.buf.strip()):
+                        # The answer from the data said nothing (only [SEEN], or the tag again): the 9B did this in
+                        # about 1 in 10 (quick_action_eval). Ask once more from the same prompt; sampling differs.
+                        retried = True
+                        t.metrics["resume_retried"] = True
+                        frag = Fragment()
+                        parser = TagParser()
+                        continue
+                    if t.interrupted or lookup[0] is None:
                         break
+                    (arg, raw), lookup[0] = lookup[0], None
+                    hops += 1
+                    # Say what is written so far ("Opening your calendar.") while the data is read: the chunker
+                    # would hold a first sentence this short until more text came, after the read.
+                    await say(labels.flush())
+                    for c in chunker.flush():
+                        await emit_chunk(c)
+                    if gen_stats is None and stream is not None:
+                        gen_stats = conv.last_stats  # the turn's metrics keep the first step's prompt read
+                    frag = await self._lookup_step(t, arg, raw, step_start, user_parts=final if hops == 1 and
+                                                   t.metrics.get("canned") else None)
+                    if frag is None:  # interrupted while reading
+                        break
+                    step_start = len(t.full_text)
+                    said_before = len(t.said)
+                    parser = TagParser()  # the old one may still hold text written past the tag
             except GenerationCancelled:
                 # Cancelled while the prompt was still being read, before the first word (Esc or a new chord at
                 # the last moment): an interrupt like any other. It used to reach _run_reply as an error and
@@ -1123,11 +1232,22 @@ class TurnOrchestrator:
                 if not t.interrupted:  # interrupt() has already stopped the speech; nothing else should cancel
                     speech.cancel()
                 t.interrupted = True
-            gen_stats = conv.last_stats
+            if hops:
+                t.metrics["hops"] = hops
+                r = conv.last_stats
+                if r is not None and r is not gen_stats:  # the step after a [LOOKUP]: what the result cost to read
+                    t.metrics.update(resume_prefill_new=r.prefill_tokens_new, resume_prefill_cached=r.prefill_tokens_cached,
+                                     resume_gen_tokens=r.gen_tokens)
+            if gen_stats is None and t.metrics.get("t_first_token") is not None:  # the model ran in this reply
+                gen_stats = conv.last_stats
         finally:
             if not t.interrupted:
                 for ev in parser.finish():
                     await handle(ev)
+                if t.actions is not None:
+                    failed = await t.actions.failure_line()
+                    if failed:
+                        await say(" " + failed)
                 await say(labels.flush())
                 for c in chunker.flush():
                     await emit_chunk(c)
@@ -1152,6 +1272,34 @@ class TurnOrchestrator:
         if visual_tasks:
             await asyncio.gather(*visual_tasks, return_exceptions=True)
         await self._finish(t, gen_stats, spec)
+
+    async def _lookup_step(self, t: Turn, arg: str, raw: str, start: int = 0,
+                           user_parts: list | None = None) -> Fragment | None:
+        """After a [LOOKUP]: read the data (usually read ahead at release), then the next step of the same
+        reply: what this step wrote (from `start` in t.full_text) up to the tag, and the result as a tool
+        response. Only those tokens are new to the model. None if the turn was interrupted while waiting.
+        user_parts: a reply Clack started itself (canned) has not closed the user's message yet; these are its
+        last parts (screen line, words), closed here in front of the reply's start.
+
+        Calls: TurnActions.lookup, actions.tool_message. Needs: the turn's actions.
+        """
+        cut = t.full_text.rfind(raw, start)
+        if cut >= 0:
+            t.full_text = t.full_text[: cut + len(raw)]
+        reading = asyncio.create_task(t.actions.lookup(arg))
+        while not reading.done():
+            await asyncio.wait({reading}, timeout=0.1)
+            if t.interrupted:
+                reading.cancel()
+                return None
+        t.mark("t_lookup_data")
+        text = reading.result()
+        msgs = [ChatMessage("assistant", t.full_text[start:]), A.tool_message(text)]
+        if user_parts is not None:  # the screenshot stays read: only what follows it is new
+            conv = self.conv
+            msgs.insert(0, ChatMessage("user", list(conv.open_parts) + list(user_parts)))
+            conv.open_parts = []
+        return Fragment(messages=msgs)
 
     @staticmethod
     def _focus_on_screen(t: Turn, p, stroke_box) -> Any:
@@ -1205,6 +1353,8 @@ class TurnOrchestrator:
         t.finished = True
         if self.replying is t:
             self.replying = None
+        if t.actions is not None:
+            t.actions.cancel()
         spoken = " ".join(s for s in t.said if s) or strip_tags(t.full_text)
         ht = builder.HistoryTurn(user=self._history_user_text(t), assistant=spoken, seen=t.seen, interrupted=t.interrupted)
         self._history_task = asyncio.create_task(self._commit_history(ht))

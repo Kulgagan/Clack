@@ -11,7 +11,7 @@ from the shell to the right one.
 Calls: settings.Settings / app_support_dir, memory.store.MemoryStore,
     memory.summarize.DailySummarizer, dictation.vocab.Dictionary,
     dictation.flow.DictationFlow, runtime.ModelManager, turn.TurnOrchestrator,
-    scene3d.manager.SceneManager, agents.loop.AgentManager (lazily),
+    scene3d.manager.SceneManager, agents.loop.AgentManager (lazily), actions.ShellRequests (quick actions),
     mlx_worker.default_worker, protocol (parse and build messages), home_api.mount (Home page).
 Needs: the token and port from __main__.py; the shell (shell/Clack/Bridge/
     BrainClient.swift) connecting to /ws with that token.
@@ -31,6 +31,7 @@ from pydantic import ValidationError
 
 from . import __version__, hub
 from . import protocol as P
+from .actions import ShellRequests
 from .diagram.manager import DiagramManager
 from .dictation.flow import DictationFlow
 from .dictation.vocab import Dictionary
@@ -75,6 +76,7 @@ class Brain:
         self.diagrams = DiagramManager()
         self.summarizer = DailySummarizer(self)
         self.agents = None  # Phase 6, created on demand
+        self.requests = ShellRequests(self.send)  # quick actions' action.request round trips (actions.py)
         self.ws: WebSocket | None = None
         self._send_lock = asyncio.Lock()
         self.displays: list[P.DisplayInfo] = []
@@ -292,8 +294,8 @@ class Brain:
         """Route one parsed shell message to the subsystem that handles it.
 
         Calls: TurnOrchestrator (turn.* / ui.part_clicked / interrupt), SceneManager / DiagramManager.closed,
-            DictationFlow.edit_observed, change_setting, AgentManager (permission / capture / drive /
-            job messages), send (hello replies).
+            DictationFlow.edit_observed, change_setting, ShellRequests.resolve (action.result),
+            AgentManager (permission / capture / drive / job messages), send (hello replies).
         Needs: messages parsed by protocol.parse_shell_message.
         """
         t = msg.type
@@ -339,6 +341,8 @@ class Brain:
                 log.warning("draft insert failed: %s", msg.error)
         elif t == "settings.changed":
             await self.change_setting(msg.key, msg.value)
+        elif t == "action.result":
+            self.requests.resolve(msg)
         elif t in ("permission.response", "capture.result", "drive.result", "drive.killed", "job.control"):
             agents = self._ensure_agents()
             await agents.on_shell_message(msg)
