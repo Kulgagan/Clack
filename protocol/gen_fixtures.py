@@ -66,7 +66,7 @@ EXAMPLES = {
     "capture.request": {"request_id": "cap_1", "want_image": True},
     "drive.action": {"request_id": "drv_3", "action": "press", "display_id": 1, "x": 1160, "y": 654, "ax_id": 17},
     "drive.session": {"active": True, "job_id": "job_1"},
-    "action.request": {"request_id": "act_1", "kind": "open", "target": "Calendar", "view": "day", "day": "2026-12-16", "display_id": 1},
+    "action.request": {"request_id": "act_1", "kind": "open", "target": "Calendar", "view": "day", "day": "2026-12-16", "display_id": 1, "with_text": False},
     "job.update": {"job_id": "job_1", "title": "Add a dentist reminder", "state": "running", "steps": ["Asked for permission", "Running AppleScript"]},
     "home.url": {"url": "http://127.0.0.1:8765/home?token=dev"},
     "speak": {"text": "Okay, you've got it."},

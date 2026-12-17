@@ -5,5 +5,6 @@
   "target": "Calendar",
   "view": "day",
   "day": "2026-12-16",
-  "display_id": 1
+  "display_id": 1,
+  "with_text": false
 }

@@ -402,6 +402,7 @@ final class TurnController {
         case .speak: break
         case .settingsUpdate(let s): applySettings(s.values)
         case .modelsProgress(let p): onProgress?(p)
+        case .actionRequest(let r) where r.kind == "controls": readControls(r)
         case .actionRequest(let r):
             let client = self.client, actions = quickActions
             Task { client.send(await actions.perform(r)) }
@@ -462,6 +463,37 @@ final class TurnController {
                     self?.lastAXRefs = refs
                     self?.client.send(msg)
                 }
+            }
+        }
+    }
+
+    /// action.request "controls": the front app's window as it is now, for a reply that clicks through it
+    /// (brain/clack_brain/actions.py). Its AX ids become the ones drive.action presses (lastAXRefs); with
+    /// with_text, also the text read off a fresh screenshot (for apps whose controls AX does not name).
+    /// Calls: AXSnapshot.capture, AX.focusedWindowTitle, ScreenCapture.capture, ScreenText.recognize,
+    /// BrainClient.send. Needs: Accessibility (and Screen Recording for the text).
+    private func readControls(_ r: ActionRequest) {
+        let front = NSWorkspace.shared.frontmostApplication
+        let pid = front?.processIdentifier ?? 0
+        guard let display = Displays.geometry().first(where: { $0.id == r.displayId }) ?? Displays.forTurn() else {
+            client.send(ActionResult.failed(r.requestId, "no display"))
+            return
+        }
+        let client = self.client
+        axQueue.async { [weak self] in
+            let (els, refs) = AXSnapshot.capture(pid: pid, display: display, budget: 0.3)
+            let title = AX.focusedWindowTitle(pid: pid)
+            DispatchQueue.main.async { self?.lastAXRefs = refs }
+            Task {
+                var text: [ScreenTextItem] = []
+                if r.withText ?? false, let shot = try? await ScreenCapture.capture(displayId: display.id) {
+                    let image = shot.cgImage
+                    text = await Task.detached(priority: .userInitiated) {
+                        ScreenText.recognize(image, displayWidth: display.width, displayHeight: display.height)
+                    }.value
+                }
+                client.send(ActionResult(requestId: r.requestId, app: FrontApp(front), windowTitle: title,
+                                         elements: els, screenText: text))
             }
         }
     }
