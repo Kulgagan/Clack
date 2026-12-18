@@ -1,0 +1,26 @@
+{
+  "name": "clack-teaser",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clack teaser: a fast, soft, 14 s launch spot built around the buddy cursor.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "remotion studio",
+    "still": "remotion still",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/fonts": "4.0.547",
+    "@remotion/paths": "4.0.547",
+    "@remotion/shapes": "4.0.547",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,86 @@
+// cues.ts: the sound's cue sheet, written from the same numbers the picture uses.
+// npx tsx scripts/cues.ts > audio/cues.json
+// Events: what happens and when (seconds); curves: the buddy's and the camera's motion sampled at
+// 240 Hz, so whooshes can follow the real on-screen speed and position (pan) of what moves.
+import {poseAt} from '../src/choreo';
+import {ACT, camAt, END, FILM, FREE, HOOK, LOCAL, PRIV, rollTimes, ROLL} from '../src/timeline';
+import {zoomAt} from '../src/scenes/Free';
+import {stage} from '../src/scenes/Local';
+
+type Ev = {t: number; type: string; [k: string]: unknown};
+const ev: Ev[] = [];
+const add = (t: number, type: string, extra: Record<string, unknown> = {}) => ev.push({t: +t.toFixed(4), type, ...extra});
+
+// 1. Hook
+add(0, 'open');
+[0.0, 0.05, 0.1, 0.03, 0.08, 0.12, 0.14, 0.17].forEach((d, i) => add(Math.max(0, d + 0.02), 'tile', {i}));
+'Stuck?'.split('').forEach((_, i) => add(HOOK.textIn + 0.06 + i * 0.045, 'letter', {i, n: 6}));
+add(HOOK.shake, 'denied');
+add(HOOK.rise, 'rise');
+add(HOOK.halo, 'halo');
+add(HOOK.lookL, 'look', {dir: -1});
+add(HOOK.lookR, 'look', {dir: 1});
+add(HOOK.lookBack, 'look', {dir: 0});
+[0, 1, 2].forEach((i) => add(HOOK.busy + 0.03 + i * 0.085, 'dot', {i}));
+add(HOOK.busy, 'busy', {until: HOOK.out});
+// 2. Act
+add(ACT.caption + 0.02, 'word', {i: 0});
+add(ACT.caption + 0.12, 'word', {i: 1});
+add(ACT.aClick, 'click');
+add(ACT.aClick + 0.05, 'toggle');
+add(ACT.bClick, 'click');
+for (let i = 0; i < ACT.bText.length; i++) add(ACT.bType + i * ACT.bRate, 'type', {i, ch: ACT.bText[i]});
+add(ACT.cGrab, 'grab');
+add(ACT.cDrop, 'drop');
+[0, 1, 2, 3, 4].forEach((i) => add(ACT.pan[3] + 0.12 + i * 0.03, 'bar', {i}));
+add(ACT.dCircle, 'scribble', {dur: ACT.dCircleDur});
+add(ACT.dDone, 'celebrate', {big: 0});
+add(ACT.captionOut, 'captionOut');
+// 3. Free
+FREE.steps.forEach((s, i) => add(s + (i === 3 ? 0.05 : 0.1), 'detent', {i}));
+rollTimes().forEach((t, i) => add(t, 'roll', {i, v: ROLL[i], n: ROLL.length}));
+add(FREE.rollStart, 'busy', {until: FREE.zero});
+add(FREE.zero, 'zero');
+add(FREE.zero, 'celebrate', {big: 1});
+add(FREE.out, 'dive', {dur: 0.42});
+// 4. Local
+add(LOCAL.wifi, 'wifi');
+LOCAL.drop.forEach((t, i) => add(t, 'arcDrop', {i}));
+add(LOCAL.chip, 'pill');
+[0, 1, 2].forEach((i) => add(LOCAL.busy + 0.03 + i * 0.085, 'dot', {i}));
+add(LOCAL.busy, 'busy', {until: LOCAL.done});
+add(LOCAL.done, 'celebrate', {big: 0});
+add(LOCAL.done + 0.06, 'check');
+add(LOCAL.pull, 'pullBack', {dur: LOCAL.pullDur});
+// 5. Private
+[0, 0.05, 0.09, 0.13].forEach((d, i) => add(PRIV.rise + d, 'chipUp', {i}));
+add(PRIV.catch, 'catch');
+add(PRIV.lock, 'lockUp');
+add(PRIV.click, 'lock');
+add(PRIV.click, 'celebrate', {big: 0});
+// 6. End
+add(END.launch, 'unlock');
+add(END.launch, 'launch', {dur: END.land - END.launch});
+add(END.land, 'land');
+add(END.halo, 'halo');
+END.letters.forEach((t, i) => add(t, 'key', {i, last: i === END.letters.length - 1}));
+'Coming soon to macOS'.split(' ').forEach((_, i) => add(END.tagline + 0.04 + i * 0.075, 'tagWord', {i}));
+add(END.glint, 'glint');
+
+// curves at 240 Hz
+const N = Math.round(FILM * 240);
+const cur: number[][] = [];
+const cam: number[][] = [];
+const zoom: number[] = [];
+const stg: number[] = [];
+for (let i = 0; i < N; i++) {
+  const t = i / 240;
+  const p = poseAt(t);
+  cur.push([+p.x.toFixed(2), +p.y.toFixed(2), +p.k.toFixed(3)]);
+  const c = camAt(t);
+  cam.push([+c.x.toFixed(2), +c.y.toFixed(2)]);
+  zoom.push(+zoomAt(t).toFixed(4));
+  stg.push(+stage(t).s.toFixed(5));
+}
+ev.sort((a, b) => a.t - b.t);
+process.stdout.write(JSON.stringify({film: FILM, rate: 240, events: ev, cursor: cur, camera: cam, zoom, stage: stg}));

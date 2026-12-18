@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clack teaser storyboard</title>
+<meta name="claude:search" content="A storyboard for a 14-second product teaser: the finished video at the top, then 21 annotated stills grouped into six colour-coded scenes, each with notes on picture, motion, sound and why it works. Ends with a timeline of scenes and sound cues and notes on motion curves, sound design and open questions. Like a film storyboard or a shot list with frames.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ec,#141312);--ink:light-dark(#16171b,#efeae2);--mute:light-dark(#6b655c,#a39c91);--card:light-dark(#ffffffa8,#ffffff10);--ember:#ff5a36;--line:light-dark(#16171b1a,#ffffff1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.serif{font-family:"STIX Two Text",Georgia,serif;font-weight:400}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:40px 0 28px}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;letter-spacing:-.01em}
+.lede{font-family:"STIX Two Text",serif;font-style:italic;font-size:21px;line-height:1.4;max-width:62ch;margin:0 0 12px}
+.spec{color:var(--mute);font-size:14px;margin:0}
+.player{background:#000;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px #16171b26}
+video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#f6f2ec}
+.scenes{padding:28px 0 8px}
+.scene{border-radius:24px;padding:22px 20px 8px;margin:0 0 22px}
+.scene h2{font-size:32px;line-height:1.05;margin:0 0 4px;color:#16171b}
+.scene .sub{color:#16171bb3;font-size:14px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.panel{background:#ffffffb8;border-radius:16px;overflow:hidden;color:#16171b;display:flex;flex-direction:column;margin-bottom:14px}
+.panel img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;cursor:pointer}
+.pbody{padding:12px 14px 14px}
+.ph{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.ph .n{font-family:"STIX Two Text",serif;font-size:28px;line-height:1;color:var(--ember)}
+.ph .t{font-family:"STIX Two Text",serif;font-size:21px;line-height:1.15}
+.ph .tc{margin-left:auto;font-size:12.5px;color:#6b655c;font-variant-numeric:tabular-nums;white-space:nowrap}
+dl{margin:0;display:grid;grid-template-columns:4.6em 1fr;gap:4px 10px;font-size:13.5px;line-height:1.45}
+dt{color:#6b655c;font-weight:600;font-size:12px;padding-top:1px}
+dd{margin:0}
+section.flow,section.notes{padding:18px 0 10px}
+section h2{font-size:34px;margin:0 0 14px}
+.bar{position:relative;height:84px;border-radius:14px;overflow:hidden;display:flex}
+.bar div{height:100%;padding:10px 10px;font-size:12.5px;line-height:1.3;color:#16171b;border-right:2px solid var(--bg)}
+.bar b{display:block;font-weight:600}
+.cues{position:relative;height:118px;margin-top:6px;font-size:11.5px;color:var(--mute)}
+.cue{position:absolute;top:0;border-left:1.5px solid var(--ember);padding:0 0 0 4px;white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.col{background:var(--card);border-radius:18px;padding:18px 20px}
+.col h3{font-size:25px;margin:0 0 8px}
+.col ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.5}
+.col li{margin:0 0 8px}
+.q li{color:var(--ink)}
+footer{color:var(--mute);font-size:13px;padding:10px 0 40px}
+.lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
+.lb.on{display:flex}.lb img{max-width:100%;max-height:100%;border-radius:10px}
+@media(max-width:600px){.cues{display:none}.bar div{font-size:11px;padding:8px 6px}.bar b{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Stuck? Just ask.</h1>
+  <p class="lede">The Clack teaser, version 1, with its storyboard. Fourteen seconds, one character: Clack’s own cursor carries the eye from a question to the logo, and every promise (it does things for you, it’s free, local and private) is shown, not said.</p>
+  <p class="spec">14.0 s · 1920 × 1080 · 60 fps, rendered at 240 and blended four frames to one for real motion blur · sound effects only, no music yet · all type in STIX Two Text, the wordmark’s own face</p>
+</header>
+<div class="player"><video controls playsinline preload="metadata" poster="frames/p21.jpg"><source src="clack-teaser.mp4" type="video/mp4"><source src="../clack-teaser.mp4" type="video/mp4"></video></div>
+
+<div class="scenes" id="scenes"></div>
+
+<section class="flow">
+  <h2>Flow · 14.0 s</h2>
+  <div class="bar" id="bar"></div>
+  <div class="cues" id="cues"></div>
+</section>
+
+<section class="notes">
+  <h2>Notes</h2>
+  <div class="cols" id="cols"></div>
+</section>
+<footer>Every frame above is taken from the rendered video. Source: marketing/teaser (Remotion picture, Python-synthesised sound).</footer>
+</div>
+<div class="lb" id="lb"><img alt=""></div>
+<script>
+{
+const SCENES = [
+  {name: 'Hook · “Stuck?”', sub: 'Sky · 0.0–2.0 s · a question, the character, and its gaze', a: '#f9fcff', b: '#a6d9ff'},
+  {name: 'Act · “Just ask.”', sub: 'Iris · 2.0–5.1 s · a whip-pan carousel of four things it does by itself', a: '#fbfbff', b: '#c3c2ff'},
+  {name: 'Free · $0', sub: 'Rose · 5.1–8.0 s · a picker of what the same help costs elsewhere, landing on $0', a: '#fffafc', b: '#ffb6d4'},
+  {name: 'Local · offline', sub: 'Amber · 8.0–9.6 s · the Wi-Fi goes, it keeps working, and it was all on the Mac', a: '#fffdf7', b: '#ffdc95'},
+  {name: 'Private · the lock', sub: 'Mint · 9.6–11.3 s · your things are pulled back in, and a lock closes', a: '#f8fefc', b: '#a2ebd6'},
+  {name: 'End · Clack', sub: 'Paper and Ember · 11.3–14.0 s · the logo, typed in five clacks', a: '#fbf9f6', b: '#f6dccf'},
+];
+const P = [
+  [0, '0.25', 'Stuck?', 'The things people get stuck on (a ?, the spinning wheel, a terminal, a warning, a gear, braces) float at different depths, near and far ones out of focus. “Stuck?” focuses in letter by letter over the buddy’s glow.', 'Tiles spring in from outside (response 0.66 s, damping 0.78) and drift; letters go from a 22 px blur to sharp, 45 ms apart, on an ease-out.', 'A glassy bloom with a little weight under it on frame one; a soft tick per letter; each tile lands on a pitched pop.', 'No still first frame: motion onset is the strongest pull on attention. A question opens a curiosity gap.'],
+  [0, '1.00', 'The halo drops on', 'Clack’s cursor rises out of the light pool; the logo’s halo drops onto it with a bounce. “Stuck?” shakes like a refused password.', 'Rise on a spring (0.62 s, 0.66); halo drop on a bouncy spring (damping 0.42); the shake is 15 px at 7.5 Hz, dying in 130 ms.', 'A high glass ting (D7) with glitter for the halo; two soft wooden bonks for the shake.', 'Character plus halo is the brand, a second in. The shake makes “stuck” felt, not read.'],
+  [0, '1.75', 'It looks, then thinks', 'It looks left, then up-right, at the problems; then its outline becomes the spinner and three dots pop in, exactly as in the app: it’s on it.', 'Head turns on snappy springs (0.26 s, 0.58) about its centre; the spinner runs one lap per 1.1 s.', 'A tiny swish per look; the dots pop D, F♯, A.', 'An arrow that looks around: arrows and gaze both shift attention reflexively, so it points the eye where we want it.'],
+  [1, '2.20', 'Whip-pan', 'The camera whips right into the next scene; near tiles slide past faster than far ones; iris blooms in from the right edge.', 'Exponential S-curve (0.87, 0, 0.13, 1) over 0.4 s, so nearly all the travel is hidden in the blur; a directional blur matched to the camera’s speed on every sub-frame.', 'Air driven by the camera’s measured speed, panned across the speakers.', 'A cut the eye can follow: the buddy stays on screen through it.'],
+  [1, '2.60', '“Just ask.” · flips a switch', '“Just ask.” focuses in above a card; the buddy flips the Focus switch on its own.', 'The knob slides on a spring and squashes as it goes; the track fills with the tint.', 'Mouse click down and up; a “bloop” rising a sixth; a soft pop as the knob lands.', 'The answer to “Stuck?” two seconds later. Every action ends in a small reward.'],
+  [1, '3.55', 'It types', 'Whip to the next card: it clicks into a search field and types “Tokyo, Friday”, then steps aside so you can read it.', 'Characters arrive at 48 a second, each rising 10 px into place.', 'Thirteen mechanical key clacks, randomised in pitch and weight.', 'Fast enough to feel like help, slow enough to read.'],
+  [1, '4.15', 'Drag and drop', 'It picks up a photo and carries it on an arc into a folder, which tips open and gulps it.', 'The photo lifts (shadow deepens, slight tilt) and flies a quadratic arc; the folder’s flap tips back and bounces.', 'Grab click, a lift swish; on drop a plop and a low gulp.', 'Physical, familiar, satisfying.'],
+  [1, '4.85', 'Circles the answer', 'The bars grow; it draws a hand-drawn loop round the tallest bar, which lights up, and it sparkles.', 'Bars ease up 30 ms apart; the loop is drawn by the buddy’s own tip (rough.js-like wobble, 1.12 turns).', 'Bars: rising D-E-F♯-A-B blips. A felt-marker scribble. Sparks and a two-note chime.', 'This is “helps when you’re stuck”: it doesn’t just do, it shows.'],
+  [2, '5.35', 'Whip down', 'The camera whips down into the price wheel; rose blooms up from the bottom.', 'Same exponential S, vertical, with matched blur.', 'Air following the camera, and the caption leaving.', 'Motion carries straight on into the wheel, which also moves up.'],
+  [2, '6.45', 'The picker', 'A picker of what the same help costs elsewhere: Chat assistant $20/mo, Voice dictation $15/mo, Screen tutor $25/mo, Computer agent $200/mo. The buddy sits in the selection band and nods at each step.', 'Each step 0.24 s on (0.7, 0, 0.2, 1); rows tilt like a wheel and blur with distance.', 'A crisp detent tick and a light vertical swish per step.', 'Anchoring: monthly prices set the reference before the reveal.'],
+  [2, '7.30', 'Clack: rolling down', 'Clack’s row arrives, its price “$···” (the buddy’s own three dots), then rolls down from $200 while the buddy thinks.', 'The last step lands on a spring with overshoot; the roll decelerates (32 ms to 120 ms per flip).', 'Ticks that rise in pitch as they slow.', 'Anticipation before the reward: the brain likes a payoff it can see coming.'],
+  [2, '7.75', '$0', 'It lands on $0. The number pops, a glow blooms behind it, the buddy wiggles and throws sparks.', 'Pop 1.28× springing back; the other rows blur away.', 'The loudest moment: a strummed D-major chord, a low bloom, a “shing” and glitter.', 'Zero is not cheaper, it is a different category (the zero-price effect, Shampanier, Mazar and Ariely 2007).'],
+  [3, '8.35', 'Through the 0', 'The camera dives through the hole in the 0; amber shows through it, and we come out in the next scene.', 'An exponential zoom (×140 in 0.42 s) so it feels like steady flight; the 0 is a vector, so it stays crisp at any size.', 'A warp that rises with the zoom and releases as we pass through.', 'The $0 literally becomes the doorway to the next promise.'],
+  [3, '8.90', 'The Wi-Fi drops out', 'The Wi-Fi’s arcs fall away one by one; the dot opens into an “Offline” pill. The buddy keeps thinking.', 'Arcs fall 34 px with blur, 100 ms apart, outer first; the pill springs open from the dot.', 'Three descending blips A, F♯, D; a soft pop for the pill.', 'Show, don’t tell: no internet, and it carries on.'],
+  [3, '9.25', 'Still works', 'It finishes anyway: sparks and a check.', 'Release wiggle (16°, 5.5 Hz, 0.55 s, from the app’s own code) and the check drawing itself.', 'Sparks, a two-note chime, a tick.', 'The reward for the offline moment.'],
+  [3, '9.65', 'It was all on your Mac', 'The camera pulls back: everything we just saw was on a MacBook’s screen. Mint blooms around it.', 'Real geometry: the laptop is built around the frame from the start, just outside it, so the camera finds it by moving back.', 'A zoom-out of air and the laptop settling.', 'Local, said with one camera move.'],
+  [4, '10.05', 'Your things lift off', 'A message, a photo, a document and a location lift off the screen as if to leave… and are pulled straight back in.', 'They rise on ease-outs, 50 ms apart, then get sucked back on an ease-in.', 'Bubbles rising (E, F♯, A, B), then a reverse “suck” into a thump.', 'Private, shown: nothing leaves the machine.'],
+  [4, '10.75', 'The lock', 'A lock rises over the screen; the buddy flies in as its keyhole; the shackle snaps shut.', 'Shackle closes on a fast, slightly bouncy spring; a mint glow pulses.', 'The latch: two metal transients 28 ms apart over a body thunk.', 'The oldest privacy sign there is; the brand is the keyhole.'],
+  [5, '11.50', 'Launch', 'The shackle pops open; the buddy launches out with a twirl as the Mac rushes past the camera; paper blooms in.', 'A cubic arc toward the camera and back down, a full 360° twirl, directional blur along its path.', 'Unlock clink, a whirling whoosh.', 'Energy into the finale.'],
+  [5, '12.05', 'Clack, typed in clacks', 'It lands as the logo’s own arrow and turns ink; the halo drops on; “Clack” types itself in, letter by letter.', 'The dart morphs into the logo arrow mid-flight; letters pop in 75 ms apart on springs; then the logo’s own pixels take over.', 'A deep key thock on landing, the halo ting again, then five clacks walking up D, E, F♯, A, D and ringing out on the chord: the sonic logo.', 'The name, the sound and the mark arrive together.'],
+  [5, '13.60', 'Coming soon to macOS', '“Coming soon to macOS” focuses in word by word; one soft glint crosses the mark; then it holds.', 'Words 75 ms apart; the glint sweeps left to right in 0.8 s; 1.5 s of stillness.', 'Quiet taps for the words; a high shimmer that pans with the glint.', 'Peak-end: the last thing is calm, clear and the name.'],
+];
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let n = 0;
+document.getElementById('scenes').innerHTML = SCENES.map((s, si) => `
+  <div class="scene" style="background:linear-gradient(180deg,${s.a},${s.b})">
+    <h2>${esc(s.name)}</h2><p class="sub">${esc(s.sub)}</p>
+    <div class="grid">${P.filter(p => p[0] === si).map(p => { n++; const id = String(n).padStart(2, '0'); return `
+      <article class="panel"><img src="frames/p${id}.jpg" alt="${esc(p[2])}" loading="lazy" width="960" height="540">
+        <div class="pbody"><div class="ph"><span class="n">${id}</span><span class="t">${esc(p[2])}</span><span class="tc">${p[1]} s</span></div>
+        <dl><dt>Picture</dt><dd>${esc(p[3])}</dd><dt>Motion</dt><dd>${esc(p[4])}</dd><dt>Sound</dt><dd>${esc(p[5])}</dd><dt>Why</dt><dd>${esc(p[6])}</dd></dl></div></article>`; }).join('')}</div>
+  </div>`).join('');
+
+const B = [[0, 2.0, 'Hook', '“Stuck?”'], [2.0, 5.12, 'Act', '“Just ask.” + 4 actions'], [5.12, 8.02, 'Free', 'the wheel lands on $0'], [8.02, 9.62, 'Local', 'offline, still works'], [9.62, 11.3, 'Private', 'the lock'], [11.3, 14.0, 'End', 'Clack']];
+document.getElementById('bar').innerHTML = B.map(([a, b, t, d], i) => `<div style="width:${(b - a) / 14 * 100}%;background:linear-gradient(180deg,${SCENES[i].a},${SCENES[i].b})"><b>${t}</b>${d}<br>${a.toFixed(2)}–${b.toFixed(2)} s</div>`).join('');
+const C = [[0, 'bloom'], [0.84, 'halo ting'], [0.98, 'bonk bonk'], [1.73, 'dots D F♯ A'], [2.0, 'whip'], [2.52, 'click, switch'], [2.92, 'whip'], [3.36, 'typing ×13'], [3.98, 'grab'], [4.24, 'drop, gulp'], [4.66, 'marker'], [5.0, 'sparks'], [5.12, 'whip down'], [5.72, 'detents ×4'], [6.9, 'roll'], [7.62, '$0 chord'], [8.02, 'warp'], [8.5, 'arcs A F♯ D'], [9.2, 'check'], [9.3, 'pull back'], [9.84, 'bubbles'], [10.16, 'sucked back'], [10.66, 'latch'], [11.3, 'launch'], [11.7, 'thock'], [11.86, 'C l a c k'], [12.98, 'glint']];
+document.getElementById('cues').innerHTML = C.map(([t, l], i) => `<span class="cue" style="left:${t / 14 * 100}%;top:${(i % 4) * 26}px">${l}</span>`).join('');
+
+const COLS = [
+  ['Motion', ['Entrances ease out, (0.16, 1, 0.3, 1): fast start, long soft landing. Things answer at once and settle gently.', 'Exits ease in, (0.7, 0, 0.84, 0). Camera whips use an exponential S-curve, (0.87, 0, 0.13, 1): almost all the travel happens in the middle third, inside the motion blur, and both ends are long and still so the eye lands softly.', 'The buddy moves on damped springs (damping 0.58 to 0.78; 4 to 10 % overshoot reads as alive) and on arcs, not lines. Its halo lags its motion, it squashes and stretches along its path, and it dips back before a big move.', 'Durations: micro 120 to 200 ms, UI 250 to 350 ms, whips 400 ms, inside the 100 to 500 ms band people read as responsive.', 'No hard cuts: every change is a camera move, and the next tint blooms out of the buddy.', 'Rendered at 240 fps and blended four frames to one (a 360° shutter), with a blur matched to each layer’s speed between frames, so fast moves smear like the references instead of strobing.']],
+  ['Sound', ['Every effect is synthesised for this cut, no stock samples, and placed from the same timeline file as the picture, so each one lands on its frame.', 'Whooshes aren’t placed by hand: they follow the camera’s and the buddy’s measured speed, and pan with where the motion is.', 'Pitched sounds share one key, D major pentatonic, so staggered reveals become rising little phrases and the payoffs land on the chord.', 'Sonic logo: “Clack” types itself in five key-clacks walking up D, E, F♯, A, D, then rings out on D major.', 'Soft, glassy, close sounds for a soft, light picture; nothing harsh above 10 kHz. Mastered to −15 LUFS, −1.2 dBTP, as its own stem so music can go under it later.']],
+  ['Why it works', ['Motion on frame one: motion onset is the strongest pull on attention there is.', 'A question first: “Stuck?” opens a curiosity gap (Loewenstein, 1994) that “Just ask.” closes two seconds later.', 'The cursor is an arrow and a character: arrows and gaze both shift attention reflexively, so it looks where we want the eye next.', 'Anchor, then zero: real-feeling monthly prices set the reference, and $0 is a different category, not just cheaper. The decelerating roll is anticipation before the reward.', 'Show, don’t tell: the Wi-Fi dying while it keeps working says local; things pulled back in and a lock say private. No claims to doubt.', 'Free, Local, Private speed up (2.9, 1.6, 1.7 s) into the logo, then the end holds still for 1.5 s, so the name is what’s remembered (peak-end).']],
+  ['Open questions for you', ['The price rows are categories, not brand names. Want named products instead? Their prices would need to be current and accurate.', 'Copy: “Stuck?”, “Just ask.”, “Offline”, “Coming soon to macOS”. Keep, or change any?', 'The four demo actions are generic. Swap one for something only Clack does, like pointing at a diagram while it talks?', 'It runs 14 s. Trim the carousel to three cards for about 12 s?', 'A 9:16 cut for social, and a music bed under the effects?']],
+];
+document.getElementById('cols').innerHTML = COLS.map(([h, items], i) => `<div class="col${i === 3 ? ' q' : ''}"><h3>${h}</h3><ul>${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+
+const lb = document.getElementById('lb');
+document.getElementById('scenes').addEventListener('click', e => {
+  if (e.target.tagName === 'IMG') { lb.querySelector('img').src = e.target.src; lb.classList.add('on'); }
+});
+lb.addEventListener('click', () => lb.classList.remove('on'));
+addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('on'); });
+}
+</script>
+</body>
+</html>
