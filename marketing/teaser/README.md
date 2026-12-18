@@ -1,15 +1,15 @@
 # Clack teaser ("Stuck? Just ask.")
 
-A 14-second launch teaser built around Clack's buddy cursor. It replaces the Blender train film
+A 20-second launch teaser built around Clack's buddy cursor (version 2: slower than v1, with clearer offline, local and private beats, and percussive sound in place of chimes). It replaces the Blender train film
 (`../signal-lost/`) as the short launch spot. The final file is `clack-teaser.mp4`.
 
-- 1920 × 1080, 60 fps, 14.0 s, H.264 + AAC 320k, BT.709, −15 LUFS / −1.2 dBTP.
+- 1920 × 1080, 60 fps, 20.0 s, H.264 + AAC 320k, BT.709, −15.5 LUFS / −1.2 dBTP.
 - Sound effects only (no music yet). `audio/teaser-sfx.wav` is the mastered effects stem, so music
   can be laid under it later without re-rendering the picture.
 - All type is STIX Two Text. Rendering "Clack" in 70 serif families and measuring glyph overlap with
   the logo's letters (`assets/Logo with wordmark@2x.png`) picked it by a wide margin (0.86 mean IoU per
   glyph; the next best was 0.80). It ships with macOS. The end card uses the logo's own pixels.
-- Storyboard: `storyboard/index.html` (the video, 21 annotated stills by scene, the flow timeline,
+- Storyboard: `storyboard/index.html` (the video, 24 annotated stills by scene, the flow timeline,
   notes). The Figma storyboard file has a page "Clack teaser — storyboard v1" with the header, flow
   and notes; its shot panels were not added because the Figma plan's MCP call allowance ran out.
 
@@ -17,12 +17,13 @@ A 14-second launch teaser built around Clack's buddy cursor. It replaces the Ble
 
 | Scene | Time (s) | Tint | What happens |
 |---|---|---|---|
-| Hook | 0.0–2.0 | Sky | "Stuck?" among floating things people get stuck on; the buddy rises, its halo drops on, it looks around, then thinks (outline spinner and three dots, as in the app) |
-| Act | 2.0–5.1 | Iris | "Just ask." over a whip-pan carousel: it flips a switch, types, drags a photo into a folder, circles the answer on a chart |
-| Free | 5.1–8.0 | Rose | A picker of what the same help costs elsewhere (categories, not brands) steps up to Clack; its price rolls down to $0 |
-| Local | 8.0–9.6 | Amber | The camera dives through the 0. The Wi-Fi's arcs fall away into "Offline"; it finishes anyway; pull back: it was all on a Mac |
-| Private | 9.6–11.3 | Mint | Your things lift off the screen and are pulled back in; a lock rises with the buddy as its keyhole and snaps shut |
-| End | 11.3–14.0 | Paper | It launches with a twirl, lands as the logo's arrow, the halo drops, "Clack" types itself in five clacks; "Coming soon to macOS" |
+| Hook | 0.0–2.6 | Sky | "Stuck?" among floating things people get stuck on; the buddy rises, its halo drops on, it looks around, then thinks (outline spinner and three dots, as in the app) |
+| Act | 2.6–6.6 | Iris | "Just ask." over a whip-pan carousel: it flips a switch, types, drags a photo into a folder, circles the answer on a chart |
+| Free | 6.6–10.2 | Rose | A picker of what the same help costs elsewhere (categories, not brands) steps up to Clack; its price rolls down to $0 |
+| Offline | 10.2–13.1 | Amber | The camera dives through the 0. "No Wi‑Fi?": the buddy switches the Wi‑Fi off itself (arcs fall, a slash). "Summarize my notes": it thinks and the answer writes itself. "Still works." |
+| Local | 13.1–15.1 | Mint | Pull back: all of that was on a Mac. A cloud tethered to the laptop is snipped and drifts off. "Runs on your Mac." |
+| Private | 15.1–17.2 | Lime | Your things fly up toward a watching cloud, bounce off a shield that snaps up over the Mac, and are pulled back in; the eye closes; a lock with the buddy as its keyhole snaps shut. "Nothing leaves your Mac." |
+| End | 17.2–20.0 | Paper | It launches with a twirl, lands as the logo's arrow, the halo drops, "Clack" types itself in five clacks; "Coming soon to macOS"; then "Local. Private. Offline." on three hard hits |
 
 The buddy's colour follows the scene through the seven app tints (`home.html` TINTS), each scene's
 ground is a light two-tone of the same hue (mixed in OKLab), and the next tint blooms out of the
@@ -33,7 +34,7 @@ buddy rather than cutting.
 ```bash
 npm install
 python3 -m pip install numpy scipy soundfile pyloudnorm   # or set PY to a Python that has them
-./render.sh                                               # about 7 minutes on 4 cores
+./render.sh                                               # about 10 minutes on 4 cores
 ```
 
 `render.sh` writes the cue sheet (`npx tsx scripts/cues.ts > audio/cues.json`), synthesises and
@@ -72,14 +73,15 @@ every cue marked (`out/sfx-analysis.png`).
 
 ## Sound
 
+- Hard, dry and percussive: taps, knocks, thumps, clicks and key-clacks (`tap`, `knock`, `thump`,
+  `crackle` in `audio/sfx.py`). No bells, chords or ringing tones.
 - Whooshes follow the camera's and the buddy's measured speed and pan with where the motion is.
-- Pitched sounds share D major pentatonic; the sonic logo is five key-clacks walking up
-  D–E–F♯–A–D, ringing out on the chord.
-- The loudest moments are the $0 and the logo.
+- Staggered reveals rise in the pitch of their taps; payoffs land as weight (a knock over a low thump).
+- The loudest moments are the $0, the lock, the logo and the three closing words.
 
 ## Open questions
 
 - Price rows are categories ("Chat assistant $20/mo", "Computer agent $200/mo"). Named products would
   need current, accurate prices.
-- Copy ("Stuck?", "Just ask.", "Offline", "Coming soon to macOS"), length (trim the carousel to three
-  cards for about 12 s), a 9:16 cut, and a music bed.
+- Captions ("No Wi‑Fi?", "Still works.", "Runs on your Mac.", "Nothing leaves your Mac."), a 9:16 cut,
+  and a music bed.

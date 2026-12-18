@@ -4,15 +4,15 @@
 import {BuddyProps} from './parts/Buddy';
 import {mix, RGB, Theme} from './lib/color';
 import {arc, bezier, clamp, E, lerp, Pt, prog, spring} from './lib/ease';
-import {ACT, camAt, CARD_X, CARD_Y, END, FREE, HOOK, LOCAL, PRIV} from './timeline';
+import {ACT, camAt, CARD_X, CARD_Y, END, FREE, HOOK, OFF, PRIV} from './timeline';
 import {dragPos, FIELD, ringDrawn, ringPoint, TOGGLE, U} from './scenes/Act';
 import {WHEEL} from './scenes/Free';
 import {LOCK} from './scenes/Private';
-import {toScreen} from './scenes/Local';
+import {REPLY, toScreen, WIFI_TOGGLE} from './scenes/Local';
 import {HALO_END, K_END, TIP_END, HANDOFF} from './scenes/End';
 import {HALO} from './parts/Buddy';
 
-export type Themes = {sky: Theme; iris: Theme; rose: Theme; amber: Theme; mint: Theme; paper: Theme};
+export type Themes = {sky: Theme; iris: Theme; rose: Theme; amber: Theme; mint: Theme; lime: Theme; paper: Theme};
 
 const GC = 8.5; // the dart's visual centre, in points from the tip
 const flightEase = bezier(0.72, 0, 0.16, 1); // a whip with a soft landing: leaves late, lands long
@@ -124,28 +124,31 @@ const worldPose = (t: number): Pose => {
   return {x: FREE_TIP.x, y: FREE_TIP.y - nod * 9, k: FREE_K, rot: wob * 5};
 };
 
-const LOCAL_K = 7.2;
-const LOCAL_C = {x: 960, y: 628};
+const OFF_K = 5.4;
+const OFF_C = {x: 960, y: 650};
+const TOGGLE_TIP = {x: WIFI_TOGGLE.x + 26, y: WIFI_TOGGLE.y + 8};
+const REPLY_TIP = {x: REPLY.left - 78, y: REPLY.y - 74};
 
 const stagePose = (t: number): Pose => {
-  // Local, in frame coords (the stage maps them to screen)
-  const lookUp = turn(t, LOCAL.wifi + 0.12, 42) + turn(t, LOCAL.busy - 0.06, -42);
-  const rot = lookUp;
-  let c = LOCAL_C;
-  if (t < LOCAL.wifi) {
+  // Offline, in frame coords (the stage maps them to screen once it pulls back)
+  if (t < OFF.card + 0.12) {
     // dive in from the wheel
     const from = {x: WHEEL.x - camAt(t).x, y: WHEEL.y - camAt(t).y};
-    const u = E.emph(prog(t, FREE.out, LOCAL.wifi));
-    c = {x: lerp(from.x, LOCAL_C.x, u), y: lerp(from.y, LOCAL_C.y, u)};
-    const k = lerp(FREE_K, LOCAL_K, u);
-    const tip = tipFromCentre(c, k, rot);
-    return {x: tip.x, y: tip.y, k, rot};
+    const u = E.emph(prog(t, FREE.out, OFF.card + 0.12));
+    const c = {x: lerp(from.x, OFF_C.x, u), y: lerp(from.y, OFF_C.y, u)};
+    const k = lerp(FREE_K, OFF_K, u);
+    const tip = tipFromCentre(c, k, 0);
+    return {x: tip.x, y: tip.y, k, rot: 0};
   }
-  // Private: it looks up at your things lifting off
-  const look2 = turn(t, PRIV.rise + 0.04, 40) + turn(t, PRIV.catch + 0.08, -40);
-  const tip = tipFromCentre(c, LOCAL_K, rot + look2);
-  const s = toScreen(t, tip.x, tip.y);
-  return {x: s.x, y: s.y, k: LOCAL_K * s.s, rot: rot + look2};
+  const rest = tipFromCentre(OFF_C, OFF_K, 0);
+  let p: Pt;
+  if (t < OFF.click - 0.04) p = fly(t, OFF.card + 0.16, OFF.click - 0.04, rest, TOGGLE_TIP, 0.14);
+  else if (t < OFF.busy) p = fly(t, OFF.prompt - 0.1, OFF.busy - 0.02, TOGGLE_TIP, REPLY_TIP, -0.18);
+  else p = REPLY_TIP;
+  // it watches the arcs fall, and later looks up at your things lifting off
+  const rot = turn(t, OFF.drop[0], 28) + turn(t, OFF.slash + 0.1, -28) + turn(t, PRIV.rise + 0.04, 40) + turn(t, PRIV.catch + 0.08, -40);
+  const s = toScreen(t, p.x, p.y);
+  return {x: s.x, y: s.y, k: OFF_K * s.s, rot};
 };
 
 // the keyhole: the buddy sits in the lock's body
@@ -195,7 +198,7 @@ export const colorAt = (t: number, th: Themes): RGB => {
   c = mix(c, th.iris.accent, E.move(prog(t, HOOK.out + 0.06, HOOK.out + 0.36)));
   c = mix(c, th.rose.accent, E.move(prog(t, ACT.out + 0.08, ACT.out + 0.38)));
   c = mix(c, th.amber.accent, E.move(prog(t, FREE.out + 0.04, FREE.out + 0.3)));
-  c = mix(c, th.mint.accent, E.move(prog(t, PRIV.lock + 0.08, PRIV.lock + 0.3)));
+  c = mix(c, th.lime.accent, E.move(prog(t, PRIV.lock + 0.08, PRIV.lock + 0.3)));
   c = mix(c, th.paper.accent, E.move(prog(t, END.launch + 0.1, END.launch + 0.32)));
   return c;
 };
@@ -228,10 +231,10 @@ export const buddyAt = (t: number, th: Themes): BuddyProps => {
   const busy = Math.max(
     E.out(prog(t, HOOK.busy, HOOK.busy + 0.14)) * (1 - E.in(prog(t, HOOK.out - 0.02, HOOK.out + 0.1))),
     E.out(prog(t, FREE.rollStart, FREE.rollStart + 0.12)) * (1 - E.in(prog(t, FREE.zero - 0.04, FREE.zero + 0.04))),
-    E.out(prog(t, LOCAL.busy, LOCAL.busy + 0.12)) * (1 - E.in(prog(t, LOCAL.done - 0.05, LOCAL.done + 0.03))),
+    E.out(prog(t, OFF.busy, OFF.busy + 0.12)) * (1 - E.in(prog(t, OFF.done - 0.05, OFF.done + 0.03))),
   );
-  const dotsAt = t < HOOK.out + 0.2 ? HOOK.busy + 0.03 : t < FREE.zero + 0.1 ? FREE.rollStart + 0.03 : LOCAL.busy + 0.03;
-  const celebrateAt = t < ACT.out ? ACT.dDone : t < FREE.out ? FREE.zero : t < PRIV.lock ? LOCAL.done : t < END.launch ? PRIV.click : undefined;
+  const dotsAt = t < HOOK.out + 0.2 ? HOOK.busy + 0.03 : t < FREE.zero + 0.1 ? FREE.rollStart + 0.03 : OFF.busy + 0.03;
+  const celebrateAt = t < ACT.out ? ACT.dDone : t < FREE.out ? FREE.zero : t < PRIV.lock ? OFF.done : t < END.launch ? PRIV.click : undefined;
 
   const inkiness = E.move(prog(t, END.land - 0.07, END.land + 0.05));
   const landing = t > END.land ? 1 - spring(t - END.land, 0.22, 0.45) : 0;
@@ -239,6 +242,7 @@ export const buddyAt = (t: number, th: Themes): BuddyProps => {
     press(t, ACT.aClick),
     press(t, ACT.bClick),
     t > ACT.cGrab - 0.03 && t < ACT.cDrop + 0.08 ? press(t, ACT.cGrab, ACT.cDrop - ACT.cGrab) : 0,
+    press(t, OFF.click),
     landing * 0.6,
   );
   const glowBase = t < HOOK.out ? 0.9 : t < FREE.out ? 0.62 : t < PRIV.lock ? 0.8 : 0.85;
@@ -250,7 +254,7 @@ export const buddyAt = (t: number, th: Themes): BuddyProps => {
     rot: p.rot,
     color: colorAt(t, th),
     glow: glowBase * (1 - inkiness),
-    pulse: t < HOOK.out ? 0.55 : t > LOCAL.done && t < PRIV.lock ? 0.4 : 0.15,
+    pulse: t < HOOK.out ? 0.55 : t > OFF.done && t < PRIV.lock ? 0.5 : 0.15,
     busy,
     dotsAt,
     celebrateAt,

@@ -7,12 +7,13 @@ No samples, no music. Design rules (see README "Sound"):
   * Every visual event has a sound within a frame of it (synchresis: sound welded to picture is what
     makes motion feel physical). Whooshes are not placed by hand: they are driven by the camera's and
     the buddy's measured speed, and panned by where the motion is on screen.
-  * Pitched sounds live in one key (D major pentatonic: D E F# A B), so staggered reveals form little
-    rising phrases. Rising = anticipation; the payoffs land on a major chord.
-  * Soft, rounded, glassy, "close" sounds for a light, soft-coloured picture: fast but never harsh
-    (nothing above ~10 kHz, 1-2 ms attacks instead of digital clicks).
-  * The sonic logo: "Clack" types itself in five key-clacks that walk up the pentatonic scale to the
-    octave, then ring out on the chord.
+  * Hard, dry and percussive: taps, knocks, thumps, clicks and key-clacks; no bells, chords or ringing
+    tones. Staggered reveals rise in the pitch of their taps (anticipation); payoffs land as weight
+    (a knock over a low thump), not as a chime.
+  * Close and clean for a light, soft-coloured picture: fast but never harsh (nothing above ~10 kHz,
+    1-2 ms attacks instead of digital clicks).
+  * The sonic logo: "Clack" types itself in five key-clacks, the last landing on a low thump; then
+    "Local. Private. Offline." lands on three hard hits.
 """
 import json
 import os
@@ -158,21 +159,6 @@ class Bus:
 
 
 # ---- instruments ----------------------------------------------------------------------------------------
-def bell(f0, d=1.2, bright=1.0, partials=None, decay=1.0):
-    """A small glass bell: inharmonic partials, higher ones dying faster."""
-    if partials is None:
-        partials = [(1.0, 1.0, 1.0), (2.0, 0.28, 0.55), (2.76, 0.32 * bright, 0.32), (5.4, 0.12 * bright, 0.16), (8.93, 0.05 * bright, 0.08)]
-    t = T(d)
-    y = np.zeros_like(t)
-    for ratio, amp, dec in partials:
-        f = f0 * ratio
-        if f > 11000:
-            continue
-        y += amp * np.sin(2 * np.pi * f * t + R.uniform(0, 6.28)) * np.exp(-t / (dec * 0.9 * decay))
-    y *= env_ad(d, 0.0015, 10)
-    return fade_out(y)
-
-
 def pop(f0, d=0.12, rise=1.5, tau=0.035, click=0.25):
     """A bubble: a sine that pitches up as it opens, with a hint of a transient."""
     f = glide(f0 / rise, f0, d, curve=6)
@@ -220,32 +206,42 @@ def thump(f0=62, d=0.5, tau=0.16, drop=1.6, sat=1.4):
     return fade_out(y)
 
 
-def sparkle(d=0.45, n=16, fmin=3200, fmax=8800, density_tau=0.18, seed=None):
-    """Glitter: tiny high blips scattered in time, thinning out. Returns a stereo pair."""
+def tap(body=1100, d=0.14, tau=0.028, bright=0.8, knock=0.45):
+    """A hard, dry tap: a knuckle or a pen on a desk. A sharp transient, a short woody body that stops
+    rather than rings, and a little low knock under it."""
+    y = bright * bp(white(d), 3200, 1.1) * env_ad(d, 0.0003, 0.0014)
+    y += 0.9 * np.sin(2 * np.pi * body * T(d)) * env_ad(d, 0.0006, tau)
+    y += 0.3 * np.sin(2 * np.pi * body * 1.58 * T(d)) * env_ad(d, 0.0005, tau * 0.5)
+    y += knock * osc(glide(body * 0.3, body * 0.18, d, 7), d) * env_ad(d, 0.001, 0.03)
+    y = np.tanh(1.5 * y) / np.tanh(1.5)
+    return fade_out(lp(y, 9000))
+
+
+def knock(f0=150, d=0.32, tau=0.06, weight=1.0):
+    """A punchy low-mid hit (a fist on a wooden table): a pitch-dropping body and a dull transient."""
+    y = weight * osc(glide(f0 * 1.9, f0, d, 9), d) * env_ad(d, 0.0015, tau)
+    y += 0.45 * osc(glide(f0 * 3.8, f0 * 2.2, d, 9), d) * env_ad(d, 0.001, tau * 0.4)
+    y += 0.5 * lp(white(d), 1900) * env_ad(d, 0.0004, 0.006)
+    return fade_out(np.tanh(1.7 * y) / np.tanh(1.7))
+
+
+def crackle(d=0.4, n=14, density_tau=0.12, lo=2200, hi=7000, seed=None):
+    """Percussive confetti: tiny dry noise bursts scattered in time and space. Returns a stereo pair."""
     rr = np.random.default_rng(seed) if seed is not None else R
-    L = np.zeros(N(d) + N(0.1))
+    L = np.zeros(N(d) + N(0.05))
     Rr = np.zeros_like(L)
     for _ in range(n):
         t0 = min(d * 0.95, rr.exponential(density_tau))
-        f = np.exp(rr.uniform(np.log(fmin), np.log(fmax)))
-        bd = 0.07
-        b = np.sin(2 * np.pi * f * T(bd)) * env_ad(bd, 0.001, rr.uniform(0.012, 0.035))
-        b *= rr.uniform(0.35, 1.0) * np.exp(-t0 / (d * 0.6))
-        p = rr.uniform(-0.8, 0.8)
-        a = (p + 1) * np.pi / 4
+        bd = 0.02
+        f = np.exp(rr.uniform(np.log(lo), np.log(hi)))
+        b = bp(white(bd), f, 2.5) * env_ad(bd, 0.0002, rr.uniform(0.0008, 0.0025))
+        b *= rr.uniform(0.4, 1.0) * np.exp(-t0 / (d * 0.6))
+        pn = rr.uniform(-0.8, 0.8)
+        a = (pn + 1) * np.pi / 4
         i = N(t0)
         L[i : i + len(b)] += b * np.cos(a)
         Rr[i : i + len(b)] += b * np.sin(a)
     return L, Rr
-
-
-def chord(freqs, strum=0.012, d=1.6, bright=0.8, decay=1.0):
-    y = np.zeros(N(d + strum * len(freqs)))
-    for i, f in enumerate(freqs):
-        b = bell(f, d, bright, decay=decay) * (0.9 ** i)
-        i0 = N(strum * i)
-        y[i0 : i0 + len(b)] += b
-    return y
 
 
 def swoosh(d=0.18, f0=1200, f1=3200, tau=None, peak=0.5):
@@ -376,23 +372,22 @@ def build(cues):
     dry.add(0, bed * (1 + 0.3 * np.sin(2 * np.pi * 0.23 * tt)), -6, 0.0)
 
     # ---- the events ------------------------------------------------------------------------------------------
+    # Hard, dry and percussive: taps, knocks, thumps and clicks. No bells, chords or ringing tones.
     TILE_X = [600, 836, 1110, 1350, 318, 1622, 470, 1480]
-    TILE_NOTE = [A6, D7, B6, E7, Fs6, A6, D6, B6]
-    roll_n = 0
+    TILE_BODY = [1150, 1400, 1300, 1550, 980, 1200, 900, 1280]
     for e in cues['events']:
         t = e['t']
         k = e['type']
         if k == 'open':
-            # the first frame already sounds: a soft glassy bloom with a little weight under it
+            # the first frame already sounds: an airy bloom with a little weight under it
             place(0, swoosh(0.7, 700, 3600, peak=0.22), -9, 0, -10, 0.6)
             place(0, thump(70, 0.45, 0.12, drop=1.3), -16, 0, None)
-            place(0.02, chord([D6, A6], strum=0.03, d=0.8, bright=0.5, decay=0.5), -29, 0, -8)
         elif k == 'tile':
             i = e['i']
-            place(t + 0.18, pop(TILE_NOTE[i], 0.14, 1.35, 0.03, 0.15), -26, panx(TILE_X[i]) * 1.2, -12)
+            place(t + 0.18, tap(TILE_BODY[i], 0.1, 0.018, 0.6, 0.3), -25, panx(TILE_X[i]) * 1.2, -16)
         elif k == 'letter':
             i = e['i']
-            place(t, tick(1400 + 90 * i, 0.04, 0.7, 0.006), -24, (i - 2.5) * 0.06, -16)
+            place(t, tick(1400 + 90 * (i % 6), 0.04, 0.7, 0.006), -24, (i - 2.5) * 0.06, -16)
         elif k == 'denied':
             for j, f in enumerate([233.08, 207.65]):
                 y = np.sin(2 * np.pi * f * T(0.2)) * env_ad(0.2, 0.002, 0.05)
@@ -401,14 +396,12 @@ def build(cues):
                 place(t + 0.012 + j * 0.075, fade_out(y), -15, (-1) ** j * 0.18, -14)
         elif k == 'rise':
             y = swoosh(0.75, 300, 2400, peak=0.6)
-            y += 0.18 * osc(glide(D5 * 0.75, A5, 0.75, 1.5), 0.75) * env_ad(0.75, 0.3, 0.2)
             place(max(0.0, t + 0.05), fade_out(y), -12, 0, -10)
         elif k == 'halo':
             p = cursor_pan(t + 0.1)
-            place(t + 0.03, bell(D7, 1.6, 0.9), -17, p, -8)
-            place(t + 0.03, bell(A6, 1.2, 0.5), -25, p, -10)
-            place(t + 0.03, sparkle(0.35, 8, 4500, 9000, 0.08), -24, p, -12)
-            place(t + 0.03, tick(900, 0.05, 0.4, 0.01), -22, p, None)
+            place(t + 0.03, tap(1650, 0.14, 0.024, 1.0, 0.5), -14, p, -14)
+            place(t + 0.03, knock(190, 0.25, 0.05, 0.7), -20, p, None)
+            place(t + 0.04, crackle(0.22, 6, 0.06), -24, p, -16)
         elif k == 'look':
             d = e['dir']
             f0, f1 = {-1: (1500, 2400), 1: (2200, 4200), 0: (1800, 2600)}[d]
@@ -416,29 +409,31 @@ def build(cues):
             place(t + 0.05, tick(1900 + 400 * d, 0.03, 0.4, 0.004), -27, 0.3 * d, None)
         elif k == 'dot':
             i = e['i']
-            place(t, pop([D6, Fs6, A6][i], 0.13, 1.4, 0.04, 0.12), -21, cursor_pan(t) + 0.08 * (i - 1), -12)
+            place(t, tap([950, 1150, 1350][i], 0.1, 0.016, 0.5, 0.25), -21, cursor_pan(t) + 0.08 * (i - 1), -18)
         elif k == 'busy':
             d = e['until'] - t
-            l, r = sparkle(d, int(d * 26), 5200, 9400, d * 2.0)
-            place(t, (l, r), -31, 0, -14)
+            place(t, crackle(d, int(d * 14), d * 2.0, 3000, 8000), -33, 0, -18)
         elif k == 'word':
-            i = e['i']
-            f = [D6, A6][i]
-            y = plus(pop(f, 0.25, 1.2, 0.07, 0.05), 0.4 * bell(f * 2, 0.5, 0.3))
-            place(t, y, -24, 0, -10)
+            place(t, tap(1050 - 120 * e['i'], 0.14, 0.03, 0.6, 0.5), -21, 0, -14)
             place(t - 0.03, swoosh(0.2, 1200, 2800, peak=0.4), -27, 0, None)
+        elif k == 'capWord':
+            place(t, tap(980 - 60 * e['i'], 0.12, 0.026, 0.5, 0.45), -24, (e['i'] - 1.5) * 0.12, -14)
         elif k == 'click':
             p = cursor_pan(t)
             place(t - 0.004, mouse_click(), -12, p, -18)
             place(t + 0.072, mouse_click(up=True), -14, p, -18)
         elif k == 'toggle':
             p = cursor_pan(t)
-            y = osc(glide(520, 940, 0.16, 4), 0.16) * env_ad(0.16, 0.003, 0.05)
-            place(t + 0.02, y, -19, p, -12)
-            place(t + 0.11, pop(A6, 0.12, 1.2, 0.03, 0.1), -24, p, -12)
-            place(t + 0.02, thump(140, 0.15, 0.03, drop=1.2), -22, p, None)
+            y = osc(glide(520, 940, 0.12, 4), 0.12) * env_ad(0.12, 0.003, 0.03)
+            place(t + 0.02, y, -21, p, -14)
+            place(t + 0.11, tap(1250, 0.1, 0.02, 0.7, 0.3), -20, p, -16)
+            place(t + 0.02, thump(140, 0.15, 0.03, drop=1.2), -21, p, None)
+        elif k == 'toggleOff':
+            p = cursor_pan(t)
+            y = osc(glide(900, 470, 0.12, 4), 0.12) * env_ad(0.12, 0.003, 0.03)
+            place(t + 0.02, y, -21, p, -14)
+            place(t + 0.1, knock(140, 0.25, 0.045, 0.8), -17, p, None)
         elif k == 'type':
-            i = e['i']
             heavy = 1.4 if e['ch'] == ' ' else 0.75
             place(t, key_clack(heavy, 0.12), -17 + R.uniform(-1.5, 1.0), cursor_pan(t) - 0.1, -18)
         elif k == 'grab':
@@ -449,12 +444,12 @@ def build(cues):
             p = cursor_pan(t)
             place(t, mouse_click(up=True), -14, p, -18)
             y = osc(glide(340, 150, 0.22, 2), 0.22) * env_ad(0.22, 0.003, 0.06)
-            place(t + 0.02, y, -16, p, -12)
-            place(t + 0.02, thump(95, 0.3, 0.07, drop=1.4), -18, p, None)
-            place(t + 0.1, pop(D6, 0.14, 1.3, 0.035, 0.1), -24, p, -10)
+            place(t + 0.02, y, -17, p, -12)
+            place(t + 0.02, thump(95, 0.3, 0.07, drop=1.4), -17, p, None)
+            place(t + 0.1, tap(900, 0.12, 0.025, 0.5, 0.5), -21, p, -16)
         elif k == 'bar':
             i = e['i']
-            place(t, pop([D5, E5, Fs5, A5, B5][i] * 2, 0.12, 1.25, 0.04, 0.08), -26, (i - 2) * 0.12, -12)
+            place(t, tap(720 + 140 * i, 0.1, 0.02, 0.5, 0.3), -25, (i - 2) * 0.12, -16)
         elif k == 'scribble':
             d = e['dur']
             x = white(d + 0.05)
@@ -464,12 +459,12 @@ def build(cues):
             y *= np.sin(np.pi * np.clip(np.arange(len(x)) / N(d), 0, 1)) ** 0.6
             place(t, fade_out(lp(y, 7000)), -19, cursor_pan(t + d / 2), -14)
         elif k == 'celebrate':
-            p = cursor_pan(t)
             if e['big']:
                 continue  # the $0 has its own, bigger payoff
-            place(t, sparkle(0.5, 16, 3600, 9000, 0.12), -18, p, -10)
-            place(t + 0.01, chord([A6, D7], strum=0.02, d=0.7, bright=0.6, decay=0.5), -24, p, -8)
-            place(t, pop(Fs6, 0.12, 1.4, 0.03, 0.1), -22, p, None)
+            p = cursor_pan(t)
+            place(t, crackle(0.35, 12, 0.09), -17, p, -14)
+            place(t + 0.005, tap(1300, 0.12, 0.022, 0.9, 0.5), -17, p, -16)
+            place(t, knock(165, 0.25, 0.05, 0.8), -21, p, None)
         elif k == 'captionOut':
             place(t, swoosh(0.22, 1800, 3400, peak=0.35), -26, 0, None)
         elif k == 'detent':
@@ -484,21 +479,19 @@ def build(cues):
             if e['v'] == 0:
                 continue
             place(t, tick(1300 * (1 + 0.55 * u), 0.04, 0.9, 0.006), -17 - 3 * (1 - u), 0.13, -16)
-            roll_n += 1
         elif k == 'zero':
             p = 0.13
-            # the payoff: a strummed major chord, a soft low bloom under it, a "shing", and glitter
-            place(t, chord([D6, Fs6, A6, D7, E7], strum=0.016, d=1.3, bright=0.9, decay=0.45), -13, p, -7)
-            place(t, pop(A6, 0.14, 1.5, 0.03, 0.2), -14, p, None)
-            place(t, thump(58, 0.7, 0.18, drop=1.5), -12, 0, None)
-            shing = hp(white(0.9), 6000, 2) * env_ad(0.9, 0.004, 0.16)
-            place(t, lp(shing, 10000), -27, p, -8, 0.8)
-            place(t + 0.02, sparkle(0.9, 34, 3400, 9400, 0.22), -15, p, -8)
+            # the payoff: a hard hit with real weight: a knock, a low thump, a crack on top, and confetti
+            place(t, knock(118, 0.45, 0.09, 1.0), -9, p, -16)
+            place(t, thump(54, 0.8, 0.2, drop=1.6, sat=1.6), -10, 0, None)
+            place(t - 0.002, tap(1700, 0.14, 0.022, 1.0, 0.4), -13, p, -14)
+            puff = lp(pink(0.45), 2200) * env_ad(0.45, 0.003, 0.08)
+            place(t, puff, -19, p, -10, 0.8)
+            place(t + 0.02, crackle(0.6, 26, 0.16), -14, p, -12)
         elif k == 'dive':
             d = e['dur']
             # a warp: noise and a tone that rise exponentially with the zoom, released as we pass through
-            tvec = T(d)
-            u = tvec / d
+            u = T(d) / d
             amp = np.exp(4 * (u - 1)) * np.clip(u / 0.1, 0, 1)
             y = tv_band(pink(d), 300 * (24 ** u), q=1.3) * amp
             y += 0.25 * osc(D4 * (8 ** u), d) * amp
@@ -506,58 +499,85 @@ def build(cues):
             rel = lp(pink(0.7), 2600) * env_ad(0.7, 0.002, 0.18)
             place(t + d - 0.01, rel, -14, 0, -6, 0.8)
             place(t + d - 0.01, thump(52, 0.6, 0.18, drop=1.8), -13, 0, None)
-        elif k == 'wifi':
-            place(t + 0.02, pop(A5 * 2, 0.12, 1.3, 0.03, 0.1), -22, 0, -10)
-            place(t + 0.09, pop(D6 * 2, 0.12, 1.3, 0.03, 0.1), -24, 0, -10)
+        elif k == 'cardUp':
+            place(t, swoosh(0.24, 600, 2000, peak=0.5), -20, 0, None)
+            place(t + 0.12, knock(170, 0.22, 0.04, 0.6), -24, 0, -18)
         elif k == 'arcDrop':
             i = e['i']
-            f = [A6, Fs6, D6][i]
-            y = osc(glide(f, f * 0.62, 0.2, 2), 0.2) * env_ad(0.2, 0.004, 0.06)
-            place(t + 0.03, y, -18, 0, -10)
+            place(t + 0.03, tap([1300, 1020, 780][i], 0.12, 0.024, 0.7, 0.5), -17, 0.0, -14)
             if i == 2:
-                place(t + 0.12, thump(90, 0.3, 0.06, drop=1.3), -22, 0, None)
-        elif k == 'pill':
-            place(t, swoosh(0.16, 900, 2400, peak=0.35), -22, 0, None)
-            place(t + 0.05, pop(E6, 0.16, 1.3, 0.05, 0.08), -21, 0, -10)
+                place(t + 0.08, thump(90, 0.3, 0.06, drop=1.3), -20, 0, None)
+        elif k == 'slash':
+            place(t, swoosh(0.16, 2000, 5200, peak=0.6), -20, -0.15, None)
+            place(t + 0.12, tap(2100, 0.1, 0.014, 1.0, 0.2), -18, -0.15, -16)
+        elif k == 'bubble':
+            side = e['side']
+            p = 0.3 * side
+            place(t - 0.02, swoosh(0.16, 900, 2400, peak=0.4), -24, p, None)
+            place(t + 0.04, tap(1100 if side > 0 else 880, 0.12, 0.024, 0.7, 0.45), -19, p, -14)
+        elif k == 'line':
+            place(t, tick(1700 + 120 * e['i'], 0.04, 0.4, 0.005), -26, -0.2, -16)
         elif k == 'check':
-            place(t, tick(2600, 0.05, 0.5, 0.01), -21, 0.15, -12)
+            place(t, tick(2600, 0.05, 0.5, 0.01), -21, -0.1, -12)
         elif k == 'pullBack':
-            pass  # carried by the stage's own air, plus the laptop settling:
-            place(t + e['dur'] - 0.05, thump(80, 0.35, 0.08, drop=1.2), -21, 0, -16)
+            # carried by the stage's own air, plus the laptop settling
+            place(t + e['dur'] - 0.05, thump(80, 0.35, 0.08, drop=1.2), -19, 0, -16)
+            place(t + e['dur'] - 0.05, knock(130, 0.25, 0.05, 0.6), -24, 0, None)
+        elif k == 'cloudUp':
+            place(t, swoosh(0.3, 500, 1700, peak=0.5), -21, 0.45, None)
+            place(t + 0.14, knock(200, 0.2, 0.035, 0.5), -25, 0.45, -18)
+        elif k == 'snip':
+            # scissors: two short hard bites 24 ms apart, and the cut line springing back
+            for j, b in enumerate([2700, 3200]):
+                place(t + j * 0.024, tap(b, 0.07, 0.008, 1.0, 0.15), -14 - 2 * j, 0.35, -18)
+            place(t + 0.03, swoosh(0.18, 2400, 900, peak=0.2), -22, 0.35, None)
+        elif k == 'cloudAway':
+            d = max(0.3, e['dur'])
+            place(t, swoosh(d, 1600, 500, peak=0.3), -24, 0.55, -14)
+        elif k == 'watcher':
+            place(t, swoosh(0.3, 400, 1400, peak=0.5), -22, 0, None)
+            place(t + 0.12, knock(95, 0.3, 0.07, 0.6), -22, 0, -18)
         elif k == 'chipUp':
             i = e['i']
-            place(t + 0.05, pop([E6, Fs6, A6, B6][i], 0.14, 1.5, 0.04, 0.08), -23, [-0.35, -0.12, 0.12, 0.35][i], -10)
+            place(t + 0.04, tap([1050, 1200, 1350, 1500][i], 0.1, 0.02, 0.6, 0.3), -22, [-0.35, -0.12, 0.12, 0.35][i], -16)
+            place(t, swoosh(0.2, 800, 2600, peak=0.5), -28, [-0.35, -0.12, 0.12, 0.35][i], None)
+        elif k == 'dome':
+            # the shield snaps up: a low thump, a rising push of air, a hard edge
+            place(t, thump(74, 0.5, 0.12, drop=1.5), -14, 0, None)
+            place(t - 0.05, swoosh(0.3, 300, 1500, peak=0.6), -18, 0, -14, 0.6)
+            place(t + 0.05, knock(160, 0.25, 0.04, 0.6), -20, 0, -16)
+        elif k == 'bounce':
+            p = panx(e['x'])
+            place(t, tap(1500 + 110 * e['i'], 0.12, 0.018, 1.0, 0.6), -15, p, -16)
+            place(t, knock(210, 0.18, 0.03, 0.5), -23, p, None)
         elif k == 'catch':
             d = 0.28
             u = T(d) / d
             y = tv_band(pink(d), 3000 * (0.15 ** u), q=1.2) * (u ** 2.2)
             place(t, fade_out(y, 0.004), -14, 0, -12)
-            place(t + d, thump(120, 0.2, 0.04, drop=1.3), -20, 0, None)
-            place(t + d, pop(D6, 0.1, 0.7, 0.03, 0.1), -24, 0, None)
+            place(t + d, thump(120, 0.2, 0.04, drop=1.3), -19, 0, None)
+            place(t + d, tap(800, 0.1, 0.022, 0.5, 0.5), -22, 0, None)
+        elif k == 'blink':
+            place(t + 0.08, tap(1900, 0.06, 0.01, 0.6, 0.1), -27, 0, None)
         elif k == 'lockUp':
             place(t, swoosh(0.25, 500, 1800, peak=0.45), -19, 0, None)
-            place(t + 0.08, thump(110, 0.3, 0.07, drop=1.2), -24, 0, None)
+            place(t + 0.08, thump(110, 0.3, 0.07, drop=1.2), -23, 0, None)
         elif k == 'lock':
-            # the latch: two metal transients 28 ms apart over a body thunk, then the room
+            # the latch: two metal transients 28 ms apart over a body thunk
             def metal(scale):
                 d = 0.25
                 y = np.zeros(N(d))
-                for f, a, tau in [(2150, 1.0, 0.035), (3420, 0.7, 0.025), (5120, 0.45, 0.018), (7650, 0.25, 0.012)]:
+                for f, a, tau in [(2150, 1.0, 0.03), (3420, 0.7, 0.022), (5120, 0.45, 0.016), (7650, 0.25, 0.01)]:
                     y += a * np.sin(2 * np.pi * f * scale * T(d)) * env_ad(d, 0.0003, tau)
                 y += 0.6 * bp(white(d), 4000, 1.2) * env_ad(d, 0.0002, 0.002)
                 return fade_out(y)
-            place(t - 0.01, metal(1.0), -15, 0, -10)
-            place(t + 0.018, metal(0.92), -13, 0, -10)
-            place(t + 0.018, thump(150, 0.25, 0.05, drop=1.25), -14, 0, -18)
-            place(t + 0.018, thump(55, 0.6, 0.15, drop=1.5), -17, 0, None)
-            place(t + 0.04, chord([D6, A6], strum=0.02, d=0.8, bright=0.5, decay=0.5), -23, 0, -8)
-            place(t + 0.03, sparkle(0.5, 14, 3800, 9000, 0.12), -20, 0, -10)
+            place(t - 0.01, metal(1.0), -16, 0, -12)
+            place(t + 0.018, metal(0.92), -14, 0, -12)
+            place(t + 0.018, knock(150, 0.3, 0.06, 1.0), -12, 0, -18)
+            place(t + 0.018, thump(55, 0.6, 0.15, drop=1.5), -15, 0, None)
+            place(t + 0.03, crackle(0.4, 12, 0.1), -20, 0, -14)
         elif k == 'unlock':
-            d = 0.2
-            y = np.zeros(N(d))
-            for f, a, tau in [(2600, 1.0, 0.02), (4100, 0.5, 0.014)]:
-                y += a * np.sin(2 * np.pi * f * T(d)) * env_ad(d, 0.0003, tau)
-            place(t + 0.02, fade_out(y), -19, 0, -10)
+            place(t + 0.02, tap(2400, 0.08, 0.012, 1.0, 0.2), -18, 0, -16)
         elif k == 'launch':
             # the launch: a rising whirl over the flight's own air
             d = e['dur']
@@ -568,36 +588,39 @@ def build(cues):
             r = whirl * (0.6 + 0.4 * np.sin(np.pi * u))
             place(t + 0.02, (l, r), -12, 0, -12)
         elif k == 'land':
-            # the arrival, the weight of the mark: a big soft key thock, a low bloom, a puff of air
-            place(t - 0.003, key_clack(1.8, 0.3), -9, -0.3, -10)
+            # the arrival, the weight of the mark: a big key thock, a low bloom, a puff of air
+            place(t - 0.003, key_clack(1.8, 0.3), -9, -0.3, -12)
             place(t, thump(48, 1.1, 0.3, drop=1.7, sat=1.6), -9, 0, None)
             puff = lp(pink(0.5), 1800) * env_ad(0.5, 0.004, 0.09)
             place(t, puff, -19, -0.2, -10, 0.8)
         elif k == 'key':
             i = e['i']
             p = -0.35 + i * 0.16
-            place(t - 0.002, key_clack(1.0 + 0.15 * i, 0.2, seed_shift=0.02 * i), -11, p, -12)
-            f = [D6, E6, Fs6, A6, D7][i]
-            place(t, plus(pop(f, 0.3, 1.25, 0.09, 0.04), 0.35 * bell(f, 0.6, 0.4)), -19, p, -8)
+            place(t - 0.002, key_clack(1.0 + 0.15 * i, 0.2, seed_shift=0.02 * i), -10, p, -14)
+            place(t, knock(170 + 12 * i, 0.2, 0.035, 0.6), -22, p, None)
             if e['last']:
-                # the logo rings out on the chord
-                place(t + 0.03, chord([D6, Fs6, A6, D7, Fs7], strum=0.025, d=2.6, bright=0.75), -15, 0, -5)
-                place(t + 0.03, thump(73.4, 1.2, 0.35, drop=1.2, sat=1.2), -17, 0, None)
-                place(t + 0.05, sparkle(1.1, 30, 3200, 9200, 0.3), -19, 0.1, -8)
+                place(t + 0.02, thump(62, 1.0, 0.26, drop=1.4, sat=1.5), -13, 0, None)
+                place(t + 0.02, knock(120, 0.4, 0.08, 1.0), -16, 0, -16)
+                place(t + 0.03, crackle(0.5, 16, 0.12), -21, 0.1, -14)
         elif k == 'tagWord':
             i = e['i']
-            y = plus(tick(900 + 80 * i, 0.06, 0.25, 0.015), 0.5 * pop([A5, D6, E6, Fs6][i] * 2, 0.2, 1.1, 0.06, 0.0))
-            place(t, y, -29, (i - 1.5) * 0.15, -8)
+            place(t, tap(950 + 60 * i, 0.1, 0.022, 0.4, 0.35), -27, (i - 1.5) * 0.15, -14)
         elif k == 'glint':
             d = 0.8
             u = T(d) / d
-            f = 2600 * (3.2 ** u)
-            y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * u) ** 2
-            y += 0.6 * np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR) * np.sin(np.pi * u) ** 3
+            y = tv_band(pink(d), 2600 * (2.6 ** u), q=1.8) * np.sin(np.pi * u) ** 2
             l = y * np.cos((u * 1.4 - 0.7 + 1) * np.pi / 4)
             r = y * np.sin((u * 1.4 - 0.7 + 1) * np.pi / 4)
-            place(t, (l, r), -31, 0, -6)
-            place(t + 0.1, sparkle(0.7, 14, 5000, 9600, 0.25), -26, 0.1, -8)
+            place(t, (l, r), -29, 0, -10)
+        elif k == 'triad':
+            # Local. Private. Offline. each lands on a hard hit, the last the heaviest
+            i = e['i']
+            p = [-0.28, 0.0, 0.28][i]
+            place(t, knock(150 - 8 * i, 0.32, 0.06 + 0.01 * i, 1.0), -12 + i, p, -16)
+            place(t, tap(1350 + 120 * i, 0.12, 0.02, 1.0, 0.5), -15, p, -16)
+            place(t, thump(64 - 4 * i, 0.5 + 0.2 * i, 0.12 + 0.04 * i, drop=1.5, sat=1.5), -16 + 2 * i, 0, None)
+            if i == 2:
+                place(t + 0.02, crackle(0.4, 12, 0.1), -22, 0.2, -14)
     return dry, wet
 
 
@@ -609,7 +632,7 @@ def master(dry, wet, film):
     x = np.stack([L, Rr], 1)
     x = hp(x.T, 28, 2).T
     # gentle glue: a slow RMS compressor, 2:1 above -22 dBFS
-    lvl = np.sqrt(lp(np.mean(x ** 2, 1), 12) + 1e-12)
+    lvl = np.sqrt(np.maximum(lp(np.mean(x ** 2, 1), 12), 0) + 1e-12)
     over = np.maximum(0, 20 * np.log10(lvl + 1e-12) + 22)
     g = db(-over * 0.5)
     x = x * g[:, None]

@@ -3,7 +3,8 @@
 // Events: what happens and when (seconds); curves: the buddy's and the camera's motion sampled at
 // 240 Hz, so whooshes can follow the real on-screen speed and position (pan) of what moves.
 import {poseAt} from '../src/choreo';
-import {ACT, camAt, END, FILM, FREE, HOOK, LOCAL, PRIV, rollTimes, ROLL} from '../src/timeline';
+import {ACT, camAt, END, FILM, FREE, HOOK, LOCAL, OFF, PRIV, rollTimes, ROLL} from '../src/timeline';
+import {CHIP_HIT} from '../src/scenes/Private';
 import {zoomAt} from '../src/scenes/Free';
 import {stage} from '../src/scenes/Local';
 
@@ -43,22 +44,40 @@ add(FREE.rollStart, 'busy', {until: FREE.zero});
 add(FREE.zero, 'zero');
 add(FREE.zero, 'celebrate', {big: 1});
 add(FREE.out, 'dive', {dur: 0.42});
-// 4. Local
-add(LOCAL.wifi, 'wifi');
-LOCAL.drop.forEach((t, i) => add(t, 'arcDrop', {i}));
-add(LOCAL.chip, 'pill');
-[0, 1, 2].forEach((i) => add(LOCAL.busy + 0.03 + i * 0.085, 'dot', {i}));
-add(LOCAL.busy, 'busy', {until: LOCAL.done});
-add(LOCAL.done, 'celebrate', {big: 0});
-add(LOCAL.done + 0.06, 'check');
+// 4. Offline
+add(OFF.card, 'cardUp');
+'No Wi-Fi?'.split('').forEach((ch, i) => ch.trim() && add(OFF.ask + 0.06 + i * 0.045, 'letter', {i, n: 9}));
+add(OFF.click, 'click');
+add(OFF.click + 0.05, 'toggleOff');
+OFF.drop.forEach((t, i) => add(t, 'arcDrop', {i}));
+add(OFF.slash, 'slash');
+add(OFF.prompt, 'bubble', {side: 1});
+[0, 1, 2].forEach((i) => add(OFF.busy + 0.03 + i * 0.085, 'dot', {i}));
+add(OFF.busy, 'busy', {until: OFF.done});
+add(OFF.reply, 'bubble', {side: -1});
+[0, 1, 2].forEach((i) => add(OFF.reply + 0.1 + i * 0.12, 'line', {i}));
+add(OFF.still + 0.02, 'word', {i: 0});
+add(OFF.still + 0.12, 'word', {i: 1});
+add(OFF.done, 'celebrate', {big: 0});
+add(OFF.done + 0.06, 'check');
+// 5. Local
 add(LOCAL.pull, 'pullBack', {dur: LOCAL.pullDur});
-// 5. Private
-[0, 0.05, 0.09, 0.13].forEach((d, i) => add(PRIV.rise + d, 'chipUp', {i}));
+['Runs', 'on', 'your', 'Mac.'].forEach((_, i) => add(LOCAL.caption + 0.04 + i * 0.09, 'capWord', {i}));
+add(LOCAL.cloud, 'cloudUp');
+add(LOCAL.snip, 'snip');
+add(LOCAL.snip + 0.12, 'cloudAway', {dur: LOCAL.gone - LOCAL.snip});
+// 6. Private
+['Nothing', 'leaves', 'your', 'Mac.'].forEach((_, i) => add(PRIV.caption + 0.04 + i * 0.08, 'capWord', {i}));
+add(PRIV.watcher, 'watcher');
+[0, 0.04, 0.07, 0.1].forEach((d, i) => add(PRIV.rise + d, 'chipUp', {i}));
+add(PRIV.dome, 'dome');
+CHIP_HIT.forEach((h, i) => add(h.t, 'bounce', {i, x: h.x}));
 add(PRIV.catch, 'catch');
+add(PRIV.catch + 0.06, 'blink');
 add(PRIV.lock, 'lockUp');
 add(PRIV.click, 'lock');
 add(PRIV.click, 'celebrate', {big: 0});
-// 6. End
+// 7. End
 add(END.launch, 'unlock');
 add(END.launch, 'launch', {dur: END.land - END.launch});
 add(END.land, 'land');
@@ -66,6 +85,7 @@ add(END.halo, 'halo');
 END.letters.forEach((t, i) => add(t, 'key', {i, last: i === END.letters.length - 1}));
 'Coming soon to macOS'.split(' ').forEach((_, i) => add(END.tagline + 0.04 + i * 0.075, 'tagWord', {i}));
 add(END.glint, 'glint');
+END.triad.forEach((t, i) => add(t, 'triad', {i}));
 
 // curves at 240 Hz
 const N = Math.round(FILM * 240);

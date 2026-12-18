@@ -1,11 +1,12 @@
-// Private.tsx (9.6-11.3 s, mint): your things lift off the screen as if to leave, and are pulled back
-// in; a lock rises over the display and its shackle snaps shut with the buddy as the keyhole.
-// Nothing is said: the lock is the oldest privacy sign there is.
+// Private.tsx (15.1-17.2 s, lime): your things (a message, a photo, a document, a location) lift off
+// the screen toward a watching cloud; a shield springs up over the Mac and they bounce off it, the eye
+// closes, and they're pulled back in. Then a lock rises over the screen with the buddy as its keyhole
+// and the shackle snaps shut. "Nothing leaves your Mac."
 import React from 'react';
 import {css, mix, Theme, WHITE} from '../lib/color';
-import {clamp, E, lerp, prog, rng, spring} from '../lib/ease';
+import {bezier, clamp, E, lerp, prog, rng, spring} from '../lib/ease';
 import {END, PRIV} from '../timeline';
-import {DISPLAY, stage, stageBlur, S_FINAL} from './Local';
+import {DISPLAY, DISPLAY_H, stage, stageBlur, S_FINAL} from './Local';
 
 export const LOCK = {x: DISPLAY.cx, y: DISPLAY.cy + 34, w: 214, h: 172, shW: 128, shH: 122, sh: 30};
 /** The shackle's lift in px: open at first, snapped shut at the click, open again at the launch. */
@@ -16,15 +17,22 @@ export const shackleLift = (t: number) => {
 };
 export const lockIn = (t: number) => spring(t - PRIV.lock, 0.4, 0.68);
 
-type Chip = {kind: 'msg' | 'photo' | 'doc' | 'pin'; x: number; y: number; r: number; d: number};
+// the shield: the upper half of an ellipse standing on the display's bottom edge
+export const DOME = {cx: DISPLAY.cx, cy: DISPLAY.cy + DISPLAY_H / 2, rx: 560, ry: 470};
+const domeY = (x: number) => DOME.cy - DOME.ry * Math.sqrt(Math.max(0, 1 - ((x - DOME.cx) / DOME.rx) ** 2));
+export const WATCHER = {x: DISPLAY.cx, y: 84};
+
+type Chip = {kind: 'msg' | 'photo' | 'doc' | 'pin'; x: number; r: number; d: number};
 const CHIPS: Chip[] = [
-  {kind: 'msg', x: 660, y: 150, r: -10, d: 0},
-  {kind: 'photo', x: 860, y: 96, r: 6, d: 0.05},
-  {kind: 'doc', x: 1066, y: 104, r: -5, d: 0.09},
-  {kind: 'pin', x: 1262, y: 158, r: 9, d: 0.13},
+  {kind: 'msg', x: 690, r: -10, d: 0},
+  {kind: 'photo', x: 860, r: 6, d: 0.04},
+  {kind: 'doc', x: 1060, r: -5, d: 0.07},
+  {kind: 'pin', x: 1230, r: 9, d: 0.1},
 ];
+export const CHIP_HIT = CHIPS.map((c) => ({x: c.x, y: domeY(c.x) + 62, t: PRIV.bounce + c.d * 0.5}));
 const R = rng(99);
 const PH = CHIPS.map(() => R() * 6.28);
+const rising = bezier(0.25, 0.62, 0.55, 1);
 
 const ChipGlyph: React.FC<{kind: Chip['kind']; c: string}> = ({kind, c}) => {
   switch (kind) {
@@ -55,16 +63,28 @@ const ChipGlyph: React.FC<{kind: Chip['kind']; c: string}> = ({kind, c}) => {
   }
 };
 
+const cloudPath = 'M30 78 C10 78 4 58 18 48 C14 28 36 16 52 26 C60 8 92 8 100 30 C118 26 132 42 124 58 C138 66 130 82 114 80 Z';
+
 export const Private: React.FC<{t: number; th: Theme}> = ({t, th}) => {
   if (t < PRIV.rise - 0.05 || t > END.launch + 0.45) return null;
   const g = stage(t);
   const k = g.s / S_FINAL;
   const fadeAway = 1 - E.in(prog(t, END.launch + 0.12, END.launch + 0.4));
-  const deep = css(mix(th.accent, th.ink, 0.08));
+  const deep = mix(th.accent, th.ink, 0.22);
   const li = lockIn(t);
   const lift = shackleLift(t);
   const clickGlow = spring(t - PRIV.click, 0.5, 0.9) * (1 - prog(t, PRIV.click + 0.25, PRIV.out));
-  const src = {x: DISPLAY.cx, y: DISPLAY.cy - 40};
+  const src = {x: DISPLAY.cx, y: DISPLAY.cy - 60};
+  const blur = g.push * 10 + stageBlur(t);
+
+  // the watcher: a cloud with an eye, which closes once your things are back
+  const wIn = spring(t - PRIV.watcher, 0.42, 0.75);
+  const wOut = E.in(prog(t, PRIV.catch + 0.14, PRIV.catch + 0.5));
+  const lid = E.move(prog(t, PRIV.catch + 0.02, PRIV.catch + 0.16));
+  // the shield
+  const dIn = spring(t - PRIV.dome, 0.36, 0.62);
+  const dOut = E.in(prog(t, PRIV.lock - 0.05, PRIV.lock + 0.3));
+  const hit = Math.exp(-Math.max(0, t - PRIV.bounce) / 0.12) * (t >= PRIV.bounce ? 1 : 0);
   return (
     <div
       style={{
@@ -73,18 +93,74 @@ export const Private: React.FC<{t: number; th: Theme}> = ({t, th}) => {
         transformOrigin: '0 0',
         transform: `translate(${g.cx}px, ${g.cy}px) scale(${k}) translate(${-DISPLAY.cx}px, ${-DISPLAY.cy}px)`,
         opacity: fadeAway,
-        filter: g.push > 0.02 || stageBlur(t) > 0.4 ? `blur(${(g.push * 10 + stageBlur(t)).toFixed(2)}px)` : undefined,
+        filter: blur > 0.4 ? `blur(${blur.toFixed(2)}px)` : undefined,
       }}
     >
-      {/* your things, lifting off the screen and pulled back in */}
+      {/* the watcher */}
+      {wIn > 0.003 && wOut < 1 ? (
+        <svg width={1} height={1} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible', opacity: clamp(wIn * 1.6) * (1 - wOut)}}>
+          <g transform={`translate(${WATCHER.x} ${WATCHER.y - wOut * 40}) scale(${1.45 * (0.7 + 0.3 * wIn)}) translate(-70 -50)`}>
+            <path d={cloudPath} fill="rgba(255,255,255,0.96)" stroke={css(mix(th.ink, WHITE, 0.55))} strokeWidth={5} strokeLinejoin="round" />
+            <g transform={`translate(70 52) scale(1 ${1 - 0.92 * lid})`}>
+              <path d="M-26 0 Q0 -20 26 0 Q0 20 -26 0 Z" fill="#fff" stroke={css(mix(th.ink, WHITE, 0.35))} strokeWidth={4} />
+              <circle cx={Math.sin(t * 6) * 3} cy={0} r={8} fill={css(mix(th.ink, WHITE, 0.2))} />
+            </g>
+          </g>
+        </svg>
+      ) : null}
+
+      {/* the shield */}
+      {dIn > 0.003 && dOut < 1 ? (
+        <svg width={1} height={1} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible', opacity: (1 - dOut)}}>
+          <defs>
+            <radialGradient id="domeFill" cx="50%" cy="100%" r="100%">
+              <stop offset="0" stopColor={css(mix(th.accent, WHITE, 0.6))} stopOpacity={0.05} />
+              <stop offset="0.8" stopColor={css(mix(th.accent, WHITE, 0.5))} stopOpacity={0.16 + 0.2 * hit} />
+              <stop offset="1" stopColor={css(mix(th.accent, WHITE, 0.3))} stopOpacity={0.3 + 0.3 * hit} />
+            </radialGradient>
+            <filter id="domeGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation={10} />
+            </filter>
+          </defs>
+          <g transform={`translate(${DOME.cx} ${DOME.cy}) scale(${0.92 + 0.08 * dIn}, ${dIn}) translate(${-DOME.cx} ${-DOME.cy})`}>
+            <path
+              d={`M${DOME.cx - DOME.rx} ${DOME.cy} A${DOME.rx} ${DOME.ry} 0 0 1 ${DOME.cx + DOME.rx} ${DOME.cy} Z`}
+              fill="url(#domeFill)"
+            />
+            <path
+              d={`M${DOME.cx - DOME.rx} ${DOME.cy} A${DOME.rx} ${DOME.ry} 0 0 1 ${DOME.cx + DOME.rx} ${DOME.cy}`}
+              fill="none"
+              stroke={css(mix(th.accent, WHITE, 0.2))}
+              strokeWidth={16 + 10 * hit}
+              filter="url(#domeGlow)"
+              opacity={0.55 + 0.45 * hit}
+            />
+            <path
+              d={`M${DOME.cx - DOME.rx} ${DOME.cy} A${DOME.rx} ${DOME.ry} 0 0 1 ${DOME.cx + DOME.rx} ${DOME.cy}`}
+              fill="none"
+              stroke={css(deep)}
+              strokeWidth={5}
+              opacity={0.8}
+            />
+          </g>
+        </svg>
+      ) : null}
+
+      {/* your things: up toward the watcher, off the shield, and back in */}
       {CHIPS.map((c, i) => {
-        const up = E.out(prog(t, PRIV.rise + c.d, PRIV.rise + c.d + 0.34));
-        const back = E.in(prog(t, PRIV.catch + c.d * 0.4, PRIV.catch + c.d * 0.4 + 0.24));
-        if (up <= 0 || back >= 1) return null;
-        const fx = Math.sin(t * 3 + PH[i]) * 4;
-        const fy = Math.cos(t * 2.6 + PH[i]) * 5;
-        const x = lerp(lerp(src.x, c.x, up), src.x, back) + fx;
-        const y = lerp(lerp(src.y, c.y, up), src.y + 20, back) + fy;
+        const h = CHIP_HIT[i];
+        const t0 = PRIV.rise + c.d;
+        if (t < t0) return null;
+        const up = rising(prog(t, t0, h.t));
+        const knock = E.out(prog(t, h.t, h.t + 0.16));
+        const back = E.in(prog(t, PRIV.catch + c.d * 0.4, PRIV.catch + c.d * 0.4 + 0.28));
+        if (back >= 1) return null;
+        const fx = Math.sin(t * 3 + PH[i]) * 3;
+        let x = lerp(src.x, h.x, up) + fx;
+        let y = lerp(src.y, h.y, up) + 70 * knock;
+        x = lerp(x, src.x, back);
+        y = lerp(y, src.y + 40, back);
+        const squash = t >= h.t ? 1 - 0.22 * Math.sin(Math.PI * clamp((t - h.t) / 0.14)) : 1;
         const s = lerp(lerp(0.45, 1, up), 0.3, back);
         const size = 112;
         return (
@@ -97,15 +173,15 @@ export const Private: React.FC<{t: number; th: Theme}> = ({t, th}) => {
               width: size,
               height: size,
               borderRadius: 30,
-              background: 'linear-gradient(165deg, rgba(255,255,255,0.97), rgba(255,255,255,0.85))',
-              boxShadow: `0 16px 40px ${css(th.accent, 0.22)}`,
-              transform: `scale(${s}) rotate(${c.r * up}deg)`,
-              opacity: clamp(up * 2) * (1 - back * 0.8),
+              background: 'linear-gradient(165deg, rgba(255,255,255,0.97), rgba(255,255,255,0.86))',
+              boxShadow: `0 16px 40px ${css(th.accent, 0.25)}`,
+              transform: `scale(${s * (2 - squash)}, ${s * squash}) rotate(${c.r * up}deg)`,
+              opacity: clamp(up * 3) * (1 - back * 0.8),
               filter: back > 0.05 ? `blur(${back * 6}px)` : undefined,
             }}
           >
             <svg viewBox="0 0 100 100" width={size} height={size}>
-              <ChipGlyph kind={c.kind} c={deep} />
+              <ChipGlyph kind={c.kind} c={css(deep)} />
             </svg>
           </div>
         );
@@ -140,7 +216,7 @@ export const Private: React.FC<{t: number; th: Theme}> = ({t, th}) => {
             <path
               d={`M${-LOCK.shW / 2} ${-LOCK.h / 2 + 30} L${-LOCK.shW / 2} ${-LOCK.h / 2 - LOCK.shH + LOCK.shW / 2} A${LOCK.shW / 2} ${LOCK.shW / 2} 0 0 1 ${LOCK.shW / 2} ${-LOCK.h / 2 - LOCK.shH + LOCK.shW / 2} L${LOCK.shW / 2} ${-LOCK.h / 2 + 30}`}
               fill="none"
-              stroke={css(mix(th.accent, WHITE, 0.12))}
+              stroke={css(mix(th.accent, th.ink, 0.1))}
               strokeWidth={LOCK.sh}
               strokeLinecap="round"
               transform={`translate(0 ${-lift})`}
@@ -154,8 +230,8 @@ export const Private: React.FC<{t: number; th: Theme}> = ({t, th}) => {
               width: LOCK.w,
               height: LOCK.h,
               borderRadius: 44,
-              background: 'linear-gradient(165deg, rgba(255,255,255,0.99), rgba(255,255,255,0.88))',
-              boxShadow: `0 26px 60px ${css(th.accent, 0.3)}, inset 0 -6px 16px ${css(th.accent, 0.1)}, inset 0 2px 0 #fff`,
+              background: 'linear-gradient(165deg, rgba(255,255,255,0.99), rgba(255,255,255,0.9))',
+              boxShadow: `0 26px 60px ${css(th.accent, 0.32)}, inset 0 -6px 16px ${css(th.accent, 0.12)}, inset 0 2px 0 #fff`,
             }}
           />
         </div>

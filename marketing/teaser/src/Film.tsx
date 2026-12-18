@@ -1,6 +1,6 @@
 // Film.tsx: the whole teaser as one continuous shot. Layers, back to front: the ground (tints bloom
-// from scene to scene), the world the camera travels through (Hook, Act, Free), the caption, the Mac
-// (Local, Private), the logo (End), and the buddy on top of everything, always.
+// from scene to scene), the world the camera travels through (Hook, Act, Free), the captions, the Mac
+// (Offline on its screen, Local, Private), the logo (End), and the buddy on top of everything, always.
 import React from 'react';
 import {AbsoluteFill, useCurrentFrame, useVideoConfig} from 'remotion';
 import {buddyAt, Themes} from './choreo';
@@ -15,9 +15,9 @@ import {End} from './scenes/End';
 import {css, mix} from './lib/color';
 import {diveAt, Free, ZERO_C, ZERO_HOLE, ZERO_OFF, ZERO_PATH, ZERO_PX, zoomAt} from './scenes/Free';
 import {Hook} from './scenes/Hook';
-import {MacStage} from './scenes/Local';
+import {CloudCut, MacStage} from './scenes/Local';
 import {Private} from './scenes/Private';
-import {ACT, camAt, END, FREE, HOOK, LOCAL, PRIV} from './timeline';
+import {ACT, camAt, END, FREE, HOOK, LOCAL, OFF, PRIV} from './timeline';
 
 export const TH: Themes = {
   sky: theme('sky'),
@@ -25,6 +25,7 @@ export const TH: Themes = {
   rose: theme('rose'),
   amber: theme('amber'),
   mint: theme('mint'),
+  lime: theme('lime'),
   paper: PAPER_THEME,
 };
 
@@ -39,8 +40,9 @@ const WASHES: Wash[] = [
   {at: HOOK.out + 0.02, dur: 0.52, theme: TH.iris, x: 2160, y: 560},
   {at: ACT.out + 0.04, dur: 0.5, theme: TH.rose, x: 960, y: 1260},
   {at: FREE.out, dur: 0.42, theme: TH.amber, x: 960 + ZERO_OFF.x, y: 540 + ZERO_OFF.y, ellipse: holeAt},
-  {at: LOCAL.pull + 0.06, dur: 0.6, theme: TH.mint, x: 960, y: 470},
-  {at: END.launch + 0.04, dur: 0.52, theme: TH.paper, x: 960, y: 486},
+  {at: LOCAL.pull + 0.06, dur: 0.66, theme: TH.mint, x: 960, y: 440},
+  {at: PRIV.wash, dur: 0.6, theme: TH.lime, x: 960, y: 420},
+  {at: END.launch + 0.04, dur: 0.52, theme: TH.paper, x: 960, y: 456},
 ];
 
 export const Film: React.FC = () => {
@@ -116,11 +118,20 @@ export const Film: React.FC = () => {
         />
       ) : null}
       <MacStage t={t} th={TH.amber} />
-      <Private t={t} th={TH.mint} />
+      <CloudCut t={t} th={TH.mint} />
+      <Private t={t} th={TH.lime} />
+      {t > LOCAL.caption - 0.05 && t < LOCAL.captionOut + 0.4 ? (
+        <Letters text="Runs on your Mac." by="word" t={t} at={LOCAL.caption} x={960} y={852} size={84} color={TH.mint.ink} alpha={0.92}
+          stagger={0.09} dur={0.65} blur={18} rise={0.4} out={LOCAL.captionOut} outDur={0.26} outStagger={0.03} outDy={-40} outBlur={18} />
+      ) : null}
+      {t > PRIV.caption - 0.05 && t < END.launch + 0.1 ? (
+        <Letters text="Nothing leaves your Mac." by="word" t={t} at={PRIV.caption} x={960} y={852} size={84} color={TH.lime.ink} alpha={0.92}
+          stagger={0.08} dur={0.65} blur={18} rise={0.4} out={END.launch - 0.16} outDur={0.24} outStagger={0.02} outDy={-40} outBlur={18} />
+      ) : null}
       <End t={t} />
       <Buddy {...buddyAt(t, TH)} />
     </AbsoluteFill>
   );
 };
 
-export const FILM_PRIV = PRIV;
+export const FILM_TIMES = {OFF, PRIV};

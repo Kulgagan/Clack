@@ -1,17 +1,24 @@
-// Local.tsx (8.0-9.8 s, amber): the Wi-Fi drops out arc by arc and folds into an "Offline" pill; the
-// buddy thinks and finishes anyway. Then the camera pulls back and everything we just saw was on a
-// Mac's screen: it all runs right there. The pull-back is real geometry: the laptop is drawn around
-// the full frame from the start, just outside it, so the camera can only find it by moving back.
+// Local.tsx: the Mac stage, for three beats.
+//  Offline (10.2-13.1 s, amber): "No Wi-Fi?" The buddy switches the Wi-Fi off itself (the arcs fall,
+//    a slash draws through the glyph). You ask it something; it thinks and the answer writes itself.
+//    "Still works."
+//  Local (13.1-15.1 s): the camera pulls back and all of that was on a Mac's screen. A cloud tethered to
+//    the laptop is cut loose and drifts off. "Runs on your Mac."
+//  Private (15.1-17.2 s) plays on the same stage (Private.tsx).
+// The pull-back is real geometry: the laptop is built around the full frame from the start, just
+// outside it, so the camera can only find it by moving back.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {css, mix, Theme, WHITE} from '../lib/color';
 import {clamp, E, lerp, prog, spring} from '../lib/ease';
 import {SERIF} from '../lib/font';
-import {C, H, LOCAL, PRIV, END, W} from '../timeline';
+import {Letters} from '../parts/Letters';
+import {C, END, H, LOCAL, OFF, PRIV, W} from '../timeline';
 
 // the laptop's display in its final place on screen (16:9, like the frame)
-export const DISPLAY = {cx: 960, cy: 452, w: 780};
+export const DISPLAY = {cx: 960, cy: 420, w: 780};
 export const S_FINAL = DISPLAY.w / W;
+export const DISPLAY_H = (DISPLAY.w * 9) / 16;
 
 /** The pull-back: 0 = the frame is the display, 1 = the laptop sits in frame. */
 export const pullAt = (t: number) => E.whip(prog(t, LOCAL.pull, LOCAL.pull + LOCAL.pullDur));
@@ -41,120 +48,185 @@ export const toScreen = (t: number, x: number, y: number) => {
   return {x: g.cx + (x - C.x) * g.s, y: g.cy + (y - C.y) * g.s, s: g.s};
 };
 
-const WIFI = {x: 960, y: 336};
+// ---- Offline: the Wi-Fi card ---------------------------------------------------------------------
+export const WIFI_CARD = {x: 960, y: 390, w: 660, h: 160};
+export const WIFI_TOGGLE = {x: WIFI_CARD.x + 222, y: WIFI_CARD.y, w: 150, h: 86};
+export const wifiOff = (t: number) => spring(t - OFF.click - 0.03, 0.34, 0.66);
 
-const Wifi: React.FC<{t: number; th: Theme}> = ({t, th}) => {
-  const appear = spring(t - LOCAL.wifi, 0.36, 0.7);
-  const col = css(mix(th.accent, th.ink, 0.12));
-  const arcs = [3, 2, 1].map((n, i) => {
-    const q = E.in(prog(t, LOCAL.drop[i], LOCAL.drop[i] + 0.17));
-    return {n, q};
-  });
-  // the dot opens into the "Offline" pill
-  const pill = spring(t - LOCAL.chip, 0.34, 0.74);
-  const pw = lerp(30, 300, clamp(pill));
-  const ph = lerp(30, 92, clamp(pill));
+const WifiCard: React.FC<{t: number; th: Theme}> = ({t, th}) => {
+  const appear = spring(t - OFF.card, 0.42, 0.72);
+  if (appear < 0.003) return null;
+  const off = clamp(wifiOff(t));
+  const deep = mix(th.accent, th.ink, 0.12);
+  const glyph = mix(deep, mix(th.ink, WHITE, 0.62), off);
+  const arcs = [3, 2, 1].map((n, i) => ({n, q: E.in(prog(t, OFF.drop[i], OFF.drop[i] + 0.2))}));
+  const slash = E.out(prog(t, OFF.slash, OFF.slash + 0.18));
+  const knobR = WIFI_TOGGLE.h / 2 - 8;
+  const travel = WIFI_TOGGLE.w - WIFI_TOGGLE.h;
+  const knobX = WIFI_TOGGLE.w / 2 - WIFI_TOGGLE.h / 2 - travel * off;
+  const squash = 1 + 0.18 * Math.sin(Math.PI * off);
+  const track = mix(th.accent, mix(th.ink, WHITE, 0.86), off);
+  const offLabel = E.out(prog(t, OFF.drop[2], OFF.drop[2] + 0.3));
   return (
     <div
       style={{
         position: 'absolute',
-        left: WIFI.x,
-        top: WIFI.y,
-        transform: `scale(${0.55 + 0.45 * appear})`,
-        opacity: clamp(appear * 1.6),
-        filter: appear < 0.6 ? `blur(${(0.6 - appear) * 20}px)` : undefined,
+        left: WIFI_CARD.x - WIFI_CARD.w / 2,
+        top: WIFI_CARD.y - WIFI_CARD.h / 2,
+        width: WIFI_CARD.w,
+        height: WIFI_CARD.h,
+        borderRadius: 48,
+        background: 'linear-gradient(170deg, rgba(255,255,255,0.95), rgba(255,255,255,0.8))',
+        boxShadow: `0 34px 80px ${css(mix(th.accent, WHITE, 0.2), 0.28)}, inset 0 2px 0 #fff`,
+        transform: `translateY(${(1 - appear) * 60}px) scale(${0.85 + 0.15 * appear})`,
+        opacity: clamp(appear * 1.5),
       }}
     >
-      <svg width={1} height={1} style={{position: 'absolute', overflow: 'visible'}}>
+      {/* the Wi-Fi glyph: arcs fall away, then a slash */}
+      <svg width={1} height={1} style={{position: 'absolute', left: 104, top: 96, overflow: 'visible'}}>
         {arcs.map(({n, q}) => {
-          const r = 36 + n * 46;
+          const r = 14 + n * 20;
           const a0 = (-135 * Math.PI) / 180;
           const a1 = (-45 * Math.PI) / 180;
           return (
             <path
               key={n}
-              d={`M${Math.cos(a0) * r} ${Math.sin(a0) * r + 40} A${r} ${r} 0 0 1 ${Math.cos(a1) * r} ${Math.sin(a1) * r + 40}`}
+              d={`M${Math.cos(a0) * r} ${Math.sin(a0) * r} A${r} ${r} 0 0 1 ${Math.cos(a1) * r} ${Math.sin(a1) * r}`}
               fill="none"
-              stroke={col}
-              strokeWidth={24}
+              stroke={css(glyph)}
+              strokeWidth={11}
               strokeLinecap="round"
               opacity={1 - q}
-              transform={`translate(0 ${q * 34})`}
-              style={{filter: q > 0.02 ? `blur(${q * 10}px)` : undefined}}
+              transform={`translate(0 ${q * 26})`}
             />
           );
         })}
+        <circle cx={0} cy={0} r={8} fill={css(glyph)} />
+        {slash > 0.001 ? (
+          <line x1={-40} y1={-70} x2={-40 + 80 * slash} y2={-70 + 86 * slash} stroke={css(deep)} strokeWidth={10} strokeLinecap="round" />
+        ) : null}
       </svg>
+      <div style={{position: 'absolute', left: 190, top: WIFI_CARD.h / 2, transform: 'translateY(-54%)', fontFamily: SERIF, fontSize: 62, color: css(th.ink), whiteSpace: 'nowrap'}}>
+        Wi‑Fi
+        <span style={{display: 'inline-block', marginLeft: 22, fontSize: 40, color: css(th.ink, 0.5), opacity: offLabel, transform: `translateY(${(1 - offLabel) * 10}px)`}}>Off</span>
+      </div>
       <div
         style={{
           position: 'absolute',
-          left: -pw / 2,
-          top: 40 - ph / 2,
-          width: pw,
-          height: ph,
-          borderRadius: ph / 2,
-          background: pill > 0.02 ? `linear-gradient(170deg, rgba(255,255,255,0.95), rgba(255,255,255,0.82))` : col,
-          boxShadow: pill > 0.02 ? `0 18px 44px ${css(th.accent, 0.2)}, inset 0 0 0 2px ${css(th.accent, 0.12)}` : undefined,
-          overflow: 'hidden',
+          left: WIFI_CARD.w / 2 + 222 - WIFI_TOGGLE.w / 2,
+          top: WIFI_CARD.h / 2 - WIFI_TOGGLE.h / 2,
+          width: WIFI_TOGGLE.w,
+          height: WIFI_TOGGLE.h,
+          borderRadius: WIFI_TOGGLE.h / 2,
+          background: css(track),
+          boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.08)',
         }}
       >
-        {pill > 0.02 ? (
-          <div
-            style={{
-              position: 'absolute',
-              left: '50%',
-              top: '50%',
-              transform: `translate(-50%, -54%)`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
-              whiteSpace: 'nowrap',
-              fontFamily: SERIF,
-              fontSize: 50,
-              color: css(th.ink),
-              opacity: clamp((pill - 0.35) * 2),
-            }}
-          >
-            <span style={{width: 18, height: 18, borderRadius: 9, background: css(th.accent), display: 'inline-block'}} />
-            Offline
-          </div>
-        ) : null}
+        <div
+          style={{
+            position: 'absolute',
+            left: WIFI_TOGGLE.w / 2 + knobX - knobR * squash,
+            top: 8,
+            width: knobR * 2 * squash,
+            height: knobR * 2,
+            borderRadius: knobR,
+            background: '#fff',
+            boxShadow: '0 4px 10px rgba(0,0,0,0.16)',
+          }}
+        />
       </div>
     </div>
   );
 };
 
-/** The reply bubble that says it got done anyway. */
-const Done: React.FC<{t: number; th: Theme}> = ({t, th}) => {
-  const s = spring(t - LOCAL.done - 0.02, 0.36, 0.6);
-  if (s < 0.005) return null;
+// ---- Offline: you ask, it answers -------------------------------------------------------------------
+export const PROMPT = {right: 1330, y: 608};
+export const REPLY = {left: 640, y: 770, w: 560, h: 150};
+const Chat: React.FC<{t: number; th: Theme}> = ({t, th}) => {
+  const ask = spring(t - OFF.prompt, 0.36, 0.66);
+  const rep = spring(t - OFF.reply, 0.36, 0.7);
+  const check = spring(t - OFF.done, 0.32, 0.55);
+  const lines = [0.92, 0.78, 0.55];
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: 1110,
-        top: 690,
-        width: 112,
-        height: 112,
-        borderRadius: 56,
-        background: `linear-gradient(155deg, ${css(mix(th.accent, WHITE, 0.25))}, ${css(th.accent)})`,
-        boxShadow: `0 20px 50px ${css(th.accent, 0.3)}`,
-        transform: `translate(-50%, -50%) scale(${s})`,
-      }}
-    >
-      <svg viewBox="0 0 100 100" width={112} height={112}>
-        <path
-          d="M30 52 L45 66 L72 36"
-          fill="none"
-          stroke="#fff"
-          strokeWidth={10}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          pathLength={1}
-          strokeDasharray={`${E.out(prog(t, LOCAL.done + 0.06, LOCAL.done + 0.26))} 1`}
-        />
-      </svg>
-    </div>
+    <>
+      {ask > 0.003 ? (
+        <div
+          style={{
+            position: 'absolute',
+            right: W - PROMPT.right,
+            top: PROMPT.y,
+            transform: `translateY(-50%) scale(${0.6 + 0.4 * ask})`,
+            transformOrigin: '100% 100%',
+            opacity: clamp(ask * 1.6),
+            padding: '22px 34px 24px',
+            borderRadius: '40px 40px 12px 40px',
+            background: `linear-gradient(160deg, ${css(mix(th.accent, WHITE, 0.2))}, ${css(th.accent)})`,
+            boxShadow: `0 20px 50px ${css(th.accent, 0.3)}`,
+            fontFamily: SERIF,
+            fontSize: 46,
+            lineHeight: 1,
+            color: css(mix(th.ink, th.accent, 0.35)),
+            whiteSpace: 'nowrap',
+          }}
+        >
+          Summarize my notes
+        </div>
+      ) : null}
+      {rep > 0.003 ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: REPLY.left,
+            top: REPLY.y - REPLY.h / 2,
+            width: REPLY.w,
+            height: REPLY.h,
+            borderRadius: '40px 40px 40px 12px',
+            background: 'linear-gradient(170deg, rgba(255,255,255,0.96), rgba(255,255,255,0.84))',
+            boxShadow: `0 24px 60px ${css(mix(th.accent, WHITE, 0.2), 0.28)}, inset 0 2px 0 #fff`,
+            transform: `scale(${0.6 + 0.4 * rep})`,
+            transformOrigin: '0% 100%',
+            opacity: clamp(rep * 1.6),
+          }}
+        >
+          {lines.map((w, i) => {
+            const g = E.out(prog(t, OFF.reply + 0.08 + i * 0.12, OFF.reply + 0.34 + i * 0.12));
+            return (
+              <div
+                key={i}
+                style={{
+                  position: 'absolute',
+                  left: 40,
+                  top: 34 + i * 32,
+                  width: (REPLY.w - 80) * w * g,
+                  height: 16,
+                  borderRadius: 8,
+                  background: css(mix(th.accent, WHITE, 0.45 + i * 0.1)),
+                }}
+              />
+            );
+          })}
+          {check > 0.003 ? (
+            <div
+              style={{
+                position: 'absolute',
+                right: -26,
+                top: -26,
+                width: 78,
+                height: 78,
+                borderRadius: 39,
+                background: `linear-gradient(155deg, ${css(mix(th.accent, WHITE, 0.2))}, ${css(th.accent)})`,
+                boxShadow: `0 12px 30px ${css(th.accent, 0.35)}`,
+                transform: `scale(${check})`,
+              }}
+            >
+              <svg viewBox="0 0 100 100" width={78} height={78}>
+                <path d="M30 52 L45 66 L72 36" fill="none" stroke="#fff" strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={`${E.out(prog(t, OFF.done + 0.05, OFF.done + 0.25))} 1`} />
+              </svg>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 };
 
@@ -172,9 +244,9 @@ const Ground: React.FC<{th: Theme}> = ({th}) => (
   </AbsoluteFill>
 );
 
-/** The laptop and what's on its screen: the Local scene, then the stage for Private. */
+/** The laptop and what's on its screen. */
 export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
-  if (t < LOCAL.in || t > END.launch + 0.45) return null;
+  if (t < OFF.dive + 0.1 || t > END.launch + 0.45) return null;
   const g = stage(t);
   const fadeAway = 1 - E.in(prog(t, END.launch + 0.12, END.launch + 0.4));
   const bz = 15 / S_FINAL; // bezel, in frame units
@@ -183,9 +255,10 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
   const baseW = 1040 / S_FINAL;
   const baseH = 26 / S_FINAL;
   const showLaptop = g.p > 0.001;
-  const dim = 1 - E.move(prog(t, PRIV.catch, PRIV.lock + 0.1)); // the screen's things step back for the lock
+  const dim = 1 - 0.85 * E.move(prog(t, PRIV.catch, PRIV.lock + 0.1)); // the screen steps back for the lock
+  const blur = g.push * 10 + stageBlur(t);
   return (
-    <AbsoluteFill style={{opacity: fadeAway, filter: g.push > 0.02 || stageBlur(t) > 0.4 ? `blur(${(g.push * 10 + stageBlur(t)).toFixed(2)}px)` : undefined}}>
+    <AbsoluteFill style={{opacity: fadeAway, filter: blur > 0.4 ? `blur(${blur.toFixed(2)}px)` : undefined}}>
       <div
         style={{
           position: 'absolute',
@@ -199,7 +272,6 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
       >
         {showLaptop ? (
           <>
-            {/* shadow under the laptop */}
             <div
               style={{
                 position: 'absolute',
@@ -211,7 +283,6 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
                 background: `radial-gradient(ellipse closest-side, ${css(mix(th.ink, th.accent, 0.3), 0.22)}, rgba(0,0,0,0))`,
               }}
             />
-            {/* the base */}
             <div
               style={{
                 position: 'absolute',
@@ -235,7 +306,6 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
                 background: 'linear-gradient(180deg, #C4C7CF, #D8DAE0)',
               }}
             />
-            {/* the bezel */}
             <div
               style={{
                 position: 'absolute',
@@ -250,7 +320,6 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
             />
           </>
         ) : null}
-        {/* the display */}
         <div
           style={{
             position: 'absolute',
@@ -264,8 +333,10 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
         >
           {t >= LOCAL.pull - 0.02 ? <Ground th={th} /> : null}
           <div style={{position: 'absolute', inset: 0, opacity: dim}}>
-            <Wifi t={t} th={th} />
-            <Done t={t} th={th} />
+            <Letters text="No Wi‑Fi?" t={t} at={OFF.ask} x={960} y={168} size={104} color={th.ink} alpha={0.92} stagger={0.045} dur={0.65} blur={20} rise={0.4} out={OFF.askOut} outDur={0.26} outStagger={0.025} outDy={-50} />
+            <Letters text="Still works." by="word" t={t} at={OFF.still} x={960} y={168} size={104} color={th.ink} alpha={0.92} stagger={0.1} dur={0.65} blur={20} rise={0.4} />
+            <WifiCard t={t} th={th} />
+            <Chat t={t} th={th} />
           </div>
           {showLaptop ? (
             <div
@@ -283,5 +354,46 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
         </div>
       </div>
     </AbsoluteFill>
+  );
+};
+
+// ---- Local: the cloud, cut loose --------------------------------------------------------------------
+const CLOUD = {x: 1560, y: 128};
+const TETHER_END = {x: DISPLAY.cx + DISPLAY.w / 2 - 30, y: DISPLAY.cy - DISPLAY_H / 2 + 10};
+const cloudPath = 'M30 78 C10 78 4 58 18 48 C14 28 36 16 52 26 C60 8 92 8 100 30 C118 26 132 42 124 58 C138 66 130 82 114 80 Z';
+
+/** The cloud and its tether, in screen space around the laptop. Moves with the stage's push. */
+export const CloudCut: React.FC<{t: number; th: Theme}> = ({t, th}) => {
+  if (t < LOCAL.cloud - 0.05 || t > LOCAL.gone + 0.5) return null;
+  const inA = spring(t - LOCAL.cloud, 0.42, 0.72);
+  const cut = prog(t, LOCAL.snip, LOCAL.snip + 0.35);
+  const away = E.in(prog(t, LOCAL.snip + 0.12, LOCAL.gone + 0.3));
+  const strike = E.out(prog(t, LOCAL.snip + 0.06, LOCAL.snip + 0.26));
+  const draw = E.out(prog(t, LOCAL.cloud + 0.05, LOCAL.cloud + 0.4));
+  const grey = mix(th.ink, WHITE, 0.55);
+  const c = mix(th.accent, grey, E.move(prog(t, LOCAL.snip, LOCAL.snip + 0.3)));
+  const cx = CLOUD.x + away * 120;
+  const cy = CLOUD.y - away * 90;
+  // the tether: a dashed curve; at the snip its two halves pull back toward their ends
+  const a = {x: CLOUD.x - 96, y: CLOUD.y + 46};
+  const b = TETHER_END;
+  const mid = {x: (a.x + b.x) / 2 + 30, y: (a.y + b.y) / 2 - 40};
+  const half = 0.5 * (1 - E.out(cut));
+  const path = `M${a.x} ${a.y} Q${mid.x} ${mid.y} ${b.x} ${b.y}`;
+  return (
+    <svg width={1} height={1} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
+      {/* the tether, in two halves after the cut */}
+      <path d={path} pathLength={1} fill="none" stroke={css(mix(th.accent, th.ink, 0.15))} strokeWidth={9} strokeLinecap="round"
+        strokeDasharray={t < LOCAL.snip ? `${draw} 1` : `${half} 1`} opacity={(1 - away) * clamp(inA * 2)} />
+      {t >= LOCAL.snip ? (
+        <path d={path} pathLength={1} fill="none" stroke={css(mix(th.accent, th.ink, 0.15))} strokeWidth={9} strokeLinecap="round"
+          strokeDasharray={`0 ${1 - half} ${half} 0`} opacity={1 - E.in(prog(t, LOCAL.snip, LOCAL.snip + 0.4))} />
+      ) : null}
+      {/* the cloud */}
+      <g transform={`translate(${cx} ${cy}) scale(${1.7 * (0.6 + 0.4 * inA) * (1 - 0.25 * away)}) translate(-70 -50)`} opacity={clamp(inA * 1.6) * (1 - away)}>
+        <path d={cloudPath} fill="rgba(255,255,255,0.95)" stroke={css(c)} strokeWidth={6} strokeLinejoin="round" />
+        {strike > 0.001 ? <line x1={22} y1={18} x2={22 + 96 * strike} y2={18 + 70 * strike} stroke={css(mix(th.ink, th.accent, 0.2))} strokeWidth={8} strokeLinecap="round" /> : null}
+      </g>
+    </svg>
   );
 };

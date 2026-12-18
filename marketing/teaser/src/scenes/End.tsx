@@ -7,13 +7,16 @@ import {Img, staticFile} from 'remotion';
 import {css, INK, mix, TINT, WHITE} from '../lib/color';
 import {clamp, E, lerp, prog, spring} from '../lib/ease';
 import {Letters} from '../parts/Letters';
+import {SERIF} from '../lib/font';
+
+const TRIAD = ['Local', 'Private', 'Offline'];
 import {END} from '../timeline';
 
 const SRC = 'logo/lockup-alpha.png';
 const PNG = {w: 2400, h: 1200};
-// lockup ink box (402,354)-(1997,847): placed 940 px wide, centred at (960, 482)
-export const LS = 940 / 1595;
-export const LO = {x: 960 - (402 + 797.5) * LS, y: 482 - (354 + 246.5) * LS};
+// lockup ink box (402,354)-(1997,847): placed 900 px wide, centred at (960, 410)
+export const LS = 900 / 1595;
+export const LO = {x: 960 - (402 + 797.5) * LS, y: 410 - (354 + 246.5) * LS};
 export const TIP_END = {x: LO.x + 539.5 * LS, y: LO.y + 494 * LS};
 export const K_END = (351 * LS) / (0.997 * 21);
 // the logo's halo relative to its tip, in buddy units at K_END
@@ -56,7 +59,7 @@ export const HANDOFF = END.land + 0.2;
 export const End: React.FC<{t: number}> = ({t}) => {
   if (t < END.launch) return null;
   const hand = E.out(prog(t, HANDOFF, HANDOFF + 0.14));
-  const glow = spring(t - END.land, 0.6, 0.9) * (1 - 0.65 * prog(t, END.land + 0.5, 14));
+  const glow = spring(t - END.land, 0.6, 0.9) * (1 - 0.65 * prog(t, END.land + 0.5, 20));
   return (
     <>
       {/* a last warm light where it lands */}
@@ -122,7 +125,7 @@ export const End: React.FC<{t: number}> = ({t}) => {
         t={t}
         at={END.tagline}
         x={960}
-        y={735}
+        y={648}
         size={48}
         color={INK}
         alpha={0.58}
@@ -132,6 +135,29 @@ export const End: React.FC<{t: number}> = ({t}) => {
         rise={0.5}
         tracking={0}
       />
+      {/* the three promises, each landing on a hard tap */}
+      <div style={{position: 'absolute', left: 960, top: 748, transform: 'translate(-50%, -50%)', display: 'flex', gap: 34, whiteSpace: 'nowrap', fontFamily: SERIF, fontSize: 60, lineHeight: 1, color: css(INK)}}>
+        {TRIAD.map((w, i) => {
+          const at = END.triad[i];
+          const s = spring(t - at, 0.26, 0.55);
+          const a = clamp((t - at) / 0.06);
+          return (
+            <span
+              key={w}
+              style={{
+                display: 'inline-block',
+                opacity: a * 0.9,
+                transform: `translateY(${(1 - s) * 22}px) scale(${lerp(1.35, 1, clamp(s))})`,
+                filter: s < 0.95 ? `blur(${((1 - clamp(s)) * 10).toFixed(2)}px)` : undefined,
+                transformOrigin: '50% 70%',
+              }}
+            >
+              {w}
+              <span style={{color: css(TINT.ember)}}>.</span>
+            </span>
+          );
+        })}
+      </div>
     </>
   );
 };
