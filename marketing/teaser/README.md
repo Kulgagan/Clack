@@ -3,7 +3,7 @@
 A 20-second launch teaser built around Clack's buddy cursor (version 2: slower than v1, with clearer offline, local and private beats, and percussive sound in place of chimes). It replaces the Blender train film
 (`../signal-lost/`) as the short launch spot. The final file is `clack-teaser.mp4`.
 
-- 1920 × 1080, 60 fps, 20.0 s, H.264 + AAC 320k, BT.709, −15.5 LUFS / −1.2 dBTP.
+- 1920 × 1080, 60 fps, 20.0 s, H.264 + AAC 320k, BT.709, −15.5 LUFS / −1.0 dBTP.
 - Sound effects only (no music yet). `audio/teaser-sfx.wav` is the mastered effects stem, so music
   can be laid under it later without re-rendering the picture.
 - All type is STIX Two Text. Rendering "Clack" in 70 serif families and measuring glyph overlap with
@@ -74,7 +74,8 @@ every cue marked (`out/sfx-analysis.png`).
 ## Sound
 
 - Hard, dry and percussive: taps, knocks, thumps, clicks and key-clacks (`tap`, `knock`, `thump`,
-  `crackle` in `audio/sfx.py`). No bells, chords or ringing tones.
+  `crackle` in `audio/sfx.py`). No bells or chords; the one bright sound is v1's rising shimmer and
+  glitter under the glare across the logo.
 - Whooshes follow the camera's and the buddy's measured speed and pan with where the motion is.
 - Staggered reveals rise in the pitch of their taps; payoffs land as weight (a knock over a low thump).
 - The loudest moments are the $0, the lock, the logo and the three closing words.

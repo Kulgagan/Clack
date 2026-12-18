@@ -8,7 +8,7 @@ No samples, no music. Design rules (see README "Sound"):
     makes motion feel physical). Whooshes are not placed by hand: they are driven by the camera's and
     the buddy's measured speed, and panned by where the motion is on screen.
   * Hard, dry and percussive: taps, knocks, thumps, clicks and key-clacks; no bells, chords or ringing
-    tones. Staggered reveals rise in the pitch of their taps (anticipation); payoffs land as weight
+    tones (the one exception, kept from v1 on request, is the shimmer under the glare on the logo). Staggered reveals rise in the pitch of their taps (anticipation); payoffs land as weight
     (a knock over a low thump), not as a chime.
   * Close and clean for a light, soft-coloured picture: fast but never harsh (nothing above ~10 kHz,
     1-2 ms attacks instead of digital clicks).
@@ -238,6 +238,26 @@ def crackle(d=0.4, n=14, density_tau=0.12, lo=2200, hi=7000, seed=None):
         b *= rr.uniform(0.4, 1.0) * np.exp(-t0 / (d * 0.6))
         pn = rr.uniform(-0.8, 0.8)
         a = (pn + 1) * np.pi / 4
+        i = N(t0)
+        L[i : i + len(b)] += b * np.cos(a)
+        Rr[i : i + len(b)] += b * np.sin(a)
+    return L, Rr
+
+
+def sparkle(d=0.45, n=16, fmin=3200, fmax=8800, density_tau=0.18, seed=None):
+    """Glitter: tiny high blips scattered in time, thinning out. Returns a stereo pair. (Used only by the
+    end card's glint, the one bright, shimmering sound kept from v1.)"""
+    rr = np.random.default_rng(seed) if seed is not None else R
+    L = np.zeros(N(d) + N(0.1))
+    Rr = np.zeros_like(L)
+    for _ in range(n):
+        t0 = min(d * 0.95, rr.exponential(density_tau))
+        f = np.exp(rr.uniform(np.log(fmin), np.log(fmax)))
+        bd = 0.07
+        b = np.sin(2 * np.pi * f * T(bd)) * env_ad(bd, 0.001, rr.uniform(0.012, 0.035))
+        b *= rr.uniform(0.35, 1.0) * np.exp(-t0 / (d * 0.6))
+        p = rr.uniform(-0.8, 0.8)
+        a = (p + 1) * np.pi / 4
         i = N(t0)
         L[i : i + len(b)] += b * np.cos(a)
         Rr[i : i + len(b)] += b * np.sin(a)
@@ -606,12 +626,17 @@ def build(cues):
             i = e['i']
             place(t, tap(950 + 60 * i, 0.1, 0.022, 0.4, 0.35), -27, (i - 1.5) * 0.15, -14)
         elif k == 'glint':
+            # the glare across the mark: v1's rising shimmer, two sines gliding up and panning left to
+            # right with the glare, then a little glitter
             d = 0.8
             u = T(d) / d
-            y = tv_band(pink(d), 2600 * (2.6 ** u), q=1.8) * np.sin(np.pi * u) ** 2
+            f = 2600 * (3.2 ** u)
+            y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * u) ** 2
+            y += 0.6 * np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR) * np.sin(np.pi * u) ** 3
             l = y * np.cos((u * 1.4 - 0.7 + 1) * np.pi / 4)
             r = y * np.sin((u * 1.4 - 0.7 + 1) * np.pi / 4)
-            place(t, (l, r), -29, 0, -10)
+            place(t, (l, r), -31, 0, -6)
+            place(t + 0.1, sparkle(0.7, 14, 5000, 9600, 0.25, seed=1298), -26, 0.1, -8)
         elif k == 'triad':
             # Local. Private. Offline. each lands on a hard hit, the last the heaviest
             i = e['i']
