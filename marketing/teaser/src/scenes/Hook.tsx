@@ -7,10 +7,20 @@ import {clamp, E, lerp, prog, rng, spring} from '../lib/ease';
 import {Glyph, GlyphName} from '../parts/Glyph';
 import {Letters} from '../parts/Letters';
 import {C, HOOK} from '../timeline';
+import {by} from '../format';
 
 type Tile = {g: GlyphName; x: number; y: number; z: number; s: number; r: number; d: number};
 // z: 1 is in focus; nearer (>1) and farther (<1) blur
-const TILES: Tile[] = [
+export const TILES: Tile[] = by<Tile[]>([
+  {g: 'question', x: 230, y: 470, z: 1.0, s: 150, r: -9, d: 0.0},
+  {g: 'wheel', x: 540, y: 320, z: 0.86, s: 122, r: 7, d: 0.05},
+  {g: 'terminal', x: 860, y: 470, z: 0.92, s: 136, r: -5, d: 0.1},
+  {g: 'warning', x: 880, y: 1010, z: 1.1, s: 156, r: 10, d: 0.03},
+  {g: 'braces', x: 150, y: 920, z: 1.32, s: 184, r: -12, d: 0.08},
+  {g: 'gear', x: 900, y: 1380, z: 1.26, s: 166, r: 9, d: 0.12},
+  {g: 'progress', x: 200, y: 1360, z: 0.82, s: 124, r: 6, d: 0.14},
+  {g: 'question', x: 560, y: 1580, z: 0.74, s: 104, r: -7, d: 0.17},
+], [
   {g: 'question', x: 600, y: 300, z: 1.0, s: 118, r: -9, d: 0.0},
   {g: 'wheel', x: 836, y: 168, z: 0.86, s: 96, r: 7, d: 0.05},
   {g: 'terminal', x: 1110, y: 176, z: 0.92, s: 104, r: -5, d: 0.1},
@@ -19,7 +29,7 @@ const TILES: Tile[] = [
   {g: 'gear', x: 1622, y: 548, z: 1.26, s: 140, r: 9, d: 0.12},
   {g: 'progress', x: 470, y: 846, z: 0.8, s: 92, r: 6, d: 0.14},
   {g: 'question', x: 1480, y: 840, z: 0.76, s: 84, r: -7, d: 0.17},
-];
+]);
 const R = rng(7);
 const PHASE = TILES.map(() => R() * Math.PI * 2);
 
@@ -80,8 +90,8 @@ export const Hook: React.FC<{t: number; th: Theme; camX: number}> = ({t, th, cam
         t={t}
         at={HOOK.textIn}
         x={C.x}
-        y={440}
-        size={132}
+        y={by(700, 440)}
+        size={by(176, 132)}
         color={th.ink}
         alpha={0.92}
         stagger={0.045}

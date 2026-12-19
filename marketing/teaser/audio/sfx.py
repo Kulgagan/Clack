@@ -24,6 +24,9 @@ import soundfile as sf
 from scipy import signal
 
 SR = 48000
+TAIL = 2.5  # seconds rendered past the end, then wrapped onto the start (the reel loops)
+LUFS = -14.0  # Instagram normalises to about -14 LUFS; arriving there means no turn-down, no surprises
+CEILING = -1.0  # dBTP
 HERE = os.path.dirname(os.path.abspath(__file__))
 R = np.random.default_rng(20261218)
 
@@ -311,13 +314,68 @@ def make_ir(d=1.4, pre=0.012):
     return out
 
 
+def make_dark_ir(d=1.4, seed=0):
+    """A big dark space for the impact's tail: long, low, no early reflections to speak of."""
+    n = N(d)
+    out = []
+    for ch in range(2):
+        rr = np.random.default_rng(300 + seed + ch)
+        x = rr.standard_normal(n)
+        tail = bp(x, 520, 0.7) * np.exp(-np.arange(n) / SR / (0.95 / 6.9))
+        tail += 0.35 * lp(x, 220, 2) * np.exp(-np.arange(n) / SR / (0.7 / 6.9))
+        tail *= np.clip(np.arange(n) / N(0.02), 0, 1)
+        out.append(tail / np.sqrt(np.sum(tail ** 2)))
+    return out
+
+
+def impact_hit(size=1.0, seed=0):
+    """The impact frame's sound: the same family as the thumps and knocks, deeper and bigger, built like
+    a film hit. Returns (pre, hit): pre is a breath in that ends exactly on the hit (place it at t minus
+    its length); hit starts on the frame. Layers, front to back:
+      crack  a 1.5 ms bright edge, so the hit is felt on the frame it lands
+      punch  a fist: a low-mid that drops from 260 to 90 Hz in 40 ms
+      sub    the weight: 118 Hz falling to 40 Hz, saturated so phone speakers still hear its harmonics
+      body   a short band of low noise, the thud of mass
+      whump  dark air pushed out by the hit
+    The dark tail is a send (see make_dark_ir)."""
+    rr = np.random.default_rng(700 + seed)
+    # the breath in: noise whose band and level rise into the hit, a sub swelling under it, cut dead on
+    # the frame (the silence-to-hit contrast is most of what makes it land)
+    dp = 0.14 + 0.08 * size
+    u = T(dp) / dp
+    pre = tv_band(rr.standard_normal(N(dp)), 300 + 3200 * u ** 2.4, q=1.0)
+    pre = norm(pre) * u ** 3.4
+    pre += 0.55 * osc(glide(52, 96, dp, 1.5), dp) * u ** 4
+    d = 0.7 + 0.9 * size
+    crack = norm(hp(rr.standard_normal(N(d)), 2000) * env_ad(d, 0.0002, 0.0015))
+    crack += 0.5 * norm(bp(rr.standard_normal(N(d)), 4300, 1.4) * env_ad(d, 0.0003, 0.004))
+    punch = osc(glide(300, 96, d, 14), d) * env_ad(d, 0.0008, 0.045 + 0.02 * size)
+    sub = osc(glide(124, 47, d, 6), d) * env_ad(d, 0.002, 0.08 + 0.1 * size)
+    sub = np.tanh(2.8 * sub) / np.tanh(2.8)
+    slam = norm(bp(rr.standard_normal(N(d)), 420, 0.9) * env_ad(d, 0.0006, 0.022))
+    body = norm(bp(rr.standard_normal(N(d)), 190, 1.1) * env_ad(d, 0.001, 0.05))
+    whump = norm(lp(rr.standard_normal(N(d)), 900) * env_ad(d, 0.003, 0.07 + 0.04 * size))
+    y = 0.5 * crack + 1.0 * punch + 0.75 * sub + 0.55 * slam + 0.4 * body + 0.35 * whump
+    y = hp(np.tanh(1.6 * y) / np.tanh(1.6), 32)
+    # a little width on the air only: the low end stays centred
+    wl = 0.18 * whump
+    l = fade_out(y + wl, 0.03)
+    r = fade_out(y - wl, 0.03)
+    return pre, (l, r)
+
+
 # ---- the score of effects ---------------------------------------------------------------------------------
 def build(cues):
     film = cues['film']
     rate = cues['rate']
-    tail = 0.0
+    tail = TAIL
     dry = Bus(film + tail)
     wet = Bus(film + tail)  # send to the room
+    hit = Bus(film + tail)  # the impact hits: not ducked, their own dark space
+    hitwet = Bus(film + tail)
+    # the duck: everything else steps back for a hit, after its first transient has gone through
+    duck = np.zeros(N(film + tail))
+    CX = cues.get('w', 1920) / 2
 
     def place(t, x, g=0.0, pan=0.0, send=-14.0, width=0.0):
         dry.add(t, x, g, pan, width)
@@ -334,7 +392,7 @@ def build(cues):
         return arr[i]
 
     def panx(x):
-        return float(np.clip((x - 960) / 960, -1, 1)) * 0.7
+        return float(np.clip((x - CX) / CX, -1, 1)) * 0.7
 
     def cursor_pan(t):
         return panx(at(cur, t)[0])
@@ -376,7 +434,7 @@ def build(cues):
     dry.add(0, (l, r), g)
     wet.add(0, (l, r), g - 16)
     # the buddy's flights: lighter, brighter, panned where it is
-    l, r, g = air_layer(cur_speed, cur_v[:, 0], 5200, -10.5, bright=1.25, panning=np.clip((cur[:, 0] - 960) / 960, -1, 1) * 0.7)
+    l, r, g = air_layer(cur_speed, cur_v[:, 0], 5200, -10.5, bright=1.25, panning=np.clip((cur[:, 0] - CX) / CX, -1, 1) * 0.7)
     dry.add(0, (l, r), g)
     wet.add(0, (l, r), g - 14)
     # the dive through the 0, the pull back, the push past the Mac
@@ -396,7 +454,7 @@ def build(cues):
 
     # a barely-there room tone, so the silences are air, not nothing
     bed = lp(pink(film), 1600) * 0.02
-    bed *= np.clip(tt / 0.25, 0, 1) * np.clip((film - tt) / 0.8, 0, 1)
+    # no fade at either end: the reel loops, and the bed runs straight through the seam
     dry.add(0, bed * (1 + 0.3 * np.sin(2 * np.pi * 0.23 * tt)), -6, 0.0)
 
     # ---- the events ------------------------------------------------------------------------------------------
@@ -412,7 +470,7 @@ def build(cues):
             place(0, thump(70, 0.45, 0.12, drop=1.3), -16, 0, None)
         elif k == 'tile':
             i = e['i']
-            place(t + 0.18, tap(TILE_BODY[i], 0.1, 0.018, 0.6, 0.3), -25, panx(TILE_X[i]) * 1.2, -16)
+            place(t + 0.18, tap(TILE_BODY[i], 0.1, 0.018, 0.6, 0.3), -25, panx(e.get('x', TILE_X[i])) * 1.2, -16)
         elif k == 'letter':
             i = e['i']
             place(t, tick(1400 + 90 * (i % 6), 0.04, 0.7, 0.006), -24, (i - 2.5) * 0.06, -16)
@@ -660,52 +718,99 @@ def build(cues):
             place(t, thump(64 - 4 * i, 0.5 + 0.2 * i, 0.12 + 0.04 * i, drop=1.5, sat=1.5), -16 + 2 * i, 0, None)
             if i == 2:
                 place(t + 0.02, crackle(0.4, 12, 0.1), -22, 0.2, -14)
-    return dry, wet
+        elif k == 'impact':
+            size = e['size']
+            pre, (l, r) = impact_hit(size, seed=int(t * 100))
+            g = -9.5 + 10 * np.log10(size)
+            hit.add(t - len(pre) / SR, pre, g - 8, 0, 0.5)
+            hit.add(t, (l, r), g)
+            hitwet.add(t, (l, r), g - 13)
+            # the duck: a small dip as it breathes in, then (after 12 ms, so the scene's own transient
+            # stays) everything else drops ~7 dB and comes back over ~0.4 s
+            n = len(duck)
+            i0 = int((t - len(pre) / SR) * SR)
+            i1 = int(t * SR)
+            if i1 > i0:
+                ramp = np.linspace(0, 1, i1 - i0) ** 2
+                duck[max(0, i0) : i1] = np.minimum(duck[max(0, i0) : i1], -2.5 * size * ramp[-(i1 - max(0, i0)) :])
+            j0 = i1 + N(0.012)
+            m = min(n - j0, N(0.9))
+            if m > 0:
+                k_ = np.arange(m) / SR
+                env = -6.0 * size * np.minimum(1, k_ / 0.006) * np.exp(-np.maximum(0, k_ - 0.006) / 0.14)
+                duck[i1:j0] = np.minimum(duck[i1:j0], -2.5 * size)
+                duck[j0 : j0 + m] = np.minimum(duck[j0 : j0 + m], env)
+        elif k == 'loopOut':
+            # the seam: the end card is pulled away and the first frame rushes back in. A breath in that
+            # rises to the cut; the reel's first sound answers it on the other side of the loop
+            d = e['dur'] + 0.06
+            u = T(d) / d
+            y = tv_band(pink(d), 500 + 5200 * u ** 2.2, q=1.1) * u ** 2.6
+            y += 0.4 * osc(glide(60, 130, d, 1.4), d) * u ** 3.5
+            l = y * (0.75 + 0.25 * np.cos(np.pi * u))
+            r = y * (0.75 + 0.25 * np.sin(np.pi * u))
+            place(t - 0.06, (l, r), -15, 0, -14)
+    return dry, wet, hit, hitwet, duck
 
 
 # ---- master ---------------------------------------------------------------------------------------------------
-def master(dry, wet, film):
+def master(dry, wet, hit, hitwet, duck, film):
     irL, irR = make_ir()
     L = dry.L + signal.fftconvolve(wet.L, irL)[: len(dry.L)] * 1.0
     Rr = dry.R + signal.fftconvolve(wet.R, irR)[: len(dry.R)] * 1.0
+    g = db(lp(duck, 60))  # smooth the duck a little so it never clicks
+    L *= g
+    Rr *= g
+    dL, dR = make_dark_ir()
+    L += hit.L + 0.8 * signal.fftconvolve(hitwet.L, dL)[: len(L)]
+    Rr += hit.R + 0.8 * signal.fftconvolve(hitwet.R, dR)[: len(Rr)]
     x = np.stack([L, Rr], 1)
     x = hp(x.T, 28, 2).T
+    # the reel loops: whatever rings on past the last frame wraps round onto the start
+    n = N(film)
+    tail = x[n:]
+    x = x[:n].copy()
+    x[: len(tail)] += tail[: n]
     # gentle glue: a slow RMS compressor, 2:1 above -22 dBFS
     lvl = np.sqrt(np.maximum(lp(np.mean(x ** 2, 1), 12), 0) + 1e-12)
     over = np.maximum(0, 20 * np.log10(lvl + 1e-12) + 22)
     g = db(-over * 0.5)
     x = x * g[:, None]
-    # loudness to -15 LUFS, then a look-ahead peak limiter at -1.2 dBTP (4x oversampled check)
-    try:
-        import pyloudnorm as pyln
-        meter = pyln.Meter(SR)
-        lufs = meter.integrated_loudness(x)
-        x = x * db(-15.0 - lufs)
-    except Exception as ex:  # pragma: no cover
-        print('loudness meter unavailable:', ex, file=sys.stderr)
-    ceiling = db(-1.2)
+    # loudness to LUFS, then a look-ahead peak limiter at CEILING dBTP (4x oversampled check); the
+    # limiter takes a little loudness off, so measure again and repeat once
     from scipy.ndimage import minimum_filter1d, uniform_filter1d
+    import pyloudnorm as pyln
+    meter = pyln.Meter(SR)
+    ceiling = db(CEILING)
+
+    def limit(x):
+        for _ in range(3):
+            up = signal.resample_poly(x, 4, 1, axis=0)
+            peak = np.max(np.abs(up), 1).reshape(-1, 4).max(1)[: len(x)]
+            need = np.minimum(1, ceiling / (peak + 1e-12))
+            # look-ahead: hold the needed gain from 3 ms before each peak, ease in, release over 80 ms
+            need = minimum_filter1d(need, N(0.006))
+            need = uniform_filter1d(need, N(0.003))
+            a = np.exp(-1 / (SR * 0.08))
+            red = 1 - need
+            red = np.maximum(red, signal.lfilter([1 - a], [1, -a], red))
+            x = x * (1 - red)[:, None]
+        return x
+
     for _ in range(3):
-        up = signal.resample_poly(x, 4, 1, axis=0)
-        peak = np.max(np.abs(up), 1).reshape(-1, 4).max(1)[: len(x)]
-        need = np.minimum(1, ceiling / (peak + 1e-12))
-        # look-ahead: hold the needed gain from 3 ms before each peak, ease into it, release over 80 ms
-        need = minimum_filter1d(need, N(0.006))
-        need = uniform_filter1d(need, N(0.003))
-        a = np.exp(-1 / (SR * 0.08))
-        red = 1 - need
-        red = np.maximum(red, signal.lfilter([1 - a], [1, -a], red))
-        x = x * (1 - red)[:, None]
+        x = limit(x * db(LUFS - meter.integrated_loudness(x)))
+        if abs(meter.integrated_loudness(x) - LUFS) < 0.15:
+            break
     n = len(x)
-    x[-N(0.02):] *= np.linspace(1, 0, N(0.02))[:, None]
+    x[-N(0.002):] *= np.linspace(1, 0, N(0.002))[:, None]
     x[: N(0.002)] *= np.linspace(0, 1, N(0.002))[:, None]
     return x
 
 
 def main():
     cues = json.load(open(os.path.join(HERE, 'cues.json')))
-    dry, wet = build(cues)
-    x = master(dry, wet, cues['film'])
+    dry, wet, hit, hitwet, duck = build(cues)
+    x = master(dry, wet, hit, hitwet, duck, cues['film'])
     out = os.path.join(HERE, 'teaser-sfx.wav')
     sf.write(out, x, SR, subtype='PCM_24')
     try:

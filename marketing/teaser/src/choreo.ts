@@ -8,7 +8,8 @@ import {ACT, camAt, CARD_X, CARD_Y, END, FREE, HOOK, OFF, PRIV} from './timeline
 import {dragPos, FIELD, ringDrawn, ringPoint, TOGGLE, U} from './scenes/Act';
 import {WHEEL} from './scenes/Free';
 import {LOCK} from './scenes/Private';
-import {REPLY, toScreen, WIFI_TOGGLE} from './scenes/Local';
+import {offPt, REPLY, toScreen, WIFI_TOGGLE} from './scenes/Local';
+import {by} from './format';
 import {HALO_END, K_END, TIP_END, HANDOFF} from './scenes/End';
 import {HALO} from './parts/Buddy';
 
@@ -30,17 +31,17 @@ const press = (t: number, at: number, hold = 0.07) =>
 type Pose = {x: number; y: number; k: number; rot: number};
 
 // ---- poses, scene by scene ------------------------------------------------------------------------
-const HOOK_K = 9.6;
-const HOOK_C = {x: 960, y: 724};
+const HOOK_K = by(11.5, 9.6);
+const HOOK_C = by({x: 540, y: 1070}, {x: 960, y: 724});
 const hookPose = (t: number): Pose => {
   const rise = spring(t - HOOK.rise, 0.62, 0.66);
-  const c = {x: HOOK_C.x, y: lerp(1320, HOOK_C.y, rise)};
+  const c = {x: HOOK_C.x, y: lerp(by(2150, 1320), HOOK_C.y, rise)};
   const rot = 26 + turn(t, HOOK.lookL, -40) + turn(t, HOOK.lookR, 84) + turn(t, HOOK.lookBack, -40);
   const tip = tipFromCentre(c, HOOK_K, rot);
   return {x: tip.x, y: tip.y, k: HOOK_K, rot};
 };
 
-const ACT_K = 5.0;
+const ACT_K = by(5.2, 5.0);
 // world-space targets for the tip on each card
 const A_TIP = {x: CARD_X(0) + (TOGGLE.x - 30) * U, y: CARD_Y + (TOGGLE.y + 6) * U};
 const B_TIP = {x: CARD_X(1) + (FIELD.textX + 40) * U, y: CARD_Y + 8 * U};
@@ -55,7 +56,7 @@ const D_TIP = (u: number) => {
 };
 const D_PARK = {x: CARD_X(3) + 250 * U, y: CARD_Y - 40 * U};
 
-const FREE_K = 5.4;
+const FREE_K = by(4.6, 5.4);
 const FREE_TIP = {x: WHEEL.x - GC * FREE_K, y: WHEEL.y - GC * FREE_K};
 
 /** Fly between two world points: progress, eased, on a slight arc. */
@@ -124,19 +125,20 @@ const worldPose = (t: number): Pose => {
   return {x: FREE_TIP.x, y: FREE_TIP.y - nod * 9, k: FREE_K, rot: wob * 5};
 };
 
-const OFF_K = 5.4;
-const OFF_C = {x: 960, y: 650};
-const TOGGLE_TIP = {x: WIFI_TOGGLE.x + 26, y: WIFI_TOGGLE.y + 8};
-const REPLY_TIP = {x: REPLY.left - 78, y: REPLY.y - 74};
+const OFF_K = by(4.0, 5.4); // in display units
+const OFF_C = offPt(960, by(760, 650));
+const TOGGLE_TIP = offPt(WIFI_TOGGLE.x + 26, WIFI_TOGGLE.y + 8);
+const REPLY_TIP = offPt(REPLY.left + by(34, -78), REPLY.y - by(118, 74));
 
 const stagePose = (t: number): Pose => {
   // Offline, in frame coords (the stage maps them to screen once it pulls back)
   if (t < OFF.card + 0.12) {
-    // dive in from the wheel
+    // dive in from the wheel to its resting place on the (zoomed-in) display
     const from = {x: WHEEL.x - camAt(t).x, y: WHEEL.y - camAt(t).y};
     const u = E.emph(prog(t, FREE.out, OFF.card + 0.12));
-    const c = {x: lerp(from.x, OFF_C.x, u), y: lerp(from.y, OFF_C.y, u)};
-    const k = lerp(FREE_K, OFF_K, u);
+    const s0 = toScreen(OFF.card + 0.12, OFF_C.x, OFF_C.y);
+    const c = {x: lerp(from.x, s0.x, u), y: lerp(from.y, s0.y, u)};
+    const k = lerp(FREE_K, OFF_K * s0.s, u);
     const tip = tipFromCentre(c, k, 0);
     return {x: tip.x, y: tip.y, k, rot: 0};
   }
@@ -169,8 +171,8 @@ const endPose = (t: number): Pose => {
   const u = bezier(0.42, 0, 0.3, 1)(prog(t, END.launch + 0.02, END.land));
   // a cubic Bezier up and out toward the camera, then down onto the mark
   const P0 = {x: a.x, y: a.y};
-  const P1 = {x: 1480, y: 70};
-  const P2 = {x: 640, y: 80};
+  const P1 = by({x: 940, y: 420}, {x: 1480, y: 70});
+  const P2 = by({x: 180, y: 380}, {x: 640, y: 80});
   const P3 = TIP_END;
   const m = 1 - u;
   const x = m * m * m * P0.x + 3 * m * m * u * P1.x + 3 * m * u * u * P2.x + u * u * u * P3.x;

@@ -7,9 +7,10 @@ import {css, mix, Theme, WHITE} from '../lib/color';
 import {clamp, E, lerp, prog, rng, spring} from '../lib/ease';
 import {SERIF} from '../lib/font';
 import {ACT, CARD_X, CARD_Y} from '../timeline';
+import {by} from '../format';
 
-export const CARD = {w: 1000, h: 430, r: 56};
-export const U = 1.2; // card content scale
+export const CARD = by({w: 940, h: 440, r: 56}, {w: 1000, h: 430, r: 56});
+export const U = by(1.12, 1.2); // card content scale
 
 const Card: React.FC<{cx: number; cy: number; th: Theme; children: React.ReactNode; tilt?: number}> = ({
   cx,

@@ -9,8 +9,17 @@ import {css, mix, Theme, WHITE} from '../lib/color';
 import {bezier, clamp, E, lerp, prog, spring} from '../lib/ease';
 import {SERIF} from '../lib/font';
 import {ACT, CARD_X, FREE, FREE_Y, ROWS} from '../timeline';
+import {by} from '../format';
 
-export const WHEEL = {x: CARD_X(3), y: FREE_Y, row: 140, gap: 150};
+/** Names are longer than prices, so in 9:16 the wheel's axis sits a little right of centre. */
+const WHEEL_DX = by(72, 0);
+export const WHEEL = {x: CARD_X(3) + WHEEL_DX, y: FREE_Y, row: by(158, 140), gap: by(80, 150)};
+/** The centred row's type size; the others step down from it. */
+export const ROW_PX = by(66, 88);
+/** Rows sit on a cylinder: further rows bunch up toward the rim, like a real picker. */
+const CYL = 0.3;
+const rowY = (d: number) => (WHEEL.row * Math.sin(clamp(d * CYL, -1.5, 1.5))) / CYL;
+const REACH = by(4.3, 3.2);
 // the spin: slow to start, very fast in the middle, then it catches, overshoots once and settles
 const SPIN = bezier(0.62, 0, 0.14, 1.16);
 const LAST = ROWS.length - 1;
@@ -24,9 +33,10 @@ export const focusAt = (t: number) => {
   return f;
 };
 
-/** The 0 of "$0" on screen, relative to the wheel centre (measured from the render at 88 px). */
-export const ZERO_OFF = {x: 215, y: -6.5};
-export const ZERO_PX = 88;
+/** The 0 of "$0" on screen, relative to the wheel centre (measured from the render: at 88 px its centre
+ * sits 0.739 em past the price column's edge and 0.074 em above the row's centre line). */
+export const ZERO_OFF = {x: WHEEL_DX + WHEEL.gap + 0.739 * ROW_PX, y: -0.074 * ROW_PX};
+export const ZERO_PX = ROW_PX;
 // STIX Two Text's "0" (fontTools, units per em 1000); its counter is the hole the camera flies through
 export const ZERO_PATH =
   'M247 -11Q187 -11 145.0 15.5Q103 42 77.0 88.0Q51 134 39.0 194.0Q27 254 27 320Q27 415 52.5 487.5Q78 560 127.5 601.0Q177 642 249 642Q314 642 363.0 603.5Q412 565 440.0 492.5Q468 420 468 317Q468 253 455.5 194.0Q443 135 416.5 89.0Q390 43 348.0 16.0Q306 -11 247 -11ZM247 25Q306 25 338.5 96.0Q371 167 371 311Q371 463 339.5 535.5Q308 608 246 608Q187 608 155.0 536.0Q123 464 123 315Q123 170 155.0 97.5Q187 25 247 25Z';
@@ -85,11 +95,11 @@ export const Free: React.FC<{t: number; th: Theme}> = ({t, th}) => {
       <div
         style={{
           position: 'absolute',
-          left: WHEEL.x - 640,
-          top: WHEEL.y - 66,
-          width: 1280,
-          height: 132,
-          borderRadius: 66,
+          left: WHEEL.x - WHEEL_DX - by(484, 640),
+          top: WHEEL.y - by(62, 66),
+          width: by(968, 1280),
+          height: by(124, 132),
+          borderRadius: by(62, 66),
           background: 'linear-gradient(180deg, rgba(255,255,255,0.62), rgba(255,255,255,0.38))',
           boxShadow: `0 18px 50px ${css(th.accent, 0.1)}, inset 0 1.5px 0 rgba(255,255,255,0.95)`,
           opacity: E.out(prog(t, ACT.out + 0.18, ACT.out + 0.5)) * (1 - E.in(prog(t, FREE.zero + 0.1, FREE.out))),
@@ -99,13 +109,17 @@ export const Free: React.FC<{t: number; th: Theme}> = ({t, th}) => {
       {ROWS.map((r, i) => {
         const d = i - f;
         const ad = Math.abs(d);
-        if (ad > 3.2) return null;
+        if (ad > REACH) return null;
         const clackRow = i === ROWS.length - 1;
-        const size = 88 - 32 * Math.min(ad, 1) - 12 * clamp(ad - 1);
+        const size = ROW_PX * (1 - 0.364 * Math.min(ad, 1) - 0.136 * clamp(ad - 1));
         const fade = clackRow ? 1 : 1 - settle;
-        const a = clamp(1 - 0.58 * Math.min(ad, 1) - 0.28 * clamp(ad - 1) - 0.14 * clamp(ad - 2)) * fade;
+        const a =
+          (by(
+            clamp(1 - 0.46 * Math.min(ad, 1) - 0.22 * clamp(ad - 1) - 0.14 * clamp(ad - 2) - 0.1 * clamp(ad - 3) - 0.08 * clamp(ad - 4)),
+            clamp(1 - 0.58 * Math.min(ad, 1) - 0.28 * clamp(ad - 1) - 0.14 * clamp(ad - 2)),
+          )) * fade;
         const b = 0.6 * ad * ad + (clackRow ? 0 : settle * 10);
-        const y = WHEEL.y + d * WHEEL.row;
+        const y = WHEEL.y + by(rowY(d), d * WHEEL.row);
         const rx = -d * 16;
         const exitName = clackRow ? E.in(prog(t, FREE.out - 0.02, FREE.out + 0.26)) : 0;
         return (

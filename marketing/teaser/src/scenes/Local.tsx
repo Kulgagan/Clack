@@ -9,16 +9,28 @@
 // outside it, so the camera can only find it by moving back.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {css, mix, Theme, WHITE} from '../lib/color';
+import {css, mix, Theme, TINT, WHITE} from '../lib/color';
 import {clamp, E, lerp, prog, spring} from '../lib/ease';
 import {SERIF} from '../lib/font';
 import {Letters} from '../parts/Letters';
-import {C, END, H, LOCAL, OFF, PRIV, W} from '../timeline';
+import {C, END, LOCAL, OFF, PRIV} from '../timeline';
+import {by, TALL} from '../format';
 
-// the laptop's display in its final place on screen (16:9, like the frame)
-export const DISPLAY = {cx: 960, cy: 420, w: 780};
-export const S_FINAL = DISPLAY.w / W;
+// The stage's content is the Mac's display, designed at 1920 x 1080 (SW x SH, centre SC). In 16:9 it
+// starts as the whole frame; in 9:16 it starts zoomed in so its height fills the frame, and the offline
+// scene plays in the middle of it, as a column.
+export const SW = 1920;
+export const SH = 1080;
+export const SC = {x: SW / 2, y: SH / 2};
+const S0 = by(1920 / SH, 1); // the display's scale before the pull-back
+// the laptop's display in its final place on screen (16:9)
+export const DISPLAY = by({cx: 540, cy: 840, w: 900}, {cx: 960, cy: 420, w: 780});
+export const S_FINAL = DISPLAY.w / SW;
 export const DISPLAY_H = (DISPLAY.w * 9) / 16;
+/** The offline UI's own scale inside the display (narrower in 9:16, where only the middle shows). */
+export const OFF_S = by(0.82, 1);
+/** A point of the offline UI's layout, in display coordinates. */
+export const offPt = (x: number, y: number) => ({x: SC.x + (x - SC.x) * OFF_S, y: SC.y + (y - SC.y) * OFF_S});
 
 /** The pull-back: 0 = the frame is the display, 1 = the laptop sits in frame. */
 export const pullAt = (t: number) => E.whip(prog(t, LOCAL.pull, LOCAL.pull + LOCAL.pullDur));
@@ -29,7 +41,7 @@ export const pushAt = (t: number) => E.in(prog(t, END.launch + 0.04, END.launch 
 export const stage = (t: number) => {
   const p = pullAt(t);
   const push = pushAt(t);
-  const s = lerp(1, S_FINAL, p) * (1 + 2.2 * push);
+  const s = lerp(S0, S_FINAL, p) * (1 + 2.2 * push);
   const cx = lerp(C.x, DISPLAY.cx, p);
   const cy = lerp(C.y, DISPLAY.cy, p) - push * 60;
   return {s, cx, cy, p, push};
@@ -45,11 +57,11 @@ export const stageBlur = (t: number) => {
 };
 export const toScreen = (t: number, x: number, y: number) => {
   const g = stage(t);
-  return {x: g.cx + (x - C.x) * g.s, y: g.cy + (y - C.y) * g.s, s: g.s};
+  return {x: g.cx + (x - SC.x) * g.s, y: g.cy + (y - SC.y) * g.s, s: g.s};
 };
 
 // ---- Offline: the Wi-Fi card ---------------------------------------------------------------------
-export const WIFI_CARD = {x: 960, y: 390, w: 660, h: 160};
+export const WIFI_CARD = {x: 960, y: by(404, 390), w: 660, h: 160};
 export const WIFI_TOGGLE = {x: WIFI_CARD.x + 222, y: WIFI_CARD.y, w: 150, h: 86};
 export const wifiOff = (t: number) => spring(t - OFF.click - 0.03, 0.34, 0.66);
 
@@ -140,8 +152,8 @@ const WifiCard: React.FC<{t: number; th: Theme}> = ({t, th}) => {
 };
 
 // ---- Offline: you ask, it answers -------------------------------------------------------------------
-export const PROMPT = {right: 1330, y: 608};
-export const REPLY = {left: 640, y: 770, w: 560, h: 150};
+export const PROMPT = {right: by(1268, 1330), y: by(588, 608)};
+export const REPLY = {left: by(652, 640), y: by(752, 770), w: 560, h: 150};
 const Chat: React.FC<{t: number; th: Theme}> = ({t, th}) => {
   const ask = spring(t - OFF.prompt, 0.36, 0.66);
   const rep = spring(t - OFF.reply, 0.36, 0.7);
@@ -153,7 +165,7 @@ const Chat: React.FC<{t: number; th: Theme}> = ({t, th}) => {
         <div
           style={{
             position: 'absolute',
-            right: W - PROMPT.right,
+            right: SW - PROMPT.right,
             top: PROMPT.y,
             transform: `translateY(-50%) scale(${0.6 + 0.4 * ask})`,
             transformOrigin: '100% 100%',
@@ -244,6 +256,81 @@ const Ground: React.FC<{th: Theme}> = ({th}) => (
   </AbsoluteFill>
 );
 
+/** The rest of the desktop, faded in as the camera pulls back: it was a Mac all along. A menu bar (with
+ * the Wi-Fi icon still off), a dock, a few files. Generic shapes, in the scene's tints. */
+const Desktop: React.FC<{t: number; th: Theme; p: number}> = ({t, th, p}) => {
+  const a = E.out(prog(p, 0.25, 0.95));
+  if (a <= 0.001) return null;
+  const ink = css(th.ink, 0.55);
+  const bar = (x: number, w: number) => (
+    <div key={x} style={{position: 'absolute', left: x, top: 14, width: w, height: 10, borderRadius: 5, background: ink, opacity: 0.55}} />
+  );
+  const dockTints = ['sky', 'iris', 'rose', 'amber', 'mint', 'lime', 'ember'] as const;
+  const icon = 64;
+  const gap = 14;
+  const dockW = dockTints.length * icon + (dockTints.length + 1) * gap;
+  const rise = (1 - a) * 40;
+  return (
+    <div style={{position: 'absolute', inset: 0, opacity: a}}>
+      <div style={{position: 'absolute', left: 0, top: 0, width: SW, height: 38, background: 'rgba(255,255,255,0.55)', backdropFilter: 'blur(8px)', transform: `translateY(${-rise * 0.4}px)`}}>
+        <div style={{position: 'absolute', left: 26, top: 11, width: 16, height: 16, borderRadius: 8, background: ink}} />
+        {bar(64, 58)}
+        {bar(140, 40)}
+        {bar(198, 44)}
+        {bar(260, 50)}
+        <svg style={{position: 'absolute', left: SW - 240, top: 8}} width={30} height={22} viewBox="0 0 30 22">
+          <path d="M3 9 Q15 -1 27 9 M7.5 13 Q15 6.5 22.5 13 M11.5 17 Q15 14 18.5 17" stroke={ink} strokeWidth={2.6} fill="none" strokeLinecap="round" opacity={0.45} />
+          <path d="M5 20 L25 2" stroke={ink} strokeWidth={2.6} strokeLinecap="round" />
+        </svg>
+        {bar(SW - 196, 30)}
+        {bar(SW - 150, 110)}
+      </div>
+      {[0, 1, 2].map((i) => (
+        <div key={i} style={{position: 'absolute', left: SW - 140, top: 90 + i * 132, width: 76, height: 100, transform: `translateX(${rise * (1 + i * 0.3)}px)`}}>
+          <div style={{position: 'absolute', left: 14, top: 0, width: 48, height: 62, borderRadius: 8, background: 'rgba(255,255,255,0.92)', boxShadow: `0 4px 12px ${css(th.ink, 0.12)}`}}>
+            <div style={{position: 'absolute', left: 10, top: 16, width: 28, height: 5, borderRadius: 3, background: css(th.accent, 0.55)}} />
+            <div style={{position: 'absolute', left: 10, top: 28, width: 22, height: 5, borderRadius: 3, background: css(th.ink, 0.18)}} />
+            <div style={{position: 'absolute', left: 10, top: 40, width: 26, height: 5, borderRadius: 3, background: css(th.ink, 0.18)}} />
+          </div>
+          <div style={{position: 'absolute', left: 10, top: 74, width: 56, height: 9, borderRadius: 5, background: css(th.ink, 0.3)}} />
+        </div>
+      ))}
+      <div
+        style={{
+          position: 'absolute',
+          left: SC.x - dockW / 2,
+          top: SH - icon - 2 * gap - 12,
+          width: dockW,
+          height: icon + 2 * gap,
+          borderRadius: 28,
+          background: 'rgba(255,255,255,0.5)',
+          boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.9), 0 10px 30px ${css(th.ink, 0.1)}`,
+          transform: `translateY(${rise}px)`,
+        }}
+      >
+        {dockTints.map((k, i) => {
+          const c = TINT[k];
+          return (
+            <div
+              key={k}
+              style={{
+                position: 'absolute',
+                left: gap + i * (icon + gap),
+                top: gap,
+                width: icon,
+                height: icon,
+                borderRadius: 16,
+                background: `linear-gradient(160deg, ${css(mix(c, WHITE, 0.45))}, ${css(c)})`,
+                boxShadow: `inset 0 1.5px 0 rgba(255,255,255,0.6)`,
+              }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 /** The laptop and what's on its screen. */
 export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
   if (t < OFF.dive + 0.1 || t > END.launch + 0.45) return null;
@@ -264,10 +351,10 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
           position: 'absolute',
           left: 0,
           top: 0,
-          width: W,
-          height: H,
+          width: SW,
+          height: SH,
           transformOrigin: '0 0',
-          transform: `translate(${g.cx}px, ${g.cy}px) scale(${g.s}) translate(${-C.x}px, ${-C.y}px)`,
+          transform: `translate(${g.cx}px, ${g.cy}px) scale(${g.s}) translate(${-SC.x}px, ${-SC.y}px)`,
         }}
       >
         {showLaptop ? (
@@ -275,8 +362,8 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
             <div
               style={{
                 position: 'absolute',
-                left: C.x - baseW * 0.46,
-                top: H + bz + baseH * 0.6,
+                left: SC.x - baseW * 0.46,
+                top: SH + bz + baseH * 0.6,
                 width: baseW * 0.92,
                 height: 90 / S_FINAL,
                 borderRadius: '50%',
@@ -286,8 +373,8 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
             <div
               style={{
                 position: 'absolute',
-                left: C.x - baseW / 2,
-                top: H + bz - 2,
+                left: SC.x - baseW / 2,
+                top: SH + bz - 2,
                 width: baseW,
                 height: baseH,
                 borderRadius: `${8 / S_FINAL}px ${8 / S_FINAL}px ${baseH * 0.6}px ${baseH * 0.6}px`,
@@ -298,8 +385,8 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
             <div
               style={{
                 position: 'absolute',
-                left: C.x - 80 / S_FINAL,
-                top: H + bz - 2,
+                left: SC.x - 80 / S_FINAL,
+                top: SH + bz - 2,
                 width: 160 / S_FINAL,
                 height: 8 / S_FINAL,
                 borderRadius: `0 0 ${8 / S_FINAL}px ${8 / S_FINAL}px`,
@@ -311,8 +398,8 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
                 position: 'absolute',
                 left: -bz,
                 top: -bz,
-                width: W + 2 * bz,
-                height: H + 2 * bz,
+                width: SW + 2 * bz,
+                height: SH + 2 * bz,
                 borderRadius: rOuter,
                 background: '#1C1C1F',
                 boxShadow: `0 0 0 ${2 / S_FINAL}px #3A3A3E, 0 ${30 / S_FINAL}px ${80 / S_FINAL}px ${css(mix(th.ink, th.accent, 0.3), 0.18)}`,
@@ -325,24 +412,27 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
             position: 'absolute',
             left: 0,
             top: 0,
-            width: W,
-            height: H,
+            width: SW,
+            height: SH,
             overflow: 'hidden',
             borderRadius: showLaptop ? rInner * g.p : 0,
           }}
         >
           {t >= LOCAL.pull - 0.02 ? <Ground th={th} /> : null}
           <div style={{position: 'absolute', inset: 0, opacity: dim}}>
-            <Letters text="No Wi‑Fi?" t={t} at={OFF.ask} x={960} y={168} size={104} color={th.ink} alpha={0.92} stagger={0.045} dur={0.65} blur={20} rise={0.4} out={OFF.askOut} outDur={0.26} outStagger={0.025} outDy={-50} />
-            <Letters text="Still works." by="word" t={t} at={OFF.still} x={960} y={168} size={104} color={th.ink} alpha={0.92} stagger={0.1} dur={0.65} blur={20} rise={0.4} />
-            <WifiCard t={t} th={th} />
-            <Chat t={t} th={th} />
+            <Letters text="No Wi‑Fi?" t={t} at={OFF.ask} x={960} y={by(182, 168)} size={by(88, 104)} color={th.ink} alpha={0.92} stagger={0.045} dur={0.65} blur={20} rise={0.4} out={OFF.askOut} outDur={0.26} outStagger={0.025} outDy={-50} />
+            <Letters text="Still works." by="word" t={t} at={OFF.still} x={960} y={by(182, 168)} size={by(88, 104)} color={th.ink} alpha={0.92} stagger={0.1} dur={0.65} blur={20} rise={0.4} />
+            <div style={{position: 'absolute', inset: 0, transformOrigin: `${SC.x}px ${SC.y}px`, transform: TALL ? `scale(${OFF_S})` : undefined}}>
+              <WifiCard t={t} th={th} />
+              <Chat t={t} th={th} />
+            </div>
           </div>
+          {showLaptop ? <Desktop t={t} th={th} p={g.p} /> : null}
           {showLaptop ? (
             <div
               style={{
                 position: 'absolute',
-                left: C.x - 70 / S_FINAL,
+                left: SC.x - 70 / S_FINAL,
                 top: 0,
                 width: 140 / S_FINAL,
                 height: 14 / S_FINAL,
@@ -358,7 +448,7 @@ export const MacStage: React.FC<{t: number; th: Theme}> = ({t, th}) => {
 };
 
 // ---- Local: the cloud, cut loose --------------------------------------------------------------------
-const CLOUD = {x: 1560, y: 128};
+const CLOUD = by({x: 820, y: 430}, {x: 1560, y: 128});
 const TETHER_END = {x: DISPLAY.cx + DISPLAY.w / 2 - 30, y: DISPLAY.cy - DISPLAY_H / 2 + 10};
 const cloudPath = 'M30 78 C10 78 4 58 18 48 C14 28 36 16 52 26 C60 8 92 8 100 30 C118 26 132 42 124 58 C138 66 130 82 114 80 Z';
 

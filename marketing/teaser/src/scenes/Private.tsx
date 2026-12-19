@@ -3,10 +3,12 @@
 // closes, and they're pulled back in. Then a lock rises over the screen with the buddy as its keyhole
 // and the shackle snaps shut. "Nothing leaves your Mac."
 import React from 'react';
+import {impactAt} from '../parts/Impact';
 import {css, mix, Theme, WHITE} from '../lib/color';
 import {bezier, clamp, E, lerp, prog, rng, spring} from '../lib/ease';
 import {END, PRIV} from '../timeline';
 import {DISPLAY, DISPLAY_H, stage, stageBlur, S_FINAL} from './Local';
+import {by} from '../format';
 
 export const LOCK = {x: DISPLAY.cx, y: DISPLAY.cy + 34, w: 214, h: 172, shW: 128, shH: 122, sh: 30};
 /** The shackle's lift in px: open at first, snapped shut at the click, open again at the launch. */
@@ -18,16 +20,17 @@ export const shackleLift = (t: number) => {
 export const lockIn = (t: number) => spring(t - PRIV.lock, 0.4, 0.68);
 
 // the shield: the upper half of an ellipse standing on the display's bottom edge
-export const DOME = {cx: DISPLAY.cx, cy: DISPLAY.cy + DISPLAY_H / 2, rx: 560, ry: 470};
+export const DOME = {cx: DISPLAY.cx, cy: DISPLAY.cy + DISPLAY_H / 2, rx: by(515, 560), ry: by(640, 470)};
 const domeY = (x: number) => DOME.cy - DOME.ry * Math.sqrt(Math.max(0, 1 - ((x - DOME.cx) / DOME.rx) ** 2));
-export const WATCHER = {x: DISPLAY.cx, y: 84};
+export const WATCHER = {x: DISPLAY.cx, y: by(300, 84)};
 
 type Chip = {kind: 'msg' | 'photo' | 'doc' | 'pin'; x: number; r: number; d: number};
+const CHIP_X = by([300, 460, 620, 780], [690, 860, 1060, 1230]);
 const CHIPS: Chip[] = [
-  {kind: 'msg', x: 690, r: -10, d: 0},
-  {kind: 'photo', x: 860, r: 6, d: 0.04},
-  {kind: 'doc', x: 1060, r: -5, d: 0.07},
-  {kind: 'pin', x: 1230, r: 9, d: 0.1},
+  {kind: 'msg', x: CHIP_X[0], r: -10, d: 0},
+  {kind: 'photo', x: CHIP_X[1], r: 6, d: 0.04},
+  {kind: 'doc', x: CHIP_X[2], r: -5, d: 0.07},
+  {kind: 'pin', x: CHIP_X[3], r: 9, d: 0.1},
 ];
 export const CHIP_HIT = CHIPS.map((c) => ({x: c.x, y: domeY(c.x) + 62, t: PRIV.bounce + c.d * 0.5}));
 const R = rng(99);
@@ -73,6 +76,10 @@ export const Private: React.FC<{t: number; th: Theme}> = ({t, th}) => {
   const deep = mix(th.accent, th.ink, 0.22);
   const li = lockIn(t);
   const lift = shackleLift(t);
+  // on the click's impact frames the lock goes dark, so the negative shows it white (a light lock on a
+  // light screen would vanish in black and white)
+  const imp = impactAt(t);
+  const lockHit = imp.at === 'lock' && imp.mode !== null;
   const clickGlow = spring(t - PRIV.click, 0.5, 0.9) * (1 - prog(t, PRIV.click + 0.25, PRIV.out));
   const src = {x: DISPLAY.cx, y: DISPLAY.cy - 60};
   const blur = g.push * 10 + stageBlur(t);
@@ -216,7 +223,7 @@ export const Private: React.FC<{t: number; th: Theme}> = ({t, th}) => {
             <path
               d={`M${-LOCK.shW / 2} ${-LOCK.h / 2 + 30} L${-LOCK.shW / 2} ${-LOCK.h / 2 - LOCK.shH + LOCK.shW / 2} A${LOCK.shW / 2} ${LOCK.shW / 2} 0 0 1 ${LOCK.shW / 2} ${-LOCK.h / 2 - LOCK.shH + LOCK.shW / 2} L${LOCK.shW / 2} ${-LOCK.h / 2 + 30}`}
               fill="none"
-              stroke={css(mix(th.accent, th.ink, 0.1))}
+              stroke={lockHit ? css(th.ink) : css(mix(th.accent, th.ink, 0.1))}
               strokeWidth={LOCK.sh}
               strokeLinecap="round"
               transform={`translate(0 ${-lift})`}
@@ -230,7 +237,7 @@ export const Private: React.FC<{t: number; th: Theme}> = ({t, th}) => {
               width: LOCK.w,
               height: LOCK.h,
               borderRadius: 44,
-              background: 'linear-gradient(165deg, rgba(255,255,255,0.99), rgba(255,255,255,0.9))',
+              background: lockHit ? css(th.ink) : 'linear-gradient(165deg, rgba(255,255,255,0.99), rgba(255,255,255,0.9))',
               boxShadow: `0 26px 60px ${css(th.accent, 0.32)}, inset 0 -6px 16px ${css(th.accent, 0.12)}, inset 0 2px 0 #fff`,
             }}
           />

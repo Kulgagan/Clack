@@ -3,7 +3,8 @@
 // Events: what happens and when (seconds); curves: the buddy's and the camera's motion sampled at
 // 240 Hz, so whooshes can follow the real on-screen speed and position (pan) of what moves.
 import {poseAt} from '../src/choreo';
-import {ACT, camAt, END, FILM, FREE, HOOK, LOCAL, OFF, PRIV} from '../src/timeline';
+import {ACT, camAt, END, FILM, FREE, H, HOOK, IMPACTS, LOCAL, LOOP, OFF, PRIV, W} from '../src/timeline';
+import {TILES} from '../src/scenes/Hook';
 import {focusAt} from '../src/scenes/Free';
 import {CHIP_HIT} from '../src/scenes/Private';
 import {zoomAt} from '../src/scenes/Free';
@@ -15,7 +16,7 @@ const add = (t: number, type: string, extra: Record<string, unknown> = {}) => ev
 
 // 1. Hook
 add(0, 'open');
-[0.0, 0.05, 0.1, 0.03, 0.08, 0.12, 0.14, 0.17].forEach((d, i) => add(Math.max(0, d + 0.02), 'tile', {i}));
+[0.0, 0.05, 0.1, 0.03, 0.08, 0.12, 0.14, 0.17].forEach((d, i) => add(Math.max(0, d + 0.02), 'tile', {i, x: TILES[i % TILES.length].x}));
 'Stuck?'.split('').forEach((_, i) => add(HOOK.textIn + 0.06 + i * 0.045, 'letter', {i, n: 6}));
 add(HOOK.shake, 'denied');
 add(HOOK.rise, 'rise');
@@ -101,6 +102,11 @@ END.letters.forEach((t, i) => add(t, 'key', {i, last: i === END.letters.length -
 add(END.glint, 'glint');
 END.triad.forEach((t, i) => add(t, 'triad', {i}));
 
+// 8. Impact frames: the deep hit, on the same frame as the picture's negative
+IMPACTS.forEach((imp) => add(imp.t, 'impact', {size: imp.size, at: imp.at}));
+// 9. The loop: the end card leaves and the first frame comes back; a rising suck into the cut
+add(END.loop, 'loopOut', {dur: LOOP});
+
 // curves at 240 Hz
 const N = Math.round(FILM * 240);
 const cur: number[][] = [];
@@ -119,4 +125,4 @@ for (let i = 0; i < N; i++) {
   whl.push(+focusAt(t).toFixed(5));
 }
 ev.sort((a, b) => a.t - b.t);
-process.stdout.write(JSON.stringify({film: FILM, rate: 240, events: ev, cursor: cur, camera: cam, zoom, stage: stg, wheel: whl}));
+process.stdout.write(JSON.stringify({film: FILM, w: W, h: H, rate: 240, events: ev, cursor: cur, camera: cam, zoom, stage: stg, wheel: whl}));

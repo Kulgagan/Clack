@@ -11,12 +11,14 @@ import {SERIF} from '../lib/font';
 
 const TRIAD = ['Local', 'Private', 'Offline'];
 import {END} from '../timeline';
+import {by} from '../format';
 
 const SRC = 'logo/lockup-alpha.png';
 const PNG = {w: 2400, h: 1200};
-// lockup ink box (402,354)-(1997,847): placed 900 px wide, centred at (960, 410)
-export const LS = 900 / 1595;
-export const LO = {x: 960 - (402 + 797.5) * LS, y: 410 - (354 + 246.5) * LS};
+// lockup ink box (402,354)-(1997,847): placed 860 / 900 px wide, centred on the frame's focus line
+export const LS = by(860, 900) / 1595;
+export const LOCKUP_C = by({x: 540, y: 790}, {x: 960, y: 410});
+export const LO = {x: LOCKUP_C.x - (402 + 797.5) * LS, y: LOCKUP_C.y - (354 + 246.5) * LS};
 export const TIP_END = {x: LO.x + 539.5 * LS, y: LO.y + 494 * LS};
 export const K_END = (351 * LS) / (0.997 * 21);
 // the logo's halo relative to its tip, in buddy units at K_END
@@ -124,9 +126,9 @@ export const End: React.FC<{t: number}> = ({t}) => {
         by="word"
         t={t}
         at={END.tagline}
-        x={960}
-        y={648}
-        size={48}
+        x={LOCKUP_C.x}
+        y={by(1022, 648)}
+        size={by(52, 48)}
         color={INK}
         alpha={0.58}
         stagger={0.075}
@@ -136,7 +138,7 @@ export const End: React.FC<{t: number}> = ({t}) => {
         tracking={0}
       />
       {/* the three promises, each landing on a hard tap */}
-      <div style={{position: 'absolute', left: 960, top: 748, transform: 'translate(-50%, -50%)', display: 'flex', gap: 34, whiteSpace: 'nowrap', fontFamily: SERIF, fontSize: 60, lineHeight: 1, color: css(INK)}}>
+      <div style={{position: 'absolute', left: LOCKUP_C.x, top: by(1124, 748), transform: 'translate(-50%, -50%)', display: 'flex', gap: by(30, 34), whiteSpace: 'nowrap', fontFamily: SERIF, fontSize: by(70, 60), lineHeight: 1, color: css(INK)}}>
         {TRIAD.map((w, i) => {
           const at = END.triad[i];
           const s = spring(t - at, 0.26, 0.55);
