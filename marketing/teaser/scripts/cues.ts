@@ -3,7 +3,8 @@
 // Events: what happens and when (seconds); curves: the buddy's and the camera's motion sampled at
 // 240 Hz, so whooshes can follow the real on-screen speed and position (pan) of what moves.
 import {poseAt} from '../src/choreo';
-import {ACT, camAt, END, FILM, FREE, HOOK, LOCAL, OFF, PRIV, rollTimes, ROLL} from '../src/timeline';
+import {ACT, camAt, END, FILM, FREE, HOOK, LOCAL, OFF, PRIV} from '../src/timeline';
+import {focusAt} from '../src/scenes/Free';
 import {CHIP_HIT} from '../src/scenes/Private';
 import {zoomAt} from '../src/scenes/Free';
 import {stage} from '../src/scenes/Local';
@@ -37,10 +38,23 @@ add(ACT.cDrop, 'drop');
 add(ACT.dCircle, 'scribble', {dur: ACT.dCircleDur});
 add(ACT.dDone, 'celebrate', {big: 0});
 add(ACT.captionOut, 'captionOut');
-// 3. Free
-FREE.steps.forEach((s, i) => add(s + (i === 3 ? 0.05 : 0.1), 'detent', {i}));
-rollTimes().forEach((t, i) => add(t, 'roll', {i, v: ROLL[i], n: ROLL.length}));
-add(FREE.rollStart, 'busy', {until: FREE.zero});
+// 3. Free: two slow steps, then a tick each time a row crosses the centre as it spins up and lands
+add(FREE.step1 + 0.1, 'detent', {i: 0});
+add(FREE.step2 + 0.09, 'detent', {i: 1});
+{
+  let last = Math.floor(focusAt(FREE.spin) + 0.5);
+  for (let t = FREE.spin; t < FREE.land + 0.15; t += 1 / 2000) {
+    const f = focusAt(t);
+    const row = Math.floor(f + 0.5);
+    if (row !== last) {
+      const v = (focusAt(t + 0.002) - focusAt(t - 0.002)) / 0.004; // rows per second
+      add(t, 'spinTick', {row, v: +v.toFixed(2)});
+      last = row;
+    }
+  }
+}
+add(FREE.spin - 0.08, 'spinUp', {dur: FREE.land - FREE.spin + 0.08});
+add(FREE.spin, 'busy', {until: FREE.zero});
 add(FREE.zero, 'zero');
 add(FREE.zero, 'celebrate', {big: 1});
 add(FREE.out, 'dive', {dur: 0.42});
@@ -93,6 +107,7 @@ const cur: number[][] = [];
 const cam: number[][] = [];
 const zoom: number[] = [];
 const stg: number[] = [];
+const whl: number[] = [];
 for (let i = 0; i < N; i++) {
   const t = i / 240;
   const p = poseAt(t);
@@ -101,6 +116,7 @@ for (let i = 0; i < N; i++) {
   cam.push([+c.x.toFixed(2), +c.y.toFixed(2)]);
   zoom.push(+zoomAt(t).toFixed(4));
   stg.push(+stage(t).s.toFixed(5));
+  whl.push(+focusAt(t).toFixed(5));
 }
 ev.sort((a, b) => a.t - b.t);
-process.stdout.write(JSON.stringify({film: FILM, rate: 240, events: ev, cursor: cur, camera: cam, zoom, stage: stg}));
+process.stdout.write(JSON.stringify({film: FILM, rate: 240, events: ev, cursor: cur, camera: cam, zoom, stage: stg, wheel: whl}));

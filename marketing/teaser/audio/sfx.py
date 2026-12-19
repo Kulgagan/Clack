@@ -386,6 +386,14 @@ def build(cues):
     dry.add(0, (l, r), g)
     wet.add(0, (l, r), g - 12)
 
+    # the price wheel spinning: air from the rows' measured speed (rows/s x 140 px)
+    if 'wheel' in cues:
+        whl = np.array(cues['wheel'])
+        wheel_speed = np.abs(np.gradient(whl)) * rate * 140
+        l, r, g = air_layer(wheel_speed, np.zeros_like(wheel_speed), 6000, -9.5, bright=1.1, panning=np.zeros_like(wheel_speed))
+        dry.add(0, (l, r), g)
+        wet.add(0, (l, r), g - 16)
+
     # a barely-there room tone, so the silences are air, not nothing
     bed = lp(pink(film), 1600) * 0.02
     bed *= np.clip(tt / 0.25, 0, 1) * np.clip((film - tt) / 0.8, 0, 1)
@@ -493,6 +501,12 @@ def build(cues):
             place(t, tick(1550 + 60 * i, 0.06, 1.0, 0.009 if not big else 0.014), -14 if not big else -12, 0.05, -16)
             place(t, thump(160 + 10 * i, 0.12, 0.025, drop=1.1, sat=1.0), -24, 0, None)
             place(t - 0.12, swoosh(0.2, 900 + 150 * i, 2400 + 200 * i, peak=0.55), -21, 0.05, -14)
+        elif k == 'spinTick':
+            # a ratchet click per row crossing the centre: quicker and brighter as the wheel speeds up
+            v = abs(e['v'])
+            place(t, tick(1150 + 12 * min(v, 70), 0.04, 0.9, 0.005), -18 + min(3.5, v / 20), 0.08, -18)
+        elif k == 'spinUp':
+            pass  # the wheel's air layer carries it
         elif k == 'roll':
             i, n = e['i'], e['n']
             u = i / max(1, n - 1)

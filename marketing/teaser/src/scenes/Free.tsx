@@ -1,22 +1,26 @@
-// Free.tsx (5.1-8.1 s, rose): a picker wheel of what the same help costs elsewhere, stepping up a
-// row at a time with the buddy as the selector, until it lands on Clack and the price rolls down to
-// $0. The rows set the anchor (Tversky and Kahneman); the decelerating roll builds anticipation; zero
-// is not just cheaper, it is a different category (the zero-price effect, Shampanier, Mazar and Ariely
-// 2007). Then the camera dives through the hole in the 0 into the next scene.
+// Free.tsx (5.3-7.5 s, rose): a picker wheel of what the same help costs elsewhere. It takes two slow,
+// readable steps with the buddy as the selector, then speeds up and spins hard through the rest of the
+// list (a prize wheel), and lands with one overshoot on Clack: $0. The first rows set the anchor
+// (Tversky and Kahneman); the spin-up is anticipation; zero is not just cheaper, it is a different
+// category (the zero-price effect, Shampanier, Mazar and Ariely 2007). Then the camera dives through
+// the hole in the 0 into the next scene.
 import React from 'react';
 import {css, mix, Theme, WHITE} from '../lib/color';
-import {clamp, E, lerp, prog, spring} from '../lib/ease';
+import {bezier, clamp, E, lerp, prog, spring} from '../lib/ease';
 import {SERIF} from '../lib/font';
-import {ACT, CARD_X, FREE, FREE_Y, ROLL, rollTimes, ROWS} from '../timeline';
+import {ACT, CARD_X, FREE, FREE_Y, ROWS} from '../timeline';
 
 export const WHEEL = {x: CARD_X(3), y: FREE_Y, row: 140, gap: 150};
-const TIMES = rollTimes();
+// the spin: slow to start, very fast in the middle, then it catches, overshoots once and settles
+const SPIN = bezier(0.62, 0, 0.14, 1.16);
+const LAST = ROWS.length - 1;
 
 /** The wheel's focus: which row is centred (fractional while it moves). */
 export const focusAt = (t: number) => {
   let f = lerp(-1.6, 0, E.out(prog(t, ACT.out + 0.04, ACT.out + 0.56)));
-  for (let i = 0; i < 3; i++) f += E.snap(prog(t, FREE.steps[i], FREE.steps[i] + FREE.stepDur));
-  f += t > FREE.steps[3] ? spring(t - FREE.steps[3], 0.52, 0.64) : 0;
+  f += E.snap(prog(t, FREE.step1, FREE.step1 + 0.24));
+  f += E.snap(prog(t, FREE.step2, FREE.step2 + 0.2));
+  f += (LAST - 2) * SPIN(prog(t, FREE.spin, FREE.land));
   return f;
 };
 
@@ -34,34 +38,15 @@ export const diveAt = (t: number) => prog(t, FREE.out, FREE.out + 0.42);
 /** The zoom through the 0: exponential, so the approach feels like steady flight. */
 export const zoomAt = (t: number) => Math.exp(Math.log(140) * Math.pow(diveAt(t), 1.75));
 
-const Price: React.FC<{t: number; th: Theme; size: number}> = ({t, th, size}) => {
+/** Clack's price: $0 from the start; it pops when the wheel lands on it. */
+const Price: React.FC<{t: number; th: Theme}> = ({t, th}) => {
   const dive = diveAt(t);
-  if (t < TIMES[0]) {
-    // before the roll: the buddy's own three dots, waiting
-    return (
-      <span style={{color: css(th.ink, 0.55)}}>
-        $<span style={{letterSpacing: '0.06em'}}>···</span>
-      </span>
-    );
-  }
-  let j = 0;
-  while (j + 1 < TIMES.length && t >= TIMES[j + 1]) j++;
-  const gapT = j + 1 < TIMES.length ? TIMES[j + 1] - TIMES[j] : 0.1;
-  const q = E.out(prog(t, TIMES[j], TIMES[j] + Math.min(0.075, gapT * 0.9)));
-  const prev = j > 0 ? ROLL[j - 1] : null;
-  const cur = ROLL[j];
-  const zero = cur === 0;
-  const pop = zero ? 1 + 0.28 * (1 - spring(t - FREE.zero, 0.36, 0.5)) : 1;
-  const col = zero ? mix(th.accent, th.ink, 0.12) : th.ink;
+  const pop = t > FREE.zero ? 1 + 0.28 * (1 - spring(t - FREE.zero, 0.36, 0.5)) : 1;
+  const col = mix(th.accent, th.ink, 0.12);
   return (
     <span style={{position: 'relative', display: 'inline-block', transform: `scale(${pop})`, transformOrigin: '20% 60%', color: css(col)}}>
       <span style={{display: 'inline-block', opacity: 1 - E.out(prog(dive, 0, 0.35)), transform: `translateX(${-E.in(dive) * 300}px)`, filter: dive > 0 ? `blur(${dive * 24}px)` : undefined}}>$</span>
-      <span style={{position: 'relative', display: 'inline-block', opacity: dive > 0 ? 0 : 1}}>
-        <span style={{display: 'inline-block', transform: `translateY(${(1 - q) * 0.62 * size}px)`, opacity: q, filter: q < 0.98 ? `blur(${((1 - q) * 4).toFixed(2)}px)` : undefined}}>{cur}</span>
-        {prev !== null && q < 1 ? (
-          <span style={{position: 'absolute', left: 0, top: 0, transform: `translateY(${-q * 0.62 * size}px)`, opacity: 1 - q}}>{prev}</span>
-        ) : null}
-      </span>
+      <span style={{position: 'relative', display: 'inline-block', opacity: dive > 0 ? 0 : 1}}>0</span>
     </span>
   );
 };
@@ -169,7 +154,7 @@ export const Free: React.FC<{t: number; th: Theme}> = ({t, th}) => {
               }}
             >
               {clackRow ? (
-                <Price t={t} th={th} size={size} />
+                <Price t={t} th={th} />
               ) : (
                 <span>{r.price}</span>
               )}

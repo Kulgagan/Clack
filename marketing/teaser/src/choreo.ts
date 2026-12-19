@@ -116,7 +116,7 @@ const worldPose = (t: number): Pose => {
   // Free: it nods as each row clicks into place, and thinks while the price rolls
   let nod = 0;
   let wob = 0;
-  for (const s of FREE.steps) {
+  for (const s of [FREE.step1, FREE.step2]) {
     const q = prog(t, s, s + 0.26);
     nod += Math.sin(Math.PI * q) * (q > 0 && q < 1 ? 1 : 0);
     wob += Math.sin(2 * Math.PI * q) * (q > 0 && q < 1 ? 1 : 0);
@@ -230,10 +230,10 @@ export const buddyAt = (t: number, th: Themes): BuddyProps => {
   // busy: thinking in the hook, while the price rolls, and while it works offline
   const busy = Math.max(
     E.out(prog(t, HOOK.busy, HOOK.busy + 0.14)) * (1 - E.in(prog(t, HOOK.out - 0.02, HOOK.out + 0.1))),
-    E.out(prog(t, FREE.rollStart, FREE.rollStart + 0.12)) * (1 - E.in(prog(t, FREE.zero - 0.04, FREE.zero + 0.04))),
+    E.out(prog(t, FREE.spin, FREE.spin + 0.12)) * (1 - E.in(prog(t, FREE.zero - 0.06, FREE.zero + 0.02))),
     E.out(prog(t, OFF.busy, OFF.busy + 0.12)) * (1 - E.in(prog(t, OFF.done - 0.05, OFF.done + 0.03))),
   );
-  const dotsAt = t < HOOK.out + 0.2 ? HOOK.busy + 0.03 : t < FREE.zero + 0.1 ? FREE.rollStart + 0.03 : OFF.busy + 0.03;
+  const dotsAt = t < HOOK.out + 0.2 ? HOOK.busy + 0.03 : t < FREE.land + 0.1 ? FREE.spin + 0.03 : OFF.busy + 0.03;
   const celebrateAt = t < ACT.out ? ACT.dDone : t < FREE.out ? FREE.zero : t < PRIV.lock ? OFF.done : t < END.launch ? PRIV.click : undefined;
 
   const inkiness = E.move(prog(t, END.land - 0.07, END.land + 0.05));
