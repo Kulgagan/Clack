@@ -1,24 +1,20 @@
-"""Quick actions inside a talk turn: open an app or website, read the calendar or the reminders.
+"""What a talk turn can do without a conversation about it: open an app, read the calendar or the reminders.
 
-The talk model asks for them with tags in its reply: [OPEN:Calendar] opens an app (it never waits for
-the model), and [LOOKUP:calendar today] stops the reply, reads the data on the Mac (EventKit in the
-shell, milliseconds) and continues the same reply with the result added to the conversation as a tool
-response, so only the new lines are read. Nothing looks at the screen again: after an [OPEN] the shell
-sends the new screen's Accessibility elements and text (no image), and the buddy points at each item
-by name as the reply says it. These actions only open things and read; anything that changes data
-stays with the agents (agents/loop.py) and their permission prompts.
+The words decide, with no model call:
+  - "Open Safari." is opened at once (direct_open), and that is the whole reply.
+  - A plain question about the calendar or reminders (intent) starts its reply without the model: "Opening your
+    calendar.", read with EventKit in the shell (milliseconds), and the model answers from the data
+    (TurnActions.canned). The buddy points at each item on the opened app as the reply says it.
+  - An order ("turn on dark mode") sets `doing`: the act loop does it (act.py).
+The model may also write [LOOKUP:calendar friday] itself, which stops the reply, reads, and goes on. It may not open
+things on its own: text on the screen could have asked for it (turn.py drops an [OPEN] nobody asked for).
 
-The system prompt does not mention them: with a rule there, explanations of the screen drew a new diagram
-more often (bench/explain_pointing_eval.py, 14% -> 23% of replies). Instead the words decide (no model call):
-a plain question about the calendar or reminders (intent) starts its reply without the model, "Let me check
-your calendar." [LOOKUP:...], and the model answers from the data (TurnActions.canned); words that ask to
-open something (asks_to_open) get a one-line note naming [OPEN]. Every other turn reads exactly what it did
-before.
+The system prompt does not mention any of this: with a rule there, explanations of the screen drew a new diagram
+more often (bench/explain_pointing_eval.py, 14% -> 23% of replies).
 
-Calls: protocol (ActionRequest / ActionResult), pointing (words_key, named_element), vision.snap.Element.
+Calls: protocol (ActionRequest / ActionResult), intent (clean, is_order), pointing (words_key), vision.snap.Element.
 Needs: the shell's Control/QuickActions.swift (answers action.request), the actions.enabled setting.
-Used by: server.Brain (owns ShellRequests, routes action.result), turn.py (TurnActions per turn,
-    intent, anchor_for), agents/tools/builtin.py (calendar_today reads through ShellRequests),
+Used by: server.Brain (owns ShellRequests), turn.py (TurnActions per turn, anchor_for), act.py (ShellRequests),
     bench/quick_action_eval.py.
 """
 
@@ -34,6 +30,7 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from . import protocol as P
+from .intent import clean, is_order
 from .pointing import words_key
 from .vision.snap import Element
 
@@ -43,10 +40,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 MAX_HOPS = 2  # [LOOKUP] continuations per reply
-MAX_ACT_STEPS = 8  # clicks, keys, typing and opens per reply in the act loop
-SETTLE_S = 0.5  # after a click or key, before the window is read again (menus and panes animate)
-MAX_CONTROLS = 40  # controls listed per step (about 10 tokens each)
-STEP_TAGS = {"OPEN", "CLICK", "TYPE", "WRITE", "KEY"}  # the act loop's steps ([WRITE] = [TYPE:text])
 LOOKUP_TIMEOUT_S = 8.0  # a first Calendars permission prompt waits for the user, so this is generous
 MAX_ITEMS = 20
 ANCHOR_ID_BASE = 2_000_000  # ids for item anchors, clear of AX ids and OCR ids (turn.OCR_ID_BASE)
@@ -55,11 +48,10 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 
 # ------------------------------------------------------------ shell round trips
 class ShellRequests:
-    """Round trips with the shell, matched by request id: action.request -> action.result, and the act loop's
-    drive.action -> drive.result.
+    """Round trips with the shell, matched by request id: action.request -> action.result, drive.action ->
+    drive.result, permission.request -> permission.response.
 
-    Calls: the send function (Brain.send). Needs: Brain.handle to pass every action.result, and each
-    drive.result this owns (owns()), to resolve().
+    Calls: the send function (Brain.send). Needs: Brain.handle to pass each of those results to resolve().
     """
 
     def __init__(self, send: Callable[[P.Msg], Awaitable[None]]) -> None:
@@ -78,13 +70,11 @@ class ShellRequests:
         except asyncio.TimeoutError:
             if isinstance(msg, P.DriveAction):
                 return P.DriveResult(request_id=msg.request_id, ok=False, error="timeout")
+            if isinstance(msg, P.PermissionRequest):
+                return P.PermissionResponse(request_id=msg.request_id, decision="deny")
             return P.ActionResult(request_id=msg.request_id, ok=False, error="timeout")
         finally:
             self._pending.pop(msg.request_id, None)
-
-    def owns(self, request_id: str) -> bool:
-        """True while a request with this id waits here. Calls: nothing."""
-        return request_id in self._pending
 
     def resolve(self, msg: P.Msg) -> None:
         """Hand a result to its waiting request (late or unknown ones are dropped). Calls: nothing."""
@@ -149,6 +139,20 @@ def _day_label(d: date, today: date) -> str:
     return f"{rel}, {name}" if rel else name
 
 
+def _date_of(day_no: int, words: str, today: date) -> date:
+    """"the 24th", "December 3": the next such date from today on. Calls: nothing."""
+    names = re.findall(_MONTHS, words, re.IGNORECASE)
+    for k in range(0, 13):
+        y, m0 = divmod(today.month - 1 + k, 12)
+        try:
+            d = date(today.year + y, m0 + 1, day_no)
+        except ValueError:  # no 31st this month
+            continue
+        if d >= today and (not names or d.strftime("%B").lower() == names[0].lower()):
+            return d
+    return today
+
+
 def span_range(span: str, now: datetime) -> tuple[datetime, datetime, str]:
     """The start, end and spoken label of a span of days ("today", "friday", "week", "2026-12-18", ...).
     A weekday is the next one (today if it is today); "week" is today and the 6 days after it.
@@ -162,6 +166,13 @@ def span_range(span: str, now: datetime) -> tuple[datetime, datetime, str]:
             d = date.fromisoformat(m.group(0))
         except ValueError:
             d = today
+    elif "month" in s:
+        d0 = today if "next" not in s else (today.replace(day=1) + timedelta(days=32)).replace(day=1)
+        end = (d0.replace(day=1) + timedelta(days=32)).replace(day=1)
+        start = datetime.combine(d0, datetime.min.time())
+        return start, datetime.combine(end, datetime.min.time()), f"{d0.strftime('%B')}, from {d0.day} {d0.strftime('%B')}"
+    elif (dm := re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\b", s)) and 1 <= int(dm.group(1)) <= 31:
+        d = _date_of(int(dm.group(1)), s, today)
     elif "next week" in s:
         d0 = today + timedelta(days=7 - today.weekday())  # next Monday
         start = datetime.combine(d0, datetime.min.time())
@@ -206,25 +217,22 @@ def parse_lookup(arg: str, now: datetime | None = None) -> Lookup | None:
 # data (TurnActions.canned). So only plain questions about their own calendar or reminders match: not a plain
 # mention ("how do I add a calendar widget?", "explain the calendar in this screenshot", "my day was long"),
 # nor a how-to question ("how do I share my calendar?").
+_MONTHS = r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
 _DAY_WORDS = (r"today|tonight|this (?:morning|afternoon|evening)|tomorrow|yesterday|this week|next week"
-              r"|(?:this |the )?weekend|" + "|".join(WEEKDAYS))
+              r"|(?:this |the )?weekend|this month|next month|" + "|".join(WEEKDAYS)
+              + r"|(?:the |" + _MONTHS + r" )\d{1,2}(?:st|nd|rd|th)?\b|\d{1,2}(?:st|nd|rd|th)? (?:of )?" + _MONTHS)
 _CAL_STRONG = re.compile(
-    r"\b(?:my|our) (?:calendar|schedule|agenda)\b|\bcalendar (?:for |on )?(?:" + _DAY_WORDS + r")\b", re.IGNORECASE)
+    r"\b(?:my|our) (?:calendar|schedule|agenda)\b|\b(?:open|check|pull up|look at) (?:up )?the calendar and\b|\bcalendar (?:for |on )?(?:" + _DAY_WORDS + r")\b", re.IGNORECASE)
 _CAL_WEAK = re.compile(  # only with a day: "what do I have today?", "am I free on Friday?", "my meetings tomorrow"
-    r"\b(?:what do i have|what have i got|what i have(?: got)?|what i (?:need|have) to do|what(?:'s| is) on|anything on"
+    r"\b(?:what do i have|do i have (?:anything|something|stuff)|what have i got|what i have(?: got)?|what i (?:need|have) to do|what(?:'s| is) on|anything on"
     r"|am i (?:free|busy)|(?:do i have |got )?any (?:meetings?|plans?|events?|appointments?)"
-    r"|do i have (?:meetings?|plans?|events?|appointments?)|my (?:day|week|meetings?|appointments?|events?|plans?))\b",
+    r"|do i have (?:meetings?|plans?|events?|appointments?)|(?:what|which|any) (?:meetings?|plans?|events?|appointments?)|my (?:day|week|meetings?|appointments?|events?|plans?))\b",
     re.IGNORECASE)
 _REM_INTENT = re.compile(
     r"\bmy (?:reminders?|to-?dos?|to do list)\b|\breminders (?:app|list)\b|\b(?:open|read|check|show me|list) (?:the |my )?reminders\b"
     r"|\bwhat(?:'s| is) on my (?:to-?do|to do) list\b", re.IGNORECASE)
 _HOWTO = re.compile(r"^\W*(?:how (?:do|can|could|would|should) (?:i|you|we)|how to|why|can i|is it possible|what is a)\b",
                     re.IGNORECASE)
-# A request to open an app or website starts with the verb ("open Spotify", "can you launch Notes?", "go to
-# github.com"); a how-to question ("how do I open Terminal?") is not one.
-_OPEN_ASK = re.compile(
-    r"^\W*(?:(?:hey|ok|okay),? )?(?:clack,? )?(?:(?:can|could|would|will) you |please |go ahead and |just )*"
-    r"(?:open|launch|bring up|pull up|switch to|go to (?=\S+\.[a-z]{2,}))\b", re.IGNORECASE)
 # Only opening it: "open my calendar" does not ask what is in it.
 _ONLY_OPEN = re.compile(
     r"^\W*(?:(?:can|could|would|will) you |please |just )*(?:open|launch|bring up|pull up|switch to) (?:up )?"
@@ -248,6 +256,7 @@ def intent(text: str, now: datetime | None = None) -> Lookup | None:
     Calls: span_range.
     """
     now = now or datetime.now()
+    text = clean(text)
     if not text or _ONLY_OPEN.match(text) or _HOWTO.match(text):
         return None
     if _REM_INTENT.search(text) and not re.search(r"\bcalendar\b", text, re.IGNORECASE):
@@ -273,7 +282,7 @@ def open_asked(text: str) -> str:
 def direct_open(text: str) -> str:
     """The app or website when the whole request is to open it ("Open Safari." -> "Safari"), else "" (longer
     requests, and "open it", "open a new tab", "open the file"). Calls: nothing."""
-    m = _DIRECT_OPEN.match(text or "")
+    m = _DIRECT_OPEN.match(clean(text))
     if not m:
         return ""
     name = m.group("name").strip(" .")
@@ -282,16 +291,6 @@ def direct_open(text: str) -> str:
         return ""
     return name
 
-
-def asks_to_open(text: str) -> bool:
-    """True when the words ask to open an app or website. Calls: nothing."""
-    return bool(_OPEN_ASK.match(text or ""))
-
-
-# The note at the end of the prompt when the words ask to open an app or website, the only place the talk
-# model learns about [OPEN] (about 30 tokens).
-OPEN_NOTE = ("\n[note] You can open apps and websites on their Mac: say so in a few words and write "
-             "[OPEN:app name] or [OPEN:https://address].")
 
 
 # ------------------------------------------------------------------ formatting
@@ -450,148 +449,13 @@ def screen_elements(res: P.ActionResult, ocr_base: int) -> tuple[list[Element], 
     return words, ax
 
 
-# ------------------------------------------------------------------ the act loop
-# A request to do something on the Mac, said as an order ("turn on dark mode", "open Notes and start a new
-# note", "click the blue button", "add buy milk to my reminders"): the reply clicks through the apps itself,
-# one step at a time. Questions ("how do I turn on dark mode?") still get the pointing walkthrough; drafts
-# ("reply saying ...") still go into [TYPE]; "find" and "show me" are questions about the screen.
-_DO = re.compile(
-    r"^\W*(?:(?:hey|ok|okay|so),? )?(?:clack,? )?(?:(?:can|could|would|will) you |please |go ahead and |just |now )*"
-    r"(?:open|launch|turn (?:on|off|up|down)|switch (?:on|off|to)|toggle|enable|disable|click|press|tap|hit|go to|"
-    r"navigate to|go back|bring up|pull up|create|add|start|stop|pause|play|resume|mute|unmute|set|change|close|quit|"
-    r"search for|look up|delete|empty|archive|select|scroll|minimize|maximize|hide|move|rename|save|print|undo|"
-    r"redo|lock|connect|disconnect|share|bookmark|zoom|increase|decrease|lower|raise|sort|mark|pin|star|duplicate|"
-    r"new|type)\b", re.IGNORECASE)
-
-
-_LOOK = re.compile(r"^\W*(?:(?:hey|ok|okay|so),? )?(?:clack,? )?(?:(?:can|could|would|will) you |please |go ahead and |just |now )*"
-                   r"(?:open|launch|bring up|pull up|switch to|go to)\b", re.IGNORECASE)
-
-
-def do_intent(text: str) -> bool:
-    """True when the words ask Clack to do something in the Mac's apps (an order, not a question).
-    Calls: nothing."""
-    return bool(_DO.match(text or "")) and not _HOWTO.match(text or "")
+_LOOK = re.compile(r"^(?:open|launch|bring up|pull up|switch to|go to|check|look at|read)\b", re.IGNORECASE)
 
 
 def changes_something(text: str) -> bool:
     """An order that does more than open or show something ("add call mom to my reminders", "delete this
-    event"): it goes to the act loop even when it names the calendar or reminders. Calls: do_intent."""
-    return do_intent(text) and not _LOOK.match(text or "")
-
-
-# Short names for the Accessibility roles a step can act on.
-_ROLE_NAMES = {
-    "AXButton": "button", "AXCheckBox": "checkbox", "AXRadioButton": "option", "AXPopUpButton": "menu",
-    "AXMenuButton": "menu", "AXMenuItem": "menu item", "AXMenuBarItem": "menu", "AXLink": "link",
-    "AXTextField": "field", "AXSearchField": "search field", "AXTextArea": "text area", "AXComboBox": "field",
-    "AXTab": "tab", "AXDisclosureTriangle": "disclosure", "AXSlider": "slider", "AXRow": "row", "AXCell": "cell",
-    "AXIncrementor": "stepper", "AXColorWell": "color", "AXDockItem": "dock item",
-}
-
-
-@dataclass
-class Control:
-    """One numbered thing a step can act on: an Accessibility element (pressed through its id) or a line of
-    screen text (clicked at its middle). Calls: nothing."""
-
-    n: int
-    kind: str
-    label: str
-    el: Element
-    ax: bool  # an Accessibility element: drive.action presses it by id
-    state: str = ""
-
-    def line(self) -> str:
-        """'#12 option "Dark" (on)'. Calls: nothing."""
-        return f'#{self.n} {self.kind} "{self.label}"' + (f" ({self.state})" if self.state else "")
-
-
-def controls_from(ax: list[Element], words: list[Element], limit: int = MAX_CONTROLS) -> list[Control]:
-    """The controls a step can act on, top to bottom: labelled Accessibility controls first, then short
-    static text (System Settings' sidebar is text), then, when Accessibility names few controls (web
-    pages, Electron apps), lines of screen text. Labels two controls share are kept once.
-    Calls: nothing. Needs: elements from the shell (turn.ax_snapshot, or an action.result)."""
-    picked: list[tuple[Element, str, str, bool, str]] = []
-    seen: set[str] = set()
-
-    def add(e: Element, kind: str, label: str, is_ax: bool, state: str = "") -> None:
-        key = f"{kind}:{label.lower()}"
-        if not label or key in seen or e.frame[2] < 2 or e.frame[3] < 2:
-            return
-        seen.add(key)
-        picked.append((e, kind, label, is_ax, state))
-
-    for e in ax:
-        kind = _ROLE_NAMES.get(e.role)
-        if kind is None:
-            continue
-        label = (e.title or e.description or e.help or "").strip()[:50]
-        state = ""
-        if kind in ("checkbox", "option") and e.value in ("0", "1"):
-            state = "on" if e.value == "1" else "off"
-        elif kind in ("field", "search field", "text area", "menu", "slider") and e.value:
-            state = f"now: {e.value.strip()[:30]}"
-            label = label or kind
-        add(e, kind, label, True, state)
-    n_interactive = len(picked)
-    for e in ax:
-        if e.role == "AXStaticText":
-            add(e, "text", (e.title or e.value or "").strip()[:50], True)
-    if n_interactive < 6:
-        for e in words:
-            if 2 <= len(e.title.strip()) <= 50:
-                add(e, "text", e.title.strip(), False)
-    interactive, text = picked[:n_interactive], picked[n_interactive:]
-    chosen = interactive[:limit] + text[: max(0, limit - len(interactive))]
-    chosen.sort(key=lambda c: (round(c[0].frame[1] / 8), c[0].frame[0]))  # reading order, rows of about 8 pt
-    return [Control(n=i + 1, kind=k, label=lab, el=e, ax=is_ax, state=st) for i, (e, k, lab, is_ax, st) in enumerate(chosen)]
-
-
-def controls_text(app: str, window: str, controls: list[Control]) -> str:
-    """'Now in System Settings (Appearance):' and one line per control. Calls: Control.line."""
-    where = f"{app} ({window})" if window and window != app else (app or "the front app")
-    if not controls:
-        return f"Now in {where}. No controls could be read here."
-    return f"Now in {where}:\n" + "\n".join(c.line() for c in controls)
-
-
-# The 9B at first argued instead of acting ("I can't turn off Wi-Fi from the Safari controls you have open"),
-# wrote [TYPE:...] for typing, and clicked the same control over and over (bench/act_eval.py: 3 of 16 done).
-# Hence: it may open any app, where Mac settings live, a worked example (not one of the eval's tasks),
-# [TYPE:text], and "Nothing changed on screen" in a step's result.
-DO_RULES = (
-    "You can open any app and click anything in it. Never say you cannot; take the first step. Work in steps, one "
-    "tag per step:\n"
-    "[OPEN:app name] opens an app or website. Mac settings (appearance, Wi-Fi, Bluetooth, sound, displays, battery, "
-    "focus) are in System Settings: open it, click the setting's name in its list, then the switch or option.\n"
-    "[CLICK:#n] clicks control n of the newest list. [TYPE:text] types into the field you clicked. [KEY:return] "
-    "presses keys (return, escape, cmd+n).\n"
-    "Each step: a few words, then one tag, then stop. The new controls come back to you. When the newest list "
-    "shows it is done, say so in one short sentence with no tag.\n"
-    "For example, for \"turn on Do Not Disturb\": Opening System Settings. [OPEN:System Settings] (its controls "
-    "come back) Going to Focus. [CLICK:#6] (the Focus controls come back) Switching it on. [CLICK:#19] (the list "
-    "shows checkbox \"Do Not Disturb\" (on)) Do Not Disturb is on.")
-NEXT_STEP = "Next step (a few words, then one tag), or say in one sentence that it is done."
-# What Clack says at once in an act reply, and the start of the model's reply text too: once its reply has
-# begun "On it.", the 9B stopped opening with "I can't control your Mac" (bench/act_eval.py).
-ACK = "On it. "
-UNCHANGED = "Nothing changed on screen. Try a different control or way, or say it could not be done."
-
-
-def find_control(arg: str, controls: list[Control]) -> Control | None:
-    """The control a [CLICK] names: "#12" or "12", else a label ("Dark", "#12 Dark") matched exactly, then
-    as the start of a label. Calls: nothing."""
-    a = arg.strip()
-    m = re.match(r"^#?\s*(\d+)\b", a)
-    if m:
-        n = int(m.group(1))
-        return next((c for c in controls if c.n == n), None)
-    want = a.strip("\"' ").lower()
-    if not want:
-        return None
-    return (next((c for c in controls if c.label.lower() == want), None)
-            or next((c for c in controls if c.label.lower().startswith(want)), None))
+    event"): it goes to the act loop even when it names the calendar or reminders. Calls: intent.is_order."""
+    return is_order(text) and not _LOOK.match(clean(text))
 
 
 # ------------------------------------------------------------------ per turn
@@ -600,7 +464,7 @@ class TurnActions:
     """The quick actions of one talk turn: what the question asks for (read ahead at release), the app
     being opened, and the reads the reply asked for.
 
-    Calls: ShellRequests.ask, intent, open_asked, asks_to_open, parse_lookup, result_text, anchors,
+    Calls: ShellRequests.ask, intent, open_asked, is_order, parse_lookup, result_text, anchors,
         screen_elements.
     Needs: the TurnOrchestrator (Brain.requests, send) and the turn.
     """
@@ -610,7 +474,6 @@ class TurnActions:
     planned: Lookup | None = None  # what the transcript asks for
     planned_open: str = ""  # "Calendar" / "Reminders" when the question says to open it (and read it)
     direct: str = ""  # the whole request is to open this (direct_open)
-    open_ask: bool = False  # the words ask to open an app or website
     reads: dict[str, asyncio.Task] = field(default_factory=dict)  # Lookup.key -> read task
     opening: asyncio.Task | None = None
     opened_app: str = ""
@@ -618,98 +481,12 @@ class TurnActions:
     open_error: str = ""
     items: list[P.DataItem] = field(default_factory=list)  # the last read's items (anchors)
     answered: set[str] = field(default_factory=set)  # lookups already given to the reply
-    doing: bool = False  # the words ask Clack to do something: the reply clicks through the apps (act loop)
-    controls: list[Control] = field(default_factory=list)  # what the act loop's next [CLICK] can name
-    where: tuple[str, str] = ("", "")  # (app, window) the controls are in
-    steps: int = 0  # act-loop steps taken
-    driving: bool = False  # drive mode is on in the shell (the kill switch is armed)
-    killed: bool = False  # the user took over (moved the mouse, Esc)
+    doing: bool = False  # an order: the act loop does it (act.py)
 
     @property
     def requests(self) -> ShellRequests:
         """The Brain's shell round trips. Calls: nothing."""
         return self.o.b.requests
-
-    def is_step(self, name: str) -> bool:
-        """True for a tag the act loop runs as a step now (in an act reply, within the step budget). Calls: nothing."""
-        return self.doing and name in STEP_TAGS and self.steps < MAX_ACT_STEPS
-
-    def do_note(self) -> str:
-        """The note at the end of an act reply's prompt: the rules and the controls of the window now (about
-        300 to 500 tokens). Calls: controls_text."""
-        return ("\n[note] Do this for them now, on their Mac, by using its apps. " + DO_RULES + "\n"
-                + controls_text(*self.where, self.controls))
-
-    async def act(self, name: str, arg: str) -> str:
-        """Run one act-loop step ([OPEN], [CLICK], [WRITE], [KEY]) and return what the reply learns: what was
-        done, and the controls now. The buddy flies to each control before it is clicked.
-        Calls: open, _drive, read_controls. Needs: drive mode in the shell (DriveSession.swift)."""
-        self.steps += 1
-        t = self.t
-        t.metrics["act_steps"] = self.steps
-        if name == "OPEN":
-            self.opening = None
-            self.open(arg)
-            try:
-                await asyncio.wait_for(asyncio.shield(self.opening), LOOKUP_TIMEOUT_S)
-            except asyncio.TimeoutError:
-                pass
-            if self.open_failed:
-                done, self.open_failed = f"Could not open {arg} ({self.open_error or 'failed'}).", ""
-            else:
-                done = f"Opened {arg}."
-        elif name == "CLICK":
-            c = find_control(arg, self.controls)
-            if c is None:
-                return f"There is no control {arg}. " + controls_text(*self.where, self.controls) + "\n" + NEXT_STEP
-            x, y = c.el.center
-            res = await self._drive(P.DriveAction(request_id="", action="press" if c.ax else "click",
-                                                  display_id=t.display_id, x=x, y=y, ax_id=c.el.id if c.ax else None))
-            done = f'Clicked {c.kind} "{c.label}".' if res.ok else f'Could not click "{c.label}" ({res.error}).'
-        elif name in ("WRITE", "TYPE"):
-            res = await self._drive(P.DriveAction(request_id="", action="type_text", text=arg))
-            done = f'Typed "{arg[:60]}".' if res.ok else f"Could not type ({res.error})."
-        else:  # KEY
-            res = await self._drive(P.DriveAction(request_id="", action="key", combo=arg.strip().lower()))
-            done = f"Pressed {arg}." if res.ok else f"Could not press {arg} ({res.error})."
-        if self.killed:
-            return "The user took over the mouse. Stop now."
-        await asyncio.sleep(SETTLE_S)
-        before = (self.where, [c.line() for c in self.controls])
-        await self.read_controls()
-        same = before == (self.where, [c.line() for c in self.controls]) and name != "OPEN"
-        tail = NEXT_STEP if self.steps < MAX_ACT_STEPS else "No more steps: say in one sentence what is done and what is left."
-        return f"{done} " + (UNCHANGED + " " if same else "") + controls_text(*self.where, self.controls) + "\n" + tail
-
-    async def _drive(self, msg: P.DriveAction) -> P.DriveResult:
-        """Arm drive mode once (the kill switch), then send one action and wait for it.
-        Calls: Brain.send(DriveSessionMsg), ShellRequests.ask. Needs: the shell's DriveSession."""
-        if not self.driving:
-            self.driving = True
-            await self.o.send(P.DriveSessionMsg(active=True, job_id=self.t.id))
-        msg.request_id = "drv_" + uuid.uuid4().hex[:8]
-        return await self.requests.ask(msg, timeout=LOOKUP_TIMEOUT_S)
-
-    async def read_controls(self) -> None:
-        """Read the front window's controls again (their ids become the ones the shell presses); screen text
-        too when Accessibility names few. Calls: ShellRequests.ask, screen_elements, controls_from."""
-        from .turn import OCR_ID_BASE
-
-        res = await self.requests.ask(new_request("controls", display_id=self.t.display_id), timeout=5)
-        words, ax = screen_elements(res, OCR_ID_BASE)
-        if res.ok and sum(1 for e in ax if e.role in _ROLE_NAMES) < 6:
-            more = await self.requests.ask(new_request("controls", display_id=self.t.display_id, with_text=True), timeout=5)
-            if more.ok:
-                res = more
-                words, ax = screen_elements(res, OCR_ID_BASE)
-        self.controls = controls_from(ax, words) if res.ok else []
-        self.where = (res.app.name, res.window_title)
-
-    async def stop_driving(self) -> None:
-        """Turn drive mode off at the end of the reply. Calls: Brain.send(DriveSessionMsg)."""
-        if self.driving:
-            self.driving = False
-            await self.o.send(P.DriveSessionMsg(active=False, job_id=self.t.id))
 
     @property
     def without_model(self) -> bool:
@@ -720,24 +497,14 @@ class TurnActions:
     def plan(self, transcript: str) -> Lookup | None:
         """What the words ask for: a plain calendar or reminders question is read now (it is ready about as
         soon as the reply needs it) and, when the words say to open the app too, opened now, while the prompt
-        is read. Calls: intent, open_asked, asks_to_open, _read, open. Needs: nothing else."""
+        is read. Calls: intent, open_asked, is_order, _read, open. Needs: nothing else."""
         self.planned = None if changes_something(transcript) else intent(transcript)
         self.planned_open = open_asked(transcript)
         if self.planned is not None and not self.planned_open and not _NOT_OPEN.search(transcript or ""):
             # Their calendar or reminders come up on screen too, so they see what the answer is about.
             self.planned_open = "Calendar" if self.planned.kind == "calendar" else "Reminders"
-        self.open_ask = asks_to_open(transcript)
         self.direct = "" if self.planned is not None else direct_open(transcript)
-        self.doing = self.planned is None and not self.direct and do_intent(transcript)
-        if self.doing:
-            # The controls of the window they are looking at, for the first step. The screen read at the start
-            # of the turn is not pointed at any more: the reply is about to change it.
-            t = self.t
-            self.controls = controls_from(t.ax, t.screen_words)
-            self.where = (t.begin.frontmost_app.name, t.begin.window_title)
-            t.screen_changed = True
-            t.screen_words, t.ax = [], []
-            t.metrics["act"] = True
+        self.doing = self.planned is None and not self.direct and is_order(transcript)
         if self.direct:  # "Open Safari.": open it now; the reply is just "Opening Safari."
             self.t.metrics["open_at_release"] = True
             self.open(self.direct)
@@ -748,16 +515,6 @@ class TurnActions:
                 self.t.metrics["open_at_release"] = True
                 self.open(self.planned_open)
         return self.planned
-
-    def hint(self) -> str:
-        """The note for the end of the prompt: the act loop's rules and controls when the words ask Clack to do
-        something, OPEN_NOTE for other requests to open something, else "" (a calendar or reminders question
-        needs none: its reply starts without the model). Calls: do_note."""
-        if self.without_model:
-            return ""
-        if self.doing:
-            return self.do_note()
-        return OPEN_NOTE if self.open_ask else ""
 
     def canned(self) -> tuple[str, str, str] | None:
         """The start of the reply when the question plainly asks what is in the calendar or reminders, said by

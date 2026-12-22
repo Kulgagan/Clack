@@ -1,19 +1,17 @@
 // MenuBarController.swift: the menu bar icon and menu, plus the eval capture debug tool.
 //
-// Calls: NSStatusBar / NSMenu, AppDelegate (openHome, showOnboarding, setProfile), NSAlert, RecordingVisibility,
+// Calls: NSStatusBar / NSMenu, AppDelegate (openHome, showOnboarding), RecordingVisibility,
 //     EvalCapture (AXSnapshot, ScreenCapture, AX.focusedWindowTitle), NSWorkspace.
 // Needs: the AppDelegate.
-// Used by: App/AppDelegate.swift (status text from brain status messages, profile checkmarks).
+// Used by: App/AppDelegate.swift (status text from brain status messages).
 
 import AppKit
 import ClackCore
 
-/// Menu bar item: status line, Open Home, Profile, Show in Screen Recordings, Permissions, Debug, Quit. Calls: see the file header. Needs: the AppDelegate.
+/// Menu bar item: status line, Open Home, Show in Screen Recordings, Permissions, Debug, Quit. Calls: see the file header. Needs: the AppDelegate.
 final class MenuBarController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let statusLine = NSMenuItem(title: "Starting...", action: nil, keyEquivalent: "")
-    private let balanced = NSMenuItem(title: "Balanced (Qwen3.5-9B)", action: #selector(pickBalanced), keyEquivalent: "")
-    private let quality = NSMenuItem(title: "Quality (Qwen3.8-27B)", action: #selector(pickQuality), keyEquivalent: "")
     private let inRecordings = NSMenuItem(title: "Show Clack in Screen Recordings", action: #selector(toggleRecordings), keyEquivalent: "")
     private weak var app: AppDelegate?
 
@@ -30,14 +28,6 @@ final class MenuBarController: NSObject {
         m.addItem(statusLine)
         m.addItem(.separator())
         m.addItem(withTitle: "Open Home", action: #selector(openHome), keyEquivalent: "h").target = self
-        let profile = NSMenuItem(title: "Profile", action: nil, keyEquivalent: "")
-        let pm = NSMenu()
-        balanced.target = self
-        quality.target = self
-        pm.addItem(balanced)
-        pm.addItem(quality)
-        profile.submenu = pm
-        m.addItem(profile)
         inRecordings.target = self
         inRecordings.state = RecordingVisibility.shown ? .on : .off
         m.addItem(inRecordings)
@@ -56,36 +46,10 @@ final class MenuBarController: NSObject {
     /// Show a status line (brain state / errors). Calls: nothing. Needs: nothing.
     func setStatus(_ s: String) { statusLine.title = s }
 
-    /// Tick the active profile. Calls: nothing. Needs: hello.ack from the brain.
-    func setProfile(_ p: String, models: [String]) {
-        balanced.state = p == "balanced" ? .on : .off
-        quality.state = p == "quality" ? .on : .off
-    }
-
     /// Calls: AppDelegate.openHome. Needs: nothing.
     @objc private func openHome() { app?.openHome() }
     /// Calls: AppDelegate.showOnboarding. Needs: nothing.
     @objc private func onboarding() { app?.showOnboarding() }
-    /// Calls: AppDelegate.setProfile("balanced"). Needs: nothing.
-    @objc private func pickBalanced() { app?.setProfile("balanced") }
-    /// Confirm, then switch to Quality (with the sysctl guidance). Calls: NSAlert, AppDelegate.setProfile("quality"). Needs: nothing.
-    @objc private func pickQuality() {
-        let a = NSAlert()
-        a.messageText = "Switch to the Quality profile?"
-        a.informativeText = """
-        This loads Qwen3.8-27B (about 15 to 18 GB) instead of the 9B. On a 24 GB Mac, close heavy apps first. \
-        Clack refuses to switch if macOS reports memory pressure.
-
-        Optional, at your own risk: raise the GPU wired memory limit until the next reboot with
-          sudo sysctl iogpu.wired_limit_mb=19456
-        Never go above 19456 on this machine. Use 0 to restore the default. Clack never runs sudo itself.
-        """
-        a.addButton(withTitle: "Switch")
-        a.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        if a.runModal() == .alertFirstButtonReturn { app?.setProfile("quality") }
-    }
-
     /// Let QuickTime, Zoom and other recorders see Clack, or hide it from them. Calls: RecordingVisibility.set. Needs: nothing.
     @objc private func toggleRecordings() {
         RecordingVisibility.set(!RecordingVisibility.shown)

@@ -1,14 +1,14 @@
-"""macOS memory facts used for profile switching (BUILD.md 2.3).
+"""macOS memory and disk facts for Home and the model downloads (BUILD.md 2.3).
 
 Reads total RAM, the kernel's memory pressure level, the GPU wired-memory limit
-and swap, so Clack can refuse to load the 27B when the Mac is short on memory.
+and swap, shown in Home > Settings.
 This file is macOS-specific (`sysctl`, `memory_pressure`).
 
 Also the free disk space the way Finder counts it, for the check before models download.
 
 Calls: the `sysctl` and `memory_pressure` command-line tools, psutil, CoreFoundation (ctypes).
 Needs: nothing from other Clack files.
-Used by: runtime.ModelManager.switch_profile (pressure check), home_api.py
+Used by: home_api.py
     (memory status in Home > Settings), runtime.ModelManager.load_all (free_disk_bytes).
 """
 

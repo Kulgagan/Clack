@@ -64,9 +64,11 @@ final class BuddyPanel: NSPanel {
     /// Fly the tip to a global point now and stay there until `release()`; drops any queued visits.
     /// Curved Bezier flight, 0.35 to 0.7 s depending on distance; the label shows on arrival.
     /// Calls: startFlight. Needs: a global Quartz point.
-    func fly(toGlobal target: CGPoint, label: String?) {
+    /// `quick`: the short hop ahead of a click (0.14 to 0.32 s). Returns how long the flight takes.
+    @discardableResult
+    func fly(toGlobal target: CGPoint, label: String?, quick: Bool = false) -> TimeInterval {
         visits.removeAll()
-        startFlight(to: target, label: label)
+        return startFlight(to: target, label: label, quick: quick)
     }
 
     /// Fly to a point the reply is talking about, one stop of an explanation. If the buddy is still
@@ -83,9 +85,10 @@ final class BuddyPanel: NSPanel {
     }
 
     /// Start the curved flight to a target and park there. Calls: BuddyCursorView.showLabel. Needs: nothing.
-    private func startFlight(to target: CGPoint, label: String?) {
+    @discardableResult
+    private func startFlight(to target: CGPoint, label: String?, quick: Bool = false) -> TimeInterval {
         let dist = hypot(target.x - pos.x, target.y - pos.y)
-        let duration = TimeInterval(min(0.7, max(0.35, 0.35 + dist / 2400)))
+        let duration = TimeInterval(quick ? min(0.32, 0.14 + dist / 5000) : min(0.7, max(0.35, 0.35 + dist / 2400)))
         let dx = target.x - pos.x, dy = target.y - pos.y
         let n = CGPoint(x: -dy / max(dist, 1), y: dx / max(dist, 1))
         let bend = min(140, dist * 0.22)
@@ -94,6 +97,7 @@ final class BuddyPanel: NSPanel {
         parkedAt = target
         view.showLabel(nil)
         pendingLabel = label
+        return duration
     }
 
     private var pendingLabel: String?

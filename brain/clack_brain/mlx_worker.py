@@ -27,7 +27,7 @@ from typing import Any, Callable, Generator
 PRIO_AUDIO = 0  # STT feed/finalize, TTS synthesis
 PRIO_TALK = 1  # talk decoding
 PRIO_PREFILL = 2  # prompt prefill chunks
-PRIO_BACKGROUND = 3  # summaries, scene generation, agents
+PRIO_BACKGROUND = 3  # summaries, scene generation
 
 
 class MLXWorker:

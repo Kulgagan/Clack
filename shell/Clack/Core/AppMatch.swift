@@ -26,6 +26,42 @@ public enum AppMatch {
         "clock": "com.apple.clock", "freeform": "com.apple.freeform", "news": "com.apple.news",
     ]
 
+    /// System Settings panes that open directly ("Bluetooth settings", "Settings > Sound"), so a setting is one
+    /// click away instead of three. Keys are `key(_:)` forms; values are the panes' bundle ids (macOS 13+).
+    /// Calls: nothing. Needs: nothing.
+    public static let panes: [String: String] = [
+        "wifi": "com.apple.wifi-settings-extension", "bluetooth": "com.apple.BluetoothSettings",
+        "network": "com.apple.Network-Settings.extension", "vpn": "com.apple.NetworkExtensionSettingsUI.NESettingsUIExtension",
+        "notifications": "com.apple.Notifications-Settings.extension", "sound": "com.apple.Sound-Settings.extension",
+        "focus": "com.apple.Focus-Settings.extension", "donotdisturb": "com.apple.Focus-Settings.extension",
+        "screentime": "com.apple.Screen-Time-Settings.extension", "general": "com.apple.systempreferences.GeneralSettings",
+        "appearance": "com.apple.Appearance-Settings.extension", "darkmode": "com.apple.Appearance-Settings.extension",
+        "accessibility": "com.apple.Accessibility-Settings.extension", "controlcenter": "com.apple.ControlCenter-Settings.extension",
+        "siri": "com.apple.Siri-Settings.extension", "desktop": "com.apple.Desktop-Settings.extension",
+        "dock": "com.apple.Desktop-Settings.extension", "desktopdock": "com.apple.Desktop-Settings.extension",
+        "displays": "com.apple.Displays-Settings.extension", "display": "com.apple.Displays-Settings.extension",
+        "nightshift": "com.apple.Displays-Settings.extension", "wallpaper": "com.apple.Wallpaper-Settings.extension",
+        "battery": "com.apple.Battery-Settings.extension", "lockscreen": "com.apple.Lock-Screen-Settings.extension",
+        "touchid": "com.apple.Touch-ID-Settings.extension", "usersgroups": "com.apple.Users-Groups-Settings.extension",
+        "privacysecurity": "com.apple.settings.PrivacySecurity.extension", "privacy": "com.apple.settings.PrivacySecurity.extension",
+        "keyboard": "com.apple.Keyboard-Settings.extension", "mouse": "com.apple.Mouse-Settings.extension",
+        "trackpad": "com.apple.Trackpad-Settings.extension", "printersscanners": "com.apple.Print-Scan-Settings.extension",
+        "softwareupdate": "com.apple.Software-Update-Settings.extension", "storage": "com.apple.settings.Storage",
+        "datetime": "com.apple.Date-Time-Settings.extension", "languageregion": "com.apple.Localization-Settings.extension",
+        "loginitems": "com.apple.LoginItems-Settings.extension", "sharing": "com.apple.Sharing-Settings.extension",
+        "about": "com.apple.SystemProfiler.AboutExtension", "spotlight": "com.apple.Spotlight-Settings.extension",
+    ]
+
+    /// The System Settings pane a target names, as the URL that opens it: "Bluetooth settings",
+    /// "System Settings > Sound". nil for anything that does not say it is a setting. Calls: key.
+    public static func settingsURL(_ target: String) -> URL? {
+        let words = target.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "-" }).map(String.init)
+        let marks: Set<String> = ["settings", "setting", "preferences", "system", "pane", "the", "my", "open"]
+        guard words.contains(where: { $0.hasPrefix("setting") || $0 == "preferences" }) else { return nil }
+        let name = words.filter { !marks.contains($0) }.joined().filter { $0.isLetter || $0.isNumber }
+        return panes[name].flatMap { URL(string: "x-apple.systempreferences:\($0)") }
+    }
+
     /// A name reduced to lowercase letters and digits, without "the", "my", "app" or ".app":
     /// "my System Settings app" -> "systemsettings". Calls: nothing. Needs: nothing.
     public static func key(_ name: String) -> String {

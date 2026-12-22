@@ -6,5 +6,8 @@
   "view": "day",
   "day": "2026-12-16",
   "display_id": 1,
-  "with_text": false
+  "with_text": false,
+  "with_app": "",
+  "settle_ms": 1200,
+  "with_menus": true
 }

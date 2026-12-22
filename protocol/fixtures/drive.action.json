@@ -1,9 +1,16 @@
 {
   "type": "drive.action",
   "request_id": "drv_3",
-  "action": "press",
+  "action": "drag",
   "display_id": 1,
   "x": 1160,
   "y": 654,
-  "ax_id": 17
+  "ax_id": 17,
+  "role": "AXRow",
+  "label": "Invoice.pdf",
+  "to_x": 220,
+  "to_y": 310,
+  "to_role": "AXStaticText",
+  "to_label": "Archive",
+  "pid": 812
 }

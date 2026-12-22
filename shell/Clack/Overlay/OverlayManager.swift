@@ -1,10 +1,10 @@
 // OverlayManager.swift: everything the user sees besides menus, synced to speech.
 //
 // Calls: OverlayPanel (per display; overlay.html JavaScript for drawings and the stroke trail),
-//     BuddyPanel, BubblePanel, CardPanel, JobPanel, Scene3DPanel, DiagramPanel, WebAssets.jsString,
+//     BuddyPanel, BubblePanel, CardPanel, Scene3DPanel, DiagramPanel, WebAssets.jsString,
 //     Displays (coordinates), JSONValue.jsonString (scene JSON for the 3D web view).
 // Needs: brain messages decoded in Core/Messages.swift (overlay.point / draw / clear,
-//     assistant.sentence, speech.sentence_start / done, card.show, scene.*, diagram.*, job.update),
+//     assistant.sentence, speech.sentence_start / done, card.show, scene.*, diagram.*),
 //     and settings buddy.color (setAccent, from TurnController.applySettings).
 // Used by: App/AppDelegate.swift (creates it), App/TurnController.swift (forwards messages),
 //     Control/DriveSession.swift (buddy).
@@ -23,12 +23,10 @@ final class OverlayManager {
     lazy var scenePanel: Scene3DPanel = makeScenePanel()
     private var diagramPanel: DiagramPanel?  // created on the first diagram
     private var cards: [String: CardPanel] = [:]
-    private var jobs: [String: JobPanel] = [:]
 
     var onPartClicked: ((String, String) -> Void)?
     var onSceneClosed: ((String) -> Void)?
     var onCardClosed: ((String) -> Void)?
-    var onJobControl: ((String, String, String) -> Void)?
     var captionsEnabled = true
     /// Clack's color (settings buddy.color): the buddy, its glow, and every mark overlay.html draws.
     private(set) var accent = HexColor.clack
@@ -285,21 +283,4 @@ final class OverlayManager {
     /// scene.focus: highlight a part in the open scene. Calls: Scene3DPanel.focus. Needs: nothing.
     func focusScene(_ m: SceneFocus) { if scenePanel.sceneId == m.sceneId { scenePanel.focus(partId: m.partId) } }
 
-    // MARK: - jobs
-
-    /// job.update: create or update the job card; finished jobs close after 60 s. Calls: JobPanel. Needs: nothing.
-    func job(_ u: JobUpdate) {
-        let p = jobs[u.jobId] ?? {
-            let j = JobPanel(jobId: u.jobId)
-            j.onControl = { [weak self] id, action, text in self?.onJobControl?(id, action, text) }
-            jobs[u.jobId] = j
-            return j
-        }()
-        p.update(u)
-        if ["done", "failed", "stopped"].contains(u.state) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self, weak p] in
-                if u.state == "done" { p?.orderOut(nil); self?.jobs[u.jobId] = nil }
-            }
-        }
-    }
 }

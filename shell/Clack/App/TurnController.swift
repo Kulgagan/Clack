@@ -2,8 +2,8 @@
 //
 // Calls: EventTap / ChordStateMachine (chord events), MicCapture (audio frames), FocusedElement,
 //     AXSnapshot, ScreenCapture, ScreenText (OCR for turn.screen_text), Displays, StrokeClassifier (mouse trail -> turn.stroke),
-//     BrainClient (send messages and audio), OverlayManager (overlays, bubble, cards, 3D, jobs),
-//     TextInserter + EditWatcher (insert.text and vocabulary learning), DriveSession (agents),
+//     BrainClient (send messages and audio), OverlayManager (overlays, bubble, cards, 3D),
+//     TextInserter + EditWatcher (insert.text and vocabulary learning), DriveSession (clicks, typing), ScreenReader,
 //     QuickActions (action.request: open an app, read the calendar or reminders),
 //     TextBoxPanel / PromptPanel (Overlay/), Permissions.
 // Needs: Microphone, Screen Recording, Accessibility and Input Monitoring permissions; brain
@@ -47,7 +47,8 @@ final class TurnController {
     private let editWatcher = EditWatcher()
     private let axQueue = DispatchQueue(label: "clack.ax", qos: .userInitiated)
     private var lastAXRefs: [Int: AXUIElement] = [:]
-    private let quickActions = QuickActions()
+    private let reader = ScreenReader()
+    private lazy var quickActions = QuickActions(reader: reader)
     private var homeCombo: (ModifierSet, String) = ([.control, .command], "a")
 
     // stroke tracking
@@ -68,7 +69,7 @@ final class TurnController {
         self.client = client
         self.tap = tap
         self.overlay = overlay
-        self.drive = DriveSession(overlay: overlay)
+        self.drive = DriveSession(overlay: overlay, reader: reader)
         mic.onFrame = { [weak self] f in self?.client.sendAudio(f) }
         mic.onLevel = { [weak self] l in
             guard let self else { return }
@@ -88,7 +89,6 @@ final class TurnController {
         overlay.onPartClicked = { [weak self] sid, pid in self?.partClicked(sceneId: sid, partId: pid) }
         overlay.onSceneClosed = { [weak self] sid in self?.client.send(SceneClosed(sceneId: sid)) }
         overlay.onCardClosed = { [weak self] cid in self?.client.send(CardClosed(cardId: cid)) }
-        overlay.onJobControl = { [weak self] id, action, text in self?.client.send(JobControl(jobId: id, action: action, text: text)) }
         drive.onKilled = { [weak self] reason in self?.client.send(DriveKilled(reason: reason)) }
         drive.onResult = { [weak self] r in self?.client.send(r) }
     }
@@ -220,7 +220,7 @@ final class TurnController {
                 self?.client.send(TurnAXSnapshot(turnId: t.id, elements: els))
             }
         }
-        let client = self.client
+        let client = self.client, reader = self.reader
         let pending = started ?? startScreenshot(display: t.display)
         Task { [weak self] in
             do {
@@ -233,6 +233,9 @@ final class TurnController {
                     ScreenText.recognize(image, displayWidth: w, displayHeight: h)
                 }.value
                 client.send(TurnScreenText(turnId: t.id, items: items))
+                // The act loop's first look, taken now while the user is still talking: if this turns out to be
+                // something to do, only what changed since is read then (about 50 ms instead of 300 to 500).
+                _ = await reader.lines(on: t.display)
             } catch {
                 Task { @MainActor in
                     self?.showError("Screen capture failed. Check Screen Recording in System Settings.", action: { Permissions.open(.screen) })
@@ -363,8 +366,8 @@ final class TurnController {
     // MARK: - brain messages
 
     /// Route one brain message: status to the buddy/menu, transcripts to the bubble, sentences and
-    /// overlays to OverlayManager, insert.text, errors, permission prompts, agent capture/drive,
-    /// job cards, home URL, settings. Calls: OverlayManager.*, insert, showPrompt, captureForAgent,
+    /// overlays to OverlayManager, insert.text, errors, permission prompts, things to do on the Mac,
+    /// home URL, settings. Calls: OverlayManager.*, insert, showPrompt, quickActions, ScreenReader,
     /// DriveSession.perform / setActive, applySettings. Needs: messages from BrainClient.
     func handle(_ m: BrainMessage) {
         switch m {
@@ -393,19 +396,22 @@ final class TurnController {
             if e.code == "secure_field" { overlay.bubble.show(e.message, nearGlobal: Displays.mouseGlobal(), autoHide: 2) }
             else { showError(e.message) }
         case .permissionRequest(let r): showPrompt(r)
-        case .permissionDismiss(let r): prompts.removeValue(forKey: r.requestId)?.orderOut(nil)
-        case .captureRequest(let r): captureForAgent(r)
+        case .permissionDismiss(let r): dismissPrompt(r.requestId)?.orderOut(nil)
         case .driveAction(let a): drive.perform(a, axRefs: lastAXRefs)
         case .driveSession(let s): drive.setActive(s.active)
-        case .jobUpdate(let u): overlay.job(u)
         case .homeURL(let h): homeURL = URL(string: h.url)
         case .speak: break
         case .settingsUpdate(let s): applySettings(s.values)
         case .modelsProgress(let p): onProgress?(p)
-        case .actionRequest(let r) where r.kind == "controls": readControls(r)
         case .actionRequest(let r):
-            let client = self.client, actions = quickActions
-            Task { client.send(await actions.perform(r)) }
+            let client = self.client, actions = quickActions, reader = self.reader
+            Task {
+                let look = r.kind == "controls" ? await reader.look(r) : await actions.perform(r)
+                await MainActor.run { [weak self] in
+                    if !look.refs.isEmpty { self?.lastAXRefs = look.refs }  // the ids drive.action presses
+                    client.send(look.result)
+                }
+            }
         case .unknown(let t): NSLog("Clack: unknown brain message \(t)")
         }
     }
@@ -432,80 +438,23 @@ final class TurnController {
         }
     }
 
-    /// capture.request from an agent: AX snapshot + screenshot of the display under the mouse,
-    /// sent back as capture.result. Calls: AXSnapshot.capture, ScreenCapture.capture, AX.focusedWindowTitle,
-    /// BrainClient.send. Needs: Accessibility and Screen Recording permission.
-    private func captureForAgent(_ r: CaptureRequest) {
-        let front = NSWorkspace.shared.frontmostApplication
-        let pid = front?.processIdentifier ?? 0
-        guard let display = Displays.forTurn() else {
-            client.send(CaptureResult(requestId: r.requestId, display: nil, full: nil, elements: [],
-                                      frontmostApp: FrontApp(front), windowTitle: "", error: "no display"))
-            return
-        }
-        axQueue.async { [weak self] in
-            let (els, refs) = AXSnapshot.capture(pid: pid, display: display, budget: 0.3)
-            Task {
-                var full: ScreenImage?
-                var err: String?
-                if r.wantImage ?? true {
-                    do {
-                        let shot = try await ScreenCapture.capture(displayId: display.id)
-                        full = shot.message
-                    } catch { err = "screen capture failed" }
-                }
-                let msg = CaptureResult(requestId: r.requestId,
-                                        display: TurnDisplay(display),
-                                        full: full, elements: els,
-                                        frontmostApp: FrontApp(front),
-                                        windowTitle: AX.focusedWindowTitle(pid: pid), error: err)
-                Task { @MainActor in
-                    self?.lastAXRefs = refs
-                    self?.client.send(msg)
-                }
-            }
-        }
+    /// Forget a prompt; with none left, moving the mouse is the brake again. Calls: DriveSession.paused.
+    @discardableResult
+    private func dismissPrompt(_ id: String) -> PromptPanel? {
+        let p = prompts.removeValue(forKey: id)
+        drive.paused = !prompts.isEmpty
+        return p
     }
 
-    /// action.request "controls": the front app's window as it is now, for a reply that clicks through it
-    /// (brain/clack_brain/actions.py). Its AX ids become the ones drive.action presses (lastAXRefs); with
-    /// with_text, also the text read off a fresh screenshot (for apps whose controls AX does not name).
-    /// Calls: AXSnapshot.capture, AX.focusedWindowTitle, ScreenCapture.capture, ScreenText.recognize,
-    /// BrainClient.send. Needs: Accessibility (and Screen Recording for the text).
-    private func readControls(_ r: ActionRequest) {
-        let front = NSWorkspace.shared.frontmostApplication
-        let pid = front?.processIdentifier ?? 0
-        guard let display = Displays.geometry().first(where: { $0.id == r.displayId }) ?? Displays.forTurn() else {
-            client.send(ActionResult.failed(r.requestId, "no display"))
-            return
-        }
-        let client = self.client
-        axQueue.async { [weak self] in
-            let (els, refs) = AXSnapshot.capture(pid: pid, display: display, budget: 0.3)
-            let title = AX.focusedWindowTitle(pid: pid)
-            DispatchQueue.main.async { self?.lastAXRefs = refs }
-            Task {
-                var text: [ScreenTextItem] = []
-                if r.withText ?? false, let shot = try? await ScreenCapture.capture(displayId: display.id) {
-                    let image = shot.cgImage
-                    text = await Task.detached(priority: .userInitiated) {
-                        ScreenText.recognize(image, displayWidth: display.width, displayHeight: display.height)
-                    }.value
-                }
-                client.send(ActionResult(requestId: r.requestId, app: FrontApp(front), windowTitle: title,
-                                         elements: els, screenText: text))
-            }
-        }
-    }
-
-    /// Show an agent permission prompt and send the decision. Calls: PromptPanel, BrainClient.send(PermissionResponse). Needs: nothing.
+    /// Ask before something that cannot be undone, and send the decision. Calls: PromptPanel, BrainClient.send(PermissionResponse). Needs: nothing.
     private func showPrompt(_ r: PermissionRequest) {
         let p = PromptPanel(requestId: r.requestId, title: r.title, detail: r.detail, allowAlways: r.allowAlways)
         p.onDecision = { [weak self] d in
+            self?.dismissPrompt(r.requestId)
             self?.client.send(PermissionResponse(requestId: r.requestId, decision: d))
-            self?.prompts[r.requestId] = nil
         }
         prompts[r.requestId] = p
+        drive.paused = true  // reaching for the button is not taking over
         p.present(onDisplay: Displays.displayUnderMouse())
     }
 

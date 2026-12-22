@@ -3,7 +3,7 @@
 //
 // Calls: EventKit (EKEventStore: events with repeats expanded, incomplete reminders), NSWorkspace (open apps
 //     and URLs, the frontmost app), CGWindowList (wait for the app's window), InputSynth.key (Calendar's
-//     view shortcuts), AXSnapshot.capture, ScreenCapture.capture, ScreenText.recognize, AX.focusedWindowTitle,
+//     view shortcuts), ScreenReader.look,
 //     AppMatch (Core/AppMatch.swift).
 // Needs: Calendars / Reminders full access (asked on first use; Info.plist usage strings), Accessibility
 //     and Screen Recording (the on-screen read after opening an app). Nothing here changes the user's data.
@@ -17,16 +17,20 @@ import EventKit
 /// Runs quick actions and answers each with an action.result. An actor, so the event store and the app list
 /// are used one call at a time; calls still overlap while one waits (an app opening, the calendar read).
 actor QuickActions {
+    private let reader: ScreenReader
     private var store = EKEventStore()
     private var apps: [(name: String, url: URL)] = []
 
+    /// Calls: nothing. Needs: the screen reader (what is on screen after opening something).
+    init(reader: ScreenReader) { self.reader = reader }
+
     /// Run one request. Calls: calendar, reminders, open. Needs: nothing else.
-    func perform(_ r: ActionRequest) async -> ActionResult {
+    func perform(_ r: ActionRequest) async -> ScreenLook {
         switch r.kind {
-        case "calendar": return await calendar(r)
-        case "reminders": return await reminders(r)
+        case "calendar": return ScreenLook(result: await calendar(r), refs: [:])
+        case "reminders": return ScreenLook(result: await reminders(r), refs: [:])
         case "open": return await open(r)
-        default: return .failed(r.requestId, "unknown action \(r.kind)")
+        default: return ScreenLook(result: .failed(r.requestId, "unknown action \(r.kind)"), refs: [:])
         }
     }
 
@@ -99,12 +103,14 @@ actor QuickActions {
     // MARK: - opening an app or website
 
     /// Open the target, wait until it is in front with a window, switch Calendar to the asked view and day,
-    /// then read what is on screen now (Accessibility elements and screen text, no image).
-    /// Calls: resolve, NSWorkspace.openApplication / open, waitForFront, waitForWindow, showCalendarDay, readScreen.
+    /// then read what is on screen now (ScreenReader.look; no image).
+    /// Calls: resolve, NSWorkspace.openApplication / open, waitForFront, waitForWindow, showCalendarDay, ScreenReader.look.
     /// Needs: Accessibility and Screen Recording for the read (it comes back empty without them).
-    private func open(_ r: ActionRequest) async -> ActionResult {
+    private func open(_ r: ActionRequest) async -> ScreenLook {
+        /// Calls: nothing.
+        func failed(_ e: String) -> ScreenLook { ScreenLook(result: .failed(r.requestId, e), refs: [:]) }
         let target = (r.target ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let dest = resolve(target) else { return .failed(r.requestId, "not_found") }
+        guard let dest = resolve(target) else { return failed("not_found") }
         let wasFront = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0 }
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.activates = true
@@ -112,22 +118,30 @@ actor QuickActions {
         do {
             switch dest {
             case .app(let url): app = try await NSWorkspace.shared.openApplication(at: url, configuration: cfg)
-            case .web(let url): app = try await NSWorkspace.shared.open(url, configuration: cfg)
+            case .web(let url):
+                if let name = r.withApp, !name.isEmpty, case .app(let browser)? = resolve(name) {
+                    app = try await NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: cfg)
+                } else {
+                    app = try await NSWorkspace.shared.open(url, configuration: cfg)
+                }
             }
         } catch {
-            return .failed(r.requestId, "open failed: \(error.localizedDescription)")
+            return failed("open failed: \(error.localizedDescription)")
         }
         let pid = app.processIdentifier
         let alreadyThere = pid == wasFront && Self.hasWindow(pid: pid)
         if !alreadyThere {
             await waitForFront(pid: pid, timeout: 3.0)
             await waitForWindow(pid: pid, timeout: 2.0)
-            try? await Task.sleep(nanoseconds: 300_000_000)  // the window's opening animation
         }
         if app.bundleIdentifier == "com.apple.iCal", let view = r.view, !view.isEmpty {
             await showCalendarDay(pid: pid, view: view, day: r.day ?? "")
         }
-        return await readScreen(r, pid: pid, app: app)
+        var look = r
+        look.withText = true
+        // The opening animation, or a page loading: read once it stops moving.
+        if case .web = dest { look.settleMs = max(r.settleMs ?? 0, 2500) } else { look.settleMs = max(r.settleMs ?? 0, 1200) }
+        return await reader.look(look)
     }
 
     /// An app bundle or a website to open.
@@ -138,6 +152,7 @@ actor QuickActions {
     /// NSWorkspace.urlForApplication. Needs: nothing.
     private func resolve(_ target: String) -> Target? {
         guard !target.isEmpty else { return nil }
+        if let pane = AppMatch.settingsURL(target) { return .web(pane) }  // straight to the setting
         let lower = target.lowercased()
         if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
             return AppMatch.webURL(target).map { .web($0) }
@@ -230,26 +245,5 @@ actor QuickActions {
             }
         }
         try? await Task.sleep(nanoseconds: 250_000_000)  // the view redraws
-    }
-
-    /// What is on the display now: the app's Accessibility elements and the text on a fresh screenshot.
-    /// Calls: AXSnapshot.capture, AX.focusedWindowTitle, ScreenCapture.capture, ScreenText.recognize.
-    /// Needs: Accessibility and Screen Recording (either part comes back empty without its permission).
-    private func readScreen(_ r: ActionRequest, pid: pid_t, app: NSRunningApplication) async -> ActionResult {
-        guard let display = Displays.geometry().first(where: { $0.id == r.displayId }) ?? Displays.forTurn() else {
-            return ActionResult(requestId: r.requestId, app: FrontApp(app))
-        }
-        async let ax: ([AXElementInfo], String) = Task.detached(priority: .userInitiated) {
-            (AXSnapshot.capture(pid: pid, display: display, budget: 0.3).0, AX.focusedWindowTitle(pid: pid))
-        }.value
-        var text: [ScreenTextItem] = []
-        if let shot = try? await ScreenCapture.capture(displayId: display.id) {
-            let image = shot.cgImage
-            text = await Task.detached(priority: .userInitiated) {
-                ScreenText.recognize(image, displayWidth: display.width, displayHeight: display.height)
-            }.value
-        }
-        let (elements, title) = await ax
-        return ActionResult(requestId: r.requestId, app: FrontApp(app), windowTitle: title, elements: elements, screenText: text)
     }
 }

@@ -9,7 +9,7 @@ import AppKit
 import WebKit
 
 /// Home window (BUILD.md Phase 5). A normal window whose UI is served by the
-/// brain at http://127.0.0.1:<port>/home (history, settings, memory, routines,
+/// brain at http://127.0.0.1:<port>/home (history, settings, memory,
 /// debug). Keeping the UI in the brain lets it read state directly.
 final class HomeWindow: NSObject, WKNavigationDelegate {
     private var window: NSWindow?

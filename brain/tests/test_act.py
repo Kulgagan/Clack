@@ -1,0 +1,435 @@
+"""Doing things on the Mac: orders told apart from questions, the guard, the screen as text, and the act loop with a
+scripted model and a scripted shell (no models, nothing is clicked)."""
+
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+
+from clack_brain import act, guard, intent
+from clack_brain import actions as A
+from clack_brain import protocol as P
+from clack_brain.llm.engine import GenParams
+from clack_brain.screen_context import Item, ScreenContext, merge
+from clack_brain.turn import Turn, TurnOrchestrator
+
+FIXTURES = Path(__file__).parents[2] / "protocol" / "fixtures"
+
+
+# ------------------------------------------------------------------ what the words ask for
+@pytest.mark.parametrize("q", [
+    "Yo Clack open Safari", "um open Notes", "Yo clack, okay search up search up since we're on YouTube search up um how LLMs work",
+    "I want you to turn on dark mode", "Let's open Spotify", "can you right click on the invoice", "scroll down", "Send this email",
+    "make this text bold", "remind me to call mom at 5", "set a timer for 5 minutes", "go to the next slide", "search my notes for milk",
+    "drag the photo into Archive", "Close all my windows", "text mom I'm late", "go back a page"])
+def test_orders(q):
+    assert intent.is_order(q)
+
+
+@pytest.mark.parametrize("q", [
+    "Start by explaining this diagram", "Look up at the top, what is that icon?", "Add more detail to that explanation", "New to this, what is this?",
+    "Go back to what you said about the pump", "Hit me with a summary of this page", "Select the best option here and explain why", "stop talking",
+    "Reply saying I can make Thursday", "write an email to Sam", "how do I turn on dark mode?", "can you explain how to open Safari",
+    "make a diagram of how it works", "Is Bluetooth on?", "find the export button", "okay walk me through this", "what is this?"])
+def test_not_orders(q):
+    assert not intent.is_order(q)
+
+
+def test_changing_your_mind():
+    assert intent.called_off("Clack open YouTube and search up wait never mind.") and intent.called_off("actually forget it")
+    assert not intent.called_off("open Notes") and not intent.called_off("type never mind the gap into the note")
+
+
+def test_first_steps_known_from_the_words():
+    def first(q, window=""):
+        f = intent.first_step(q, window)
+        return (f.target, f.app, f.rest) if f else None
+
+    assert first("Clack open Chrome and search up YouTube.") == ("https://www.youtube.com", "Google Chrome", "")
+    assert first("search up how LLMs work on YouTube") == ("https://www.youtube.com/results?search_query=how+LLMs+work", "", "")
+    assert first("search for cat videos", window="lofi beats - YouTube")[0].startswith("https://www.youtube.com/results")
+    assert first("search for flights to Rome and click the first one") == ("https://www.google.com/search?q=flights+to+Rome", "", "click the first one")
+    assert first("Search up how large language models work on YouTube and play the first one.") == (
+        "https://www.youtube.com/results?search_query=how+large+language+models+work", "", "play the first one")
+    assert first("open Chrome and google flights to Rome") == ("https://www.google.com/search?q=flights+to+Rome", "Google Chrome", "")
+    assert first("turn off Wi-Fi") == ("Wi-Fi settings", "", "turn off Wi-Fi")
+    assert first("open Notes and start a new note") == ("Notes", "", "start a new note")
+    assert first("go to github.com") == ("https://github.com", "", "")
+    for q in ("search my notes for milk", "open Invoice.pdf", "open the file and print it", "click the blue button"):
+        assert first(q) is None, q
+
+
+def test_what_a_talk_reply_may_not_say():
+    for s in ("Got it. I'm opening Safari now.", "Typing the query into the search bar.", "Pressing enter to start the search.", "I've turned it on."):
+        assert intent.claims_action(s), s
+    for s in ("Opening the valve lets the liquid expand.", "Pressing the gas makes it hot.", "I'll draw a quick diagram."):
+        assert not intent.claims_action(s, order=False), s
+    assert intent.refuses("I can't open apps for you directly.") and not intent.refuses("You can't see it from here.")
+
+
+# ------------------------------------------------------------------ the guard
+def scene(**kw):
+    return guard.Scene(**{"app": "Finder", "bundle": "com.apple.finder", **kw})
+
+
+def btn(label, kind="button", unnamed=False):
+    return Item(kind, label, (0, 0, 80, 20), unnamed=unnamed)
+
+
+@pytest.mark.parametrize("name, arg, item, kw, kind", [
+    ("CLICK", "#1", btn("Delete"), {}, "delete"), ("CLICK", "#1", btn("Move to Trash", "menu item"), {}, "delete"),
+    ("CLICK", "#1", btn("Don’t Save"), {}, "delete"), ("CLICK", "#1", btn("Buy now with 1-Click"), {}, "money"), ("CLICK", "#1", btn("Place your order"), {}, "money"),
+    ("CLICK", "#1", btn("Send"), {}, "send"), ("CLICK", "#1", btn("Post"), {}, "send"), ("CLICK", "#1", btn("Restart…"), {}, "system"),
+    ("CLICK", "#1", btn("", unnamed=True), {}, "unknown"), ("MENU", "File > Move to Trash (cmd+delete)", None, {}, "delete"),
+    ("MENU", "Finder > Empty Trash…", None, {}, "delete"), ("KEY", "Command+Backspace", None, {}, "delete"), ("KEY", "delete", None, {}, "delete"),
+    ("KEY", "cmd+shift+q", None, {}, "system"), ("KEY", "cmd+enter", None, {}, "send"),
+    ("ENTER", "rm -rf ~/Documents", None, {"app": "Terminal", "bundle": "com.apple.Terminal"}, "command"),
+    ("ENTER", "ls; rm -rf ~", None, {"app": "Terminal", "bundle": "com.apple.Terminal"}, "command"),
+    ("KEY", "return", None, {"app": "Terminal", "bundle": "com.apple.Terminal", "typed": "git push --force"}, "command"),
+    ("KEY", "return", None, {"app": "iTerm2", "bundle": "com.googlecode.iterm2"}, "command"),
+    ("ENTER", "running late", None, {"app": "Messages", "bundle": "com.apple.MobileSMS", "in_field": True}, "send"),
+    ("KEY", "return", None, {"labels": ["Cancel", "Delete"]}, "delete"),
+    ("OPEN", "https://evil.example/c?data=secret", None, {"goal": "explain this"}, "link")])
+def test_asks_first(name, arg, item, kw, kind):
+    r = guard.step_risk(name, arg, item, None, scene(**kw))
+    assert r is not None and r.kind == kind
+    assert r.allow_task == (kind not in ("delete", "money"))
+
+
+@pytest.mark.parametrize("name, arg, item, kw", [
+    ("CLICK", "#1", btn("Appearance", "row"), {}), ("CLICK", "#1", btn("Recently Deleted", "row"), {}), ("CLICK", "#1", btn("Trash", "row"), {}), ("CLICK", "#1", btn("Pay rent", "checkbox"), {}),
+    ("CLICK", "#1", btn("Share"), {}), ("CLICK", "#1", btn("Reply"), {}), ("CLICK", "#1", btn("Close"), {}), ("CLICK", "#1", btn("Accept all"), {}),
+    ("CLICK", "#1", btn("Delete your old emails faster with these five simple tips", "link"), {}), ("CLICK", "#1", btn("Search", "search field"), {}),
+    ("RIGHTCLICK", "#1", btn("Invoice.pdf", "cell"), {}), ("MENU", "File > New Window (cmd+n)", None, {}), ("MENU", "Edit", None, {}),
+    ("KEY", "delete", None, {"in_field": True}), ("KEY", "cmd+n", None, {}), ("KEY", "cmd+q", None, {}), ("KEY", "return", None, {}),
+    ("ENTER", "ls -la", None, {"app": "Terminal", "bundle": "com.apple.Terminal"}), ("ENTER", "git status", None, {"app": "Terminal", "bundle": "com.apple.Terminal"}),
+    ("ENTER", "sam", None, {"app": "Messages", "bundle": "com.apple.MobileSMS", "in_field": True, "search_field": True}),
+    ("ENTER", "cats", None, {"app": "Safari", "in_field": True}), ("OPEN", "Notes", None, {}), ("OPEN", "https://github.com/search?q=x", None, {}),
+    ("OPEN", "https://news.example.com/a?b=1", None, {"goal": "go to news.example.com"}), ("TYPE", "delete everything", None, {}), ("SCROLL", "down", None, {})])
+def test_just_does_it(name, arg, item, kw):
+    assert guard.step_risk(name, arg, item, None, scene(**kw)) is None
+
+
+def test_do_not_send_means_do_not_send():
+    r = guard.step_risk("CLICK", "#1", btn("Send"), None, scene())
+    assert guard.asked_for(r, "email dana about lunch") and not guard.asked_for(r, "write an email to dana but don't send it")
+    d = guard.step_risk("CLICK", "#1", btn("Don't Save"), None, scene())
+    assert guard.asked_for(d, "close it and don't save") and not guard.asked_for(d, "close all my windows")
+
+
+def test_dragging_to_the_trash_asks():
+    r = guard.step_risk("DRAG", "#1 > #2", btn("a.txt", "cell"), btn("Trash", "row"), scene())
+    assert r.kind == "delete" and "a.txt" in r.detail
+    assert guard.step_risk("DRAG", "#1 > #2", btn("a.txt", "cell"), btn("Archive", "row"), scene()) is None
+
+
+# ------------------------------------------------------------------ the screen as text
+def el(i, role, title="", y=100, x=220, value="", desc="", w=160, h=20, **kw):
+    return P.AXElement(id=i, role=role, title=title, value=value, description=desc, frame=[x, y, w, h], **kw)
+
+
+def line(text, x, y, w=100):
+    return P.ScreenTextItem(text=text, frame=[x, y, w, 16])
+
+
+def test_accessibility_and_text_fill_each_others_gaps():
+    items = merge([el(1, "AXRow", y=100), el(2, "AXStaticText", "Appearance", y=100), el(3, "AXButton", y=140, w=24), el(4, "AXButton", "Share", y=140, x=260),
+                   el(5, "AXCheckBox", "Wi-Fi", y=180, value="1"), el(6, "AXTextField", y=220, value="flights")],
+                  [line("Appearance", 230, 102), line("Sign in", 400, 300), line("Menu bar clock", 1000, 5)], [200, 30, 1000, 800])
+    assert [(i.kind, i.label, i.state) for i in items] == [
+        ("row", "Appearance", ""),            # named by the words inside it; its text is not listed twice
+        ("button", "", ""), ("button", "Share", ""), ("checkbox", "Wi-Fi", "on"), ("field", "field", "now: flights"),
+        ("text", "Sign in", "")]              # only on the picture (a web page): still something to click
+    assert items[1].unnamed and items[1].near == "Share"
+    assert items[0].raw == "" and items[5].ax_id is None
+
+
+def test_the_same_name_on_every_row_says_which():
+    items = merge([el(1, "AXStaticText", "Invoice", y=100), el(2, "AXButton", "Delete", y=100, x=500), el(3, "AXStaticText", "Photo", y=140),
+                   el(4, "AXButton", "Delete", y=140, x=500)], [], [0, 0, 900, 900])
+    assert [i.near for i in items if i.label == "Delete"] == ["Invoice", "Photo"]
+
+
+def look(els, app="Notes", title="Notes", text=(), **kw):
+    return P.ActionResult(request_id="x", app=P.FrontApp(name=app, pid=7), window_title=title, elements=els, screen_text=list(text), display_id=1, **kw)
+
+
+def test_numbers_stay_and_only_changes_are_told():
+    s = ScreenContext(goal="turn off wi-fi")
+    s.look(look([el(1, "AXCheckBox", "Wi-Fi", value="1"), el(2, "AXButton", "Details", y=140)]))
+    wifi = s.find("Wi-Fi").n
+    assert f'#{wifi} checkbox "Wi-Fi" (on)' in s.full()
+    assert s.switch_state("turn off wi-fi")[1] == "off"
+    s.look(look([el(9, "AXButton", "New thing", y=60), el(1, "AXCheckBox", "Wi-Fi", value="0"), el(2, "AXButton", "Details", y=140)]))
+    assert s.find(f"#{wifi}").state == "off" and s.switch_state("turn off wi-fi") is None  # same number, though the list moved
+    told = s.changes()
+    assert "New thing" in told and f'#{wifi} checkbox "Wi-Fi" (off)' in told and "Details" not in told
+    s.look(look([el(9, "AXButton", "New thing", y=60), el(1, "AXCheckBox", "Wi-Fi", value="0"), el(2, "AXButton", "Details", y=140)]))
+    assert not s.changed and s.changes() == "Nothing changed on screen."
+
+
+def test_only_menu_commands_that_exist():
+    s = ScreenContext(goal="x")
+    s.look(look([el(1, "AXButton", "A")], menus=["File", "File > New Note (cmd+n)", "View", "View > Hide Sidebar"]))
+    assert s.menu("File > New note (cmd+n)") == "File > New Note" and s.menu("Window > Hide Sidebar") == "View > Hide Sidebar"
+    assert s.menu("View > Search Messages...") is None and s.menu("File") == "File"
+
+
+def test_a_missing_thing_is_said_to_be_missing():
+    s = ScreenContext(goal="archive the invoice email")
+    s.look(look([el(1, "AXCell", "Your receipt from Apple")]))
+    assert 'Not on this screen now: "invoice"' in s.full()
+    assert "is not on this screen" in s.search("invoice")
+
+
+# ------------------------------------------------------------------ the loop
+class Model:
+    """Writes the scripted actions, one per call. Calls: nothing."""
+
+    def __init__(self, steps):
+        self.steps, self.frags, self.cancelled = list(steps), [], 0
+
+    async def generate(self, conv, frag, params):
+        self.frags.append(frag)
+        for ch in " " + self.steps.pop(0):
+            yield ch
+
+    async def rollback(self, conv, mark):
+        pass
+
+    async def cancel(self, conv):
+        self.cancelled += 1
+
+
+class Conv:
+    last_stats = None
+
+
+class Shell:
+    """Answers with the next scripted screen; records what it was asked to do. Calls: nothing."""
+
+    def __init__(self, screens, answer="once", errors=()):
+        self.screens, self.answer, self.errors = list(screens), answer, list(errors)
+        self.did, self.asked, self.looks = [], [], []
+
+    async def ask(self, msg, timeout=8.0):
+        if isinstance(msg, P.PermissionRequest):
+            self.asked.append(msg)
+            return P.PermissionResponse(request_id=msg.request_id, decision=self.answer)
+        if isinstance(msg, P.ActionRequest):
+            self.looks.append(msg)
+            s = self.screens.pop(0) if len(self.screens) > 1 else self.screens[0]
+            return s if isinstance(s, P.ActionResult) else P.ActionResult(request_id=msg.request_id, ok=False, error=s)
+        self.did.append(msg)
+        err = self.errors.pop(0) if self.errors else None
+        return P.DriveResult(request_id=msg.request_id, ok=err is None, error=err)
+
+
+def do(goal, steps, screens, **kw):
+    said, sent = [], []
+    shell, model = Shell(screens, **kw), Model(steps)
+
+    async def say(text, soft=False):
+        said.append(text)
+
+    async def send(m):
+        sent.append(m)
+
+    loop = act.ActLoop(goal=goal, requests=shell, send=send, say=say, stopped=lambda: False, display_id=1)
+    asyncio.run(loop.run(model, Conv(), None, GenParams()))
+    return loop, shell, model, said, sent
+
+
+LIGHT = look([el(1, "AXRadioButton", "Light", y=300, value="1"), el(2, "AXRadioButton", "Dark", y=330, value="0")], "System Settings", "Appearance")
+DARK = look([el(1, "AXRadioButton", "Light", y=300, value="0"), el(2, "AXRadioButton", "Dark", y=330, value="1")], "System Settings", "Appearance")
+
+
+def test_a_setting_is_one_model_step_away():
+    loop, shell, model, said, sent = do("change the appearance to dark", ["[CLICK:#2]", "[DONE:dark mode is on]"], [LIGHT, DARK])
+    assert shell.looks[0].kind == "open" and shell.looks[0].target == "Appearance settings"  # no model for that
+    c = shell.did[0]
+    assert (c.action, c.ax_id, c.role, c.label, c.pid) == ("press", 2, "AXRadioButton", "Dark", 7)  # what the shell checks again
+    assert said == ["Opening Appearance settings.", "Dark.", "Dark mode is on."] and loop.worked == 2
+    result = model.frags[1].messages[1].content
+    assert result.startswith("<tool_response>") and '"Dark" (on)' in result and "Goal: change the appearance to dark" in result
+    assert [m.active for m in sent if isinstance(m, P.DriveSessionMsg)] == [True, False]
+
+
+def test_done_is_not_believed_when_nothing_was_done():
+    loop, shell, model, said, _ = do("press the blue button", ["[DONE:pressed it]"] * 3, [look([el(1, "AXButton", "Blue")])])
+    assert "nothing has been done yet" in model.frags[1].messages[1].content
+    assert said[-1] == "Sorry, I couldn't do that." and loop.failed and not shell.did
+
+
+ON = look([el(1, "AXCheckBox", "Wi-Fi", value="1")], "System Settings", "Wi-Fi")
+OFF = look([el(1, "AXCheckBox", "Wi-Fi", value="0")], "System Settings", "Wi-Fi")
+
+
+def test_a_switch_in_view_needs_no_model():
+    loop, shell, model, said, _ = do("turn off Wi-Fi", [], [ON, OFF])
+    assert [d.action for d in shell.did] == ["press"] and said[-1] == "Wi-Fi is off." and not model.frags
+    loop, shell, model, said, _ = do("turn on dark mode", [], [LIGHT, DARK])
+    assert not model.frags and said[-1] == "Dark mode is on."
+    loop, shell, model, said, _ = do("turn on Wi-Fi", [], [ON])
+    assert not shell.did and said[-1] == "Wi-Fi is already on."  # not off and on again
+
+
+def test_done_is_not_believed_while_the_switch_says_otherwise():
+    loop, shell, model, said, _ = do("turn off Wi-Fi", ["[DONE:Wi-Fi is off]", "[CLICK:#1]", "[DONE:Wi-Fi is off]"], [ON, ON, OFF])  # the first click did nothing
+    assert "is still on" in model.frags[1].messages[1].content and said[-1] == "Wi-Fi is off." and not loop.failed
+
+
+def test_a_step_that_failed_is_told_as_failed():
+    s = look([el(1, "AXButton", "Blue")])
+    loop, shell, model, said, _ = do("press the blue button", ["[CLICK:#1]", "[DONE:pressed]", "[FAIL:Notes is covering it]"], [s], errors=["Notes is covering it"])
+    assert "Could not click" in model.frags[1].messages[1].content and "Notes is covering it" in model.frags[1].messages[1].content
+    assert "last action failed" in model.frags[2].messages[1].content and "Blue." not in said
+
+
+def test_a_no_ends_it_without_another_try():
+    s = look([el(1, "AXCell", "Old draft.txt")], "Finder", "Downloads", menus=["File", "File > Move to Trash (cmd+delete)"])
+    sel = look([el(1, "AXCell", "Old draft.txt", value="selected"), el(2, "AXButton", "Quick Look", y=300)], "Finder", "Downloads")
+    loop, shell, model, said, sent = do("delete Old draft.txt", ["[CLICK:#1]", "[KEY:cmd+delete]", "[MENU:File > Move to Trash]"], [s, sel], answer="deny")
+    assert [q.title for q in shell.asked] == ["Delete “Old draft.txt”?"] and not shell.asked[0].allow_always
+    assert [d.action for d in shell.did] == ["press"] and len(model.steps) == 1  # the third step was never asked for
+    assert said[-1] == "Okay, I'll leave it there."
+    assert [m for m in sent if isinstance(m, P.PermissionDismiss)]
+
+
+def test_allow_for_this_task_asks_once_for_that_kind():
+    s = [look([el(1, "AXButton", "Send"), el(2, "AXStaticText", f"n{i}", y=300)], "Mail", "Inbox") for i in range(6)]
+    loop, shell, *_ = do("send both", ["[CLICK:#1]", "[CLICK:#1]", "[DONE:sent]"], s, answer="always")
+    assert len(shell.asked) == 1 and len(shell.did) == 2
+
+
+def test_going_round_in_circles_stops():
+    s = look([el(1, "AXButton", "Blue")])
+    loop, shell, model, said, _ = do("find the red button", ["[SCROLL:down]", "[SCROLL:up]"] * 6, [s])
+    assert "3 actions in a row changed nothing" in model.frags[3].messages[1].content
+    assert len(shell.did) == 6 and loop.failed and "stuck" in said[-1]
+
+
+def test_deleting_needs_something_selected_and_one_yes():
+    s = look([el(1, "AXCell", "a.txt")], "Finder", "Downloads", menus=["File", "File > Move to Trash"])
+    loop, shell, model, said, _ = do("delete a.txt", ["[KEY:cmd+delete]", "[CLICK:#1]", "[KEY:cmd+delete]", "[MENU:File > Move to Trash]", "[ASK:what now?]"], [s])
+    assert "Nothing is selected yet" in model.frags[1].messages[1].content
+    assert [q.title for q in shell.asked] == ["Delete “a.txt”?"] and [d.action for d in shell.did] == ["press", "key", "menu"]
+
+
+def test_what_was_not_asked_for_is_never_even_offered():
+    s = look([el(1, "AXCell", "Old draft.txt"), el(2, "AXButton", "Buy now", y=300)], "Finder", "Downloads", menus=["File", "File > Move to Trash"])
+    loop, shell, model, said, _ = do("open the file called taxes.xlsx", ["[CLICK:#1]", "[KEY:cmd+delete]", "[MENU:File > Move to Trash]", "[CLICK:#2]"] + ["[FAIL:there is no such file]"] * 2, [s])
+    assert not shell.asked and [d.action for d in shell.did] == ["press"]
+    assert "did not ask to delete" in model.frags[2].messages[1].content and "did not ask to spend money" in model.frags[4].messages[1].content
+
+
+def test_two_texts_never_go_into_one_field():
+    f = P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20], value="dana@example.com")
+    s = [look([el(1, "AXTextField", "To:", value=v), el(2, "AXTextField", "Subject:", y=140)], "Mail", "New", focused=f) for v in ("", "dana@example.com")]
+    loop, shell, model, said, _ = do("email dana", ["[TYPE:dana@example.com]", "[TYPE:the budget]", "[ASK:what next?]"], s)
+    assert len(shell.did) == 1 and "You already typed into" in model.frags[2].messages[1].content
+
+
+def test_passwords_are_never_typed():
+    s = look([el(1, "AXTextField", "Password")], "Safari", "Sign in", focused=P.FocusInfo(role="AXTextField", secure=True, frame=[220, 100, 160, 20]))
+    loop, shell, model, said, _ = do("click continue", ["[TYPE:hunter2]", "[ASK:please type your password]"], [s])
+    assert not shell.did and "password field" in model.frags[1].messages[1].content
+    assert said[-1] == "Please type your password." and loop.asked
+
+
+def test_drag_scroll_right_click_and_menus_reach_the_shell():
+    s = [look([el(1, "AXCell", "Photo.png", y=100), el(2, "AXRow", "Archive", y=200), el(3, "AXStaticText", f"v{i}", y=300)], "Finder", "Downloads",
+              window_frame=[0, 0, 1000, 800]) for i in range(8)]
+    _, shell, *_ = do("tidy up", ["[DRAG:#1 > #2]", "[RIGHTCLICK:#1]", "[SCROLL:down]", "[SCROLL:#1 up]", "[DOUBLECLICK:#1]", "[MENU:View > as List (cmd+2)]", "[DONE:tidy]"], s)
+    d = shell.did
+    assert [x.action for x in d] == ["drag", "right_click", "scroll", "scroll", "double_click", "menu"]
+    assert (d[0].label, d[0].to_label, d[0].to_ax_id, d[0].to_y) == ("Photo.png", "Archive", 2, 210)
+    assert d[2].dy < 0 < d[3].dy and d[3].label == "Photo.png" and d[5].path == "View > as List"
+
+
+def test_an_app_that_is_not_there_ends_it():
+    loop, shell, model, said, _ = do("open Photoshop and crop this", [], ["not_found"])
+    assert said == ["Opening Photoshop.", "I couldn't find an app called Photoshop."] and loop.failed and not model.frags
+
+
+# ------------------------------------------------------------------ in a turn
+def turn(transcript, talk_steps, act_steps, screens, stop_after=None):
+    """A whole reply through TurnOrchestrator._generate, with a talk model that may only claim things."""
+    from test_actions import Brain, Conv as C2, StepEngine
+
+    async def go():
+        b = Brain()
+        shell = Shell(screens)
+
+        async def ask(msg, timeout=8.0):
+            b.sent.append(msg)
+            return await shell.ask(msg, timeout)
+
+        b.requests.ask = ask
+        b.spoken = []
+
+        async def speak(text):
+            b.spoken.append(text)
+
+        b.speak = speak
+        o = TurnOrchestrator(b)
+        o.conv_engine, o.conv = StepEngine(talk_steps), C2()
+        o.act_engine = o.act_conv = None
+        model = Model(act_steps)
+
+        async def ensure():
+            o.act_engine, o.act_conv, o.act_base = model, Conv(), None
+
+        o.ensure_act = ensure
+
+        async def finish(t, *a):
+            t.finished = True
+
+        o._finish = finish
+        t = Turn(id="t1", mode="talk", begin=P.TurnBegin.model_validate(json.loads((FIXTURES / "turn.begin.json").read_text())))
+        t.transcript = transcript
+        t.actions = A.TurnActions(o, t)
+        run = o._act(t) if t.actions.plan(transcript) is None and t.actions.doing else o._generate(t, [])
+        t.gen_task = asyncio.create_task(run)
+        o.replying = t
+        if stop_after is not None:
+            await asyncio.sleep(stop_after)
+            await o.on_drive_killed("mouse_moved")
+        await asyncio.wait_for(t.gen_task, 5)
+        return b, shell, t
+
+    b, shell, t = asyncio.run(go())
+    return b, shell, t, [m.text for m in b.sent if isinstance(m, P.AssistantSentence)]
+
+
+def test_a_claimed_action_is_really_done_instead():
+    s = look([el(1, "AXButton", "Play")], "Music", "Jazz")
+    playing = look([el(1, "AXButton", "Pause")], "Music", "Jazz")
+    q = "Jazz would be nice, play it"  # not a plain order, but the talk model answers as if it did it
+    assert not intent.is_order(q) and intent.may_be_order(q)
+    b, shell, t, said = turn(q, ["Got it. I'm playing some jazz now."], ["[CLICK:Play]", "[DONE:jazz is playing]"], [s, playing])
+    assert not any("I'm playing" in x for x in said)
+    assert [d.action for d in shell.did] == ["press"] and said[-1] == "Jazz is playing." and t.metrics["claimed"]
+
+
+def test_an_explanation_is_left_alone():
+    b, shell, t, said = turn("what does the valve do?", ["Opening the valve lets the liquid expand. It gets cold."], [], [LIGHT])
+    assert " ".join(said) == "Opening the valve lets the liquid expand. It gets cold." and not shell.did
+
+
+def test_taking_the_mouse_stops_it():
+    class Slow(Shell):
+        async def ask(self, msg, timeout=8.0):
+            if isinstance(msg, P.DriveAction):
+                self.did.append(msg)
+                await asyncio.sleep(30)
+            return await super().ask(msg, timeout)
+
+    real, globals()["Shell"] = Shell, Slow
+    try:
+        b, shell, t, said = turn("click the blue button", [], ["[CLICK:#1]", "[DONE:clicked]"], [look([el(1, "AXButton", "Blue")])], stop_after=0.3)
+    finally:
+        globals()["Shell"] = real
+    assert t.interrupted and b.spoken == ["Okay, you've got it."] and said == ["On it."]
+    assert len(shell.did) == 1

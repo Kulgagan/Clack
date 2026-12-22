@@ -4,7 +4,7 @@ Served on the brain's localhost port. Every /api route requires the brain token
 (header X-Clack-Token, or ?token= for the initial page load).
 
 Calls: Brain methods and state (change_setting, send, turns, models, memory,
-    scenes, dictionary, agents, permissions), sysinfo (memory status),
+    scenes, dictionary, permissions), sysinfo (memory status),
     protocol messages (Status, SceneShow, CardShow), settings.DEFAULTS.
 Needs: the Brain from server.py and the page at home/home.html. The shell's
     HomeWindow.swift opens /home?token=... in a WKWebView.
@@ -83,7 +83,6 @@ def mount(app: FastAPI, brain: "Brain") -> None:
             "per_request_routing": sysinfo.per_request_routing_allowed(),
             "settings": brain.settings.data, "defaults": DEFAULTS,
             "permissions": brain.permissions.model_dump(),
-            "agents_enabled": bool(brain.settings.get("agents.enabled")),
             "startup": mm.progress.to_dict(),  # model download/load steps for the "Getting Clack ready" card
         }
 
@@ -235,30 +234,6 @@ def mount(app: FastAPI, brain: "Brain") -> None:
             "dictation_median_ms": statistics.median([r["finalize_to_insert_ms"] for r in dict_rows[-20:]]) if dict_rows else None,
             "recent": rows[-30:],
         }
-
-    # ------------------------------------------------------- agents (6)
-    @app.get("/api/routines")
-    async def routines(request: Request) -> dict:
-        """Routines and recent jobs (Routines tab).
-
-        Calls: check, Routines.list, AgentManager.jobs_summary. Needs: agents enabled.
-        """
-        check(request)
-        if brain.agents is None:
-            return {"enabled": False, "routines": [], "jobs": []}
-        return {"enabled": True, "routines": brain.agents.routines.list(), "jobs": brain.agents.jobs_summary()}
-
-    @app.post("/api/routines/{rid}/{action}")
-    async def routine_action(request: Request, rid: str, action: str) -> dict:
-        """Run now / pause / resume / delete a routine.
-
-        Calls: check, Routines.action, Routines.list. Needs: agents enabled.
-        """
-        check(request)
-        if brain.agents is None:
-            raise HTTPException(400, "agents are off")
-        ok = await brain.agents.routines.action(rid, action)
-        return {"ok": ok, "routines": brain.agents.routines.list()}
 
     @app.exception_handler(HTTPException)
     async def http_err(request: Request, exc: HTTPException) -> JSONResponse:

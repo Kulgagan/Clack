@@ -6,30 +6,30 @@ Runs every talk / typed / 3D-part-click turn:
   3. chord up (turn.end): finalize STT, add the screen line / strokes / 3D line /
      transcript and generate;
   4. stream the reply through the tag parser and sentence chunker into speech,
-     turn visual tags into overlays tied to sentence indexes (pointing.py); quick
-     actions (actions.py): [OPEN] opens an app, [LOOKUP] stops the reply, reads the
-     calendar or reminders and goes on with the result;
+     turn visual tags into overlays tied to sentence indexes (pointing.py); [LOOKUP]
+     (actions.py) stops the reply, reads the calendar or reminders and goes on with the
+     result; an order ("turn on dark mode") is done by the act loop instead (act.py), and so
+     is one the talk model only claims to do;
   5. finish: commit the turn to L2 in idle time, apply memory tags, log the turn
-     record and metrics, hand [AGENT] tasks to the agents.
+     record and metrics.
 Dictation turns are delegated to dictation/flow.py.
 
-Calls: the talk engine (MLXEngine / OpenAICompatEngine: open_conversation, extend,
+Calls: the talk engine (MLXEngine: open_conversation, extend,
     mark, rollback, generate, cancel, prefill_ahead), prompt.builder, parse.tags,
     tts.chunker.SentenceChunker, tts.player.SpeechPipeline, pointing.Pointing (visual tags),
-    actions.TurnActions (quick actions),
+    actions.TurnActions (opening, calendar), act.ActLoop (doing things), intent (what is claimed),
     vision.coords / vision.images / vision.snap (Element), dictation.guards (drafts),
     protocol messages, and Brain subsystems: models, memory, scenes, diagrams, dictation,
-    agents, settings, send.
+    settings, send.
 Needs: server.Brain and the shell's turn.* messages (shell/Clack/App/TurnController.swift).
 Used by: server.Brain (brain.turns; routes turn messages and audio here),
-    memory/summarize.py and agents/loop.py (busy / last_activity),
+    memory/summarize.py (busy / last_activity),
     home_api.py (new_chat, ensure_conversation), pointing.py (settings, conversation, send).
 """
 
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import logging
 import re
 import time
@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from . import act, intent
 from . import actions as A
 from . import protocol as P
 from .llm.engine import ChatMessage, ConvHandle, Fragment, GenerationCancelled, GenParams, ImagePart, MarkId, TextPart
@@ -79,9 +80,9 @@ DIAGRAM_ANNOUNCEMENT = re.compile(  # "Here's a quick diagram.", "Let me draw a 
     r"(?: (?:of (?:it|this|that|the (?:process|flow|idea))|(?:of|showing|to show) how\b[^.!?]*))?"
     r"|(?:let me|i'll|i will|i can) (?:draw|make|sketch|put together|pull up)\b[^.!?]*\b(?:diagram|map|sketch|flowchart|chart)\b[^.!?]*"
     r")[.!]?$", re.IGNORECASE)
+ASK_ANSWER_S = 90.0  # how long after a task ended with a question the next words can be its answer
 SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
-AGENTS_OFF_LINE = "Agents are turned off. You can turn them on in Settings."  # also agents/loop.py handle_request
 # Dropping old turns re-reads all of L2 (every remaining turn) from the end of L1. When turns have to go,
 # drop this share of the limits more, so the next few turns only append (fixes.md entry 20).
 HISTORY_TRIM_HEADROOM = 0.25
@@ -166,7 +167,6 @@ class Turn:
     sentence_events: dict[int, asyncio.Event] = field(default_factory=dict)
     last_point: tuple[float, float] | None = None
     memory_ops: list[tuple[str, str, str]] = field(default_factory=list)
-    agent_tasks: list[str] = field(default_factory=list)
     l3_mark: MarkId | None = None  # right after the screenshot; grounding forks from here
     reply_complete: bool = False  # generation ended and speech finished
     screen_text: str = ""  # "[screen] App: ... | Image 1 is WxH | HH:MM", sent after the image
@@ -176,7 +176,9 @@ class Turn:
     crop_lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one crop read at a time (_read_stroke_crop)
     crop_task: asyncio.Task | None = None  # reading the latest stroke's crop while the user talks
     prefilling: bool = False  # this turn's screenshot / crop / screen line is being read now (_abandon cancels it)
-    actions: A.TurnActions | None = None  # quick actions (open an app, read the calendar); actions.enabled
+    actions: A.TurnActions | None = None  # opening an app, reading the calendar; actions.enabled
+    act: act.ActLoop | None = None  # doing what they asked, step by step
+    act_run: asyncio.Task | None = None  # the act loop running, cancelled on interrupt
     screen_changed: bool = False  # the reply opened an app: the screenshot is out of date, point by name only
     anchors: list[Element] = field(default_factory=list)  # calendar / reminder items on the opened app's screen
     skip_screen: bool = False  # answered from the calendar or reminders: the screenshot is not read (or no further)
@@ -231,6 +233,11 @@ class TurnOrchestrator:
         self._history_task: asyncio.Task | None = None
         self.last_screenshot: tuple[float, ImagePart, C.TurnGeometry, str, str] | None = None
         self.pointing = Pointing(self)
+        self.act_conv: ConvHandle | None = None  # the act loop's own short conversation (act.PROMPT)
+        self.act_base: MarkId | None = None  # its end of the system prompt: every task starts here
+        self.act_engine = None
+        self._act_lock = asyncio.Lock()
+        self.asked: tuple[float, str, str] | None = None  # (when, goal, question) of a task that ended with a question
 
     # ------------------------------------------------------------ helpers
     async def send(self, msg: P.Msg) -> None:
@@ -253,7 +260,7 @@ class TurnOrchestrator:
     @property
     def busy(self) -> bool:
         """True while a turn is open or a reply is generating or speaking (background work waits).
-        Calls: nothing. Needs: nothing; used by memory/summarize.py and agents/loop.py."""
+        Calls: nothing. Needs: nothing; used by memory/summarize.py."""
         return (self.turn is not None and not self.turn.finished) or self.replying is not None
 
     def coord_format(self) -> str:
@@ -283,7 +290,7 @@ class TurnOrchestrator:
 
         Calls: prompt.builder.build_l1, MemoryStore.read / recent_daily,
             engine.open_conversation / mark.
-        Needs: the talk engine; agents.enabled and pointing.ax_in_prompt settings.
+        Needs: the talk engine; the pointing.ax_in_prompt settings.
         """
         if self._history_task and not self._history_task.done():
             self._history_task.cancel()
@@ -294,7 +301,6 @@ class TurnOrchestrator:
             profile_md=mem.read("profile"),
             volatile_md=mem.read("volatile"),
             daily=mem.recent_daily(2),
-            agents_enabled=bool(self.settings("agents.enabled", False)),
             ax_in_prompt=bool(self.settings("pointing.ax_in_prompt", False)),
             models_3d=bool(self.settings("visuals.models_3d", False)),
         )
@@ -307,6 +313,18 @@ class TurnOrchestrator:
         self.conv_id = datetime.now().strftime("%H%M%S-") + uuid.uuid4().hex[:6]
         self.last_activity = time.monotonic()
         log.info("new conversation %s", self.conv_id)
+
+    async def ensure_act(self) -> None:
+        """Open the act loop's conversation if it is not open: about 700 tokens, read once (server.Brain does it
+        after start), so an order only has to read the goal and the screen.
+        Calls: engine.open_conversation / mark. Needs: a loaded talk engine."""
+        async with self._act_lock:
+            eng = self.mm.engine("talk")
+            if eng is None or (self.act_conv is not None and self.act_engine is eng):
+                return
+            self.act_conv = await eng.open_conversation([ChatMessage("system", act.PROMPT)], keep=False)
+            self.act_base = await eng.mark(self.act_conv)
+            self.act_engine = eng
 
     async def new_chat(self) -> None:
         """Start a fresh conversation now ("new chat", Home button, settings that change L1).
@@ -451,7 +469,7 @@ class TurnOrchestrator:
         if t.cancelled:
             return
         async with self._conv_lock:
-            if t.cancelled:  # dropped while waiting: the conversation may already be the next turn's
+            if t.cancelled or t.skip_screen:  # dropped while waiting: the conversation may already be the next turn's
                 return
             t.prefilling = True
             try:
@@ -545,7 +563,7 @@ class TurnOrchestrator:
             if not parts:
                 return
             async with self._conv_lock:
-                if t.cancelled or t.finished:
+                if t.cancelled or t.finished or t.skip_screen:
                     return
                 t.prefilling = True
                 try:
@@ -633,6 +651,10 @@ class TurnOrchestrator:
         self.mm.player.clear()
         if self.conv_engine and self.conv:
             await self.conv_engine.cancel(self.conv)
+        if r.act_run is not None and not r.act_run.done():  # clicking or typing for them: no further step
+            if self.act_engine is not None and self.act_conv is not None:
+                await self.act_engine.cancel(self.act_conv)
+            r.act_run.cancel()
         await self.send(P.OverlayClear(turn_id=r.id))
         # Let the interrupted reply wind down (it stops at the next token) so its
         # history commit is queued before the next turn prepares the conversation.
@@ -644,19 +666,16 @@ class TurnOrchestrator:
         if not quiet:
             await self.status("idle")
 
-    async def on_drive_killed(self, reason: str) -> bool:
-        """drive.killed while a reply was clicking for the user (they moved the mouse or pressed Esc): stop it
-        and say so. False when no reply was driving (an agent job's drive, agents/loop.py).
-        Calls: interrupt, Brain.speak. Needs: the reply's TurnActions."""
+    async def on_drive_killed(self, reason: str) -> None:
+        """drive.killed: the user moved the mouse or pressed Esc while Clack was doing something. Stop, and say so.
+        Calls: interrupt, Brain.speak. Needs: the reply's ActLoop."""
         r = self.replying
-        if r is None or r.actions is None or not r.actions.driving:
-            return False
-        r.actions.killed = True
-        r.actions.driving = False  # the shell has already turned drive mode off
+        if r is None or r.act is None:
+            return
+        r.act.driving = False  # the shell has already turned drive mode off
         await self.interrupt("drive_killed", quiet=True)
         await self.status("idle")
         await self.b.speak("Okay, you've got it.")
-        return True
 
     async def _abandon(self, t: Turn) -> None:
         """Cancel quietly: no reply, nothing added to history. A screenshot, crop or screen line of this
@@ -728,10 +747,9 @@ class TurnOrchestrator:
         return "" if res.empty else res.text.strip()
 
     async def _reply(self, t: Turn) -> None:
-        """Decide what the turn is (voice answer, agent request, new chat, empty) and build the final prompt.
+        """Decide what the turn is (voice answer, new chat, empty) and build the final prompt.
 
-        Calls: _transcript, AgentManager.pending_question / answer_by_voice / handle_request,
-            new_chat, _say_line, engine.extend, _ax_prompt_lines, _stroke_parts,
+        Calls: _transcript, new_chat, _say_line, engine.extend, _ax_prompt_lines, _stroke_parts,
             SceneManager.open_scene_line, builder.user_said, _generate.
         Needs: the prepared conversation and (usually) the ingested screenshot.
 
@@ -746,24 +764,6 @@ class TurnOrchestrator:
         if t.cancelled:
             return
         is_stroke = bool(t.strokes)
-        agents = self.b.agents
-        if agents is not None and user_text and agents.pending_question() and t.mode in ("talk", "type"):
-            # Answering a permission prompt or a routine confirmation is not a talk turn.
-            if await agents.answer_by_voice(user_text):
-                await self.send(P.SttFinal(turn_id=t.id, text=user_text))
-                await self._abandon(t)
-                return
-        if t.mode == "type" and user_text and user_text.lower().startswith(("agent,", "agent:", "agent ")):
-            task = user_text.split(None, 1)[1] if " " in user_text else ""
-            if task.strip() and not self.settings("agents.enabled", False):
-                # Answered as a reply, without starting the agents (routine scheduler, MCP servers) they're off for.
-                t.transcript = user_text
-                await self._say_line(t, AGENTS_OFF_LINE)
-                return
-            await self._abandon(t)
-            if task.strip():
-                await self.b._ensure_agents().handle_request(task.strip(), source="typed")
-            return
         if t.mode == "talk" and (not user_text or len(user_text.split()) < 2) and not is_stroke:
             log.info("empty or too short transcript %r, cancelling quietly", user_text)
             await self._abandon(t)
@@ -776,22 +776,35 @@ class TurnOrchestrator:
             # Read what the question asks for now (calendar, reminders: milliseconds, no model), so it is
             # there when the reply asks for it with [LOOKUP].
             t.actions = A.TurnActions(self, t)
-            t.actions.plan(t.transcript)
-            act_unread = t.actions.doing and "t_warm_done" not in t.metrics  # its screenshot is still being read
-            if (t.actions.without_model or act_unread) and not t.strokes:
-                # The answer comes from the data (or there is none: "Open Safari."), not the screen: stop reading
-                # the screenshot (it can still take a few seconds after a short question) and leave it out.
+            if intent.called_off(t.transcript):
+                t.skip_screen = True
+            else:
+                goal = self._answer_to_question(t.transcript)
+                if goal:  # they answered what the last task ended with: go on with it
+                    t.transcript, t.actions.doing = goal, True
+                else:
+                    t.actions.plan(t.transcript)
+            if t.actions.without_model or t.actions.doing or t.skip_screen:
+                # The answer comes from the data, or from reading the screen as text (act.py): stop reading the
+                # screenshot (it can take seconds more after a short question) and leave it out. Also when the
+                # mouse moved while they talked: that stroke has nothing to do with "what do I have today?".
                 t.skip_screen = True
                 t.metrics["screen_skipped"] = True
                 if t.prefilling and self.conv_engine is not None and self.conv is not None:
                     await self.conv_engine.cancel(self.conv)
         if t.mode in ("talk",):
             await self.send(P.SttFinal(turn_id=t.id, text=t.transcript))
+        if t.actions is not None and intent.called_off(t.transcript):
+            await self._say_line(t, "Okay.")
+            return
         if t.transcript.lower().strip(" .!?") in NEW_CHAT_PHRASES:
             await self.new_chat()
             if t.cancelled:
                 return
             await self._say_line(t, "Okay, starting fresh.")
+            return
+        if t.actions is not None and t.actions.doing:
+            await self._act(t)
             return
         if t.prep_task:
             await t.prep_task
@@ -818,8 +831,7 @@ class TurnOrchestrator:
             async with self._conv_lock:  # back to the history: this turn's message is only the words
                 await self.conv_engine.rollback(self.conv, self.l2_mark)
             t.l3 = []
-            note = t.actions.hint()  # the act loop's rules and controls; "" for the others
-            await self._generate(t, ([TextPart(note)] if note else []) + [TextPart(builder.user_said(t.transcript))])
+            await self._generate(t, [TextPart(builder.user_said(t.transcript))])
             return
         if not t.l3:
             # no screenshot (capture failed or typed turn without one): text-only turn
@@ -856,8 +868,6 @@ class TurnOrchestrator:
         diagram_txt = self.b.diagrams.open_line()
         if diagram_txt:
             final.append(TextPart(diagram_txt))
-        if t.actions is not None and t.actions.hint():
-            final.append(TextPart(t.actions.hint()))
         final.append(TextPart(builder.user_said(t.transcript)))
         await self._generate(t, final)
 
@@ -957,6 +967,81 @@ class TurnOrchestrator:
         if self.turn is t or self.turn is None or self.turn.finished:
             await self.status("idle")
 
+    def _answer_to_question(self, text: str) -> str:
+        """The goal to go on with when a task ended with a question ("Which account?") and this answers it, else "".
+        A new question or order of its own is not an answer. Calls: intent. Needs: self.asked (_act)."""
+        asked, self.asked = self.asked, None
+        if asked is None or time.monotonic() - asked[0] > ASK_ANSWER_S or intent.is_question(text) or A.intent(text) is not None:
+            return ""
+        if len(text.split()) > 4 and intent.is_order(text):
+            return ""
+        return f"{asked[1]} (you asked: {asked[2]} They said: {text})"
+
+    async def _act(self, t: Turn, speech: SpeechPipeline | None = None, done: asyncio.Event | None = None,
+                   idx: int = 0) -> None:
+        """Do what they asked on the Mac (act.ActLoop), speaking what is really done, then finish the turn.
+        speech, done, idx: the reply already under way when a talk reply turned out to be an order.
+
+        Calls: ensure_act, ActLoop.run, _speech, send(AssistantSentence), _finish.
+        Needs: the talk engine and a connected shell.
+        """
+        self.replying = t
+        t.metrics["act"] = True
+        done = done or asyncio.Event()
+        speech = speech or self._speech(t, done)
+        n = [idx]
+
+        async def say(text: str, soft: bool = False) -> None:
+            """Speak a line now; a soft one ("Appearance.") only if everything before it has started, so Clack
+            never talks about steps long past. Calls: send(AssistantSentence), SpeechPipeline.say."""
+            if t.interrupted or not text or (soft and t.spoken_idx < n[0] - 1):
+                return
+            if n[0] == 0:
+                t.mark("t_first_sentence")
+            t.said.append(text)
+            await self.send(P.AssistantSentence(turn_id=t.id, idx=n[0], text=text))
+            speech.say(n[0], text)
+            n[0] += 1
+
+        loop = t.act = act.ActLoop(
+            goal=intent.clean(t.transcript) or t.transcript, requests=self.b.requests, send=self.send, say=say,
+            stopped=lambda: t.interrupted, turn_id=t.id, display_id=t.display_id, window=t.begin.window_title,
+            recent=self._last_exchange(), pointed=tuple(t.strokes[-1].bbox) if t.strokes else None)
+        try:
+            await self.ensure_act()
+            t.act_run = asyncio.create_task(loop.run(self.act_engine, self.act_conv, self.act_base,
+                                                     act.act_params(self.mm.sampling("talk"))))
+            await t.act_run
+        except asyncio.CancelledError:
+            if not t.interrupted:
+                raise
+        except Exception:  # noqa: BLE001
+            log.exception("act loop failed")
+            await say("Sorry, something went wrong while I was doing that.")
+        if loop.asked:
+            self.asked = (time.monotonic(), loop.goal, loop.asked)
+        t.full_text = " ".join(t.said)
+        t.tags_log += [dict(zip(("name", "args"), x.split(":", 1))) for x in loop.trail]
+        if loop.done_log:
+            t.seen = f"Did on the Mac: {'; '.join(loop.done_log[-8:])}"[:400]
+        t.metrics.update(act_steps=loop.steps, act_worked=loop.worked, act_failed=loop.failed, act_model_s=loop.times)
+        t.mark("t_gen_done")
+        if not t.interrupted:
+            speech.end()
+            try:
+                await asyncio.wait_for(done.wait(), timeout=60)
+            except asyncio.TimeoutError:
+                pass
+        await self._finish(t, None, self.mm.spec("talk"))
+
+    def _last_exchange(self) -> str:
+        """The last thing said to and by Clack, short, so "that one" and "do it again" mean something to the act
+        loop. Calls: nothing. Needs: the history."""
+        if not self.history or time.monotonic() - self.last_activity > 300:
+            return ""
+        h = self.history[-1]
+        return f'user: "{h.user[:160]}" Clack: "{h.assistant[:200]}"'
+
     async def _generate(self, t: Turn, final: list) -> None:
         """Stream the reply: parse tags, chunk sentences into speech, queue overlays per sentence.
 
@@ -997,6 +1082,8 @@ class TurnOrchestrator:
         stroke_box = tuple(t.strokes[-1].bbox) if t.strokes else None
         on_screen_only = (t.geom is not None and t.mode in ("talk", "type") and not ASKS_FOR_DIAGRAM.search(t.transcript or "")
                           and (stroke_box is not None or bool(REFERS_TO_VISUAL.search(t.transcript or ""))))
+        can_act = t.actions is not None and t.mode in ("talk", "type")
+        to_act = [False]  # the model claimed (or refused) an action: do it for real
         dropped_diagram = [False]  # this reply's [DIAGRAM] was dropped: its [FOCUS] steps point on screen
 
         async def send_msgs(msgs: list[P.Msg]) -> None:
@@ -1031,6 +1118,16 @@ class TurnOrchestrator:
             text = sanitize_for_speech(c.text)
             if on_screen_only and DIAGRAM_ANNOUNCEMENT.match(text.strip()):
                 text = ""  # "Here's a quick diagram." with no diagram coming: say nothing, keep the index
+            if can_act and not t.screen_changed:
+                # A talk reply cannot click or type. One that says it does ("I'm opening Safari now."), or that it
+                # can't when Clack can, is never spoken: an order is really done instead (below, _act).
+                if intent.may_be_order(t.transcript) and (intent.claims_action(text) or intent.refuses(text)):
+                    if len(" ".join(t.said).split()) <= 4:
+                        to_act[0] = True
+                        return
+                    text = ""
+                elif intent.claims_action(text, order=False):
+                    text = ""
             if chunks_emitted == 0:
                 t.mark("t_first_sentence")
             chunks_emitted += 1
@@ -1052,8 +1149,8 @@ class TurnOrchestrator:
             """
             nonlocal n_auto
             due, auto_due[0] = auto_due[0], None
-            if due is None or not (auto_on or t.screen_changed) or (t.actions is not None and t.actions.doing):
-                return  # (in an act reply the buddy leads each click instead)
+            if due is None or not (auto_on or t.screen_changed):
+                return
             idx, text = due
             if (idx in tagged or t.diagram_id or t.spoken_idx > idx or n_visual + n_auto >= MAX_VISUAL_TAGS
                     or not (t.strokes or n_visual or asked_about_screen or t.screen_changed
@@ -1084,7 +1181,7 @@ class TurnOrchestrator:
                 await emit_chunk(c)
 
         async def handle(ev) -> None:
-            """Handle one parser event: text -> sentences, [TYPE] -> draft, tags -> overlays / diagrams / memory / 3D / agents.
+            """Handle one parser event: text -> sentences, [TYPE] -> draft, tags -> overlays / diagrams / memory / 3D / steps on the Mac.
             A labelled visual tag that stands in for the words has its label spoken (InlineLabels).
 
             Calls: say, InlineLabels, _draft, parse_tag, sentence_for_tag, _tag_label, Pointing.overlays,
@@ -1166,24 +1263,22 @@ class TurnOrchestrator:
                         pointed.add(idx)
                         tagged.add(idx)
                         pending.append((idx, msg))
-                elif p.name == "AGENT":
-                    t.agent_tasks.append(p.text)
-                elif t.actions is not None and t.actions.is_step(p.name):
-                    t.mark("t_first_step")
-                    lookup[0] = (p.name, p.text, ev.raw)  # act loop: the loop below does it and goes on from there
-                elif p.name == "OPEN" and t.actions is not None:
-                    t.actions.open(p.text)
+                elif p.name in act.STEP_TAGS and can_act:
+                    # Nobody asked for this: words on the screen can suggest an [OPEN:https://...]. If they did ask
+                    # for something, the act loop does it, with its own look at the screen and its own guard.
+                    log.info("talk reply wrote [%s], not done here", p.name)
+                    if intent.may_be_order(t.transcript) and not t.said:
+                        to_act[0] = True
                 elif p.name == "LOOKUP" and t.actions is not None and hops < A.MAX_HOPS and t.actions.is_new(p.text):
                     t.mark("t_lookup")
-                    lookup[0] = ("LOOKUP", p.text, ev.raw)  # the loop below stops the reply here, goes on with the result
+                    lookup[0] = (p.text, ev.raw)  # the loop below stops the reply here, goes on with the result
 
         gen_stats = None
-        lookup: list[tuple[str, str, str] | None] = [None]  # (tag, argument, raw) of a [LOOKUP] or act step just written
+        lookup: list[tuple[str, str] | None] = [None]  # (argument, raw) of a [LOOKUP] just written
         hops = 0
         step_start = 0  # where this step's text starts in t.full_text (each step is its own assistant message)
         frag = Fragment(open_parts=final)
         canned = t.actions.canned() if t.actions is not None else None
-        first_params = params
         retried = False  # a step after a [LOOKUP] that said nothing is asked once more
         said_before = 0
         if canned is not None:
@@ -1195,15 +1290,7 @@ class TurnOrchestrator:
             t.tags_log += [{"name": e.name, "args": e.args} for e in parse_all(written) if isinstance(e, Tag)]
             await say(said)
             if arg:
-                lookup[0] = ("LOOKUP", arg, f"[LOOKUP:{arg}]")
-        elif t.actions is not None and t.actions.doing:
-            # The act loop: say something at once (its first step needs the window's controls read, ~2 s), and
-            # start the model's reply with the same words, so it acts instead of explaining why it can't.
-            await say(A.ACK.strip())
-            for c in chunker.flush():
-                await emit_chunk(c)
-            t.full_text = A.ACK
-            first_params = dataclasses.replace(params, answer_prefix=A.ACK)
+                lookup[0] = (arg, f"[LOOKUP:{arg}]")
         try:
             try:
                 while True:
@@ -1211,7 +1298,7 @@ class TurnOrchestrator:
                         canned = None  # nothing to generate before the read: straight to it
                         stream = None
                     else:
-                        stream = eng.generate(conv, frag, first_params if hops == 0 else params)
+                        stream = eng.generate(conv, frag, params)
                     try:
                         async for piece in (stream if stream is not None else _no_pieces()):
                             t.mark("t_first_token")
@@ -1220,9 +1307,9 @@ class TurnOrchestrator:
                             t.full_text += piece
                             for ev in parser.feed(piece):
                                 await handle(ev)
-                                if lookup[0] is not None:
+                                if lookup[0] is not None or to_act[0]:
                                     break  # what follows the tag was written without the result: dropped
-                            if t.interrupted or lookup[0] is not None:
+                            if t.interrupted or lookup[0] is not None or to_act[0]:
                                 break
                     finally:
                         if stream is not None and hasattr(stream, "aclose"):
@@ -1236,9 +1323,9 @@ class TurnOrchestrator:
                         frag = Fragment()
                         parser = TagParser()
                         continue
-                    if t.interrupted or lookup[0] is None:
+                    if t.interrupted or lookup[0] is None or to_act[0]:
                         break
-                    (tag, arg, raw), lookup[0] = lookup[0], None
+                    (arg, raw), lookup[0] = lookup[0], None
                     hops += 1
                     # Say what is written so far ("Opening your calendar.") while the data is read: the chunker
                     # would hold a first sentence this short until more text came, after the read.
@@ -1247,7 +1334,7 @@ class TurnOrchestrator:
                         await emit_chunk(c)
                     if gen_stats is None and stream is not None:
                         gen_stats = conv.last_stats  # the turn's metrics keep the first step's prompt read
-                    frag = await self._lookup_step(t, tag, arg, raw, step_start, user_parts=final if hops == 1 and
+                    frag = await self._lookup_step(t, arg, raw, step_start, user_parts=final if hops == 1 and
                                                    t.metrics.get("canned") else None)
                     if frag is None:  # interrupted while reading
                         break
@@ -1270,9 +1357,7 @@ class TurnOrchestrator:
             if gen_stats is None and t.metrics.get("t_first_token") is not None:  # the model ran in this reply
                 gen_stats = conv.last_stats
         finally:
-            if t.actions is not None:
-                await t.actions.stop_driving()
-            if not t.interrupted:
+            if not t.interrupted and not to_act[0]:
                 for ev in parser.finish():
                     await handle(ev)
                 if t.actions is not None:
@@ -1282,6 +1367,9 @@ class TurnOrchestrator:
                 await say(labels.flush())
                 for c in chunker.flush():
                     await emit_chunk(c)
+                if can_act and not any(t.said) and not pending and intent.may_be_order(t.transcript):
+                    to_act[0] = True  # an order answered with nothing at all
+            if not t.interrupted and not to_act[0]:
                 await auto_point()
                 last = max(0, chunker.next_idx - 1)
                 final_last[0] = last  # tags after all text belong to the last sentence
@@ -1295,6 +1383,11 @@ class TurnOrchestrator:
                 await release(last)
                 speech.end()
             t.mark("t_gen_done")
+        if to_act[0] and not t.interrupted:
+            t.metrics["claimed"] = True
+            t.said = [x for x in t.said if x]
+            await self._act(t, speech, done, chunker.next_idx if t.said else 0)
+            return
         if not t.interrupted:
             try:
                 await asyncio.wait_for(done.wait(), timeout=300)
@@ -1304,12 +1397,11 @@ class TurnOrchestrator:
             await asyncio.gather(*visual_tasks, return_exceptions=True)
         await self._finish(t, gen_stats, spec)
 
-    async def _lookup_step(self, t: Turn, tag: str, arg: str, raw: str, start: int = 0,
+    async def _lookup_step(self, t: Turn, arg: str, raw: str, start: int = 0,
                            user_parts: list | None = None) -> Fragment | None:
-        """After a [LOOKUP] or an act-loop step ([OPEN], [CLICK], [WRITE], [KEY] in an act reply): read the data
-        (usually read ahead at release) or do the step, then the next step of the same reply: what this step
-        wrote (from `start` in t.full_text) up to the tag, and the result as a tool response. Only those tokens
-        are new to the model. None if the turn was interrupted (or the user took over) while waiting.
+        """After a [LOOKUP]: read the data (usually read ahead at release), then the next step of the same reply:
+        what this step wrote (from `start` in t.full_text) up to the tag, and the result as a tool response. Only
+        those tokens are new to the model. None if the turn was interrupted while waiting.
         user_parts: a reply Clack started itself (canned) has not closed the user's message yet; these are its
         last parts (screen line, words), closed here in front of the reply's start.
 
@@ -1318,7 +1410,7 @@ class TurnOrchestrator:
         cut = t.full_text.rfind(raw, start)
         if cut >= 0:
             t.full_text = t.full_text[: cut + len(raw)]
-        reading = asyncio.create_task(t.actions.lookup(arg) if tag == "LOOKUP" else t.actions.act(tag, arg))
+        reading = asyncio.create_task(t.actions.lookup(arg))
         while not reading.done():
             await asyncio.wait({reading}, timeout=0.1)
             if t.interrupted:
@@ -1326,8 +1418,6 @@ class TurnOrchestrator:
                 return None
         t.mark("t_lookup_data")
         text = reading.result()
-        if t.actions.killed:
-            return None
         msgs = [ChatMessage("assistant", t.full_text[start:]), A.tool_message(text)]
         if user_parts is not None:  # the screenshot stays read: only what follows it is new
             conv = self.conv
@@ -1377,11 +1467,10 @@ class TurnOrchestrator:
 
     # ------------------------------------------------------------ finish
     async def _finish(self, t: Turn, stats, spec) -> None:
-        """After the reply: queue the history commit, apply memory tags, log turn + metrics, start agent tasks.
+        """After the reply: queue the history commit, apply memory tags, log turn + metrics.
 
         Calls: strip_tags, builder.HistoryTurn, _commit_history (background),
-            MemoryStore.remember / forget / log_screen / log_turn / log_metrics,
-            AgentManager.handle_request.
+            MemoryStore.remember / forget / log_screen / log_turn / log_metrics.
         Needs: generation stats from the engine.
         """
         t.finished = True
@@ -1423,14 +1512,6 @@ class TurnOrchestrator:
             m.update(prefill_tokens_new=stats.prefill_tokens_new, prefill_tokens_cached=stats.prefill_tokens_cached,
                      image_tokens=stats.image_tokens, gen_tokens=stats.gen_tokens, decode_tps=stats.decode_tps)
         self.b.memory.log_metrics(m)
-        if t.agent_tasks and not self.settings("agents.enabled", False):
-            await self.b.speak(AGENTS_OFF_LINE)  # what handle_request says, without starting the agents
-            return
-        for task in t.agent_tasks:
-            try:
-                await self.b._ensure_agents().handle_request(task, source="talk")
-            except Exception:  # noqa: BLE001
-                log.exception("agent request failed")
 
     def _history_user_text(self, t: Turn) -> str:
         """User text for history, noting a point/circle stroke. Calls: nothing. Needs: nothing."""

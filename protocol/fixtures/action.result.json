@@ -53,5 +53,28 @@
         16
       ]
     }
-  ]
+  ],
+  "display_id": 1,
+  "window_frame": [
+    200,
+    30,
+    1000,
+    700
+  ],
+  "menus": [
+    "File",
+    "File > New Event (cmd+n)"
+  ],
+  "focused": {
+    "role": "AXTextField",
+    "secure": false,
+    "frame": [
+      610,
+      80,
+      200,
+      22
+    ],
+    "value": ""
+  },
+  "read_ms": 180
 }

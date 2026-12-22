@@ -1,19 +1,18 @@
 """Model lifecycle: which engines are loaded for the current profile (BUILD.md 2.3, 3).
 
 Loads speech-to-text, text-to-speech and the profile's LLMs at startup (in that
-order, cleanup model before the big one), answers "which engine serves this role",
-and switches profiles with exactly one big LLM resident at a time.
+order, cleanup model before the big one) and answers "which engine serves this role".
 
 Calls: llm.profiles (load_models_config, sampling_for_role), llm.factory.make_engine,
     stt.parakeet.ParakeetSTT, tts.kokoro.KokoroTTS, tts.player.AudioPlayer,
-    sysinfo.pressure_level / free_disk_bytes, the shared MLXWorker, hub.ensure (downloads missing
+    sysinfo.free_disk_bytes, the shared MLXWorker, hub.ensure (downloads missing
     speech models, and MLX LLMs whose folder is missing but have a `repo`), startup.StartupProgress
     (the steps the first window and Home show).
-Needs: Settings (profile, voice, talk.presence_penalty), config/models.toml, a status
+Needs: Settings (voice, talk.presence_penalty), config/models.toml, a status
     callback from server.Brain that forwards status messages to the shell, and an optional
     progress callback (server.Brain sends models.progress).
 Used by: server.Brain (brain.models), and through it turn.py, dictation/flow.py,
-    scene3d/manager.py, memory/summarize.py, agents/loop.py, home_api.py.
+    scene3d/manager.py, memory/summarize.py, home_api.py.
 """
 
 from __future__ import annotations
@@ -74,15 +73,6 @@ def load_error_text(exc: BaseException) -> str:
     return f"{str(exc)[:200]} Choose Reload models in Home > Settings to try again."
 
 
-class ProfileSwitchRefused(Exception):
-    """Raised when a profile switch is refused (memory pressure warn or critical).
-
-    Calls: nothing. Needs: nothing; caught by server.py / home_api.py and shown to the user.
-    """
-
-    pass
-
-
 class ModelManager:
     """Owns every loaded model and the active profile.
 
@@ -92,18 +82,16 @@ class ModelManager:
 
     def __init__(self, settings, worker: MLXWorker, status: StatusFn, models: ModelsConfig | None = None,
                  on_progress: Callable[[], Awaitable[None]] | None = None) -> None:
-        """Read the profile (unknown names fall back to "balanced"); nothing is loaded yet.
+        """Read which model serves which role; nothing is loaded yet.
 
-        Calls: load_models_config, StartupProgress. Needs: Settings ("profile"), the MLX worker,
+        Calls: load_models_config, StartupProgress. Needs: Settings, the MLX worker,
             the status callback from server.Brain and, optionally, its progress callback.
         """
         self.settings = settings
         self.worker = worker
         self.status = status
         self.cfg = models or load_models_config()
-        self.profile = settings.get("profile", "balanced")
-        if self.profile not in self.cfg.profiles:
-            self.profile = "balanced"
+        self.profile = "balanced"  # the only one in models.toml
         self.engines: dict[str, Any] = {}  # model key -> engine
         self.stt: ParakeetSTT | None = None
         self.tts: KokoroTTS | None = None
@@ -125,7 +113,7 @@ class ModelManager:
     def engine(self, role: str):
         """Loaded engine for `role`, or None if it is not loaded.
 
-        Calls: spec. Needs: load_all / switch_profile to have loaded it.
+        Calls: spec. Needs: load_all to have loaded it.
         """
         return self.engines.get(self.spec(role).key)
 
@@ -181,7 +169,7 @@ class ModelManager:
             if _downloads_weights(spec):
                 detail = spec.repo.split("/")[-1]
             else:
-                detail = os.path.basename(os.path.expanduser(spec.path)) if spec.path else (spec.model_name or key)
+                detail = os.path.basename(os.path.expanduser(spec.path)) if spec.path else key
             steps.append(Step(key, label, detail, "ready" if key in self.engines else "waiting"))
         steps.append(Step("warmup", "Warm-up", "First conversation"))
         return steps
@@ -365,34 +353,6 @@ class ModelManager:
             await eng.worker.run(eng.unload)  # MLX state must be freed on its own thread
         elif hasattr(eng, "unload"):
             await eng.unload()
-
-    async def switch_profile(self, new: str) -> None:
-        """Switch profile: refuse under memory pressure, unload old models first, load new ones.
-
-        Calls: sysinfo.pressure_level, _unload_model, _plan, _load_model, _step,
-            Settings.set("profile"). Needs: the new profile in models.toml; like
-            load_all it leaves the warm-up step for the caller. Raises ProfileSwitchRefused or ValueError.
-        """
-        if new == self.profile:
-            return
-        if new not in self.cfg.profiles:
-            raise ValueError(f"unknown profile {new}")
-        level = sysinfo.pressure_level()
-        if level in ("warn", "critical"):
-            raise ProfileSwitchRefused(f"Memory pressure is {level}. Close some apps and try again.")
-        async with self._lock:
-            self.ready.clear()
-            old_keys = self.cfg.profile_models(self.profile)
-            new_keys = self.cfg.profile_models(new)
-            for key in old_keys - new_keys:  # exactly one big LLM resident: unload first
-                await self._unload_model(key)
-            self.profile = new
-            self.settings.set("profile", new)
-            self.progress.plan(self._plan())
-            for key in self._load_order():
-                await self._load_model(key)
-            self.ready.set()
-            await self._step("warmup", "loading")
 
     async def set_voice(self, voice: str | None = None, speed: float | None = None) -> None:
         """Change the Kokoro voice and/or speed; applies from the next sentence.

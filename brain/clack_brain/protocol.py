@@ -11,7 +11,7 @@ it and who handles it.
 Calls: pydantic only.
 Needs: nothing from other Clack files.
 Used by: server.py (parse_shell_message, Brain.send), turn.py, dictation/flow.py,
-    scene3d/manager.py, agents/loop.py, actions.py, home_api.py (build messages);
+    scene3d/manager.py, actions.py, home_api.py (build messages);
     protocol/gen_fixtures.py (writes the fixtures); tests.
 """
 
@@ -88,7 +88,7 @@ class ScreenImage(Msg):
 class AXElement(Msg):
     """One Accessibility element (role, text, frame in display points). From shell/Clack/AX/AXSnapshot.swift.
 
-    Used by vision/snap.py for snapping and by the agent tools.
+    Used by vision/snap.py for snapping and by the act loop (screen_context.py).
     """
 
     id: int
@@ -265,27 +265,11 @@ class SettingsChanged(Msg):
 
 
 class PermissionResponse(Msg):
-    """Shell -> brain: the user's answer to a permission prompt. Handled by AgentManager.on_shell_message."""
+    """Shell -> brain: the user's answer to a permission prompt (always: for this task). Resolved by actions.ShellRequests."""
 
     type: Literal["permission.response"] = "permission.response"
     request_id: str
     decision: Literal["once", "always", "deny"]
-
-
-class CaptureResult(Msg):
-    """Phase 6: reply to capture.request (agent screenshot / ax_find tools).
-
-    Shell -> brain. Handled by AgentManager.on_shell_message.
-    """
-
-    type: Literal["capture.result"] = "capture.result"
-    request_id: str
-    display: TurnDisplay | None = None
-    full: ScreenImage | None = None
-    elements: list[AXElement] = []
-    frontmost_app: FrontApp = FrontApp()
-    window_title: str = ""
-    error: str | None = None
 
 
 class DataItem(Msg):
@@ -298,6 +282,15 @@ class DataItem(Msg):
     all_day: bool = False
     source: str = ""  # the calendar or reminder list
     location: str = ""
+
+
+class FocusInfo(Msg):
+    """The element that would receive typing now (secure: a password field). Sent inside action.result."""
+
+    role: str = ""
+    secure: bool = False
+    frame: list[float] | None = None
+    value: str = ""
 
 
 class ActionResult(Msg):
@@ -317,12 +310,17 @@ class ActionResult(Msg):
     elements: list[AXElement] = []
     screen_text: list[ScreenTextItem] = []
     error: str | None = None
+    display_id: int | None = None  # the display all of this is on (the front window's)
+    window_frame: list[float] | None = None  # [x, y, w, h] of the front window
+    menus: list[str] = []  # the app's menu commands: "File > New Window (cmd+n)"
+    focused: FocusInfo | None = None
+    read_ms: int | None = None
 
 
 class DriveResult(Msg):
-    """Phase 6: reply to a drive.* action.
+    """The outcome of a drive.action; error says why nothing was done.
 
-    Shell -> brain (from DriveSession.swift). Handled by AgentManager.on_shell_message.
+    Shell -> brain (from DriveSession.swift). Resolved by actions.ShellRequests.
     """
 
     type: Literal["drive.result"] = "drive.result"
@@ -333,33 +331,21 @@ class DriveResult(Msg):
 
 
 class DriveKilled(Msg):
-    """Phase 6: the user took over (Esc, mouse moved, talk chord).
+    """The user took over (Esc, mouse moved, talk chord).
 
-    Shell -> brain. Handled by AgentManager.on_shell_message (stops the job).
+    Shell -> brain. Handled by TurnOrchestrator.on_drive_killed (stops the reply).
     """
 
     type: Literal["drive.killed"] = "drive.killed"
     reason: str
 
 
-class JobControl(Msg):
-    """Phase 6: status-card buttons (stop, retry, follow-up).
-
-    Shell -> brain. Handled by AgentManager.on_shell_message.
-    """
-
-    type: Literal["job.control"] = "job.control"
-    job_id: str
-    action: Literal["stop", "retry", "follow_up"]
-    text: str = ""
-
-
 ShellMessage = Annotated[
     Union[
         Hello, TurnBegin, TurnScreenshot, TurnAXSnapshot, TurnScreenText, TurnStroke, TurnText, TurnEnd,
         PartClicked, SceneClosed, CardClosed, Interrupt, DictationEditObserved,
-        InsertResult, SettingsChanged, PermissionResponse, CaptureResult, DriveResult, DriveKilled,
-        JobControl, ActionResult,
+        InsertResult, SettingsChanged, PermissionResponse, DriveResult, DriveKilled,
+        ActionResult,
     ],
     Field(discriminator="type"),
 ]
@@ -474,7 +460,7 @@ class OverlayClear(Msg):
 
 
 class CardShow(Msg):
-    """Brain -> shell: show a note / job / result card."""
+    """Brain -> shell: show a note / result card."""
 
     type: Literal["card.show"] = "card.show"
     turn_id: str
@@ -483,7 +469,7 @@ class CardShow(Msg):
     title: str
     body: str
     anchor: Anchor | None = None
-    kind: Literal["note", "job", "result"] = "note"
+    kind: Literal["note", "result"] = "note"
 
 
 class SceneShow(Msg):
@@ -586,7 +572,7 @@ class ErrorMsg(Msg):
 
 
 class PermissionRequest(Msg):
-    """Brain -> shell: show an agent permission prompt (Allow once / Always / Not now)."""
+    """Brain -> shell: ask before something that cannot be undone (guard.py): Allow / Allow for this task / Don't."""
 
     type: Literal["permission.request"] = "permission.request"
     request_id: str
@@ -596,40 +582,41 @@ class PermissionRequest(Msg):
 
 
 class PermissionDismiss(Msg):
-    """Brain -> shell: close a permission prompt (answered by voice or timed out)."""
+    """Brain -> shell: close a permission prompt (stopped, or nobody answered)."""
 
     type: Literal["permission.dismiss"] = "permission.dismiss"
     request_id: str
 
 
-class CaptureRequest(Msg):
-    """Phase 6: ask the shell for a fresh screenshot + AX snapshot.
-
-    Brain -> shell; answered with capture.result.
-    """
-
-    type: Literal["capture.request"] = "capture.request"
-    request_id: str
-    want_image: bool = True
-
-
 class DriveAction(Msg):
-    """Phase 6: one computer-control action. The buddy cursor leads it.
+    """One thing to do on the Mac. The buddy cursor leads it, and the shell checks the target again right before.
 
     Brain -> shell (DriveSession.swift); answered with drive.result.
+    x, y, ax_id, role, label: the target as the brain saw it (ax_id absent: a line of text read off the screen,
+    label is that text). to_*: where a drag ends. path: a menu command ("File > Export"). pid: the app that must
+    be in front, or nothing is done.
     """
 
     type: Literal["drive.action"] = "drive.action"
     request_id: str
-    action: Literal["click", "press", "type_text", "key", "scroll"]
+    action: Literal["click", "press", "double_click", "right_click", "drag", "scroll", "type_text", "key", "menu"]
     display_id: int | None = None
     x: float | None = None
     y: float | None = None
     ax_id: int | None = None
+    role: str | None = None
+    label: str | None = None
+    to_x: float | None = None
+    to_y: float | None = None
+    to_ax_id: int | None = None
+    to_role: str | None = None
+    to_label: str | None = None
     text: str | None = None
     combo: str | None = None
+    path: str | None = None
     dx: float | None = None
     dy: float | None = None
+    pid: int | None = None
 
 
 class ActionRequest(Msg):
@@ -641,9 +628,10 @@ class ActionRequest(Msg):
     display_id (Accessibility and on-screen text). For Calendar, view ("day" | "week") and day
     (YYYY-MM-DD) switch it to that view and date first.
     calendar: start and end ("YYYY-MM-DDTHH:MM", local). reminders: the open ones.
-    controls: what the front app's window has now, for a reply that clicks through it (the act loop in
-    actions.py): its Accessibility elements, whose ids drive.action can press, and with with_text the text
-    read off a fresh screenshot of display_id. Handled by App/TurnController.swift (it owns the id map).
+    with_app: the browser to open a website in.
+    controls: a look at the front app for the act loop (act.py): its Accessibility elements, whose ids
+    drive.action can press, with with_text the text on its display, with with_menus its menu commands. It is
+    taken once the screen stops moving, or after settle_ms (shell/Clack/Capture/ScreenReader.swift).
     """
 
     type: Literal["action.request"] = "action.request"
@@ -656,25 +644,17 @@ class ActionRequest(Msg):
     day: str = ""
     display_id: int | None = None
     with_text: bool = False
+    with_app: str = ""
+    settle_ms: int = 0
+    with_menus: bool = False
 
 
 class DriveSessionMsg(Msg):
-    """Phase 6: drive mode on/off (arms the kill switch). Brain -> shell."""
+    """Drive mode on/off (arms the kill switch). Brain -> shell."""
 
     type: Literal["drive.session"] = "drive.session"
     active: bool
     job_id: str = ""
-
-
-class JobUpdate(Msg):
-    """Phase 6: status card for an agent job. Brain -> shell."""
-
-    type: Literal["job.update"] = "job.update"
-    job_id: str
-    title: str
-    state: Literal["queued", "running", "waiting", "done", "failed", "stopped"]
-    steps: list[str] = []
-    result: str | None = None
 
 
 class HomeURL(Msg):
@@ -685,7 +665,7 @@ class HomeURL(Msg):
 
 
 class Speak(Msg):
-    """Short spoken line outside a turn (job results, drive stop). Brain -> shell (caption)."""
+    """Short spoken line outside a turn (drive stop). Brain -> shell (caption)."""
 
     type: Literal["speak"] = "speak"
     text: str
@@ -729,7 +709,7 @@ BrainMessage = Annotated[
         HelloAck, Status, SttPartial, SttFinal, AssistantSentence, SpeechSentenceStart, SpeechDone,
         OverlayPoint, OverlayDraw, OverlayClear, CardShow, SceneShow, SceneFocus, DiagramShow, DiagramFocus,
         InsertText, ErrorMsg,
-        PermissionRequest, PermissionDismiss, CaptureRequest, DriveAction, DriveSessionMsg, JobUpdate,
+        PermissionRequest, PermissionDismiss, DriveAction, DriveSessionMsg,
         HomeURL, Speak, SettingsUpdate, ModelsProgress, ActionRequest,
     ],
     Field(discriminator="type"),

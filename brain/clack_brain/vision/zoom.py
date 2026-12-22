@@ -7,7 +7,7 @@ more precisely. The answer counts only if it stays near where it started.
 Calls: llm.engine (ChatMessage, ImagePart, TextPart), engine.complete, parse.tags (parse_all,
     parse_tag), vision.coords (crop_model_point_to_display, display_to_full).
 Needs: a crop and its CropTransform from vision/images.py, and the turn's (or capture's) geometry.
-Used by: pointing.py (talk turns), agents/loop.py (coordinate clicks).
+Used by: pointing.py (talk turns).
 """
 
 from __future__ import annotations

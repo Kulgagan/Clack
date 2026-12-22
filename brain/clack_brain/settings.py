@@ -6,7 +6,7 @@ and notifies listeners so settings apply without a restart.
 Calls: tomllib (read), a small TOML writer in this file (write).
 Needs: nothing from other Clack files; CLACK_HOME overrides the data folder.
 Used by: server.Brain (owns the Settings instance), runtime.py, turn.py,
-    dictation/flow.py, agents/loop.py, home_api.py (reads DEFAULTS and edits values).
+    dictation/flow.py, home_api.py (reads DEFAULTS and edits values).
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any, Callable
 
 DEFAULTS: dict[str, Any] = {
-    "profile": "balanced",
     "hotkeys": {"talk": "ctrl+option", "dictate": "fn+ctrl", "typed": "ctrl ctrl", "home": "ctrl+cmd+a"},
     # Clack's color: the buddy pointer, its glow, and the marks it draws on screen.
     "buddy": {"color": "#FF5A36"},
@@ -29,15 +28,9 @@ DEFAULTS: dict[str, Any] = {
     "pointing": {"zoom": True, "ax_in_prompt": False, "snap": True, "ground": True},
     "visuals": {"models_3d": False},  # False: quick 2D diagrams; True: the old 3D models (about 2 min each)
     "conversation": {"idle_reset_min": 10, "history_turns": 20},
-    # Quick actions in a talk reply (actions.py): open an app or website, read the calendar or reminders.
+    # Doing things on the Mac in a talk reply (actions.py): open apps, read the calendar, click and type.
+    # What it must ask about first is not a setting (guard.py).
     "actions": {"enabled": True},
-    "agents": {
-        "enabled": False,
-        "quality_when_idle": False,
-        "allowed_folders": ["~/Clack"],
-        "web_fetch": False,
-        "mcp_servers": [],
-    },
     "debug": {"save_captures": False, "log_level": "info"},
 }
 
@@ -192,7 +185,7 @@ class Settings:
         """Set a dotted key, coercing to the default's type, save, and notify listeners.
 
         Calls: _default_for, VALIDATORS, _put, save, every on_change listener (server.py pushes
-            shell-side settings and reconfigures agents/voice from there).
+            shell-side settings and changes the voice from there).
         Needs: nothing from other files. Raises ValueError (and changes nothing) for a value
             that fails its check, such as a buddy.color that is not a hex color.
         """

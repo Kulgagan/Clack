@@ -8,8 +8,8 @@ where the tag stands in for the words (InlineLabels), and cleans text for speech
 
 Calls: re only.
 Needs: nothing from other Clack files (the tag grammar is in prompt/system_prompt.md).
-Used by: turn.py (streaming parse of every reply), vision/ground.py and
-    agents/loop.py (parse_all / parse_tag on short outputs).
+Used by: turn.py (streaming parse of every reply), vision/ground.py
+    (parse_all / parse_tag on short outputs).
 """
 
 from __future__ import annotations
@@ -22,7 +22,8 @@ log = logging.getLogger(__name__)
 
 TAG_NAMES = (
     "POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE", "CARD", "SCENE3D", "FOCUS3D", "DIAGRAM", "MAP", "FOCUS",
-    "REMEMBER", "FORGET", "SEEN", "AGENT", "OPEN", "LOOKUP", "CLICK", "WRITE", "KEY",
+    "REMEMBER", "FORGET", "SEEN", "OPEN", "LOOKUP", "CLICK", "DOUBLECLICK", "RIGHTCLICK", "DRAG", "SCROLL", "ENTER", "KEY", "MENU",
+    "FIND", "WAIT", "DONE", "ASK", "FAIL",
     "TYPE",  # [TYPE:text], the act loop's typing step; [TYPE]...[/TYPE] stays a draft block
 )
 VISUAL_TAGS = {"POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE"}

@@ -2,7 +2,7 @@
 //
 // Calls: AppKit (NSPanel, NSVisualEffectView), WebKit (WKWebView, WKUserContentController), WebAssets.
 // Needs: nothing.
-// Used by: CardPanel, TextBoxPanel, PromptPanel, JobPanel (NonActivatingPanel); Scene3DPanel and DiagramPanel
+// Used by: CardPanel, TextBoxPanel, PromptPanel (NonActivatingPanel); Scene3DPanel and DiagramPanel
 //     (WebPanel).
 
 import AppKit

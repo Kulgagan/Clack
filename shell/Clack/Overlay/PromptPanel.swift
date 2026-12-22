@@ -1,21 +1,20 @@
-// PromptPanel.swift: an agent permission prompt (permission.request).
+// PromptPanel.swift: the question before something that cannot be undone (permission.request).
 //
 // Calls: AppKit (NSTextField, NSButton), NonActivatingPanel.hudBackground, Displays.primaryHeight.
-// Needs: the request from the brain (brain/clack_brain/agents/loop.py).
+// Needs: the request from the brain (brain/clack_brain/guard.py decides what asks).
 // Used by: App/TurnController.swift (showPrompt; the decision goes back as permission.response).
 
 import AppKit
 import ClackCore
 
-// MARK: - Permission prompt (Phase 6, BUILD.md 17.3)
-
-/// Agent permission prompt (permission.request): Allow once / Always allow / Not now.
-/// Calls: NSButton actions. Needs: request id, title, detail; allowAlways is false for destructive actions.
+/// Permission prompt (permission.request): Allow / Allow for this task / Don't. No button answers to Return, so a
+/// key meant for the app underneath can never allow anything.
+/// Calls: NSButton actions. Needs: request id, title, detail; allowAlways is false for deleting and paying.
 final class PromptPanel: NonActivatingPanel {
     let requestId: String
     var onDecision: ((String) -> Void)?
 
-    /// Build the prompt and its buttons (Allow once is the default). Calls: NSTextField, NSButton. Needs: the request fields.
+    /// Build the prompt and its buttons Calls: NSTextField, NSButton. Needs: the request fields.
     init(requestId: String, title: String, detail: String, allowAlways: Bool) {
         self.requestId = requestId
         super.init(rect: NSRect(x: 0, y: 0, width: 380, height: 150), closable: false)
@@ -43,9 +42,9 @@ final class PromptPanel: NonActivatingPanel {
             x -= 8
             bg.addSubview(b)
         }
-        add("Allow once", "once", key: "\r")
-        if allowAlways { add("Always allow", "always") }
-        add("Not now", "deny")
+        add("Allow", "once")
+        if allowAlways { add("Allow for this task", "always") }
+        add("Don't", "deny")
     }
 
     /// A button was pressed: report its decision and hide. Calls: onDecision. Needs: nothing.

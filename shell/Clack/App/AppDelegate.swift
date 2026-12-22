@@ -43,7 +43,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         client.onMessage = { [weak self] m in self?.turns.handle(m) }
         turns.onStatus = { [weak self] state, detail in self?.menu.setStatus(detail ?? state.capitalized) }
-        turns.onHelloAck = { [weak self] a in self?.menu.setProfile(a.profile, models: a.modelsLoaded) }
         turns.onProgress = { [weak self] p in
             guard let self else { return }
             self.startup.accent = self.overlay.accent  // the card's "ready" arrow takes Clack's color
@@ -120,11 +119,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if home == nil { home = HomeWindow() }
         home?.show(url: url)
-    }
-
-    /// Ask the brain to switch profile (balanced / quality).
-    /// Calls: BrainClient.send(SettingsChanged). Needs: nothing; the brain may refuse under memory pressure.
-    func setProfile(_ p: String) {
-        client.send(SettingsChanged(key: "profile", value: .string(p)))
     }
 }

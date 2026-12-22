@@ -4,8 +4,8 @@ and how fast does a reply that reads the calendar get to the first item?
 Each question is asked over a drawn screen (the heat pump diagram) with the real system prompt (which does
 not mention quick actions) the same way a turn does. What turn.py decides from the words alone is done the
 same way here: a plain calendar or reminders question starts without the model ("Let me check your
-calendar." [LOOKUP:...], TurnActions.canned) and the model's first step is the answer; words that ask to
-open something add the [OPEN] note (TurnActions.hint); anything else is the model's own reply. A reply that writes
+calendar." [LOOKUP:...], TurnActions.canned) and the model's first step is the answer; opening something and
+other orders never reach the talk model (act.py; bench/act_eval.py); anything else is the model's own reply. A reply that writes
 [LOOKUP] is stopped there and goes on with simulated calendar or reminder data as a tool response, exactly
 like turn.py (actions.tool_message), so the second step's prompt read shows whether only the new tokens
 were read. Nothing on the Mac is opened or read.
@@ -42,6 +42,7 @@ from diagram_pointing_eval import RESULTS, W, H, heat_pump  # noqa: F401
 
 from clack_brain import actions as A
 from clack_brain import protocol as P
+from clack_brain.intent import first_step, is_order
 from clack_brain.llm.engine import ChatMessage, Fragment, GenParams, ImagePart, TextPart
 from clack_brain.llm.factory import make_engine
 from clack_brain.llm.profiles import load_models_config, sampling_for_role
@@ -169,13 +170,19 @@ async def run(samples: int, only: set[str] | None = None) -> list[dict]:
             await eng.rollback(conv, m_img)
             # what turn.py decides from the words alone (TurnActions.plan / canned / hint)
             ta = A.TurnActions(o=None, t=None)
-            ta.planned, ta.planned_open, ta.open_ask = A.intent(q), A.open_asked(q), A.asks_to_open(q)
-            canned, hint = ta.canned(), ta.hint()
+            ta.planned, ta.planned_open = A.intent(q), A.open_asked(q)
+            ta.direct = "" if ta.planned else A.direct_open(q)
+            if ta.planned is None and (ta.direct or is_order(q)):  # opened from the words, or done by the act loop: no talk model
+                step1 = first_step(q)
+                opened = [ta.direct or (step1.target if step1 else q)]
+                rows.append({"q": key, "sample": k, "canned": True, "hint": False, "open": opened, "lookup": None, "first_sentence_s": 0.0,
+                             "acted_right": want_open is not None and want_open in opened[0].lower() and want_lookup in (None, "-")})
+                continue
+            canned = ta.canned()
             final = [TextPart("\n" + builder.screen_line(s.app, s.window, mimg.width, mimg.height))]
-            final += [TextPart(hint)] if hint else []
             final += [TextPart(builder.user_said(q))]
             t0 = time.monotonic()
-            row = {"q": key, "sample": k, "canned": canned is not None, "hint": bool(hint)}
+            row = {"q": key, "sample": k, "canned": canned is not None, "hint": False}
             if canned is not None:  # Clack says the first sentence itself; the model's first step is the answer
                 said, written, arg = canned
                 row.update(first_sentence_s=0.0, text1=written, lookup_tag_s=0.0)

@@ -282,7 +282,7 @@ def _two_llms(tmp_path):
     Calls: nothing. Needs: a temp folder."""
     local = tmp_path / "Small-local"
     local.mkdir()
-    roles = {"talk": "big", "scene3d": "big", "cleanup": "small", "summary": "big", "agent": "big"}
+    roles = {"talk": "big", "scene3d": "big", "cleanup": "small", "summary": "big"}
     models = {"big": ModelSpec(key="big", engine="mlx", path=str(tmp_path / "missing"), repo="org/Big-4bit"),
               "small": ModelSpec(key="small", engine="mlx", path=str(local), repo="org/Small-4bit")}
     return ModelsConfig(profiles={"balanced": roles}, models=models), local

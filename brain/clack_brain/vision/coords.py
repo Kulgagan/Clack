@@ -9,7 +9,7 @@ D->G  xg = frame_global.x + xd   (done in the shell, Core/DisplayMap.swift)
 Calls: nothing outside the standard library.
 Needs: the model's coord_format (config/models.toml via llm/profiles.py) and the
     sizes the shell reports with each screenshot.
-Used by: turn.py and agents/loop.py (convert tags to display points),
+Used by: turn.py (convert tags to display points),
     vision/images.py (CropTransform), prompt/builder.py (coord_spec,
     format_model_number). The shell does D->G in DisplayMap.swift.
 """

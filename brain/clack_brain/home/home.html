@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- home.html: the Home window UI (History, Settings, Memory, Dictation, Routines and jobs, Debug). -->
+<!-- home.html: the Home window UI (History, Settings, Memory, Dictation, Debug). -->
 <!-- Calls: the brain's /api/* routes and /home/assets/* in brain/clack_brain/home_api.py, with the token from the page URL. -->
 <!-- Needs: to be served by the brain at /home?token=... and shown in shell/Clack/Home/HomeWindow.swift. -->
 <!-- Used by: HomeWindow.swift (also calls window.refresh() when the window is reopened). -->
@@ -437,7 +437,6 @@
       <button class="nav-item" data-tab="settings"><span class="lbl">Settings</span></button>
       <button class="nav-item" data-tab="memory"><span class="lbl">Memory</span></button>
       <button class="nav-item" data-tab="dictation"><span class="lbl">Dictation</span></button>
-      <button class="nav-item" data-tab="routines"><span class="lbl">Routines and jobs</span></button>
       <button class="nav-item" data-tab="debug"><span class="lbl">Debug</span></button>
     </nav>
     <div class="side-foot">
@@ -493,7 +492,7 @@ async function refreshState() {
     renderStartup(STATE.startup);
   } catch (e) { $("#stateText").textContent = "Brain not reachable"; $("#dot").className = "dot error"; }
 }
-// "Getting Clack ready": the model download/load steps while Clack starts or switches profile, above
+// "Getting Clack ready": the model download/load steps while Clack starts, above
 // every tab; hidden once ready. The arrow is built once so its spinner never restarts. Calls: esc. Needs: STATE.startup.
 function renderStartup(s) {
   const box = $("#startup");
@@ -616,19 +615,18 @@ function showTint(value) {
   custom.toggleAttribute("data-active", !preset);
   if (!preset) custom.querySelector(".swatch-chip").style.setProperty("--c", v);
 }
-// Settings tab: profile and memory status (Quality switch with the sysctl guidance), models, Clack’s color, hotkeys,
-// voice, dictation, pointing, conversation, agents (MCP JSON), debug. Calls: api, setSetting, toggle / text / num / choice, tintPicker, showTint.
+// Settings tab: the model and memory status, models, Clack’s color, hotkeys,
+// voice, dictation, pointing, conversation, doing things, debug. Calls: api, setSetting, toggle / text / num / choice, tintPicker, showTint.
 async function renderSettings() {
   await refreshState();
-  const m = STATE.memory, prof = STATE.profile;
-  const pressureOk = m.pressure === "normal";
+  const m = STATE.memory;
   const loaded = STATE.models_loaded.map((x) => `<span class="tag">${esc(x)}</span>`).join(" ") || `<span class="help">Nothing loaded yet</span>`;
   let h = head("Settings", "Changes apply as soon as you make them. No restart needed.") + `
-  <section class="group"><h2>Profile</h2>
+  <section class="group"><h2>Model</h2>
     <div class="profile">
-        <div><div class="eyebrow">Active profile</div>
-          <p class="display">${prof === "quality" ? "Quality" : "Balanced"}</p>
-          <p class="help mono">${prof === "quality" ? "Qwen3.8-27B" : "Qwen3.5-9B"}</p></div>
+        <div><div class="eyebrow">Main model</div>
+          <p class="display">Qwen3.5-9B</p>
+          <p class="help">Sees, talks, points and does things. Smaller models handle dictation, hearing and voice.</p></div>
         <dl class="stats">
           <div><dt class="eyebrow">Memory</dt><dd>${esc(STATE.memsize_gb)} GB</dd></div>
           <div><dt class="eyebrow">Pressure</dt><dd class="pressure-${esc(m.pressure)}">${esc(m.pressure)}</dd></div>
@@ -639,19 +637,8 @@ async function renderSettings() {
     </div>
     <div class="rows">${row("Loaded models", STATE.loading ? `Loading ${esc(STATE.loading)}` : "", loaded)}</div>
     <div class="actions">
-      ${btn("Use Balanced", `id="toBalanced" ${prof === "balanced" ? "disabled" : ""}`)}
-      ${btn("Switch to Quality…", `id="toQuality" ${prof === "quality" || !pressureOk ? "disabled" : ""}`)}
       ${btn("Unload talk model", `id="unload"`)}
       ${btn("Reload models", `id="reload"`)}
-    </div>
-    ${!pressureOk ? `<p class="help">Quality is disabled while memory pressure is ${esc(m.pressure)}.</p>` : ""}
-    <div id="qualityBox" class="note" hidden>
-      <p><b>Quality loads Qwen3.8-27B</b> (about 15 to 18 GB) after unloading the 9B. On a 24 GB Mac that leaves about 5 GB for everything else, so close heavy apps first. Clack refuses to switch when macOS reports memory pressure.</p>
-      <p>Optional, at your own risk: macOS lets the GPU wire about 75% of RAM. You can raise it until the next reboot with</p>
-      <p><code>sudo sysctl iogpu.wired_limit_mb=19456</code></p>
-      <p>Never go above 19456 on this machine: wired memory cannot be paged out and macOS can freeze. <code>sudo sysctl iogpu.wired_limit_mb=0</code> restores the default. Clack never runs sudo itself.</p>
-      <p class="help">Measured in Phase 0: the Ollama Q4_K_M build pushed this Mac to warn pressure on its own and prefilled at about 27 tokens per second, too slow for voice. A 3-bit GGUF may fit better.</p>
-      ${btn("I understand, switch now", `id="confirmQuality"`, "btn--ink")}
     </div>
   </section>
   <section class="group"><h2>Appearance</h2><div class="rows">
@@ -682,17 +669,8 @@ async function renderSettings() {
   </div>
     <div class="actions">${btn("Start a new conversation now", `id="newChat"`)}</div>
   </section>
-  <section class="group"><h2>Agents</h2><div class="rows">
-    ${toggle("actions.enabled", "Quick actions", "Open apps and read your calendar and reminders while answering. Nothing is changed")}
-    ${toggle("agents.enabled", "Enable agents", "Multi-step tasks, routines and drive mode, always with permission prompts")}
-    ${toggle("agents.quality_when_idle", "Use Quality for jobs when idle", "Swaps models after 2 minutes idle")}
-    ${toggle("agents.web_fetch", "Allow web fetch tool", "Network access for agents, asks each time")}
-    <div class="row row--stack"><div class="row-text"><label for="folders">Allowed folders</label><p class="help">Comma separated</p></div>
-      <div class="row-ctl"><input type="text" class="field field--wide mono" id="folders" spellcheck="false" value="${esc((get("agents.allowed_folders") || []).join(", "))}">${btn("Save folders", `id="saveFolders"`, "btn--sm")}</div></div>
-    <div class="row row--stack"><div class="row-text"><label for="mcp">MCP servers (JSON)</label>
-      <p class="help mono">[{"name": "files", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Clack"]}]</p></div>
-      <div class="row-ctl" style="display:block"><textarea id="mcp" style="min-height:110px" spellcheck="false">${esc(JSON.stringify(get("agents.mcp_servers") || [], null, 2))}</textarea>
-      <div class="actions" style="margin-top:12px">${btn("Save MCP servers", `id="saveMcp"`, "btn--sm")}</div></div></div>
+  <section class="group"><h2>Doing things on your Mac</h2><div class="rows">
+    ${toggle("actions.enabled", "Let Clack do things", "Open apps, click, type and scroll when you ask. It always asks before deleting, buying, sending or running commands")}
   </div></section>
   <section class="group"><h2>Debug</h2><div class="rows">
     ${toggle("debug.save_captures", "Save screenshots and audio to debug/", "Shows a red dot on the buddy while on")}
@@ -707,14 +685,9 @@ async function renderSettings() {
     };
   });
   $("#tints").addEventListener("input", (e) => showTint(e.target.value));
-  $("#toBalanced").onclick = async () => { toast("Switching..."); await setSetting("profile", "balanced"); renderSettings(); };
-  $("#toQuality").onclick = () => { $("#qualityBox").hidden = false; $("#confirmQuality").focus(); };
-  $("#confirmQuality").onclick = async () => { toast("Loading quality model..."); await setSetting("profile", "quality"); renderSettings(); };
   $("#unload").onclick = async () => { await api("/api/models/unload_talk", { method: "POST" }); toast("Unloaded"); renderSettings(); };
   $("#reload").onclick = async () => { toast("Reloading..."); await api("/api/models/reload", { method: "POST" }); renderSettings(); };
   $("#newChat").onclick = async () => { await api("/api/new_chat", { method: "POST" }); toast("New conversation"); };
-  $("#saveFolders").onclick = () => setSetting("agents.allowed_folders", $("#folders").value.split(",").map((s) => s.trim()).filter(Boolean));
-  $("#saveMcp").onclick = () => { try { setSetting("agents.mcp_servers", JSON.parse($("#mcp").value || "[]")); } catch (e) { toast("Invalid JSON"); } };
 }
 
 // ----------------------------------------------------------------- Memory
@@ -763,27 +736,6 @@ function drawDictation() {
   $("#main").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { collect(); DICT.splice(+b.dataset.del, 1); save(); });
 }
 
-// --------------------------------------------------------------- Routines
-// Routines tab: routines with next run and actions, recent agent jobs. Calls: api(/api/routines, /api/routines/{id}/{action}).
-async function renderRoutines() {
-  const r = await api("/api/routines");
-  const intro = head("Routines and jobs", "Tasks Clack runs for you on a schedule, and what agents did recently.");
-  if (!r.enabled) {
-    $("#main").innerHTML = `<div class="page">${intro}${empty("Agents are off", "Turn them on in Settings, then say something like “every Tuesday and Thursday at 5, summarize my reminders”.")}</div>`;
-    return;
-  }
-  const rows = r.routines.map((x) => `<tr><td>${esc(x.title)}<p class="help">${esc(x.task)}</p></td><td class="num">${esc(x.cron)}</td>
-    <td><span class="tag">${x.paused ? "paused" : "active"}</span>${x.failures ? `<p class="help">${esc(x.failures)} failures</p>` : ""}</td><td class="num">${esc(x.next_run || "")}</td>
-    <td class="end">${btn("Run now", `data-a="run" data-id="${esc(x.id)}"`, "btn--sm")}${btn(x.paused ? "Resume" : "Pause", `data-a="${x.paused ? "resume" : "pause"}" data-id="${esc(x.id)}"`, "btn--sm")}${btn("Delete", `data-a="delete" data-id="${esc(x.id)}"`, "btn--sm btn--danger")}</td></tr>`).join("");
-  const jobs = r.jobs.map((j) => `<tr><td>${esc(j.title)}</td><td><span class="tag">${esc(j.state)}</span></td><td class="num">${esc(j.started || "")}</td><td><span class="help">${esc(j.result || "")}</span></td></tr>`).join("");
-  $("#main").innerHTML = `<div class="page">${intro}
-    <section class="group"><h2>Routines</h2><table class="table"><thead><tr><th class="eyebrow">Routine</th><th class="eyebrow">Schedule</th><th class="eyebrow">Status</th><th class="eyebrow">Next run</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">No routines yet.</td></tr>'}</tbody></table></section>
-    <section class="group"><h2>Recent jobs</h2><table class="table"><thead><tr><th class="eyebrow">Task</th><th class="eyebrow">State</th><th class="eyebrow">Started</th><th class="eyebrow">Result</th></tr></thead><tbody>${jobs || '<tr><td colspan="4" class="muted">No jobs yet.</td></tr>'}</tbody></table></section></div>`;
-  $("#main").querySelectorAll("[data-a]").forEach((b) => b.onclick = async () => {
-    await api(`/api/routines/${b.dataset.id}/${b.dataset.a}`, { method: "POST" }); renderRoutines();
-  });
-}
-
 // ------------------------------------------------------------------ Debug
 // Debug tab: release-to-first-audio and dictation medians, recent turn metrics. Calls: api("/api/metrics").
 async function renderDebug() {
@@ -803,7 +755,7 @@ async function renderDebug() {
 }
 
 // Tab switching; window.refresh is called by HomeWindow.swift; state refreshes every 3 s.
-const RENDER = { history: renderHistory, settings: renderSettings, memory: renderMemory, dictation: renderDictation, routines: renderRoutines, debug: renderDebug };
+const RENDER = { history: renderHistory, settings: renderSettings, memory: renderMemory, dictation: renderDictation, debug: renderDebug };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 // Render the current tab; a click on the nav also eases the new page in. Calls: RENDER[TAB], esc. Needs: TAB.
 async function show(enter) {

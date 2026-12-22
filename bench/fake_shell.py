@@ -5,7 +5,7 @@ in real time, sends a screenshot (synthetic UI or a PNG/JPEG file), and reports
 latency from chord-up to the first speech.sentence_start.
 
 With --actions it answers action.request like shell/Clack/Control/QuickActions.swift, from a made-up
-day (nothing on this Mac is opened or read), and prints when each sentence starts playing, so the time to
+day, and orders ("turn on dark mode") are done on act_eval.py's simulated Mac (nothing on this Mac is opened or read), and prints when each sentence starts playing, so the time to
 the first calendar item can be read off.
 
 Usage:
@@ -62,6 +62,21 @@ def fake_action_result(m: dict) -> dict:
         titles = [t for t, *_ in FAKE_DAY] + [t for t, *_ in FAKE_REMINDERS]
         res["screen_text"] = [{"text": t, "frame": [400, 150 + 60 * i, 160, 18]} for i, t in enumerate(titles)]
     return res
+
+
+MAC = None  # act_eval.FakeShell: the simulated Mac the act loop works on
+
+
+async def mac_answer(m: dict) -> dict:
+    """What the shell answers to a look, an open, an action or a permission question of the act loop.
+    Calls: act_eval.FakeShell.ask."""
+    global MAC
+    from act_eval import FakeShell, World
+
+    from clack_brain import protocol as P
+
+    MAC = MAC or FakeShell(World())
+    return json.loads((await MAC.ask(P.parse_brain_message(m))).model_dump_json())
 
 
 def jpeg_b64(img: Image.Image) -> str:
@@ -169,7 +184,12 @@ async def run(a) -> None:
                     print(f"   action.request {msg['kind']} {msg.get('target') or msg.get('start', '')} "
                           f"+{time.monotonic() - t_up:.2f}s" + ("" if a.actions else " (not answered: no --actions)"))
                     if a.actions:
-                        await ws.send(json.dumps(fake_action_result(msg)))
+                        data = msg["kind"] in ("calendar", "reminders") or msg.get("target") in ("Calendar", "Reminders")
+                        await ws.send(json.dumps(fake_action_result(msg) if data else await mac_answer(msg)))
+                elif kind in ("drive.action", "permission.request") and a.actions:
+                    what = {k: msg[k] for k in ("action", "label", "text", "combo", "path", "title") if msg.get(k)}
+                    print(f"   {kind} {what} +{time.monotonic() - t_up:.2f}s")
+                    await ws.send(json.dumps(await mac_answer(msg)))
                 elif kind == "speech.sentence_start" and first_audio is not None:
                     starts.append((msg["idx"], round(time.monotonic() - t_up, 2)))
                 elif kind == "speech.sentence_start" and first_audio is None:

@@ -5,13 +5,13 @@ Text frames are JSON messages; binary frames are 20 ms PCM16 16 kHz mono audio
 belonging to the currently open turn.
 
 `Brain` is the hub that owns every subsystem (settings, memory, dictionary,
-models, turns, dictation, scenes, summaries, agents) and routes each message
+models, turns, dictation, scenes, summaries) and routes each message
 from the shell to the right one.
 
 Calls: settings.Settings / app_support_dir, memory.store.MemoryStore,
     memory.summarize.DailySummarizer, dictation.vocab.Dictionary,
     dictation.flow.DictationFlow, runtime.ModelManager, turn.TurnOrchestrator,
-    scene3d.manager.SceneManager, agents.loop.AgentManager (lazily), actions.ShellRequests (quick actions),
+    scene3d.manager.SceneManager, actions.ShellRequests (what Clack does on the Mac),
     mlx_worker.default_worker, protocol (parse and build messages), home_api.mount (Home page).
 Needs: the token and port from __main__.py; the shell (shell/Clack/Bridge/
     BrainClient.swift) connecting to /ws with that token.
@@ -39,7 +39,7 @@ from .home_api import mount as mount_home
 from .memory.store import MemoryStore
 from .memory.summarize import DailySummarizer
 from .mlx_worker import default_worker
-from .runtime import ModelManager, ProfileSwitchRefused, load_error_text
+from .runtime import ModelManager, load_error_text
 from .scene3d.manager import SceneManager
 from .settings import Settings, app_support_dir
 from .tasks import spawn
@@ -75,7 +75,6 @@ class Brain:
         self.scenes = SceneManager(self)
         self.diagrams = DiagramManager()
         self.summarizer = DailySummarizer(self)
-        self.agents = None  # Phase 6, created on demand
         self.requests = ShellRequests(self.send)  # quick actions' action.request round trips (actions.py)
         self.ws: WebSocket | None = None
         self._send_lock = asyncio.Lock()
@@ -91,15 +90,13 @@ class Brain:
 
     # ------------------------------------------------------------ lifecycle
     async def start(self) -> None:
-        """Start background work: model loading, the daily summarizer, agents if enabled.
+        """Start background work: model loading, the daily summarizer.
 
-        Calls: _load, DailySummarizer.run_forever, _ensure_agents. Needs: a running event loop.
+        Calls: _load, DailySummarizer.run_forever. Needs: a running event loop.
         """
         if self.load_models:
             self._bg.append(asyncio.create_task(self._load()))
         self._bg.append(asyncio.create_task(self.summarizer.run_forever()))
-        if self.settings.get("agents.enabled", False):
-            self._ensure_agents()
 
     async def _load(self) -> None:
         """Load all models, open the first conversation, report idle (or the error).
@@ -107,7 +104,7 @@ class Brain:
         A failed download (offline, the Hub unreachable, the disk full) is tried again after 10 s,
         then up to every minute, so the first launch finishes by itself once the network or the
         space is back; load_all resumes where it stopped. Any other error stops here.
-        Calls: ModelManager.load_all, TurnOrchestrator.ensure_conversation,
+        Calls: ModelManager.load_all, TurnOrchestrator.ensure_conversation / ensure_act,
             StartupProgress.finish / fail, load_error_text, _status.
         Needs: network the first time (models download on first start).
         """
@@ -116,6 +113,7 @@ class Brain:
             try:
                 await self.models.load_all()
                 await self.turns.ensure_conversation()
+                await self.turns.ensure_act()
                 await self.models.progress.finish()
                 await self._status("idle", None)
                 return
@@ -131,29 +129,13 @@ class Brain:
                 await self._status("error", f"Model load failed: {exc}")
                 return
 
-    def _ensure_agents(self):
-        """Create and start the AgentManager on first use and return it.
-
-        Calls: agents.loop.AgentManager(brain), AgentManager.start. Needs: nothing else.
-        """
-        if self.agents is None:
-            from .agents.loop import AgentManager
-
-            self.agents = AgentManager(self)
-            self._bg.append(asyncio.create_task(self.agents.start()))
-        return self.agents
-
     async def stop(self) -> None:
-        """Cancel background tasks, stop managed llama-servers, close audio output.
+        """Cancel background tasks, close audio output.
 
-        Calls: OpenAICompatEngine.stop_managed, AudioPlayer.close. Needs: nothing.
+        Calls: AudioPlayer.close. Needs: nothing.
         """
         for t in self._bg:
             t.cancel()
-        for eng in list(self.models.engines.values()):
-            stop = getattr(eng, "stop_managed", None)
-            if stop:
-                stop()
         self.models.player.close()
 
     # ---------------------------------------------------------------- send
@@ -187,7 +169,7 @@ class Brain:
         await self.send(P.ModelsProgress(**self.models.progress.to_dict()))
 
     async def speak(self, text: str) -> None:
-        """A short spoken line outside a turn (job results, drive stop).
+        """A short spoken line outside a turn (drive stop).
 
         Calls: send(Speak) for the caption, KokoroTTS.synthesize, AudioPlayer.enqueue.
         Needs: voice.tts_enabled and a loaded TTS model.
@@ -209,57 +191,25 @@ class Brain:
         await self.send(P.SettingsUpdate(values={k: self.settings.get(k) for k in self.SHELL_KEYS}))
 
     def _on_setting(self, key: str, value: Any) -> None:
-        """Settings listener: apply a changed setting live (shell keys, voice, agents, MCP, log level).
+        """Settings listener: apply a changed setting live (shell keys, voice, log level).
 
-        Calls: send_shell_settings, ModelManager.set_voice, _ensure_agents,
-            MCPHub.connect, logging. Needs: registered with Settings.on_change in __init__.
+        Calls: send_shell_settings, ModelManager.set_voice, logging. Needs: registered with Settings.on_change in __init__.
         """
         if key in self.SHELL_KEYS:
             spawn(self.send_shell_settings())
         if key in ("voice.voice", "voice.speed"):
             spawn(self.models.set_voice(self.settings.get("voice.voice"), self.settings.get("voice.speed")))
-        elif key == "agents.enabled" and value:
-            self._ensure_agents()
-        elif key == "agents.mcp_servers" and self.agents is not None:
-            spawn(self.agents.mcp.connect(value or []))
         elif key == "debug.log_level":
             logging.getLogger().setLevel(getattr(logging, str(value).upper(), logging.INFO))
 
     async def change_setting(self, key: str, value: Any) -> None:
-        """Change a setting from Home or the shell; "profile" triggers a model switch.
+        """Change a setting from Home or the shell.
 
-        Calls: ModelManager.switch_profile, TurnOrchestrator.ensure_conversation /
-            new_chat, Settings.set, send (HelloAck, ErrorMsg).
-        Needs: nothing else; a refused switch is reported as profile_switch_refused.
+        Calls: Settings.set, TurnOrchestrator.new_chat (settings that change the system prompt).
         """
-        if key == "profile":
-            try:
-                await self.models.switch_profile(str(value))
-                await self.finish_profile_switch()
-            except ProfileSwitchRefused as exc:
-                await self.send(P.ErrorMsg(code="profile_switch_refused", message=str(exc)))
-            except Exception as exc:  # noqa: BLE001
-                log.exception("profile switch failed")
-                await self.models.progress.fail(load_error_text(exc))
-                await self.send(P.ErrorMsg(code="profile_switch_failed", message=str(exc)[:200]))
-            return
         self.settings.set(key, value)
-        if key in ("agents.enabled", "pointing.ax_in_prompt", "visuals.models_3d"):
+        if key in ("pointing.ax_in_prompt", "visuals.models_3d"):
             await self.turns.new_chat()  # the system prompt changes
-
-    async def finish_profile_switch(self, open_conversation: bool = True) -> None:
-        """What follows ModelManager.switch_profile, which leaves the warm-up step to its caller: open the
-        new conversation (or leave it to the next turn), mark the startup steps done, go idle, tell the shell.
-
-        Calls: TurnOrchestrator.ensure_conversation, StartupProgress.finish, _status, send(HelloAck).
-        Needs: a finished switch_profile; used by change_setting and agents/loop.py (quality_when_idle).
-        """
-        if open_conversation:
-            await self.turns.ensure_conversation(force_new=True)
-        await self.models.progress.finish()
-        await self._status("idle", None)
-        await self.send(P.HelloAck(brain_version=__version__, profile=self.models.profile,
-                                   models_loaded=self.models.loaded_names(), engine=self.models.engine_name()))
 
     # -------------------------------------------------------------- debug
     def save_debug_audio(self, turn_id: str, audio) -> None:
@@ -294,8 +244,8 @@ class Brain:
         """Route one parsed shell message to the subsystem that handles it.
 
         Calls: TurnOrchestrator (turn.* / ui.part_clicked / interrupt), SceneManager / DiagramManager.closed,
-            DictationFlow.edit_observed, change_setting, ShellRequests.resolve (action.result),
-            AgentManager (permission / capture / drive / job messages), send (hello replies).
+            DictationFlow.edit_observed, change_setting, ShellRequests.resolve (action.result, drive.result, permission.response),
+            TurnOrchestrator.on_drive_killed, send (hello replies).
         Needs: messages parsed by protocol.parse_shell_message.
         """
         t = msg.type
@@ -331,7 +281,7 @@ class Brain:
             else:
                 self.scenes.closed(msg.scene_id)
         elif t == "ui.card_closed":
-            pass  # agent and 3D cards keep nothing here; talk replies show no cards
+            pass  # 3D cards keep nothing here; talk replies show no cards
         elif t == "interrupt":
             await o.interrupt(msg.reason)
         elif t == "dictation.edit_observed":
@@ -341,13 +291,10 @@ class Brain:
                 log.warning("draft insert failed: %s", msg.error)
         elif t == "settings.changed":
             await self.change_setting(msg.key, msg.value)
-        elif t == "action.result" or (t == "drive.result" and self.requests.owns(msg.request_id)):
-            self.requests.resolve(msg)  # quick actions and the act loop's clicks (actions.py)
-        elif t == "drive.killed" and await self.turns.on_drive_killed(msg.reason):
-            pass  # the user took over from a reply that was clicking for them
-        elif t in ("permission.response", "capture.result", "drive.result", "drive.killed", "job.control"):
-            agents = self._ensure_agents()
-            await agents.on_shell_message(msg)
+        elif t in ("action.result", "drive.result", "permission.response"):
+            self.requests.resolve(msg)  # what actions.py asked the shell to do, read or confirm
+        elif t == "drive.killed":
+            await self.turns.on_drive_killed(msg.reason)  # the user took over
 
 
 def create_app(brain: Brain) -> FastAPI:

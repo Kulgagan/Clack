@@ -23,6 +23,8 @@ import QuartzCore
 /// outline becomes the spinner, a bright stroke running round its own edge. Thinking (working out
 /// what you said, from the moment you let go) keeps the arrow in your color; loading (models
 /// downloading or loading, and the app starting) turns the arrow and its dots a dull grey.
+/// The arrow is a piece of tinted glass: its color shows a little of what is behind it, light falls on it from the
+/// top left (sheen and a glint near the tip), its far side is deeper, and its rim catches the light.
 /// Movement (follow spring, Bezier flights) lives in BuddyPanel. Drawn with Core
 /// Animation layers instead of SwiftUI for precise per-frame control.
 final class BuddyCursorView: NSView {
@@ -46,6 +48,12 @@ final class BuddyCursorView: NSView {
     private var palette = Palette(.clack)
 
     private let body = CAShapeLayer()
+    private let glass = CALayer()              // the light in the glass, inside the arrow's shape (setupGlass)
+    private let depth = CAGradientLayer()      // the thick far side: a deeper shade of the color
+    private let sheen = CAGradientLayer()      // light across the near face
+    private let glint = CAGradientLayer()      // the bright spot by the tip
+    private let rim = CAGradientLayer()        // the edge: bright towards the light, faint away from it
+    private let rimShape = CAShapeLayer()
     private let dots = CAReplicatorLayer()
     private let dot = CALayer()
     private let glowLayer = CALayer()          // listening/speaking: holds all the light below; fading it fades all of it
@@ -86,18 +94,18 @@ final class BuddyCursorView: NSView {
     /// Colors come from paint (via apply). Calls: softLight, apply(.idle). Needs: nothing.
     private func setup() {
         guard let root = layer else { return }
-        let path = CGMutablePath()  // a rounded arrow pointing up-left, drawn clockwise from the tip
+        let path = CGMutablePath()  // the arrow pointing up-left, drawn clockwise from the tip (the spinner runs on it)
         path.addLines(between: Self.arrow)
         path.closeSubpath()
-        body.path = path
-        body.strokeColor = NSColor.white.withAlphaComponent(0.9).cgColor
-        body.lineWidth = 1.5
+        body.path = Self.glassPath
         body.lineJoin = .round
         body.frame = CGRect(x: 0, y: 0, width: 20, height: 20)
         body.shadowColor = NSColor.black.cgColor
         body.shadowOpacity = 0.3
         body.shadowRadius = 2
         body.shadowOffset = CGSize(width: 0, height: -1)
+
+        setupGlass()
 
         // The glow, with no edge anywhere: the arrow glows along its own outline (body shadow plus
         // a wider bloom in the same shape) over a small warm aura. Speaking adds soft pulses that
@@ -168,6 +176,58 @@ final class BuddyCursorView: NSView {
         setupSparks()
         [sparks, wiggle, labelBg, debugDot].forEach { root.addSublayer($0) }
         apply(.idle)
+    }
+
+    // MARK: glass
+
+    /// How much of the color the glass keeps: enough to read on any background, with a hint of what is behind it.
+    static let tint: CGFloat = 0.86
+
+    /// The arrow with softened corners, as cut glass has: the tip least, so it still points.
+    static let glassPath: CGPath = {
+        let p = CGMutablePath()
+        let n = arrow.count, radii: [CGFloat] = [0.35, 0.3, 1.4, 0.3]  // sharp corners: a little radius goes a long way
+        let mid = CGPoint(x: (arrow[n - 1].x + arrow[0].x) / 2, y: (arrow[n - 1].y + arrow[0].y) / 2)
+        p.move(to: mid)
+        for i in 0..<n { p.addArc(tangent1End: arrow[i], tangent2End: arrow[(i + 1) % n], radius: radii[i]) }
+        p.closeSubpath()
+        return p
+    }()
+
+    /// The light in the glass: gradients cut to the arrow, on top of its color, so every state color (grey, red)
+    /// becomes glass too and the arrow's own fades carry it along. Colors come from paint.
+    /// Calls: CAGradientLayer, CAShapeLayer. Needs: glassPath.
+    private func setupGlass() {
+        let box = CGRect(x: -1, y: -1, width: 21, height: 21)
+        /// The arrow as a mask for a layer covering `box`. Calls: CAShapeLayer.
+        func cut(stroke: CGFloat? = nil) -> CAShapeLayer {
+            let m = stroke == nil ? CAShapeLayer() : rimShape
+            m.path = Self.glassPath
+            m.frame = CGRect(x: 1, y: 1, width: 20, height: 20)
+            m.fillColor = stroke == nil ? NSColor.black.cgColor : nil
+            m.strokeColor = stroke == nil ? nil : NSColor.black.cgColor
+            m.lineWidth = stroke ?? 0
+            m.lineJoin = .round
+            return m
+        }
+        glass.frame = box
+        glass.mask = cut()
+        for l in [depth, sheen, glint] { l.frame = glass.bounds; glass.addSublayer(l) }
+        depth.startPoint = CGPoint(x: 0.25, y: 0.25); depth.endPoint = CGPoint(x: 0.8, y: 0.8)
+        depth.locations = [0, 0.45, 1]
+        sheen.startPoint = CGPoint(x: 0.55, y: 0.05); sheen.endPoint = CGPoint(x: 0.36, y: 0.5)
+        sheen.colors = [0.72, 0.34, 0.0].map { NSColor.white.withAlphaComponent($0).cgColor }
+        sheen.locations = [0, 0.55, 1]
+        glint.type = .radial
+        glint.colors = [0.95, 0.35, 0.0].map { NSColor.white.withAlphaComponent($0).cgColor }
+        glint.locations = [0, 0.4, 1]
+        glint.startPoint = CGPoint(x: 0.27, y: 0.22); glint.endPoint = CGPoint(x: 0.45, y: 0.36)
+        rim.frame = box
+        rim.startPoint = CGPoint(x: 0.1, y: 0.05); rim.endPoint = CGPoint(x: 0.75, y: 0.8)
+        rim.locations = [0, 0.5, 1]
+        rim.mask = cut(stroke: 1.3)
+        body.addSublayer(glass)
+        body.addSublayer(rim)
     }
 
     // MARK: release (celebrate)
@@ -312,15 +372,21 @@ final class BuddyCursorView: NSView {
     }
 
     /// Put the palette on every layer that uses it. The arrow is grey while offline or loading (the
-    /// dots too while loading) and red on error; while busy its outline dims to a track for the
+    /// dots too while loading) and red on error; while busy its rim dims to a track for the
     /// spinner. Its shadow is the color only while glowing. Calls: glowColors.
     /// Needs: state, glow, reduceMotion.
     private func paint() {
         let a = palette.accent.cgColor
         let loading = state == .loading
         let grey = NSColor.systemGray.cgColor
-        body.fillColor = state == .offline || loading ? grey : state == .error ? NSColor.systemRed.cgColor : a
-        body.strokeColor = NSColor.white.withAlphaComponent(busy && !reduceMotion ? 0.35 : 0.9).cgColor
+        let color = state == .offline || loading ? NSColor.systemGray : state == .error ? NSColor.systemRed : palette.accent
+        body.fillColor = color.withAlphaComponent(Self.tint).cgColor
+        body.strokeColor = nil
+        let deep = color.blended(withFraction: 0.5, of: .black) ?? color
+        depth.colors = [0.0, 0.12, 0.62].map { deep.withAlphaComponent($0).cgColor }
+        // While busy the rim dims to a track for the spinner.
+        let k: CGFloat = busy && !reduceMotion ? 0.4 : 1
+        rim.colors = [1.0, 0.72, 0.5].map { NSColor.white.withAlphaComponent($0 * k).cgColor }
         body.shadowColor = glow == .off ? NSColor.black.cgColor : a
         bloom.fillColor = a
         bloom.shadowColor = a
@@ -348,7 +414,7 @@ final class BuddyCursorView: NSView {
         setTracer(busy)
         switch s {
         case .idle:
-            body.opacity = 0.55; dots.opacity = 0
+            body.opacity = 0.9; dots.opacity = 0
         case .offline:
             body.opacity = 0.3; dots.opacity = 0
         case .listening:

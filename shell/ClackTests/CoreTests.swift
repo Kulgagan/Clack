@@ -253,6 +253,69 @@ import Testing
     }
 }
 
+@Suite struct SettingsPaneTests {
+    @Test func settingsOpenOnTheirPane() {
+        #expect(AppMatch.settingsURL("Bluetooth settings")?.absoluteString == "x-apple.systempreferences:com.apple.BluetoothSettings")
+        #expect(AppMatch.settingsURL("System Settings > Sound")?.absoluteString.hasSuffix("Sound-Settings.extension") == true)
+        #expect(AppMatch.settingsURL("Wi-Fi settings")?.absoluteString.hasSuffix("wifi-settings-extension") == true)
+        #expect(AppMatch.settingsURL("System Settings") == nil)  // just the app
+        #expect(AppMatch.settingsURL("Battery") == nil)          // could be an app of that name
+    }
+}
+
+@Suite struct LabelMatchTests {
+    @Test func theSameControlUnderASlightlyDifferentName() {
+        #expect(LabelMatch.same("Export as PDF…", "export as pdf"))
+        #expect(LabelMatch.same("Inbox (12)", "Inbox (13)"))
+        #expect(LabelMatch.same("Quarterly planning", "Quarterly p1anning"))  // one letter misread
+        #expect(LabelMatch.same("A very long label that was cut at sixty", "A very long label that was cut at sixty characters here"))
+    }
+
+    @Test func differentControlsNeverMatch() {
+        for (a, b) in [("Delete", "Duplicate"), ("Send", "Save"), ("On", "Off"), ("Reply", "Reply All"), ("Light", "Dark"), ("Delete", "")] {
+            #expect(!LabelMatch.same(a, b), "\(a) / \(b)")
+        }
+    }
+}
+
+@Suite struct FrameGridTests {
+    /// A grey frame with some rectangles painted white.
+    static func frame(_ rects: [(Int, Int, Int, Int)], w: Int = 160, h: Int = 100) -> FrameGrid {
+        var px = [UInt8](repeating: 40, count: w * h)
+        for (x, y, rw, rh) in rects { for j in y..<(y + rh) { for i in x..<(x + rw) { px[j * w + i] = 250 } } }
+        return FrameGrid(width: w, height: h, pixels: px)
+    }
+
+    @Test func nothingChangedMeansNothingToRead() {
+        let a = Self.frame([(10, 10, 20, 8)])
+        #expect(a.changedFraction(from: a) == 0 && a.changedBoxes(from: a).isEmpty)
+    }
+
+    @Test func aMenuOpeningIsOneSmallArea() throws {
+        let boxes = Self.frame([(40, 0, 30, 50)]).changedBoxes(from: Self.frame([]))
+        let b = try #require(boxes.first)
+        #expect(boxes.count == 1 && b.x1 <= 0.25 && b.x2 >= 0.4375 && b.area < 0.15)
+    }
+
+    @Test func farApartChangesStayApartUpToTheLimit() {
+        let many = Self.frame((0..<8).map { ($0 * 20, ($0 % 2) * 80, 6, 6) })
+        #expect(many.changedBoxes(from: Self.frame([]), limit: 4).count == 4)
+        #expect(Self.frame([(0, 0, 8, 8), (150, 90, 8, 8)]).changedBoxes(from: Self.frame([])).count == 2)
+    }
+
+    @Test func anotherSizeIsAllNew() {
+        #expect(Self.frame([], w: 80).changedBoxes(from: Self.frame([])) == [FrameGrid.Box(x1: 0, y1: 0, x2: 1, y2: 1)])
+    }
+
+    @Test func linesInAChangedAreaAreReplacedAndTheRestKept() {
+        let old = [ScreenTextItem(text: "Title", frame: [10, 10, 80, 16]), ScreenTextItem(text: "Wi-Fi off", frame: [100, 200, 90, 16])]
+        let area = ScreenLines.grow([150, 204, 10, 6], over: old, pad: 2, width: 800, height: 600)
+        #expect(area[0] <= 100 && area[0] + area[2] >= 190)  // the whole line, not half of it
+        let now = ScreenLines.replace(old, in: [area], with: [ScreenTextItem(text: "Wi-Fi on", frame: [100, 200, 86, 16])])
+        #expect(now.map(\.text) == ["Title", "Wi-Fi on"])
+    }
+}
+
 @Suite struct DataItemTests {
     @Test func wireTimesRoundTripInLocalTime() throws {
         let tz = TimeZone(identifier: "America/Toronto")!

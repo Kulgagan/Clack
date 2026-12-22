@@ -121,18 +121,6 @@ def test_sanitizer():
     assert s == "Bold text, see the link and code item"
 
 
-def test_xml_tool_call_parsing():
-    from clack_brain.llm.engine import parse_xml_tool_calls
-
-    text = ("I'll add that.\n<tool_call>\n<function=add_reminder>\n<parameter=title>\nCall the dentist\n</parameter>\n"
-            "<parameter=due>\n2026-11-24T10:00\n</parameter>\n</function>\n</tool_call>")
-    clean, calls = parse_xml_tool_calls(text)
-    assert clean == "I'll add that."
-    assert calls[0].name == "add_reminder"
-    assert calls[0].arguments == {"title": "Call the dentist", "due": "2026-11-24T10:00"}
-    _, calls = parse_xml_tool_calls("<tool_call><function=scroll><parameter=dy>-300</parameter></function></tool_call>")
-    assert calls[0].arguments == {"dy": -300}
-
 
 # ------------------------------------------------- which sentence a tag belongs to
 from clack_brain.turn import sentence_for_tag  # noqa: E402

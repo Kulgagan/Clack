@@ -3,8 +3,8 @@
 // Calls: AX helpers, AXUIElementCopyMultipleAttributeValues, AXUIElementSetAttributeValue
 //     (AXManualAccessibility for Electron apps).
 // Needs: Accessibility permission; the display geometry (Core/DisplayMap.swift).
-// Used by: App/TurnController.swift (turn.ax_snapshot and agent capture.result; keeps the
-//     id -> element map for drive-mode presses), App/MenuBarController.swift (eval capture).
+// Used by: App/TurnController.swift (turn.ax_snapshot), Capture/ScreenReader.swift and
+//     Control/DriveSession.swift (what can be clicked now, and the id -> element map for presses), App/MenuBarController.swift (eval capture).
 //     The brain snaps points to these in brain/clack_brain/vision/snap.py.
 
 import ApplicationServices
@@ -50,6 +50,15 @@ enum AXSnapshot {
                 roots.append(item)
             }
         }
+        // A context menu or an open pop-up is not under the window: the focused element is in it (or is it).
+        if var n = AX.element(app, kAXFocusedUIElementAttribute as String) {
+            for _ in 0..<4 {
+                if AX.string(n, kAXRoleAttribute as String) == (kAXMenuRole as String) { roots.append(n); break }
+                guard let p = AX.element(n, kAXParentAttribute as String) else { break }
+                n = p
+            }
+        }
+        for m in AX.children(app) where AX.string(m, kAXRoleAttribute as String) == (kAXMenuRole as String) { roots.append(m) }
         let displayRect = CGRect(x: display.x, y: display.y, width: display.width, height: display.height)
         var out: [AXElementInfo] = []
         var refs: [Int: AXUIElement] = [:]

@@ -29,8 +29,7 @@ Calls: mlx_vlm.load (model + processor), mlx.core, mlx_lm.sample_utils.make_samp
 Needs: a local MLX model folder (path from config/models.toml, e.g.
     ~/models/Qwen3.5-9B-mlx-4bit) and an Apple Silicon Mac.
 Used by: llm/factory.make_engine; then turn.py (staged talk turns, fork for
-    grounding), dictation/cleanup.py, scene3d/generate.py, memory/summarize.py and
-    agents (complete / chat_tools).
+    grounding), dictation/cleanup.py, scene3d/generate.py, memory/summarize.py.
 """
 
 from __future__ import annotations
@@ -746,7 +745,8 @@ class MLXEngine:
         return logits
 
     # ------------------------------------------------------------- Engine API
-    async def open_conversation(self, l1: list[ChatMessage], stable_prefix: str | None = None) -> ConvHandle:
+    async def open_conversation(self, l1: list[ChatMessage], stable_prefix: str | None = None,
+                                keep: bool = True) -> ConvHandle:
         """Create a conversation and prefill L1 (pinned checkpoint at its end).
 
         L1 (about 1,800 tokens, 10 to 15 s to prefill on the 9B) is mostly the same from one conversation
@@ -755,7 +755,7 @@ class MLXEngine:
         system prompt before anything that changes (the user's memory), when only that changed. The
         stable part is also kept on disk (prefix_dir) for the next launch; it holds no user data. The
         prefill is always split where the stable part ends, so a fresh start and a kept start give
-        the same cache.
+        the same cache. keep=False: a side conversation (the act loop) that must not replace the kept L1.
 
         Calls: _render_warm, _stable_split, _load_prefix_file, _state_from_prefix, _prefill,
             _keep_prefix, prompt_cache.save, _add_checkpoint.
@@ -780,7 +780,7 @@ class MLXEngine:
                 self._prefixes["stable"] = stable
             await self._prefill(st, r, stats, PRIO_PREFILL)
             await self.worker.run(lambda: self._add_checkpoint(st, pinned=True), PRIO_PREFILL)
-            if st.keys:
+            if st.keys and keep:
                 self._prefixes["full"] = await self.worker.run(lambda: self._keep_prefix(st), PRIO_PREFILL)
             conv.last_stats = stats
         if stable is not None and self.prefix_dir is not None:  # written once the conversation is ready, never waited for
@@ -1008,7 +1008,7 @@ class MLXEngine:
             if logits is None:
                 raise RuntimeError("no logits after prefill")
             # Checkpoint the end of the prompt: the next call in a multi-step exchange
-            # (agent tool loop, 3D repair round) starts with this exact prefix.
+            # (the act loop, 3D repair round) starts with this exact prefix.
             await self.worker.run(lambda: self._add_checkpoint(st), prio)
             sampler = self._make_sampler(params)
             generated: list[int] = []
@@ -1104,7 +1104,7 @@ class MLXEngine:
         return tok_i, (nxt, seen)
 
     async def _side_state(self) -> _ConvState:
-        """The side cache that complete(), prewarm() and chat_tools() share, created on first use, with
+        """The side cache that complete() and prewarm() share, created on first use, with
         its cancel flag cleared. Calls: _new_state. Needs: the caller to hold _complete_lock."""
         if self._complete_state is None:
             self._complete_state = await self.worker.run(self._new_state, PRIO_BACKGROUND)
@@ -1168,26 +1168,6 @@ class MLXEngine:
                 await self._warm_system(st, system, PRIO_PREFILL)
         except Exception:  # noqa: BLE001
             log.debug("prewarm failed", exc_info=True)
-
-    async def chat_tools(self, messages: list[ChatMessage], tools: list[dict], params: GenParams):
-        """One model step with tools. Returns (text, tool_calls). Stateless like complete().
-
-        The chat template renders the tools; <tool_call> XML is parsed from the output.
-
-        Calls: _side_state, _generate (with tools), llm.engine.parse_xml_tool_calls.
-        Needs: tool schemas from agents/tools; used by agents/loop.py.
-        """
-        from .engine import parse_xml_tool_calls
-
-        async with self._complete_lock:
-            st = await self._side_state()
-            out = []
-            async for piece in self._generate(st, list(messages), params, None, PRIO_BACKGROUND, tools=tools):
-                out.append(piece)
-            text = "".join(out)
-        if "</think>" in text:
-            text = text.split("</think>", 1)[1]
-        return parse_xml_tool_calls(text)
 
     # ------------------------------------------------------------- utilities
     def count_tokens(self, text: str) -> int:

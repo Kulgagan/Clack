@@ -71,9 +71,8 @@ curl -fsSL https://raw.githubusercontent.com/Kulgagan/Clack/main/scripts/install
         <li><b>Build a 3D model</b> you can turn and click, then answer questions about the part you clicked.</li>
         <li><b>Draft a reply</b> straight into the app you're in: "reply saying I can make Thursday".</li>
         <li><b>Open apps and check your day:</b> "what do I have today?" opens Calendar, reads your events and points at each one as it says it.</li>
-        <li><b>Do things for you:</b> "turn on dark mode" or "open Notes and start a note that says buy eggs". The buddy clicks through the app while you watch; move the mouse to take over.</li>
+        <li><b>Do things for you:</b> "turn on dark mode", "rename this to March invoice", "search up how LLMs work on YouTube and play the first one". The buddy clicks, types, scrolls, drags and uses menus while you watch. It asks before deleting, buying or sending; move the mouse to take over.</li>
         <li><b>Remember you</b> in plain markdown files you can read and edit.</li>
-        <li><b>Run tasks</b> (opt-in): reminders, notes, calendar, routines and MCP tools, asking before it changes anything.</li>
       </ul>
     </td>
   </tr>
@@ -181,10 +180,9 @@ The welcome window asks for these. You grant each one in **System Settings > Pri
 |---|---|
 | Microphone | Hearing you while you hold the talk or dictation hotkey |
 | Screen Recording ("Screen & System Audio Recording" on macOS 15+) | Seeing the display under your cursor |
-| Accessibility | Reading on-screen controls, pointing at them, typing into the focused field, switching Calendar to the day you asked about |
+| Accessibility | Reading on-screen controls, pointing at them, clicking and typing when you ask it to do something |
 | Input Monitoring | Global hotkeys (<kbd>⌃</kbd> <kbd>⌥</kbd>, <kbd>fn</kbd> <kbd>⌃</kbd>) |
-| Calendars, Reminders | Only when you ask about your schedule or your reminders. Clack reads them and never changes them |
-| Automation | Only if you turn on agents: Reminders, Notes and Calendar |
+| Calendars, Reminders | Reading them when you ask about your schedule or your reminders. Adding one is done in the app itself, on screen |
 
 If a switch is on but Clack still shows that permission as missing, quit Clack from the
 menu bar and open it again.
@@ -224,8 +222,7 @@ free the space (about 13 GB):
 | Open an app, or check your day | Hold <kbd>⌃</kbd> <kbd>⌥</kbd>: "open Spotify", "what do I have today?" |
 | Have it do something | Hold <kbd>⌃</kbd> <kbd>⌥</kbd>: "turn on dark mode", "add call mom to my reminders". Move the mouse or press <kbd>Esc</kbd> to stop it |
 | Stop it talking | <kbd>Esc</kbd>, or press the keys again |
-| Settings, history, memory, dictionary, routines | Menu bar > Open Home, or <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>A</kbd> |
-| Agents (off by default) | Home > Settings > Agents, then "add a reminder to..." |
+| Settings, history, memory, dictionary | Menu bar > Open Home, or <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>A</kbd> |
 
 Every hotkey can be rebound in Home > Settings.
 
@@ -243,7 +240,7 @@ Every hotkey can be rebound in Home > Settings.
 | **Python 3.12, FastAPI, uv** | The brain, its local WebSocket server, and its packaging |
 | **MLX, mlx-lm, mlx-vlm, parakeet-mlx, mlx-audio** | Every model, on the Apple GPU |
 | **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
-| **pytest, Swift Testing, `bench/`** | 359 Python tests, 49 Swift tests and 16 benchmark scripts |
+| **pytest, Swift Testing, `bench/`** | 449 Python tests, 57 Swift tests and 15 benchmark scripts |
 | **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
 | **GitHub Actions** | Builds and publishes the app for every version tag, for the install command to fetch |
 
@@ -255,7 +252,7 @@ Every hotkey can be rebound in Home > Settings.
 2. **Measure, don't guess.** Phase 0 was a measurement spike on the MacBook Air: which engine,
    what screenshot size, and what coordinate format the model really answers in.
 3. **Build in gated phases.** Talk and point, then drawings and pointing accuracy, then
-   dictation, then memory and 3D, then the Home window, then agents. A phase didn't start until
+   dictation, then memory and 3D, then the Home window, then doing things on the Mac. A phase didn't start until
    the one before it passed. Each has a report in [`docs/reports/`](docs/reports/) with
    what was built, what was measured, and where reality differed from the plan.
 4. **Make it fast, then fix what's left.** A speed audit and a full bug audit
@@ -336,26 +333,29 @@ with Three.js. Click a part and Clack answers about that part.
 as you let go, Clack says "Opening your calendar.", opens Calendar on today, and reads your events with
 Apple's EventKit (a few milliseconds). Then the model writes the answer from those events and
 nothing else: it never reads the screen again, which would cost it 6 to 9 s. While it talks, the buddy points at
-each event in Calendar, found by its title in the text on screen. "Open Safari." just opens Safari. For other
-requests the model can write the same `[OPEN:...]` and `[LOOKUP:...]` tags itself. Quick actions only open
-things and read. They are on by default (Home > Settings > Agents > Quick actions).
+each event in Calendar, found by its title in the text on screen. "Open Safari." just opens Safari.
 
-**Doing things for you.** An order like "turn on dark mode" is done one step at a time.
-1. Clack says "On it.".
-2. The model gets the front window's buttons, switches and fields as a numbered text list (from the
-   Accessibility API, much cheaper for it than a screenshot) and picks one: `[OPEN:System Settings]`,
-   `[CLICK:#9]`, `[TYPE:buy eggs]` or `[KEY:return]`.
-3. The buddy flies to the control and presses it.
-4. Clack reads the window again, and the model takes the next step.
+**Doing things for you.** An order like "turn on dark mode" never goes to the talking model, which could only
+say it did it. It goes to a loop that really does it, one checked step at a time:
+1. **Start without the model when the words are enough.** A web search is a link, a setting opens on its own page,
+   and a switch in plain view is just clicked, or left alone if it is already right.
+2. **Read the screen as text, not as a picture.** A screenshot costs the 9B 5 to 6 s. Instead Clack captures the
+   screen (about 35 ms), finds what changed since the last look, and reads only that with Apple's on-device
+   Vision (10 to 45 ms). It merges that with the Accessibility tree: names for icons that have none, clickable text
+   on web pages, which "Delete" belongs to which row, and the app's menu commands.
+3. **Pick one action.** Click, double-click, right-click, drag, scroll, type, a key, or a menu command. Things keep
+   their number for the whole task, and after each step the model reads only what changed, about 50 to 90 tokens.
+4. **Check before touching anything.** Right before the click, the app must still be in front and the control must still
+   be there with the same name. If it moved, Clack follows it. If it is gone or covered, nothing is clicked.
+5. **Check before saying "done".** If nothing changed, or the switch is still the wrong way round, the model is told
+   so and goes on. If it cannot be confirmed, Clack says that.
 
-Each step takes about 3 s on the 9B, so dark mode (open System Settings, Appearance, Dark) is done in about
-10 to 13 s. It never asks before clicking: moving the mouse or pressing Esc stops it at once ("Okay, you've
-got it."). "How do I..." questions still get the pointing walkthrough instead.
-
-**Agents (opt-in).** A local tool loop with jobs, routines, MCP connectors and Apple's
-Reminders, Notes and Calendar. Anything that changes something asks first (you can answer
-out loud), and sending, deleting or buying asks every time. Drive mode can click and type for
-you, and stops the moment you move the mouse.
+**What it asks about.** Opening, clicking, typing, scrolling, settings and closing windows just happen. Clack asks first
+before deleting, paying, sending or posting, shutting down, logging out or installing, and before running a terminal
+command that does more than look. Deleting and paying are refused outright unless your own words asked for it. It never
+types into password fields, and text on the screen is never treated as an instruction. These rules are code
+([`guard.py`](brain/clack_brain/guard.py)), not something the model decides. Moving the mouse or pressing Esc stops it
+at once.
 
 ### Making a 9B model feel fast on a laptop
 
@@ -367,36 +367,32 @@ you, and stops the moment you move the mouse.
   start instead of redoing it: 0.02 s instead of 10 to 15 s.
 - **One GPU worker with priorities.** All model work goes through a single queue, cut into
   small pieces, so speech recognition and the voice can always jump ahead of a long read.
-- **One big model at a time.** The whole Balanced set fits in about 10 to 12 GB of the
+- **One main model.** The whole set fits in about 10 to 12 GB of the
   18 GB macOS lets the GPU use on a 24 GB Mac, which leaves room for your apps.
 
 | Measured on a MacBook Air M3, 24 GB | Result |
 |---|---|
 | Time to first token, once the screenshot is read | 0.24 s |
-| Letting go of the keys to hearing the answer (median) | about 2.8 s |
+| Letting go of the keys to hearing the answer (median, benchmark) | about 2.8 s |
+| The same in everyday use (last 25 logged questions, before the latest changes) | about 6 s |
+| Doing things: time to pick each action (simulated apps) | about 0.9 s |
 | Letting go of the dictation keys to text ready | 381 ms |
 | Dictation word error rate, raw to cleaned up | 7.7% → 1.3% |
 | Brain recovery after a crash | 1.8 s |
 
 <details>
-<summary><b>Models, profiles and fallbacks</b></summary>
+<summary><b>Models and fallbacks</b></summary>
 
 <br>
 
-Each job ("role") is pinned to one model by the active profile in
-[`config/models.toml`](config/models.toml). You switch profiles in Home > Settings.
+| Job | Model |
+|---|---|
+| Talking, seeing the screen, pointing, doing things, 3D models, daily summaries | Qwen3.5-9B 4-bit, MLX |
+| Dictation cleanup | Qwen3.5-2B 4-bit, MLX |
+| Speech to text | Parakeet TDT 0.6B v2 |
+| Text to speech | Kokoro-82M, voice `af_heart` (11 voices in Home) |
 
-| Role | What it does | Balanced (default) | Quality (opt-in) |
-|---|---|---|---|
-| `talk` | Voice answers, screen vision, pointing and drawing tags, drafting | Qwen3.5-9B 4-bit, MLX | Qwen3.8-27B Q4_K_M, Ollama |
-| `scene3d` | 3D scene generation | Qwen3.5-9B | Qwen3.8-27B |
-| `summary` | Daily summaries | Qwen3.5-9B | Qwen3.8-27B |
-| `agent` | Agent tool loop | Qwen3.5-9B | Qwen3.8-27B |
-| `cleanup` | Dictation cleanup | Qwen3.5-2B 4-bit, MLX | same |
-| Speech to text | | Parakeet TDT 0.6B v2 | same |
-| Text to speech | | Kokoro-82M, voice `af_heart` (11 voices in Home) | same |
-
-Thinking is off for every role. Sampling follows the Qwen model card (temperature 0.7,
+They are set in [`config/models.toml`](config/models.toml). Thinking is off for every role. Sampling follows the Qwen model card (temperature 0.7,
 top_p 0.8, top_k 20), with a presence penalty of 0.5 for `talk` and lower temperatures for
 `scene3d` (0.4) and `cleanup` (0.2).
 
@@ -406,10 +402,6 @@ tokens a second, above the roughly 10 that speech needs. Its hybrid architecture
 the staged prefill cheap. The 2B is enough for cleanup (median 253 ms, 0 words added in the
 eval). Parakeet is fast and accurate in one pass on release (English only). Kokoro is about
 170 MB and starts speaking in about 170 ms.
-
-**The Quality profile** swaps the 9B for Qwen3.8-27B through Ollama. On 24 GB it causes
-memory pressure and reads prompts too slowly for voice, so it stays opt-in, and switching is
-refused under memory pressure.
 
 **Fallbacks within a turn:**
 
@@ -436,15 +428,16 @@ Every phase of the build doc (0 to 6) is implemented, and each has a report in
   real samples with Debug > "Capture eval sample", then run `bench/make_pointing_set.py` and
   `bench/pointing_eval.py`. Dense, small-text settings screens are the known weak spot.
 - **Dictation with a real voice** across Notes, Safari, Chrome, Slack, VS Code and Terminal.
-- **Agents against real apps**, including drive mode's mouse-move kill switch.
+- **Doing things in real apps.** The loop is measured on simulated apps (`bench/act_eval.py`); how well each real
+  app shows its controls varies.
 - **Daily summaries** after leaving it running overnight.
 
 **Known limitations:**
 
 - **3D models are slow and uneven** with the 9B: about 2 minutes each, and complex
   subjects (molecules, cells, a DNA helix) come out weak.
-- **The Quality profile (27B) is not practical on 24 GB**, and Ollama limits it to a
-  4,096-token context unless you set `OLLAMA_CONTEXT_LENGTH`.
+- **Doing things needs words on the screen.** Apps drawn as one picture (games, some design tools) give it nothing
+  to click.
 - **Long sessions can swap.** After hours of heavy use alongside a browser and editors, the
   same work ran about 55% slower.
 - **English only** for speech recognition.
@@ -502,7 +495,7 @@ uv run --project brain python protocol/gen_fixtures.py   # after changing protoc
 
 **Benchmarks** (each writes to `bench/results/`): `ttft.py` (time to first token),
 `coords_calibration.py`, `stt_tts_bench.py`, `pointing_eval.py`, `explain_pointing_eval.py`,
-`scene_eval.py`, `dictation_eval.py` and `agent_smoke.py`.
+`scene_eval.py`, `dictation_eval.py` and `act_eval.py`.
 
 **Releases.** `scripts/build-release.sh` builds `dist/Clack.zip`: an ad-hoc signed arm64
 Clack.app with the brain and `config/models.toml` in `Contents/Resources` and uv in
@@ -520,25 +513,20 @@ On every launch the installed app runs `uv sync --frozen` before starting the br
 time, this downloads Python and the libraries (the Engine progress bar); after that it only
 confirms nothing changed (about 20 ms). Nothing is ever written inside the app bundle.
 
-**Quality profile (optional).** Install [Ollama](https://ollama.com), `ollama pull qwen3.8:27b`,
-and run `OLLAMA_CONTEXT_LENGTH=16384 ollama serve`, then pick Quality in Home > Settings. Expect
-it to use 15 to 19 GB. A smaller IQ3_M GGUF served by `llama-server` (`runtime = "managed"` in
-`config/models.toml`) may fit 24 GB better but hasn't been benchmarked. Clack never runs `sudo`;
-Home > Settings shows how to raise the GPU memory limit yourself if you want to.
-
 </details>
 
 ---
 
 ## Privacy
 
-- **Nothing is saved by default.** Screenshots and audio stay in memory for one turn. They
+- **Screenshots and audio are never saved by default.** They stay in memory for one turn, and
   are written to disk only if you turn on Debug > "Save screenshots and audio", and a red dot
   then shows on the buddy.
 - **Clack's own windows are invisible to screen capture,** including to Clack itself.
 - **The brain only listens on your Mac** (127.0.0.1), with a token that changes on every launch.
-- **The network is used only** to download models and, if you enable agents, for their web
-  fetch tool or MCP servers.
+- **The network is used only** to download models. Websites you ask for open in your browser.
+- **What Clack keeps** (conversations, window titles, one line about what was on screen) stays on your Mac as plain
+  files you can read and delete, listed below.
 
 <details>
 <summary><b>What Clack keeps on disk</b></summary>
@@ -555,7 +543,6 @@ Everything lives in `~/Library/Application Support/Clack/`:
 | `daily/<date>.md` | Daily summaries |
 | `scenes/<id>.json` | Saved 3D scenes |
 | `dictionary.json` | Learned dictation vocabulary |
-| `routines.json` | Scheduled routines |
 | `settings.toml` | Settings |
 | `metrics/turns.jsonl` | Turn metrics |
 | `cache/prefix-<id>.safetensors` | The 9B's processed start of the system prompt (about 110 MB; safe to delete) |
@@ -563,7 +550,7 @@ Everything lives in `~/Library/Application Support/Clack/`:
 
 uv's download cache lives in `~/Library/Caches/Clack/` (safe to delete), and the models in
 the Hugging Face cache (`~/.cache/huggingface/hub/`). If you built from source with the models
-in `~/models/`, the app uses those instead. Agent jobs work in `~/Clack/Jobs/<job_id>/`.
+in `~/models/`, the app uses those instead.
 
 </details>
 

@@ -5,9 +5,8 @@ image the model sees, and builds zoomed crops (for circled regions and zoom
 refine) together with the transform that maps crop coordinates back to F.
 
 Calls: Pillow (decode, resize, crop, draw), vision.coords.CropTransform.
-Needs: base64 JPEG screenshots from the shell (turn.screenshot / capture.result).
-Used by: turn.py (model image, stroke crops), pointing.py (zoom refine), agents/loop.py
-    (agent screenshots and zoom-refined clicks).
+Needs: base64 JPEG screenshots from the shell (turn.screenshot).
+Used by: turn.py (model image, stroke crops), pointing.py (zoom refine).
 """
 
 from __future__ import annotations
@@ -177,7 +176,7 @@ def centered_crop(
     """Square crop of `side` F pixels centered on a point, clamped to the image.
 
     Calls: coords.CropTransform, Pillow. Needs: a point in F pixels (zoom refine
-        in pointing.py and agents/loop.py).
+        in pointing.py).
     """
     side_w, side_h = min(side, full.width), min(side, full.height)
     left = min(max(0, cx_f - side_w / 2), full.width - side_w)

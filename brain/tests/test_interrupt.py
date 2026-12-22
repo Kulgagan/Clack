@@ -15,7 +15,7 @@ import numpy as np
 
 from clack_brain import protocol as P
 from clack_brain.llm.engine import GenerationCancelled, MarkId
-from clack_brain.turn import AGENTS_OFF_LINE, Turn, TurnOrchestrator
+from clack_brain.turn import Turn, TurnOrchestrator
 
 FIXTURES = Path(__file__).parents[2] / "protocol" / "fixtures"
 REPLY = "Open the Displays settings. Then turn on Night Shift at the bottom. It warms the colors at night."
@@ -85,7 +85,6 @@ class Brain:
         self.models = MM()
         self.settings = type("S", (), {"get": lambda self, k, d=None: d})()
         self.sent: list = []
-        self.agents = None
 
     async def send(self, m):
         self.sent.append(m)
@@ -185,14 +184,9 @@ class Brain2(Brain):
         self.models.ready.set()
         self.models.stt = None
         self.spoken: list[str] = []
-        self.agents_started = 0
 
     async def speak(self, text):
         self.spoken.append(text)
-
-    def _ensure_agents(self):
-        self.agents_started += 1
-        raise AssertionError("agents must not start while they are off")
 
 
 def begin_msg(turn_id="t1", mode="type"):
@@ -368,36 +362,3 @@ def test_abandon_cancels_nothing_when_the_turn_reads_nothing():
         return eng
 
     assert asyncio.run(go()).cancelled == 0
-
-
-def test_typed_agent_request_while_agents_are_off_is_answered_without_starting_them():
-    async def go():
-        eng = Engine2()
-        b, o, finished = setup(eng, {"voice.tts_enabled": False})  # captions only: the fake speaker never drains
-        t = typed_turn(o, text="agent, book a table for two")
-        t.gen_task = asyncio.create_task(o._run_reply(t))
-        await asyncio.wait_for(t.gen_task, 3)
-        return b, eng
-
-    b, eng = asyncio.run(go())
-    assert b.agents_started == 0 and eng.generated == 0
-    assert [m.text for m in b.sent if isinstance(m, P.AssistantSentence)] == [AGENTS_OFF_LINE]
-    assert statuses(b)[-1] == "idle"
-
-
-def test_agent_tag_while_agents_are_off_does_not_start_them():
-    async def go():
-        b, o, _ = setup(Engine2())
-        del o._finish  # the real one
-        t = typed_turn(o)
-        t.agent_tasks = ["remind me at 5"]
-        b.memory = type("M", (), {"log_turn": lambda *a: None, "log_metrics": lambda *a: None,
-                                  "log_screen": lambda *a: None})()
-        b.models.profile = "balanced"
-        await o._finish(t, None, b.models.spec("talk"))
-        if o._history_task:
-            o._history_task.cancel()
-        return b
-
-    b = asyncio.run(go())
-    assert b.agents_started == 0 and b.spoken == [AGENTS_OFF_LINE]

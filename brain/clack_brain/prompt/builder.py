@@ -25,10 +25,6 @@ from ..vision.coords import coord_spec, format_model_number
 
 PROMPT_DIR = Path(__file__).parent
 
-AGENT_RULE = (
-    "\nAgents:\n- If they ask you to do a multi-step task on their computer (create, organize, research, "
-    "schedule), reply in one sentence and add [AGENT:clear task description].\n"
-)
 AX_RULE = (
     "- Image 1 may come with a list of on-screen elements like #12 button \"Export\" @ 1180,44. "
     "To point at one of them, you can write [POINT:#12] instead of coordinates.\n"
@@ -135,16 +131,15 @@ def build_l1(
     profile_md: str,
     volatile_md: str,
     daily: list[str],
-    agents_enabled: bool = False,
     ax_in_prompt: bool = False,
     models_3d: bool = False,
 ) -> ChatMessage:
-    """Fill system_prompt.md: example points, coordinate spec, optional AX / agent rules, diagram (or 3D) rule,
+    """Fill system_prompt.md: example points, coordinate spec, optional AX rule, diagram (or 3D) rule,
     memory, daily summaries.
 
     Calls: load_prompt("system_prompt.md"), example_xy, vision.coords.coord_spec, clip_chars.
     Needs: PROFILE.md / VOLATILE.md / daily summaries (memory/store.py), the
-        coord format (llm/profiles.py) and the agents.enabled / pointing.ax_in_prompt / visuals.models_3d settings.
+        coord format (llm/profiles.py) and the pointing.ax_in_prompt / visuals.models_3d settings.
     """
     tpl = load_prompt("system_prompt.md")
     wi, hi = image_size or (None, None)
@@ -152,7 +147,6 @@ def build_l1(
     text = (
         example_xy(tpl, coord_format, wi, hi).replace("{COORD_SPEC}", spec)
         .replace("{AX_RULE}", AX_RULE if ax_in_prompt else "")
-        .replace("{AGENT_RULE}", AGENT_RULE if agents_enabled else "")
         .replace("{VISUAL_RULE}", SCENE3D_RULE if models_3d else DIAGRAM_RULE)
         .replace("{PROFILE}", clip_chars(profile_md.strip() or "(nothing yet)", 300))
         .replace("{VOLATILE}", clip_chars(volatile_md.strip() or "(nothing yet)", 300))

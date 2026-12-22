@@ -7,9 +7,9 @@ OpenAI message format.
 
 Calls: Pillow (image decode/encode), hashlib, base64.
 Needs: nothing from other Clack files.
-Used by: llm/mlx_engine.py and llm/openai_compat.py (implement Engine), and by
+Used by: llm/mlx_engine.py (implements Engine), and by
     every caller that builds prompts: turn.py, prompt/builder.py, vision/ground.py,
-    dictation/cleanup.py, scene3d/generate.py, memory/summarize.py, agents/*.
+    dictation/cleanup.py, scene3d/generate.py, memory/summarize.py.
 """
 
 from __future__ import annotations
@@ -145,7 +145,6 @@ class GenParams:
     presence_penalty: float = 0.0
     stop: list[str] = field(default_factory=list)
     timeout_s: float | None = None
-    reasoning_effort: str | None = None  # Qwen3.8 only, agent role
     enable_thinking: bool = False
     urgent: bool = False  # MLX complete(): run at talk priority, alongside a reply (pointing zoom)
     answer_prefix: str = ""  # MLX: the reply starts with this text (not yielded); grounding's JSON box
@@ -214,7 +213,8 @@ class Engine(Protocol):
     name: str
     supports_json_schema: bool
 
-    async def open_conversation(self, l1: list[ChatMessage], stable_prefix: str | None = None) -> ConvHandle:
+    async def open_conversation(self, l1: list[ChatMessage], stable_prefix: str | None = None,
+                                keep: bool = True) -> ConvHandle:
         """Start a conversation with the L1 system prompt; stable_prefix is the start of the system
         prompt that rarely changes (MLX keeps its cache). Calls/Needs: implementation-defined."""
         ...
@@ -249,42 +249,6 @@ class Engine(Protocol):
         ...
 
 
-def tool_schema(name: str, description: str, params: dict, required: list[str] | None = None) -> dict:
-    """OpenAI-style function tool definition.
-
-    Calls: nothing. Needs: nothing; used by agents/tools/builtin.py and mcp_client.py.
-    """
-    return {"type": "function", "function": {"name": name, "description": description,
-            "parameters": {"type": "object", "properties": params, "required": required or []}}}
-
-
-def parse_xml_tool_calls(text: str) -> tuple[str, list[ToolCall]]:
-    """Parse Qwen3.5/3.8 template tool calls:
-    <tool_call><function=NAME><parameter=ARG>VALUE</parameter></function></tool_call>
-    Returns (text without the calls, calls). JSON-looking values are decoded.
-
-    Calls: json, re. Needs: nothing; used by MLXEngine.chat_tools and as the
-        fallback in OpenAICompatEngine.chat_tools.
-    """
-    import json as _json
-    import re as _re
-
-    calls: list[ToolCall] = []
-    for i, m in enumerate(_re.finditer(r"<tool_call>\s*<function=([^>\s]+)>(.*?)</function>\s*</tool_call>", text, _re.S)):
-        args: dict = {}
-        for pm in _re.finditer(r"<parameter=([^>\s]+)>\n?(.*?)\n?</parameter>", m.group(2), _re.S):
-            raw = pm.group(2)
-            try:
-                args[pm.group(1)] = _json.loads(raw)
-            except (ValueError, TypeError):
-                args[pm.group(1)] = raw
-        calls.append(ToolCall(name=m.group(1).strip(), arguments=args, id=f"call_{i}"))
-    clean = _re.sub(r"<tool_call>.*?</tool_call>", "", text, flags=_re.S)
-    # an unterminated call at the end (max tokens) is dropped
-    clean = clean.split("<tool_call>")[0]
-    return clean.strip(), calls
-
-
 def apply_fragment(conv: ConvHandle, fragment: Fragment) -> None:
     """Shared buffering logic: append a fragment to the conversation state.
 
@@ -308,40 +272,3 @@ def full_messages(conv: ConvHandle) -> list[ChatMessage]:
     if conv.open_parts:
         msgs.append(ChatMessage("user", list(conv.open_parts)))
     return msgs
-
-
-def to_openai_messages(messages: list[ChatMessage]) -> list[dict]:
-    """Convert to OpenAI chat format (images as data URLs, tool calls/results as OpenAI fields).
-
-    Calls: ImagePart.data_url, json. Needs: nothing; used by OpenAICompatEngine.
-    """
-    import json as _json
-
-    out: list[dict] = []
-    for m in messages:
-        if m.role == "tool":
-            out.append({"role": "tool", "tool_call_id": m.tool_call_id or "call", "content": m.text()})
-            imgs = [p for p in m.parts if isinstance(p, ImagePart)]
-            if imgs:  # tool messages cannot carry images: attach them in a user message
-                out.append({"role": "user", "content": [{"type": "text", "text": "(screenshot from the last tool call)"}]
-                            + [{"type": "image_url", "image_url": {"url": p.data_url()}} for p in imgs]})
-            continue
-        if m.role == "assistant" and m.tool_calls:
-            out.append({"role": "assistant", "content": m.text() or None, "tool_calls": [
-                {"id": c.id or f"call_{i}", "type": "function", "function": {"name": c.name, "arguments": _json.dumps(c.arguments)}}
-                for i, c in enumerate(m.tool_calls)]})
-            continue
-        if isinstance(m.content, str):
-            out.append({"role": m.role, "content": m.content})
-            continue
-        if all(isinstance(p, TextPart) for p in m.content):
-            out.append({"role": m.role, "content": "".join(p.text for p in m.content)})
-            continue
-        parts = []
-        for p in m.content:
-            if isinstance(p, TextPart):
-                parts.append({"type": "text", "text": p.text})
-            else:
-                parts.append({"type": "image_url", "image_url": {"url": p.data_url()}})
-        out.append({"role": m.role, "content": parts})
-    return out

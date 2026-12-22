@@ -258,31 +258,19 @@ public struct InsertResult: ShellMessage, Codable { public static let type = "in
     public init(turnId: String, ok: Bool, method: String, error: String? = nil) { self.turnId = turnId; self.ok = ok; self.method = method; self.error = error }
 }
 
-/// Shell -> brain: change a setting (e.g. profile from the menu bar).
+/// Shell -> brain: change a setting.
 public struct SettingsChanged: ShellMessage, Codable { public static let type = "settings.changed"
     public var key: String; public var value: JSONValue
     /// Calls: nothing. Needs: nothing.
     public init(key: String, value: JSONValue) { self.key = key; self.value = value }
 }
 
-/// Shell -> brain: answer to an agent permission prompt (once / always / deny).
+/// Shell -> brain: answer to a permission prompt (once / always = for this task / deny).
 public struct PermissionResponse: ShellMessage, Codable { public static let type = "permission.response"
     public var requestId: String; public var decision: String
     enum CodingKeys: String, CodingKey { case requestId = "request_id", decision }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, decision: String) { self.requestId = requestId; self.decision = decision }
-}
-
-/// Shell -> brain: reply to capture.request (agent screenshot and AX elements).
-public struct CaptureResult: ShellMessage, Codable, Sendable { public static let type = "capture.result"
-    public var requestId: String; public var display: TurnDisplay?; public var full: ScreenImage?
-    public var elements: [AXElementInfo]; public var frontmostApp: FrontApp; public var windowTitle: String; public var error: String?
-    enum CodingKeys: String, CodingKey { case requestId = "request_id", display, full, elements, frontmostApp = "frontmost_app", windowTitle = "window_title", error }
-    /// Calls: nothing. Needs: nothing.
-    public init(requestId: String, display: TurnDisplay?, full: ScreenImage?, elements: [AXElementInfo], frontmostApp: FrontApp, windowTitle: String, error: String? = nil) {
-        self.requestId = requestId; self.display = display; self.full = full; self.elements = elements
-        self.frontmostApp = frontmostApp; self.windowTitle = windowTitle; self.error = error
-    }
 }
 
 /// Shell -> brain: outcome of a drive.action (from Control/DriveSession.swift).
@@ -298,20 +286,6 @@ public struct DriveKilled: ShellMessage, Codable { public static let type = "dri
     public var reason: String
     /// Calls: nothing. Needs: nothing.
     public init(reason: String) { self.reason = reason }
-}
-
-/// Shell -> brain: job card buttons (stop, retry, follow_up).
-public struct JobControl: ShellMessage, Codable { public static let type = "job.control"
-    public var jobId: String; public var action: String; public var text: String
-    enum CodingKeys: String, CodingKey { case jobId = "job_id", action, text }
-    /// Calls: nothing. Needs: nothing.
-    public init(jobId: String, action: String, text: String = "") { self.jobId = jobId; self.action = action; self.text = text }
-    /// Missing text defaults to "". Calls: Decoder. Needs: nothing.
-    public init(from d: Decoder) throws {
-        let c = try d.container(keyedBy: CodingKeys.self)
-        jobId = try c.decode(String.self, forKey: .jobId); action = try c.decode(String.self, forKey: .action)
-        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
-    }
 }
 
 /// Shared: one calendar event or reminder read with EventKit (Control/QuickActions.swift). Times are local
@@ -358,14 +332,29 @@ public struct DataItem: Codable, Equatable, Sendable {
     }
 }
 
+/// Shared: the element that would receive typing now (inside action.result). `secure`: a password field.
+public struct FocusInfo: Codable, Equatable, Sendable {
+    public var role: String; public var secure: Bool; public var frame: [Double]?; public var value: String
+    /// Calls: nothing. Needs: nothing.
+    public init(role: String, secure: Bool = false, frame: [Double]? = nil, value: String = "") {
+        self.role = role; self.secure = secure; self.frame = frame; self.value = value
+    }
+}
+
 /// Shell -> brain: reply to action.request (calendar or reminder items, or what is on screen after
 /// opening an app: AX elements and OCR text, no image). From Control/QuickActions.swift.
 public struct ActionResult: ShellMessage, Codable, Sendable { public static let type = "action.result"
     public var requestId: String; public var ok: Bool; public var items: [DataItem]; public var app: FrontApp
     public var windowTitle: String; public var elements: [AXElementInfo]; public var screenText: [ScreenTextItem]
     public var error: String?
+    /// The front window [x, y, w, h] in display points, its app's menu commands ("File > New Window (cmd+n)"),
+    /// the field that would get typing, and how long the look took.
+    public var windowFrame: [Double]?; public var menus: [String]?; public var focused: FocusInfo?; public var readMs: Int?
+    /// The display all of this is on (the front window's).
+    public var displayId: UInt32?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", ok, items, app, windowTitle = "window_title", elements, screenText = "screen_text", error
+        case windowFrame = "window_frame", menus, focused, readMs = "read_ms", displayId = "display_id"
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, ok: Bool = true, items: [DataItem] = [], app: FrontApp = FrontApp(), windowTitle: String = "",
@@ -388,8 +377,8 @@ public let shellMessageTypes: [String: Decodable.Type] = [
     CardClosed.type: CardClosed.self, Interrupt.type: Interrupt.self,
     DictationEditObserved.type: DictationEditObserved.self, InsertResult.type: InsertResult.self,
     SettingsChanged.type: SettingsChanged.self, PermissionResponse.type: PermissionResponse.self,
-    CaptureResult.type: CaptureResult.self, DriveResult.type: DriveResult.self, DriveKilled.type: DriveKilled.self,
-    JobControl.type: JobControl.self, ActionResult.type: ActionResult.self,
+    DriveResult.type: DriveResult.self, DriveKilled.type: DriveKilled.self,
+    ActionResult.type: ActionResult.self,
 ]
 
 // MARK: - Brain -> Shell
@@ -473,7 +462,7 @@ public struct InsertText: Codable, Sendable { public var turnId: String; public 
 public struct ErrorMsg: Codable, Sendable { public var code: String; public var message: String; public var turnId: String?
     enum CodingKeys: String, CodingKey { case code, message, turnId = "turn_id" }
 }
-/// Brain -> shell: show an agent permission prompt.
+/// Brain -> shell: ask before something that cannot be undone (brain/clack_brain/guard.py).
 public struct PermissionRequest: Codable, Sendable { public var requestId: String; public var title: String; public var detail: String; public var allowAlways: Bool
     enum CodingKeys: String, CodingKey { case requestId = "request_id", title, detail, allowAlways = "allow_always" }
 }
@@ -481,15 +470,15 @@ public struct PermissionRequest: Codable, Sendable { public var requestId: Strin
 public struct RequestRef: Codable, Sendable { public var requestId: String
     enum CodingKeys: String, CodingKey { case requestId = "request_id" }
 }
-/// Brain -> shell: take a screenshot + AX snapshot for the agent.
-public struct CaptureRequest: Codable, Sendable { public var requestId: String; public var wantImage: Bool?
-    enum CodingKeys: String, CodingKey { case requestId = "request_id", wantImage = "want_image" }
-}
-/// Brain -> shell: one drive-mode action.
+/// Brain -> shell: one thing to do on the Mac (Control/DriveSession.swift). `role` and `label` are what the brain
+/// saw at (x, y): the shell checks them again before it clicks. `pid`: the app that must be in front.
 public struct DriveAction: Codable, Sendable { public var requestId: String; public var action: String; public var displayId: UInt32?
-    public var x: Double?; public var y: Double?; public var axId: Int?; public var text: String?; public var combo: String?
-    public var dx: Double?; public var dy: Double?
-    enum CodingKeys: String, CodingKey { case requestId = "request_id", action, displayId = "display_id", x, y, axId = "ax_id", text, combo, dx, dy }
+    public var x: Double?; public var y: Double?; public var axId: Int?; public var role: String?; public var label: String?
+    public var toX: Double?; public var toY: Double?; public var toAxId: Int?; public var toRole: String?; public var toLabel: String?
+    public var text: String?; public var combo: String?; public var path: String?
+    public var dx: Double?; public var dy: Double?; public var pid: Int32?
+    enum CodingKeys: String, CodingKey { case requestId = "request_id", action, displayId = "display_id", x, y, axId = "ax_id", role, label
+        case toX = "to_x", toY = "to_y", toAxId = "to_ax_id", toRole = "to_role", toLabel = "to_label", text, combo, path, dx, dy, pid }
 }
 /// Brain -> shell: a quick action inside a talk turn (brain/clack_brain/actions.py): open an app or website,
 /// read the calendar or reminders (Control/QuickActions.swift), or read the front window's controls for a reply
@@ -498,8 +487,11 @@ public struct ActionRequest: Codable, Sendable {
     public var requestId: String; public var kind: String; public var target: String?
     public var start: String?; public var end: String?; public var view: String?; public var day: String?
     public var displayId: UInt32?; public var withText: Bool?
+    /// open: the browser to open a website in. Looks at the screen: wait this long for it to settle; menus too.
+    public var withApp: String?; public var settleMs: Int?; public var withMenus: Bool?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", kind, target, start, end, view, day, displayId = "display_id", withText = "with_text"
+        case withApp = "with_app", settleMs = "settle_ms", withMenus = "with_menus"
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, kind: String, target: String? = nil, start: String? = nil, end: String? = nil,
@@ -511,10 +503,6 @@ public struct ActionRequest: Codable, Sendable {
 /// Brain -> shell: drive mode on/off (arms the kill switch).
 public struct DriveSessionMsg: Codable, Sendable { public var active: Bool; public var jobId: String?
     enum CodingKeys: String, CodingKey { case active, jobId = "job_id" }
-}
-/// Brain -> shell: agent job card update.
-public struct JobUpdate: Codable, Sendable { public var jobId: String; public var title: String; public var state: String; public var steps: [String]; public var result: String?
-    enum CodingKeys: String, CodingKey { case jobId = "job_id", title, state, steps, result }
 }
 /// Brain -> shell: URL of the Home page.
 public struct HomeURL: Codable, Sendable { public var url: String }
@@ -561,8 +549,8 @@ public enum BrainMessage: Sendable {
     case overlayPoint(OverlayPoint), overlayDraw(OverlayDraw), overlayClear(TurnRef), cardShow(CardShow)
     case sceneShow(SceneShow), sceneFocus(SceneFocus), diagramShow(DiagramShow), diagramFocus(DiagramFocus)
     case insertText(InsertText), error(ErrorMsg)
-    case permissionRequest(PermissionRequest), permissionDismiss(RequestRef), captureRequest(CaptureRequest)
-    case driveAction(DriveAction), driveSession(DriveSessionMsg), jobUpdate(JobUpdate), homeURL(HomeURL), speak(SpeakMsg)
+    case permissionRequest(PermissionRequest), permissionDismiss(RequestRef)
+    case driveAction(DriveAction), driveSession(DriveSessionMsg), homeURL(HomeURL), speak(SpeakMsg)
     case settingsUpdate(SettingsUpdate), modelsProgress(ModelsProgress), actionRequest(ActionRequest)
     case unknown(String)
 
@@ -571,7 +559,7 @@ public enum BrainMessage: Sendable {
         "hello.ack", "status", "stt.partial", "stt.final", "assistant.sentence", "speech.sentence_start", "speech.done",
         "overlay.point", "overlay.draw", "overlay.clear", "card.show", "scene.show", "scene.focus", "diagram.show",
         "diagram.focus", "insert.text", "error",
-        "permission.request", "permission.dismiss", "capture.request", "drive.action", "drive.session", "job.update",
+        "permission.request", "permission.dismiss", "drive.action", "drive.session", 
         "home.url", "speak", "settings.update", "models.progress", "action.request",
     ]
 
@@ -604,10 +592,8 @@ public enum BrainMessage: Sendable {
         case "error": return .error(try dec(ErrorMsg.self))
         case "permission.request": return .permissionRequest(try dec(PermissionRequest.self))
         case "permission.dismiss": return .permissionDismiss(try dec(RequestRef.self))
-        case "capture.request": return .captureRequest(try dec(CaptureRequest.self))
         case "drive.action": return .driveAction(try dec(DriveAction.self))
         case "drive.session": return .driveSession(try dec(DriveSessionMsg.self))
-        case "job.update": return .jobUpdate(try dec(JobUpdate.self))
         case "home.url": return .homeURL(try dec(HomeURL.self))
         case "speak": return .speak(try dec(SpeakMsg.self))
         case "settings.update": return .settingsUpdate(try dec(SettingsUpdate.self))

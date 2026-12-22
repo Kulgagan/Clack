@@ -42,16 +42,11 @@ class ModelSpec:
     engine: str
     path: str | None = None
     repo: str | None = None          # Hub repo to download the weights from when `path` is missing (MLX)
-    base_url: str | None = None
-    model_name: str | None = None
-    runtime: str = "external"
-    managed_cmd: str | None = None
     coord_format: str = "norm1000"
     image_multiple: int = 32
     max_image_side: int = 1280
     context: int = 16384
     sampling: dict[str, Any] = field(default_factory=dict)
-    supports_json_schema: bool = False
     raw: dict[str, Any] = field(default_factory=dict)
 
     @property

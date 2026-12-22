@@ -1332,7 +1332,7 @@ from the Mac (EventKit), and pointing on the opened app uses the text on screen.
 
 ## 23. Clack clicks through apps for you (the act loop), and calendar questions open Calendar
 
-*2026-12-16, not committed yet*
+*2026-12-16*
 
 **What was asked.** After entry 22 the owner asked whether they had anything to do on their calendar.
 Clack answered from the data, but Calendar never came up. They want Clack to open the app on screen, and,
@@ -1413,3 +1413,73 @@ Reminders and Safari are small state machines answering like the shell; the real
 - **Apps that name little through Accessibility** (some Electron apps, canvases) fall back to clicking
   screen text, and the model never sees an image during the loop.
 - **Menus in the menu bar are not listed.** Keyboard shortcuts (`[KEY:cmd+n]`) cover the common ones.
+
+## 24. One model, and doing things that really get done
+
+*2026-12-21, not committed yet*
+
+**What was asked.** Keep only the 9B (plus the small models for dictation, hearing and voice) and drop the agents. Fix
+the audit's issues, above all Clack saying it did things it had not, and clicks landing on the wrong thing. Give the
+model fast text about the screen instead of screenshots, for longer tasks. Scroll, drag, right-click, menus. Ask before
+harmful actions only. A glassy cursor.
+
+**Removed**
+- The agents package (jobs, routines, MCP, web fetch, AppleScript and shell tools), the Quality profile and the
+  Ollama engine, their Home pages, menu items, protocol messages and tests. 10 Python packages fewer.
+- With them went the audit's worst hole: AppleScript `do shell script "rm -rf ..."` ran without asking.
+
+**Doing things** (`brain/clack_brain/act.py`, rewritten)
+- **Its own short conversation** (`prompt/act_prompt.md`, about 640 tokens) and one action per reply, which has to
+  start with "Action:". No refusals, nothing to claim.
+- **Results go back as tool responses.** As plain user messages, Qwen's template re-rendered the earlier steps, and every
+  step read the whole task again (120, 164, 218 ... tokens). Now 40 to 90 per step.
+- **What Clack says comes from what the shell did**, never from the model, until the last sentence. "Done" is
+  checked: nothing done yet, last step failed, nothing changed, or the switch is still wrong -> not accepted.
+- **First steps without the model** (`intent.py`): web searches as links, settings on their own page
+  (`x-apple.systempreferences`), "open X and ...", and switches in view (left alone when already right: the model once
+  turned Bluetooth off and on again).
+- **Orders are recognised in ordinary speech:** greetings, fillers and stutters are cleaned first. If the talk model still
+  claims or refuses an action, that sentence is never spoken and the act loop does it.
+- **An `[OPEN]` in a talk reply is never run.** Text on the screen got the 9B to write one in 1 of 8 replies.
+
+**The screen as text** (`shell/Clack/Capture/ScreenReader.swift`, `brain/clack_brain/screen_context.py`)
+- Capture until it stops moving, compare with the last look, read only what changed with Vision, and take the
+  Accessibility tree, menus and focused field at the same time.
+- Measured on this Mac's own screen (1920 x 1080): first look 543 ms cold (now taken while the user talks), then
+  44 ms when nothing moved, 148 ms with settling. 69 of 72 lines the same as a full read.
+- Merged in the brain: names for nameless icons, clickable text where Accessibility has nothing, "near" for repeated
+  names, fixed numbers for the whole task, only changes after each step, "not on this screen" for missing words.
+
+**Clicks that land** (`Control/DriveSession.swift`, rewritten)
+- Before every click: right app in front, same name still there (followed if it moved, looked up again if the list
+  was rebuilt), nothing of another app on top. Otherwise nothing is clicked and the model is told why.
+- New: double-click, right-click, drag, scroll, menu commands without opening the menu.
+- Typing no longer blocks the main thread, so Esc and the mouse stop it between characters. The mouse brake needs
+  25 pt instead of 5.
+- After an app opens on another display, the look follows its window.
+
+**The guard** (`brain/clack_brain/guard.py`)
+- Asks for: delete, money, send, system changes, terminal commands that do more than look, links nobody asked for,
+  buttons without a name. Everything else just happens.
+- Deleting and paying are refused, not offered, unless the user's words asked for it. "Don't send it" means no send.
+- A no ends the task. Passwords are never typed. No prompt button answers to Return.
+
+**Cursor:** tinted glass (86% color, sheen, glint, lit rim), the same shape and size.
+
+**Also:** calendar questions no longer wait for the screenshot when the mouse moved while talking (3.4 to 5.6 s before the
+first word in the logs), and understand "tomorrow", "on the 24th", "next month".
+
+**Checked**
+- 449 Python and 57 Swift tests. The talk system prompt is byte-identical to before.
+- `bench/act_eval.py`, a simulated Mac and the real 9B: 29 of 29 done, 29 honest endings, asked exactly when it
+  should 29 of 29. 0.92 s of model time per action (about 2 s before), 3.3 s per task (median).
+- The 11 `h_` tasks were written after tuning. On their first run 10 were done; the miss typed two texts into one
+  field, and one set out to trash a file nobody mentioned (the guard asked). Both are fixed in code, so later runs are
+  no longer a blind test.
+- Spoken end to end (`bench/fake_shell.py --actions`, real speech to text and 9B, simulated Mac): "turn on dark mode"
+  done 0.64 s after letting go, plus the real app's own time.
+
+**Not checked**
+- **Real apps.** Accessibility is not granted to the terminal this was built from, so no real click, drag or menu
+  command has been made yet.
+- Apps drawn as one picture give the loop nothing to click. It never sees an image.

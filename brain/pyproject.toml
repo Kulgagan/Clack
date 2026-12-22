@@ -17,13 +17,9 @@ dependencies = [
   "mlx-vlm",
   "parakeet-mlx",
   "mlx-audio",
-  "openai",
   "psutil",
   "misaki[en]>=0.9.4",
   "en-core-web-sm",
-  "apscheduler>=3.11.3",
-  "mcp>=2.3.0",
-  "httpx>=0.28.1",
 ]
 
 [dependency-groups]
