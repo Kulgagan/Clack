@@ -354,15 +354,15 @@ class Film:
                 if up > 1e-3 and dn < 1: put(o, frame @ T((x + lx, y, z * k)) @ RX(rad(-38) * (1 - min(up, 1)) + rad(24) * dn) @ SC((1, 1, k)), col)
         # ---- 1. stuck
         if t < B.STUCK_OUT + .7: word(s.w_stuck, *by((-.03, .98), (-1.58, -.38)), None, B.STUCK_OUT, .30, INK, st=.045)
-        fuse = io(t, B.HOOK - .02, B.HOOK + .26)
+        fuse = io(t, B.HOOK - .02, B.HOOK + .26); weld = u_(t, B.HOOK + .12, B.HOOK + .25) ** 1.4
         if t < B.HOOK + .26:
             R = halo_pose(t); n = sum(t >= x for x in B.TICKS); el = t - max([x for x in B.TICKS if x <= t], default=-1)
             for i, o in enumerate(s.caps):
                 a = math.pi / 2 - i * math.pi / 6; age = (n - i) % 12; g = max(0., 1 - age / 9.); g = g * g
                 if age == 0: g = min(1., el / .05)
-                L = lerp(.40, .52, fuse); rr = lerp(.115, .105, fuse); M = R @ RZ(a) @ T((lerp(.80, 1., fuse), 0, 0)) @ RZ(fuse * math.pi / 2) @ SC((1, 1, 1))
-                M = M @ SC((L * 1.0, rr, rr)); base = mixc('#D6D1CB', '#4A4650', g); put(o, M, mixc(base, '#FF8A4E', fuse))
-                s._caplen(o, L, rr)
+                L = lerp(lerp(.40, .52, fuse), .715, weld); rr = lerp(.115, .105, fuse); M = R @ RZ(a) @ T((lerp(.80, 1., fuse), 0, 0)) @ RZ(fuse * math.pi / 2) @ SC((1, 1, 1))
+                M = M @ SC((L * 1.0, rr, rr)); base = mixc('#D6D1CB', '#4A4650', g); put(o, M, mixc(mixc(base, '#FF8A4E', fuse), '#FFA652', weld))
+                s._caplen(o, L, rr, weld)
         else: put(s.halo, F @ flatten(halo_pose(t), flat, .42)) if t < B.CLACK else None
         if t < B.HOOK + .26:
             for o in s.caps: P[o] = (F @ P[o][0], P[o][1])
@@ -405,12 +405,15 @@ class Film:
                     if t > B.MORPH: s._pill(mo); M = F @ T((0, lerp(0, KNOB_Y, mo), 0)) @ WALL.inverted() @ (T((0, 0, 0)) @ WALL) @ F.inverted() @ M
                     offk = io(t, B.OFF - .02, B.OFF + .16); put(sl, M, mixc(mixc('#06A67A', '#06A67A', mo), '#8F82BE', offk))
                 else: put(sl, M, lin('#FFFFFF'))
-                sink = .10 * io(t, B.MORPH - .02, B.MORPH + .20) if hero else 0
-                if sink < .099:
+                fold = lambda n: inn(t, B.MORPH - .06 + .014 * n, B.MORPH + .10 + .014 * n, 1.8) if hero else 0.   # the price folds into the card, letter by letter
+                cw = lerp(RW, 1.84, mo) if hero else RW
+                if fold(9) < 1:
                     c = lin('#ffffff') if hero else mixc('#9A9BA8', '#17161C', near); pop = 1 + (.16 * bump(t, B.ZERO - .02, B.ZERO + .30) if hero else 0)
-                    for o, x in zip(nm.o, nm.x): put(o, M @ T((-RW / 2 + RPAD + x, by(-.10, -.13) if not hero else by(-.15, -.18), .028 - sink)), c)
-                    rx = RW / 2 - RPAD - (0 if hero else by(.272, .335))
-                    for o, x in zip(pr.o, pr.x): put(o, M @ T((rx + x, by(-.115, -.145) if not hero else by(-.205, -.235), .028 - sink)), c)
+                    for n, (o, x) in enumerate(zip(nm.o, nm.x)):
+                        if (d := fold(n)) < 1: put(o, M @ T((-cw / 2 + RPAD + x, by(-.10, -.13) if not hero else by(-.15, -.18), .028 - .10 * d)) @ RX(rad(-26) * d), c)
+                    rx = cw / 2 - RPAD - (0 if hero else by(.272, .335))
+                    for n, (o, x) in enumerate(zip(pr.o, pr.x), len(nm.o)):
+                        if (d := fold(n)) < 1: put(o, M @ T((rx + x, by(-.115, -.145) if not hero else by(-.205, -.235), .028 - .10 * d)) @ RX(rad(-26) * d), c)
                     if m_:
                         for o, x in zip(m_.o, m_.x): put(o, M @ T((RW / 2 - RPAD + x, by(-.115, -.145), .028)), mixc('#B9BAC6', '#6E6F7C', near))
         # it celebrates the way it does in the app: a little burst of beads, slowed by the air, then gone
@@ -424,15 +427,15 @@ class Film:
                 if k > .002: put(s.beads[i], F @ T((px, py, pz)) @ SC(k), lin(cols[i % len(cols)]))
         # ---- 4. offline: the $0 row is now the Wi-Fi switch
         if B.MORPH < t < B.PULL[0] + .5:
-            away = 1 - inn(t, B.PULL[0], B.PULL[0] + .30, 1.9); up = spring(t, B.MORPH + .20, 2.4, .6); dn = 1.7 * inn(t, B.PULL[0], B.PULL[0] + .4, 2); off = io2(t, B.OFF - .10, B.OFF + .13, 2.6)
-            zt = -1.05 + RR + .30 - .20 * io(t, B.MORPH - .02, B.MORPH + .42)
-            if up > .01 and away > .01: put(s.bigknob, F @ T((away * lerp(.46, -.46, off) - .02 * kick(t, B.OFF + .12, 3.2, .3), KNOB_Y, zt - .12 + .24 * up - dn)) @ SC(away), lin('#FFFFFF'))
+            away = 1 - inn(t, B.PULL[0], B.PULL[0] + .30, 1.9); up = lerp(spring(t, B.MORPH + .20, 2.4, .6), 1, io(t, B.MORPH + .26, B.MORPH + .60)); dn = 1.7 * inn(t, B.PULL[0], B.PULL[0] + .4, 2); off = io2(t, B.OFF - .10, B.OFF + .13, 2.6)
+            mo = io(t, B.MORPH - .02, B.MORPH + .42); zt = -1.05 + RR + .30 - .20 * mo
+            if up > .01 and away > .01: put(s.bigknob, F @ T((away * lerp(.46, -.46, off) - .02 * kick(t, B.OFF + .12, 3.2, .3), lerp(0, KNOB_Y, mo), zt + .02 + .10 * up - dn)) @ SC(away * up), lin('#FFFFFF'))
             for i, o in enumerate(s.arcs):
                 u = spring(t, B.WIFI[i], 2.5, .55); dr = inn(t, B.DROP[3 - i], B.DROP[3 - i] + .26, 2.4) if i else inn(t, B.DROP[2] + .1, B.DROP[2] + .36, 2.4)
                 if u > .01 and dr < 1: put(o, F @ T((0, ARC_Y, lerp(-.2, .34, u) - .62 * dr)), mixc('#0DB387', '#8F82BE', io(t, B.OFF, B.OFF + .2)))
             c = mixc('#17161C', '#FFF3EA', io(t, B.OFF, B.OFF + .5))
             gap = .24; half = (s.w_off[0].w + gap + s.w_off[1].w) / 2; xs = by((0, 0), (s.w_off[0].w / 2 - half, half - s.w_off[1].w / 2))
-            for w, x, y, d in zip(s.w_off, xs, by((.98, .10), (.16, .16)), (0, .20)): word(w, x, y, B.OFFLINE + d, B.PULL[0] + d * .4, .34, c, st=.04)
+            for w, x, y, d in zip(s.w_off, xs, by((.98, .10), (.16, .16)), (0, .20)): word(w, x, y, B.OFFLINE + d, B.PULL[0] - .07 + (by(.08, .15) if d else 0), .34, c, st=.04)
         # ---- 5. private: it was your Mac all along
         if mac:
             put(s.bez, F @ T((0, 0, -.022))); put(s.lidback, F @ T((0, 0, -.044))); yb = -(DH / 2 + .55) + .02
@@ -456,9 +459,9 @@ class Film:
         eye, tgt, fov, foc = camera(t); put(s.cam, Matrix.Translation(eye) @ (tgt - eye).to_track_quat('-Z', 'Y').to_matrix().to_4x4())
         return P
 
-    def _caplen(s, o, L, r):
-        """Keep the capsule's round ends round while it stretches."""
-        v = s.capv.copy(); core = np.clip(v[:, 0], -.5, .5); v[:, 0] = core * (1 - 2 * r / L * .9) + (v[:, 0] - core) * r / L; o.data.vertices.foreach_set('co', v.ravel()); o.data.update()
+    def _caplen(s, o, L, r, bend=0.):
+        """Keep the capsule's round ends round while it stretches, and bend it onto the ring."""
+        v = s.capv.copy(); core = np.clip(v[:, 0], -.5, .5); v[:, 0] = core * (1 - 2 * r / L * .9) + (v[:, 0] - core) * r / L; v[:, 1] += bend * (v[:, 0] * L) ** 2 / 2 / r; o.data.vertices.foreach_set('co', v.ravel()); o.data.update()
 
     def _pill(s, k):
         v, _ = slab_geo(lerp(RW, 1.84, k), lerp(RHH, .92, k), .17, lerp(.22, .459, k), .05); s.hero.data.vertices.foreach_set('co', v.ravel()); s.hero.data.update()
