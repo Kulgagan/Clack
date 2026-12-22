@@ -472,9 +472,8 @@ class Film:
         for m, kk in ((s.metal_m, .9), (s.logo_m, 2.6)): m.set(p=gp, gk=kk * bump(t, B.GLARE[0] - .1, B.GLARE[1] + .1) ** .5)
         s.hero_m.set(tint=mixc('#46DB9C', '#B9A9EA', io(t, B.OFF - .02, B.OFF + .16)))
         # interface states
-        cm = s.card_m; e = 1.25 * out(t, B.CLICK[0] + .02, B.CLICK[0] + .42, 2.4) - .1; cm['A'].set(f0=1 - e, f1=1.10 - e) if 0 else None
-        x = out(t, B.CLICK[0] + .03, B.CLICK[0] + .42, 2.2); cm['A'].set(f0=lerp(2.0, -.4, x) - .0, f1=lerp(2.3, -.1, x)); cm['A'].v['f0'].default_value, cm['A'].v['f1'].default_value = lerp(1.35, -.3, x), lerp(1.0, -.65, x)
-        for key, a, b, lo, hi in (('B', B.CLICK[1], B.CLICK[1] + .36, .20, .98), ('D', B.CLICK[3], B.CLICK[3] + .34, .46, .97)):
+        cm = s.card_m; x = out(t, B.CLICK[0] + .03, B.CLICK[0] + .42, 2.2); cm['A'].set(f0=lerp(1.35, -.3, x), f1=lerp(1.0, -.65, x))
+        for key, a, b, lo, hi in (('B', B.CLICK[1], B.CLICK[1] + .36, .20, .98), ('D', B.CLICK[3], B.CLICK[3] + .34, .362, .935)):
             q = lerp(lo, hi, u_(t, a, b)); cm[key].set(f1=q + .004, f0=q - .004)
         n = len(s.circ_p); kk = max(2, int(n * io(t, B.CLICK[2], B.CLICK[2] + .34))); v = s.circ_v.reshape(-1, 20, 3).copy(); cut = min(len(v) - 1, kk + 5); v[cut:] = v[cut].mean(0); s.circ.data.vertices.foreach_set('co', v.ravel()); s.circ.data.update()
         eye, tgt, fov, foc = camera(t); c = s.cam.data; c.lens = 12 / math.tan(rad(fov) / 2); fd = (foc - eye).length; c.dof.focus_distance = fd
