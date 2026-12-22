@@ -36,6 +36,56 @@ def test_not_orders(q):
     assert not intent.is_order(q)
 
 
+@pytest.mark.parametrize("q, goal", [  # said for real on 2026-12-21, and explained instead of done
+    ("No, I want you to go to YouTube and search up how LLMs actually work.", "go to YouTube and search up how LLMs actually work."),
+    ("Cleck, we're in Google Chrome right now. I want you to open a tab for Krillian.", "open a tab for Krillian."),
+    ("Clock, search up krillion dot io", "search up krillion.io"), ("Okay so I'm on YouTube, search up krillion.io", "search up krillion.io")])
+def test_orders_as_people_say_them(q, goal):
+    assert intent.quick_route(q) == "do" and intent.order_part(q) == goal
+
+
+def test_questions_and_chat_are_talked_about_and_the_rest_is_done():
+    for q in ("what is this?", "Yo Clack, how's it going?", "thanks Clack", "how would I search for something on YouTube?", "write a reply saying yes",
+              "I'm learning about LLMs, how do they work?", "draw me a diagram of how it works"):
+        assert intent.quick_route(q) == "talk", q
+
+    class Small:
+        def __init__(self, says):
+            self.says, self.n = says, 0
+
+        async def complete(self, msgs, params):
+            self.n += 1
+            if self.says is None:
+                raise TimeoutError
+            return self.says
+
+    for says, want in (("DO", "do"), ("TALK", "talk"), (None, "do")):  # no answer in time: do it
+        assert asyncio.run(intent.route("I want to watch a video about space", Small(says))) == want
+    m = Small("TALK")
+    assert asyncio.run(intent.route("search up krillion.io", m)) == "do" and m.n == 0  # clear words never wait
+
+
+def test_a_website_opens_wherever_they_are():
+    on_youtube = "(292) lofi - YouTube - Google Chrome"
+    f = intent.first_step("search up krillion.io", on_youtube)
+    assert f.target == "https://krillion.io" and not f.rest
+    assert intent.first_step("Search up how LLMs work. I want to know more about LLMs.", on_youtube).target.endswith("search_query=how+LLMs+work")
+    assert intent.first_step("open a tab for Krillian.", on_youtube).target == "https://www.google.com/search?q=Krillian"
+
+
+def test_videos_and_glued_words():
+    assert intent.first_step("I want to watch a video about black holes").target == "https://www.youtube.com/results?search_query=black+holes"
+    assert intent.first_step("Clack, searchukkrillion.io.").target == "https://krillion.io"
+    assert "UK+news" in intent.first_step("search UK news").target
+
+
+def test_correcting_what_was_just_done():
+    g = intent.corrected("No, not YouTube, the actual like game on a different tab of Chrome.", "search up Krillion the game")
+    assert g == "search google for Krillion the game" and intent.first_step(g, "YouTube").target == "https://www.google.com/search?q=Krillion+the+game"
+    assert "the other one" in intent.corrected("no, the other one", "click the blue button")
+    assert intent.corrected("open Notes", "click the blue button") == "" and intent.corrected("no, the other one", "") == ""
+
+
 def test_changing_your_mind():
     assert intent.called_off("Clack open YouTube and search up wait never mind.") and intent.called_off("actually forget it")
     assert not intent.called_off("open Notes") and not intent.called_off("type never mind the gap into the note")
@@ -250,7 +300,7 @@ def test_a_setting_is_one_model_step_away():
     assert shell.looks[0].kind == "open" and shell.looks[0].target == "Appearance settings"  # no model for that
     c = shell.did[0]
     assert (c.action, c.ax_id, c.role, c.label, c.pid) == ("press", 2, "AXRadioButton", "Dark", 7)  # what the shell checks again
-    assert said == ["Opening Appearance settings.", "Dark.", "Dark mode is on."] and loop.worked == 2
+    assert said == ["On it. Opening Appearance settings.", "Dark.", "Dark mode is on."] and loop.worked == 2
     result = model.frags[1].messages[1].content
     assert result.startswith("<tool_response>") and '"Dark" (on)' in result and "Goal: change the appearance to dark" in result
     assert [m.active for m in sent if isinstance(m, P.DriveSessionMsg)] == [True, False]
@@ -350,7 +400,7 @@ def test_drag_scroll_right_click_and_menus_reach_the_shell():
 
 def test_an_app_that_is_not_there_ends_it():
     loop, shell, model, said, _ = do("open Photoshop and crop this", [], ["not_found"])
-    assert said == ["Opening Photoshop.", "I couldn't find an app called Photoshop."] and loop.failed and not model.frags
+    assert said == ["On it. Opening Photoshop.", "I couldn't find an app called Photoshop."] and loop.failed and not model.frags
 
 
 # ------------------------------------------------------------------ in a turn

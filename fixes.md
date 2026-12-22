@@ -1483,3 +1483,26 @@ first word in the logs), and understand "tomorrow", "on the 24th", "next month".
 - **Real apps.** Accessibility is not granted to the terminal this was built from, so no real click, drag or menu
   command has been made yet.
 - Apps drawn as one picture give the loop nothing to click. It never sees an image.
+
+## 25. Do it, don't explain it
+
+*2026-12-21, not committed yet*
+
+**What was asked.** Told to do something, Clack often explained how to do it. It should say "On it" and do it; explaining is
+for questions only.
+
+**Why it happened** (the owner's own log). Only words that started like a plain order were done. "No, I want you to go to
+YouTube...", "Cleck, we're in Google Chrome right now. I want you to open a tab..." and "No, not YouTube, the actual game"
+did not, and everything else was explained.
+
+**What changed** (`intent.py`, `turn.py`)
+- **Doing is the default.** Only questions, requests to explain or draw, drafts and chat are talked about. When the words
+  do not settle it, the 2B says do or talk (median 80 ms). If it cannot answer in time, it is done.
+- The order can be any sentence, and "Clack" may be misheard ("Cleck", "Clock", "Quack").
+- Every task starts with "On it."
+- "Search up krillion.io" opens that site, also from YouTube. A search stops at the end of its sentence. "A video about X"
+  is a YouTube search. "No, not YouTube" repeats the search on Google; other corrections keep the last goal.
+- While the 2B decides, the screenshot read pauses and goes on from there for a question.
+
+**Checked.** `bench/intent_eval.py`: 68 of 69 phrases right (miss: "bigger text please"). Spoken end to end: "clack, search up
+krillion.io" opened it 0.3 s after letting go (simulated Mac).

@@ -1,5 +1,9 @@
 """What the words ask for, before any model runs: an order to do something, or a question?
 
+Doing is the default (route): only a question, a request to explain or draw, a draft, or chat is talked about. When the
+words do not settle it, the small model does, in about 0.1 s. It used to be the other way round, and anything not worded
+as a plain order ("No, I want you to...", "Cleck, we're in Chrome. Open a tab for...") was explained instead of done.
+
 An order goes to the act loop (act.py), which really does it. Everything else is answered by the talk model,
 which can only talk. Telling them apart by the exact words missed ordinary speech ("Yo Clack open Safari",
 "okay search up..."), and the talk model then said "I'm opening Safari now" and nothing happened. So the words
@@ -11,7 +15,7 @@ Some orders need no model at all: a web search is a link (web_search), a setting
 
 Calls: re, urllib.parse only.
 Needs: nothing from other Clack files.
-Used by: actions.TurnActions.plan, act.ActLoop (first_step), turn.py (claims_action, may_be_order), tests, bench/.
+Used by: actions.TurnActions.plan, act.ActLoop (first_step), turn.py (route, corrected, claims_action), tests, bench/.
 """
 
 from __future__ import annotations
@@ -21,9 +25,13 @@ from dataclasses import dataclass
 from urllib.parse import quote_plus
 
 # ------------------------------------------------------------------ cleaning up speech
-_NAME = r"(?:yo ?)?(?:clack|clak|klack|clac|klak|claque)"
+_NAME = r"(?:yo ?)?(?:clack|clak|klack|clac|klak|claque|cleck|klek|clack's)"
+# "Clack" as speech to text often hears it. Only a name when it is called out ("Clock, ...") or an order follows.
+_MISHEARD = re.compile(r"^(?:(?:yo|hey|hi|ok|okay|no|so|and|um)[\s,]+)*(?:clock|quack|black|plaque|clark|cluck|crack|flack|clap|click|glack|clag|collect|claude|cleo|jack|lack|like)"
+                       r"(?:\s*,\s*|\s+(?=(?:can|could|would|will) you\b|i (?:want|need)|we're|we are|please\b|(?:go|open|close|search|look up|turn|play|pause|scroll|go to|type|find"
+                       r"|click|show|start|stop|launch|switch|pull up|delete|send|rename|move|make|google|mute|put|get|take)\b))", re.IGNORECASE)
 _LEAD = re.compile(
-    r"^(?:" + _NAME + r"|yo|hey|hi|hello|okay|ok|so|well|alright|all right|right|um+|uh+|uhm+|er|like|please|just|now"
+    r"^(?:" + _NAME + r"|no|nope|nah|yes|yeah|yep|i mean(?: like)?|i meant(?: like)?|i said|you should|you can|go on and|go and|go(?= (?:open|search|turn|click|find|play|close|look|get|to open)\b)|yo|hey|hi|hello|okay|ok|so|well|alright|all right|right|um+|uh+|uhm+|er|like|please|just|now"
     r"|actually|also|then|and|wait|go ahead and|go ahead|try to|try and|let's|lets|let us|i want to|i wanna|i need to"
     r"|(?:can|could|would|will) (?:you|we)|(?:i want|i need|i'd like|i would like|i'd love) you to|help me"
     r"|do me a favou?r and|quickly|real quick|maybe|kindly)\b[\s,.!?:;-]*", re.IGNORECASE)
@@ -36,7 +44,10 @@ def clean(text: str) -> str:
     -> "open my calendar". Calls: re. Needs: nothing."""
     t = _FILLER.sub(" ", text or "")
     t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\b([\w-]+) dot (com|io|org|net|ai|dev|co|app|gg|tv|edu|gov|me|xyz)\b", r"\1.\2", t, flags=re.IGNORECASE)
+    t = re.sub(r"\bsearch(?:up|uk|ed up|es up)\s*(?=\w)", "search up ", t, flags=re.IGNORECASE)  # heard as one word
     t = _STUTTER.sub(r"\1", t)
+    t = _MISHEARD.sub("", t)
     while True:
         s = _LEAD.sub("", t, count=1).lstrip(" ,.!?:;-")
         if s == t or not s:
@@ -100,6 +111,77 @@ def is_order(text: str) -> bool:
     if _STRONG_RE.match(t):
         return True
     return not _TALKY.search(t)
+
+
+_CHAT = re.compile(r"^(?:thanks|thank you|cool|nice|great|good (?:job|morning|night|evening)|well done|wow|haha|lol|that's (?:cool|great|nice|it|right|wrong)|hello|bye|my name is"
+                   r"|i (?:love|like|hate) (?:you|it|this)|remember that|forget that|never ?mind)\b", re.IGNORECASE)
+
+
+def _sentences(text: str) -> list[str]:
+    """Split speech into sentences, keeping "krillion.io" whole. Calls: re."""
+    return [x for x in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if x.strip(" .,!?")]
+
+
+def order_part(text: str) -> str:
+    """The sentence that is the order, cleaned, with what follows it: "We're in Chrome right now. I want you to open a
+    tab" -> "open a tab". Also after a comma ("I'm on YouTube, search up cats"). "" when none is.
+    Calls: is_order, clean."""
+    if is_order(text):
+        return clean(text)
+    parts = _sentences(text)
+    for i, x in enumerate(parts):
+        if is_order(x):
+            return " ".join([clean(x)] + parts[i + 1:])
+    for x in parts:
+        if not _QUESTION.match(clean(x)):
+            bits = re.split(r",\s+|\s+so\s+", x)
+            for i in range(1, len(bits)):
+                if is_order(", ".join(bits[i:])):
+                    return clean(", ".join(bits[i:]))
+    return ""
+
+
+def quick_route(text: str) -> str:
+    """"do", "talk", or "" when the words alone do not settle it. Calls: order_part, clean."""
+    t = clean(text)
+    parts = _sentences(text)
+    asks = any(_QUESTION.match(clean(x)) for x in parts) or (text or "").rstrip().endswith("?") and not is_order(text)
+    if order_part(text) and not any(_QUESTION.match(clean(x)) for x in parts):
+        return "do"
+    if not t or _CHAT.match(t) or _DRAFT.match(t) or _MAKE_TALK.match(t) or _STOP_TALK.match(t) or (asks and not order_part(text)):
+        return "talk"
+    return ""
+
+
+ROUTE_PROMPT = """You sort what a user says to Clack, a helper that can use their Mac for them: open apps and websites, search, click, type, play, scroll, change settings.
+Answer with one word.
+DO: they want something to happen on the Mac, or say what they want to have, see, watch or get to. Also short wishes ("next video", "Spotify please", "it's too loud").
+TALK: they ask something, want something explained or are unsure what it means, tell you about themselves, or just chat.
+
+"I want to watch a video about space" DO
+"I don't get what this means" TALK
+"we need the calculator" DO
+"that was helpful" TALK
+"this window is in the way" DO
+"I'm not sure what this chart shows" TALK
+"my downloads please" DO
+"I like short answers" TALK"""
+
+
+async def route(text: str, engine=None) -> str:
+    """Do it, or talk about it? The words when they are clear; otherwise the small model says (about 0.1 to 0.2 s).
+    If it cannot answer in time, anything that is not a question is done. Calls: quick_route, engine.complete."""
+    sure = quick_route(text)
+    if sure or engine is None:
+        return sure or "do"
+    from .llm.engine import ChatMessage, GenParams
+
+    try:
+        out = await engine.complete([ChatMessage("system", ROUTE_PROMPT), ChatMessage("user", f'"{text.strip()}"')],
+                                    GenParams(max_tokens=3, temperature=0.0, timeout_s=1.5))
+    except Exception:  # noqa: BLE001  (a timeout, or no model: the user asked for doing over explaining)
+        return "do"
+    return "talk" if "TALK" in out.upper() else "do"
 
 
 def may_be_order(text: str) -> bool:
@@ -178,7 +260,7 @@ class First:
 _THEN = re.compile(r"[\s,]+(?:and|then|and then)\s+(?=(?:click|play|open|tap|select|watch|scroll|pick|choose|press|add|buy|copy|send|read|tell|find)\b)", re.IGNORECASE)
 # "google" and "youtube" are verbs only at the start or after "and": in "how LLMs work on YouTube and play the first
 # one" YouTube is the place.
-_SEARCH = re.compile(r"(?:\b(?:search(?: up| for| the web for| online for)?|look up)|(?:^|\b(?:and|then) )(?:google|youtube))\s+(?!up\b|for\b)(?P<q>.+)$", re.IGNORECASE)
+_SEARCH = re.compile(r"(?:\b(?:search(?: up| for| google for| the web for| online for)?|look up)|(?:^|\b(?:and|then) )(?:google|youtube))\s+(?!up\b|for\b)(?P<q>.+)$", re.IGNORECASE)
 _SEARCH_AGAIN = re.compile(r"\b(?:search up|search for|look up)\s+(?P<q>.+)$", re.IGNORECASE)
 
 
@@ -187,7 +269,14 @@ def web_search(text: str, window: str = "") -> First | None:
     Rome". On a site already (the window title says so) a plain "search for ..." means that site. None for a search
     inside an app ("search my notes for milk"), or anything else. Calls: clean, urllib.parse.quote_plus.
     """
-    t = clean(text).rstrip(" .!?")
+    t = clean(_sentences(text)[0] if _sentences(text) else "").rstrip(" .!?")  # not the next sentence: "Search up LLMs. I want to know more."
+    video = _VIDEO.match(t)
+    if video:
+        t = f"search for {video.group('q')} on youtube"
+    tab = _TAB_FOR.match(t)
+    if tab:
+        t = "search for " + tab.group("q")
+        window = ""  # a new tab is not a search on the site that is open
     if not re.match(rf"^(?:search|look up|google|youtube|(?:open|launch|go to|go on|pull up|switch to|use)\s+(?:up )?(?:{_BROWSER_NAMES}|{_SITE_NAMES})\b.*\b(?:search|look up|google))\b",
                     t, re.IGNORECASE):
         return None
@@ -205,6 +294,8 @@ def web_search(text: str, window: str = "") -> First | None:
         q, rest = parts
     low = t.lower()
     browser = next((BROWSERS[b] for b in sorted(BROWSERS, key=len, reverse=True) if re.search(rf"\b(?:open|launch|in|on|using|with|use|to|up) {re.escape(b)}\b", low)), "")
+    if re.match(r"^search google for\b", low):
+        window = ""
     site = next((s for s in sorted(SITES, key=len, reverse=True) if re.search(rf"\b(?:on|in|to|open|up|from|at|launch) {re.escape(s)}\b", low)), "")
     if not site and re.match(r"^youtube\s", low):
         site = "youtube"
@@ -213,6 +304,8 @@ def web_search(text: str, window: str = "") -> First | None:
     q = re.sub(r"\s+", " ", q).strip(" ,.!?")
     if not q or re.search(r"\b(?:in|inside|through) (?:my |the |this )?[A-Za-z]+(?: app)?$", q) and not site or re.match(r"^(?:my|this|the page|the document|in)\b", q, re.IGNORECASE):
         return None
+    if _DOMAIN.match(q) and not _FILE.search(q):  # "search up krillion.io": they want that website, wherever they are now
+        return First("https://" + q.lower(), f"Opening {q.lower()}.", browser, rest)
     if q.lower() in SITES:  # "open Chrome and search up YouTube": they want the site
         return First(SITES[q.lower()][0], f"Opening {_name(q)}.", browser, rest)
     if not site:
@@ -221,6 +314,27 @@ def web_search(text: str, window: str = "") -> First | None:
     if not link:
         return None
     return First(link + quote_plus(q), f"Searching {_name(site)} for {q}.", browser, rest)
+
+
+_DOMAIN = re.compile(r"^(?:[\w-]+\.)+[a-z]{2,12}$", re.IGNORECASE)
+_TAB_FOR = re.compile(r"^(?:open|make|start|get|create)\s+(?:me )?(?:up )?(?:an?|another)\s+(?:new |different |separate )?tab\s+(?:for|to|with|on|and (?:go to|search(?: up| for)?|look up))\s+(?P<q>.+)$", re.IGNORECASE)
+_VIDEO = re.compile(r"^(?:watch|see|find|play|pull up|put on|look for|search(?: up| for)?|get|show)\s+(?:me )?(?:an?|some|the)?\s*(?:youtube )?(?:videos?|tutorials?)\s+(?:about|on|of|for|explaining)\s+(?P<q>.+?)(?:\s+on youtube)?$", re.IGNORECASE)
+_NOT_THERE = re.compile(r"\bnot (?:on |in |from )?(?:the )?(?P<site>" + _SITE_NAMES + r")\b", re.IGNORECASE)
+
+
+def corrected(text: str, before: str) -> str:
+    """The goal when they correct what was just done: "No, not YouTube, the actual game" after "search up Krillion the
+    game" is that search again, on Google. Other corrections keep both, so the act loop knows what "the other one"
+    means. "" when this is not a correction. Calls: web_search."""
+    if not before or not re.match(r"^\W*(?:(?:yo|hey)\s+)?(?:\w+,\s+)?(?:no|nope|not|wrong|i mean|i meant|i said|the other)\b", text, re.IGNORECASE):
+        return ""
+    off = _NOT_THERE.search(text)
+    was = web_search(before, window="")
+    if off and was is not None and not order_part(text):
+        q = re.sub(rf"\b(?:on|in) (?:{_SITE_NAMES})\b", "", was.say.split(" for ", 1)[-1] if " for " in was.say else "", flags=re.IGNORECASE).strip(" .")
+        if q:
+            return f"search google for {q}"
+    return f"{order_part(text) or clean(text)} (this corrects the last thing they asked: {before})"
 
 
 def _name(site: str) -> str:

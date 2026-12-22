@@ -111,14 +111,14 @@ class ActLoop:
         last: Outcome | None = None
         try:
             first = intent.first_step(self.goal, self.window)
-            await self.say(first.say if first is not None else "On it.")
+            await self.say(f"On it. {first.say}" if first is not None else "On it.")
             if first is not None:
                 last = await self._open(first.target, first.app)
                 self._log("OPEN", first.target, last)
                 if self.stopped():
                     return ""
                 if last.ok and not first.rest:
-                    return first.say  # that was all of it, and it is said
+                    return first.say  # that was all of it, and it is said ("On it. Opening krillion.io.")
                 if not last.ok:  # "open Photoshop and ..." without Photoshop: nothing else will do
                     return await self._end(last.say, failed=True)
             if last is None or not self.screen.items:

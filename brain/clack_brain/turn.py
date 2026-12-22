@@ -80,6 +80,7 @@ DIAGRAM_ANNOUNCEMENT = re.compile(  # "Here's a quick diagram.", "Let me draw a 
     r"(?: (?:of (?:it|this|that|the (?:process|flow|idea))|(?:of|showing|to show) how\b[^.!?]*))?"
     r"|(?:let me|i'll|i will|i can) (?:draw|make|sketch|put together|pull up)\b[^.!?]*\b(?:diagram|map|sketch|flowchart|chart)\b[^.!?]*"
     r")[.!]?$", re.IGNORECASE)
+CORRECTION_S = 120.0  # "no, the other one" this soon after a task is about that task
 ASK_ANSWER_S = 90.0  # how long after a task ended with a question the next words can be its answer
 SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
@@ -181,6 +182,8 @@ class Turn:
     act_run: asyncio.Task | None = None  # the act loop running, cancelled on interrupt
     screen_changed: bool = False  # the reply opened an app: the screenshot is out of date, point by name only
     anchors: list[Element] = field(default_factory=list)  # calendar / reminder items on the opened app's screen
+    hold: asyncio.Event | None = None  # the screenshot read is paused until this is set (_route)
+    goal: str = ""  # what to do, when it is not the whole transcript (_route)
     skip_screen: bool = False  # answered from the calendar or reminders: the screenshot is not read (or no further)
 
     def started(self, idx: int) -> asyncio.Event:
@@ -237,6 +240,7 @@ class TurnOrchestrator:
         self.act_base: MarkId | None = None  # its end of the system prompt: every task starts here
         self.act_engine = None
         self._act_lock = asyncio.Lock()
+        self.last_task: tuple[float, str] | None = None  # (when, goal) of the last thing done, for "no, not that one"
         self.asked: tuple[float, str, str] | None = None  # (when, goal, question) of a task that ended with a question
 
     # ------------------------------------------------------------ helpers
@@ -474,6 +478,10 @@ class TurnOrchestrator:
             t.prefilling = True
             try:
                 await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
+                if t.hold is not None:  # paused while deciding whether this is a question: read the rest if it is
+                    await t.hold.wait()
+                    if not t.cancelled and not t.skip_screen:
+                        await self.conv_engine.extend(self.conv, Fragment())
                 if t.cancelled or t.skip_screen:  # _abandon or _reply stopped the read; nothing of it is used
                     return
                 if hasattr(self.conv_engine, "fork"):
@@ -784,6 +792,10 @@ class TurnOrchestrator:
                     t.transcript, t.actions.doing = goal, True
                 else:
                     t.actions.plan(t.transcript)
+                    if not t.actions.without_model:
+                        await self._route(t)
+                        if t.cancelled:
+                            return
             if t.actions.without_model or t.actions.doing or t.skip_screen:
                 # The answer comes from the data, or from reading the screen as text (act.py): stop reading the
                 # screenshot (it can take seconds more after a short question) and leave it out. Also when the
@@ -967,6 +979,27 @@ class TurnOrchestrator:
         if self.turn is t or self.turn is None or self.turn.finished:
             await self.status("idle")
 
+    async def _route(self, t: Turn) -> None:
+        """Do it, or talk about it? Sets t.actions.doing, and the goal (t.goal) when it is to be done.
+        Calls: intent.route / corrected / order_part. Needs: the cleanup model for unclear words."""
+        engine = getattr(self.mm, "engine", None)
+        hold = None
+        if not intent.quick_route(t.transcript) and t.prefilling and self.conv_engine is not None and self.conv is not None:
+            # The small model decides in 0.1 s, but each of its steps would wait for a 0.7 s piece of the screenshot
+            # still being read. The read stops where it is and goes on from there if this is a question.
+            hold = t.hold = asyncio.Event()
+            await self.conv_engine.cancel(self.conv)
+        try:
+            t.actions.doing = await intent.route(t.transcript, engine("cleanup") if engine else None) == "do"
+            t.skip_screen = t.actions.doing
+        finally:
+            if hold is not None:
+                hold.set()
+        if t.actions.doing:
+            before = self.last_task[1] if self.last_task and time.monotonic() - self.last_task[0] < CORRECTION_S else ""
+            t.goal = intent.corrected(t.transcript, before) or intent.order_part(t.transcript)
+        log.info("route: %s", "do" if t.actions.doing else "talk")
+
     def _answer_to_question(self, text: str) -> str:
         """The goal to go on with when a task ended with a question ("Which account?") and this answers it, else "".
         A new question or order of its own is not an answer. Calls: intent. Needs: self.asked (_act)."""
@@ -1004,7 +1037,7 @@ class TurnOrchestrator:
             n[0] += 1
 
         loop = t.act = act.ActLoop(
-            goal=intent.clean(t.transcript) or t.transcript, requests=self.b.requests, send=self.send, say=say,
+            goal=t.goal or intent.clean(t.transcript) or t.transcript, requests=self.b.requests, send=self.send, say=say,
             stopped=lambda: t.interrupted, turn_id=t.id, display_id=t.display_id, window=t.begin.window_title,
             recent=self._last_exchange(), pointed=tuple(t.strokes[-1].bbox) if t.strokes else None)
         try:
@@ -1018,6 +1051,7 @@ class TurnOrchestrator:
         except Exception:  # noqa: BLE001
             log.exception("act loop failed")
             await say("Sorry, something went wrong while I was doing that.")
+        self.last_task = (time.monotonic(), loop.goal.split(" (this corrects", 1)[0])
         if loop.asked:
             self.asked = (time.monotonic(), loop.goal, loop.asked)
         t.full_text = " ".join(t.said)
