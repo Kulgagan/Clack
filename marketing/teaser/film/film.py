@@ -175,6 +175,11 @@ DW, DH = 20., 12.5                                                # its display:
 HZ = -(DH / 2 + .55)                                              # height of the hinge
 def lid_angle(t):
     x = u_(t, *B.CLOSE); return rad(90) * (x ** 2.3) - rad(14) * io(t, B.PULL[0] + .2, B.PULL[1]) * (1 - x ** 2.3) - rad(1.6) * bump(t, B.CLACK, B.CLACK + .16)
+def flatten(M, k, sy=1.):
+    """Flatten something onto the screen (k = 1 as it is, 0 flat): what stands up settles before the lid folds."""
+    if k >= 1: return M
+    l, q, c = M.decompose(); flat = Matrix.Rotation(q.to_euler().z, 3, 'Z').to_quaternion(); flat = flat if q.dot(flat) > 0 else -flat
+    return Matrix.LocRotScale(Vector((l.x, l.y, l.z * k)), q.slerp(flat, 1 - k), Vector((c.x, c.y * lerp(sy, 1, k), c.z * k)))
 def lid(t): return T((0, 0, HZ)) @ RX(lid_angle(t)) @ T((0, 0, -HZ))
 LIDTOP = T((0, -(DH / 2 + .55), HZ + .34))
 TABLE_Z = HZ - .78
@@ -332,13 +337,13 @@ class Film:
     def pose(s, t):
         P = {}; put = lambda o, M, col=None: P.__setitem__(o, (M, None if col is None else (*col, 1)))
         F = lid(t) @ WALL if t > B.PULL[0] else WALL                 # the frame everything lives on
-        mac = t > B.PULL[0] - .05; put(s.wall, F)
+        mac = t > B.PULL[0] - .05; put(s.wall, F); flat = lerp(1, .07, io(t, B.CLOSE[0] - .16, B.CLOSE[0] + .34))
         # the thing that makes type physical: letters push out of the surface, one after another
-        def word(w, x, y, on, off, h, col, frame=F, st=.032, sink=None, f=2.4):
+        def word(w, x, y, on, off, h, col, frame=F, st=.032, sink=None, f=2.4, k=1.):
             for i, (o, lx) in enumerate(zip(w.o, w.x)):
                 up = spring(t, on + st * i, f, .62) if on is not None else 1.; dn = inn(t, off + st * .7 * i, off + st * .7 * i + .24, 2.2) if off else 0
                 z = lerp(-.02, h, up) - (h + .02) * dn
-                if up > 1e-3 and dn < 1: put(o, frame @ T((x + lx, y, z)) @ RX(rad(-38) * (1 - min(up, 1)) + rad(24) * dn), col)
+                if up > 1e-3 and dn < 1: put(o, frame @ T((x + lx, y, z * k)) @ RX(rad(-38) * (1 - min(up, 1)) + rad(24) * dn) @ SC((1, 1, k)), col)
         # ---- 1. stuck
         if t < B.STUCK_OUT + .7: word(s.w_stuck, -.03, .98, None, B.STUCK_OUT, .30, INK, st=.045)
         fuse = io(t, B.HOOK - .02, B.HOOK + .26)
@@ -350,10 +355,10 @@ class Film:
                 L = lerp(.40, .52, fuse); rr = lerp(.115, .105, fuse); M = R @ RZ(a) @ T((lerp(.80, 1., fuse), 0, 0)) @ RZ(fuse * math.pi / 2) @ SC((1, 1, 1))
                 M = M @ SC((L * 1.0, rr, rr)); base = mixc('#D6D1CB', '#4A4650', g); put(o, M, mixc(base, '#FF8A4E', fuse))
                 s._caplen(o, L, rr)
-        else: put(s.halo, F @ halo_pose(t)) if t < B.CLACK else None
+        else: put(s.halo, F @ flatten(halo_pose(t), flat, .42)) if t < B.CLACK else None
         if t < B.HOOK + .26:
             for o in s.caps: P[o] = (F @ P[o][0], P[o][1])
-        if t > B.ENTER - .1 and t < B.CLACK: put(s.buddy, F @ bpose(t))
+        if t > B.ENTER - .1 and t < B.CLACK: put(s.buddy, F @ flatten(bpose(t), flat))
         # ---- 2. just ask
         if B.ASK - .1 < t < B.ASK_OUT + .8: word(s.w_ask, 0, lerp(1.12, 1.72, io(t, B.LAND[0] - .45, B.LAND[0] + .15)), B.ASK, B.ASK_OUT, .30, INK)
         if B.LAND[0] - .5 < t < B.FLIP + .8:
@@ -420,9 +425,9 @@ class Film:
             put(s.bez, F @ T((0, 0, -.022))); put(s.lidback, F @ T((0, 0, -.044))); by = -(DH / 2 + .55) + .02
             b = T((0, by, HZ - .10)); put(s.base, b); put(s.well, b @ T((0, 2.55, .012))); put(s.keys, b @ T((0, -.05, .10))); put(s.pad, b @ T((0, -3.75, .012))); put(s.notch, b @ T((0, -(DH + 1.05) / 2 - .02, -.12)) @ RX(rad(90)) @ SC((1, .35, 1))); put(s.cyc, Matrix.Identity(4))
             if t < B.CLACK:
-                for w, y, d in zip(s.w_mac, (1.15, -1.75), (0, .22)): word(w, -.4, y, B.MAC + d, None, .55, lin('#FFF6EE'), st=.030)
+                for w, y, d in zip(s.w_mac, (1.15, -1.75), (0, .22)): word(w, -.4, y, B.MAC + d, None, .55, lin('#FFF6EE'), st=.030, k=flat)
         # ---- 6. the logo rises out of the lid
-        if t >= B.CLOSE[0] + .5: put(s.seamo, LIDTOP @ T((0, 0, -.345)))
+        if t >= B.CLACK - .03: put(s.seamo, LIDTOP @ T((0, 0, -.345)))
         if t >= B.CLACK - .02:
             k = s.lpx; X0, Y0 = -(402 + 1998) / 2, 615.; L = LIDTOP
             a = spring(t, B.LOGO, 2.2, .55)
@@ -468,7 +473,7 @@ class Film:
         s.aim(s.side, WALL @ Vector((5.2, -.5, 3.4)), WALL @ Vector((0, 0, .6)), lerp(210, 120, dusk) * (1 - room), gc)
         s.room.data.size = lerp(46, 26, morn); s.room.data.size_y = lerp(46, 26, morn); s.aim(s.room, (-34, lerp(-34, 14, morn), 46), (0, -7, HZ), lerp(26000, 82000, morn) * room, mixc('#d9ccff', '#fff3e6', morn)); s.aim(s.room2, (46, -10, 24), (0, -7, HZ), lerp(9000, 30000, morn) * room, '#ffc9ae')
         s.table_m.set(a=mixc('#B9A6DE', '#FFE6D2', morn), b=mixc('#F3A9A6', '#FFB08C', morn), gk=.75 * io(t, B.CLOSE[0], B.CLOSE[1]) * lerp(1, .30, morn), dif=lerp(.55, .62, morn), emi=lerp(.38, .34, morn))
-        s.seam_m.set(e=lerp(7, 3.2, morn)); gp = lerp(-19, 15, io(t, *B.GLARE))
+        s.seam_m.set(e=lerp(7, 3.2, morn) * lerp(.15, 1, u_(t, B.CLACK - .03, B.CLACK + .05))); gp = lerp(-19, 15, io(t, *B.GLARE))
         for m, kk in ((s.metal_m, .9), (s.logo_m, 2.6)): m.set(p=gp, gk=kk * bump(t, B.GLARE[0] - .1, B.GLARE[1] + .1) ** .5)
         s.hero_m.set(tint=mixc('#46DB9C', '#B9A9EA', io(t, B.OFF - .02, B.OFF + .16)))
         # interface states
