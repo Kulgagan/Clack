@@ -440,7 +440,7 @@ class Film:
             if t < B.CLACK:
                 for w, y, d in zip(s.w_mac, (1.15, -1.75), (0, .22)): word(w, -.4, y, B.MAC + d, None, .55, lin('#FFF6EE'), st=.030, k=flat)
         # ---- 6. the logo rises out of the lid
-        if t >= B.CLACK - .03: put(s.seamo, LIDTOP @ T((0, 0, -.345)))
+        if t >= B.CLACK - .004: put(s.seamo, LIDTOP @ T((0, 0, -.345)))
         if t >= B.CLACK - .02:
             k = s.lpx; X0, Y0 = -(402 + 1998) / 2, 615.; L = LIDTOP
             a = spring(t, B.LOGO, 2.2, .55)
