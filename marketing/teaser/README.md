@@ -1,22 +1,81 @@
-# Clack teaser ("Stuck? Just ask Clack.")
+# Clack launch film ("Everything happens on your Mac")
+
+`clack-launch.mp4`: 18 s, 1080 × 1920, 60 fps, H.264 + AAC, −14 LUFS / −1 dBTP. This is the one to post on
+Instagram Reels. Version 5, a complete redesign: one unbroken camera move, ray-traced in Blender, with
+sound cut from real recordings. No cuts, no flashes, no impact frames.
+
+`clack-launch-sfx.wav` is the mastered effects on their own, so music can go under them later without
+rendering again. `storyboard/index.html` is the storyboard, with a still for every beat.
+
+## Story
+
+Words and controls rise out of a softly lit wall and sink back into it. In the end the wall turns out
+to be a Mac's screen, and the lid closes: *clack*.
+
+| Time (s) | Colour | What happens |
+|---|---|---|
+| 0.0–1.6 | Stone | "Stuck?" and a waiting wheel that keeps getting slower. The cursor drops in past the lens and rolls through the wheel, whose twelve capsules fuse into its halo |
+| 1.6–5.6 | Ember, Iris | "Just ask.": it turns on Dark Mode, types a note, circles the rain in a diagram, answers a message |
+| 5.6–10.2 | Iris, Mint | A drum of what this help usually costs (categories, not brands): two slow steps, one hard spin, and it settles on Clack, $0 |
+| 10.2–12.7 | Mint, Dusk | The $0 row turns into the Wi-Fi switch. Off it goes, the arcs drop, evening falls. "Works offline." |
+| 12.7–15.2 | Dusk | The camera pulls back: it was all on a Mac's screen. "Nothing leaves your Mac." The lid closes |
+| 15.2–18.0 | Morning | The logo rises out of the lid, a glare crosses it, "Coming soon to macOS", then Local. Private. Offline. |
+
+What it shows is what the app does (see the main README): settings, Notes, drawing on the screen, drafting
+replies, all on the device, with Wi-Fi off.
+
+## Render
+
+```bash
+cd film
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt    # Blender comes as a Python module
+export PY=$PWD/.venv/bin/python
+$PY film.py --still 1.5 9.5 14.4 --w 540 --spp 12 --out out/             # a few stills, seconds each
+./render.sh frames/                                                       # every frame, about 3 hours on 4 cores
+./finish.sh frames/ ../clack-launch.mp4                                   # sound, grain, encode
+```
+
+`render.sh` skips frames that exist, so it can be stopped and started. It renders even frames first, so at
+the halfway point there is a complete 30 fps film. For a quick look at motion:
+`$PY film.py --range 0 1080 --step 4 --fps 60 --w 270 --spp 5 --out out/`.
+
+## Where things live (`film/`)
+
+- `beats.py`: every time in the film. Picture and sound both read it, so change a number and both move.
+- `film.py`: palettes, the price rows, the cursor's flight path, the camera, the laptop, and one `Film` class
+  that builds the set and poses it for any moment.
+- `kit.py`: colour, materials, type (HarfBuzz-shaped, each letter a solid), motion-blur baking.
+  `geo.py`: the cursor, inflated from the logo's own outline.
+- `ui/cards.html`: the four cards. `node ui/shoot.mjs` (needs Playwright) turns them into `assets/tex/`.
+- `sound.py`: the score of effects. Every hit is a transient, a body and a low weight in one shared room; the
+  weight is tuned to F throughout. The only synthesised parts are the air, that weight and the glare's shimmer.
+
+## Credits
+
+Recordings: 24 CC0 sounds from Freesound, listed with links in `film/samples/credits.json`. Studio light:
+`studio_small_09` from Poly Haven, CC0. Type: STIX Two Text (the closest match to the logo's lettering) and
+Inter, both SIL Open Font License 1.1.
+
+---
+
+# Earlier version (v4)
 
 A 16.7-second launch teaser built around Clack's buddy cursor, cut for Instagram Reels (version 4:
 9:16, impact frames, a deeper hit sound, a seamless loop; v3 was 15.6 s and 16:9, v2 20 s, v1 14 s).
 It replaces the Blender train film (`../signal-lost/`) as the short launch spot.
 
 - `clack-teaser-reels.mp4`: 1080 × 1920, 60 fps, 16.7 s, H.264 + AAC 320k, BT.709, −14 LUFS / −1 dBTP.
-  This is the one to post.
+  
 - `clack-teaser-wide.mp4`: the same film at 1920 × 1080 for YouTube or the site (`FORMAT=wide ./render.sh`).
 - Sound effects only (no music yet). `audio/teaser-sfx.wav` is the mastered effects stem (of the 9:16 cut; the 16:9 cut pans a little wider), so music
   can be laid under it later without re-rendering the picture.
 - All type is STIX Two Text. Rendering "Clack" in 70 serif families and measuring glyph overlap with
   the logo's letters (`assets/Logo with wordmark@2x.png`) picked it by a wide margin (0.86 mean IoU per
   glyph; the next best was 0.80). It ships with macOS. The end card uses the logo's own pixels.
-- Storyboard: `storyboard/index.html` (the video, annotated stills by scene, the flow timeline,
-  notes). The Figma storyboard file has a page "Clack teaser — storyboard v1" with the header, flow
+- The storyboard page now shows v5; v4's is in the git history (commit a2addce). The Figma storyboard file has a page "Clack teaser — storyboard v1" with the header, flow
   and notes; its shot panels were not added because the Figma plan's MCP call allowance ran out.
 
-## Story
+### Story
 
 | Scene | Time (s) | Tint | What happens |
 |---|---|---|---|
@@ -33,7 +92,7 @@ The buddy's colour follows the scene through the seven app tints (`home.html` TI
 ground is a light two-tone of the same hue (mixed in OKLab), and the next tint blooms out of the
 buddy rather than cutting.
 
-## Render
+### Render
 
 ```bash
 npm install
@@ -54,7 +113,7 @@ Faster looks: `npx remotion studio` (the `Teaser` composition at 60 fps), `node 
 `python3 audio/analyze.py` draws the sound's spectrogram, loudness, high end and stereo balance with
 every cue marked (`out/sfx-analysis.png`).
 
-## Where things live
+### Where things live
 
 - `src/timeline.ts`: every time in the film. Change a number here and both picture and sound move.
 - `src/choreo.ts`: the buddy's whole performance (position, size, gaze, state, halo, blur) as one
@@ -68,7 +127,7 @@ every cue marked (`out/sfx-analysis.png`).
   `src/lib/color.ts` tints and OKLab mixing.
 - `audio/sfx.py`: every sound, synthesised (no samples), from `audio/cues.json`.
 
-## Motion
+### Motion
 
 - Entrances ease out, `cubic-bezier(0.16, 1, 0.3, 1)`; exits ease in, `(0.7, 0, 0.84, 0)`; camera whips
   use an exponential S-curve, `(0.87, 0, 0.13, 1)`, so almost all the travel happens inside the blur.
@@ -79,7 +138,7 @@ every cue marked (`out/sfx-analysis.png`).
   matched to its measured speed, so the four samples join into one streak instead of four copies.
 - A whisper of temporal grain in the encode stops the soft gradients banding.
 
-## Impact frames
+### Impact frames
 
 Six hits, each where something lands (`IMPACTS` in `src/timeline.ts`): the halo (small), the $0
 (biggest), the Wi‑Fi switch, the lock, the logo landing (biggest), and "Offline." (small).
@@ -97,7 +156,7 @@ Six hits, each where something lands (`IMPACTS` in `src/timeline.ts`): the halo 
 - Frames this short are felt more than read: 1–2 frames at 24–30 fps mostly go unidentified, 3–4 are
   seen. The point is the jolt, timed to the sound.
 
-## Sound
+### Sound
 
 - Hard, dry and percussive: taps, knocks, thumps, clicks and key-clacks (`tap`, `knock`, `thump`,
   `crackle` in `audio/sfx.py`). No bells or chords; the one bright sound is v1's rising shimmer and
@@ -114,7 +173,7 @@ Six hits, each where something lands (`IMPACTS` in `src/timeline.ts`): the halo 
 - Mastered to −14 LUFS integrated, −1 dBTP (measured after limiting), where Instagram normalises;
   the tail past the last frame wraps onto the start so the loop has no seam in the sound either.
 
-## Why it is built this way (Reels)
+### Why it is built this way (Reels)
 
 - The first three seconds decide it: the 3-second view rate is the gate, so frame one already shows
   readable text ("Stuck?"), and there is movement and a hit before 1 s. Two or more shots in the first
@@ -131,7 +190,7 @@ Six hits, each where something lands (`IMPACTS` in `src/timeline.ts`): the halo 
 - Built to loop: the end hands back to the first frame, and rewatches count.
 - Captioned throughout, so it works muted; designed for sound on, where most Reels are watched.
 
-## Open questions
+### Open questions
 
 - Price rows are categories ("Chat assistant $20/mo", "Computer agent $200/mo"). Named products would
   need current, accurate prices.

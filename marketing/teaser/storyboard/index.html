@@ -3,158 +3,103 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clack teaser storyboard</title>
-<meta name="claude:search" content="A storyboard for a 16.7-second vertical product teaser cut for Instagram Reels: the finished 9:16 video at the top, then 25 annotated stills grouped into seven colour-coded scenes, each with notes on picture, motion, sound and why it works, including six impact frames. Ends with a timeline of scenes and sound cues and notes on motion, impact frames, sound design, Reels psychology and open questions. Like a film storyboard or a shot list with frames.">
+<title>Clack launch storyboard</title>
+<meta name="claude:search" content="A storyboard for an 18-second vertical product launch film: the finished video at the top, then twenty-one stills in six full-width colour bands that follow the film's own colours, each still with what you see and what you hear. Ends with how the picture and sound were made and a few open questions. Like a film storyboard or shot list with frames.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:wght@400..600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f2ec,#141312);--ink:light-dark(#16171b,#efeae2);--mute:light-dark(#6b655c,#a39c91);--card:light-dark(#ffffffa8,#ffffff10);--ember:#ff5a36;--line:light-dark(#16171b1a,#ffffff1f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.serif{font-family:"STIX Two Text",Georgia,serif;font-weight:400}
-.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
-header{padding:40px 0 28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,360px);gap:32px;align-items:end}
-@media(max-width:760px){header{grid-template-columns:1fr}}
-h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;letter-spacing:-.01em}
-.lede{font-family:"STIX Two Text",serif;font-style:italic;font-size:21px;line-height:1.4;max-width:58ch;margin:0 0 12px}
-.spec{color:var(--mute);font-size:14px;margin:0}
-.player{background:#000;border-radius:22px;overflow:hidden;box-shadow:0 30px 80px #16171b26;width:100%;max-width:360px;justify-self:end}
-@media(max-width:760px){.player{justify-self:center}}
-video{display:block;width:100%;height:auto;aspect-ratio:9/16;background:#f6f2ec}
-.scenes{padding:28px 0 8px}
-.scene{border-radius:24px;padding:22px 20px 8px;margin:0 0 22px}
-.scene h2{font-size:32px;line-height:1.05;margin:0 0 4px;color:#16171b}
-.scene .sub{color:#16171bb3;font-size:14px;margin:0 0 18px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
-.panel{background:#ffffffb8;border-radius:16px;overflow:hidden;color:#16171b;display:flex;flex-direction:column;margin-bottom:14px}
-.panel img{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;cursor:pointer}
-.panel.hit{outline:2px solid var(--ember);outline-offset:-2px}
-.pbody{padding:12px 14px 14px}
-.ph{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
-.ph .n{font-family:"STIX Two Text",serif;font-size:28px;line-height:1;color:var(--ember)}
-.ph .t{font-family:"STIX Two Text",serif;font-size:21px;line-height:1.15}
-.ph .tc{margin-left:auto;font-size:12.5px;color:#6b655c;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:var(--ember);border-radius:6px;padding:1px 6px;margin:0 0 8px}
-dl{margin:0;display:grid;grid-template-columns:4.6em 1fr;gap:4px 10px;font-size:13.5px;line-height:1.45}
-dt{color:#6b655c;font-weight:600;font-size:12px;padding-top:1px}
-dd{margin:0}
-section.flow,section.notes{padding:18px 0 10px}
-section h2{font-size:34px;margin:0 0 14px}
-.bar{position:relative;height:84px;border-radius:14px;overflow:hidden;display:flex}
-.bar div{height:100%;padding:10px 10px;font-size:12.5px;line-height:1.3;color:#16171b;border-right:2px solid var(--bg)}
-.bar b{display:block;font-weight:600}
-.cues{position:relative;height:118px;margin-top:6px;font-size:11.5px;color:var(--mute)}
-.cue{position:absolute;top:0;border-left:1.5px solid var(--line);padding:0 0 0 4px;white-space:nowrap}
-.cue.hit{border-left:2.5px solid var(--ember);color:var(--ink);font-weight:600}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
-.col{background:var(--card);border-radius:18px;padding:18px 20px}
-.col h3{font-size:25px;margin:0 0 8px}
-.col ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.5}
-.col li{margin:0 0 8px}
-footer{color:var(--mute);font-size:13px;padding:10px 0 40px}
-.lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
-.lb.on{display:flex}.lb img{max-width:100%;max-height:100%;border-radius:10px}
-@media(max-width:600px){.cues{display:none}.bar div{font-size:11px;padding:8px 6px}.bar b{font-size:11px}}
+body{margin:0;background:#EFE8DF;color:#17161C;font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"STIX Two Text",Georgia,serif;font-weight:500;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,6vw,64px);letter-spacing:-.015em}h2{font-size:clamp(32px,4.4vw,50px);letter-spacing:-.01em}h3{font-size:23px;line-height:1.15}
+p{margin:0;max-width:62ch}
+section,header,footer{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+header .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:clamp(24px,5vw,80px);align-items:center}
+header p{font-size:18px;margin-top:20px}header small{display:block;font-size:14px;margin-top:20px;opacity:.72;max-width:56ch}
+video{display:block;width:100%;aspect-ratio:9/16;border-radius:26px;box-shadow:0 40px 90px #17161c40,0 4px 14px #17161c1f;background:#EFE8DF}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:baseline;margin-bottom:28px}.top p{grid-column:1/-1;font-size:17px}
+time{font-variant-numeric:tabular-nums;font-size:15px;opacity:.75;white-space:nowrap}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 22px}
+figure{margin:0}button{all:unset;display:block;cursor:zoom-in;border-radius:18px;width:100%}button:focus-visible{outline:3px solid #17161C;outline-offset:3px}
+figure img{display:block;width:100%;height:auto;aspect-ratio:9/16;border-radius:18px;box-shadow:0 18px 44px #17161c2b,0 0 0 1px #ffffff40}
+figcaption{padding-top:14px;font-size:15px;line-height:1.5}figcaption h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:6px}
+figcaption p+p{margin-top:6px}figcaption b{font-weight:600}
+.dusk{color:#FFF1E6}.dusk button:focus-visible{outline-color:#fff}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:32px clamp(24px,4vw,56px);margin-top:28px}.cols ul{margin:12px 0 0;padding-left:18px}.cols li{margin-bottom:9px}
+footer{padding-top:0;font-size:14px}footer p{max-width:90ch}
+dialog{border:0;padding:0;background:none;max-width:100vw;max-height:100vh}dialog::backdrop{background:#17161ce0}dialog img{display:block;max-width:96vw;max-height:94vh;border-radius:16px}
+@media(max-width:700px){header .in{grid-template-columns:1fr}video{max-width:340px;margin:0 auto}.row{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px}figure:last-child:nth-child(odd){grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:center}figcaption{font-size:14px}figcaption h3{font-size:19px;flex-direction:column;gap:2px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
+<header><div class="in">
   <div>
-    <h1>Stuck? Just ask Clack.</h1>
-    <p class="lede">The Clack teaser, version 4, cut for Instagram Reels, with its storyboard. Sixteen and a half seconds, one character: Clack’s own cursor carries the eye from a question to the logo. It does things for you; the price wheel spins up and lands on $0; it works with the Wi‑Fi off, it runs on your Mac, nothing leaves it. Every payoff now lands on an impact frame, and the end loops back into the start.</p>
-    <p class="spec">16.7 s · 1080 × 1920 (9:16) · 60 fps, rendered at 240 and blended four frames to one for real motion blur · six impact frames in the scene’s own colour · sound effects only (taps, knocks, thumps and a new deep impact hit), −14 LUFS · loops seamlessly · all type in STIX Two Text, the wordmark’s own face</p>
+    <h1>Everything happens on your Mac</h1>
+    <p>The Clack launch film, rebuilt from nothing. It is one unbroken camera move: no cuts, no flashes, no impact frames. Words and controls rise out of a softly lit wall and sink back into it. At the end the camera pulls away, and the wall was a Mac’s screen all along. Then the lid closes. <em>Clack.</em></p>
+    <small>18 seconds, 1080 × 1920, 60 frames per second. Modelled, lit and ray-traced in 3D. Sound effects cut from real recordings, no music.</small>
   </div>
-  <div class="player"><video controls playsinline loop preload="metadata" poster="frames/p01.jpg"><source src="clack-teaser-reels.mp4" type="video/mp4"><source src="../clack-teaser-reels.mp4" type="video/mp4"></video></div>
-</header>
-
-<div class="scenes" id="scenes"></div>
-
-<section class="flow">
-  <h2>Flow · 16.7 s</h2>
-  <div class="bar" id="bar"></div>
-  <div class="cues" id="cues"></div>
-</section>
-
-<section class="notes">
-  <h2>Notes</h2>
-  <div class="cols" id="cols"></div>
-</section>
-<footer>Every frame above is taken from the rendered video; the outlined ones are impact frames. Source: marketing/teaser (Remotion picture, Python-synthesised sound).</footer>
-</div>
-<div class="lb" id="lb"><img alt=""></div>
+  <video controls playsinline preload="metadata" poster="frames/p01.jpg"><source src="clack-launch.mp4" type="video/mp4"><source src="../clack-launch.mp4" type="video/mp4"></video>
+</div></header>
+<main id="film"></main>
+<section style="background:#EFE8DF"><div class="in">
+  <h2>How it’s made</h2>
+  <div class="cols" id="notes"></div>
+</div></section>
+<footer style="background:#EFE8DF"><div class="in"><p>Every still is a frame of the finished film. Source: marketing/teaser/film. Recordings are CC0 from Freesound (listed in samples/credits.json); studio light is a CC0 panorama from Poly Haven; type is STIX Two Text and Inter, both under the Open Font License.</p></div></footer>
+<dialog id="big"><img alt=""></dialog>
 <script>
 {
-const FILM = 16.7;
-const SCENES = [
-  {name: 'Hook · “Stuck?”', sub: 'Sky · 0.0–2.2 s · readable on frame one, the character, its gaze, the first hit', a: '#f9fcff', b: '#a6d9ff'},
-  {name: 'Act · “Just ask Clack.”', sub: 'Iris · 2.2–5.3 s · the brand and the promise together, over a whip-pan carousel of four things it does', a: '#fbfbff', b: '#c3c2ff'},
-  {name: 'Free · $0', sub: 'Rose · 5.3–7.7 s · a price wheel that steps, spins up, and lands on $0 on the biggest hit', a: '#fffafc', b: '#ffb6d4'},
-  {name: 'Offline · “No Wi‑Fi?”', sub: 'Amber · 7.7–10.2 s · it switches the Wi‑Fi off itself, you ask, it still answers', a: '#fffdf7', b: '#ffdc95'},
-  {name: 'Local · “Runs on your Mac.”', sub: 'Mint · 10.2–11.7 s · it was all on a Mac, and the cloud is cut loose', a: '#f8fefc', b: '#a2ebd6'},
-  {name: 'Private · “Nothing leaves your Mac.”', sub: 'Lime · 11.7–13.5 s · your things try to leave, bounce off a shield, and a lock snaps shut', a: '#fbfef6', b: '#cdeca8'},
-  {name: 'End · Clack', sub: 'Paper and Ember · 13.5–16.7 s · the logo lands on the last big hit, types itself, Local. Private. Offline., then loops', a: '#fbf9f6', b: '#f6dccf'},
+const BANDS = [
+  {t: 'Stuck?', at: '0.0 – 1.6', bg: 'linear-gradient(#F6F0E8,#D9D1C7)', p: 'The feeling everyone knows, readable on the first frame: a word and a waiting wheel. Then something with colour in it arrives.', f: [
+    ['0.30', 'The wait', 'Black letters stand off a stone wall. The wheel ticks, and each tick comes a little later than the last: it’s stalling.', 'Small dry ticks, slowing down. Nothing else.'],
+    ['0.92', 'It arrives', 'Clack’s cursor drops in past the lens, big and soft, and falls toward the wheel.', 'Air that grows with its size on screen.'],
+    ['1.50', 'Through the wheel', 'It rolls once through the ring. The twelve grey capsules catch its colour and fuse into its halo.', 'A snap, a warm thump, a scatter of tiny wooden beads.'],
+  ]},
+  {t: 'Just ask.', at: '1.6 – 5.6', bg: 'linear-gradient(#FFF0E2,#F6A98A 22%,#EFEAFB 52%,#A3A6F2)', p: 'Four things it really does, one after another, stacking up so you can still see each one.', f: [
+    ['1.75', 'Warmth', '“Stuck?” sinks into the wall, letter by letter, and the cursor’s orange washes over everything.', 'The room opens up: warm air, tuned low.'],
+    ['2.55', 'It listens', 'The halo turns while it listens, the way it does in the app.', 'A close, low hum of air under two word-taps.'],
+    ['3.45', '“Turn on dark mode”', 'A card lands, the cursor touches the switch, and the card itself goes dark.', 'A card on felt, then a real light switch.'],
+    ['3.95', 'It types a note', '“Buy eggs” is typed into Notes.', 'Four soft keys.'],
+    ['4.62', 'It shows you where', 'It draws a circle round the rain in a water-cycle diagram: help when you’re stuck, not only commands.', 'A felt marker going round.'],
+    ['5.40', 'It answers for you', '“Can you make Thursday?” “I can make Thursday.”', 'Keys, then one tap for send.'],
+  ]},
+  {t: 'Free', at: '5.6 – 10.2', bg: 'linear-gradient(#F1EDFB,#A3A6F2 48%,#DDF3E4 74%,#8FE3BD)', p: 'What this kind of help usually costs, by category and not by brand. Then one row that costs nothing.', f: [
+    ['6.95', 'Two slow steps', 'The cards fold away and a drum of prices rolls up. It moves one row at a time, so you can read it.', 'A heavy detent for each step.'],
+    ['8.05', 'The spin', 'Then one flick, and it runs: thirteen subscriptions blur past.', 'A ratchet tick on every row, exactly as each passes the front.'],
+    ['9.50', 'Clack, $0', 'It slows, catches, and settles on Clack. Green floods out from the row.', 'The deepest thump so far, and beads.'],
+  ]},
+  {t: 'Offline', at: '10.2 – 12.7', bg: 'linear-gradient(#3F2A7C,#A9506E)', dusk: 1, p: 'The $0 row turns into a Wi‑Fi switch. The cursor turns it off, and evening falls.', f: [
+    ['10.85', 'The switch', 'Price becomes switch, with no cut between them. The arcs rise one by one.', 'Plastic sliding into place, four small taps.'],
+    ['11.30', 'Wi‑Fi off', 'The knob slides over and the arcs drop back into the wall.', 'A breaker being thrown, then three falling taps.'],
+    ['12.30', 'Works offline.', 'The room goes dark. The cursor is still lit, and still working.', 'Bright air closes off; what’s left is low and near.'],
+  ]},
+  {t: 'Private', at: '12.7 – 15.2', bg: 'linear-gradient(#4C3A80,#93506F)', dusk: 1, p: 'The only big camera move in the film, saved for the only big idea.', f: [
+    ['13.35', 'The pull-back', 'The next words rise as the camera leaves the wall, and an edge appears.', 'A long, soft exhale.'],
+    ['14.45', 'Nothing leaves your Mac.', 'It was a Mac’s screen the whole time. Everything you just watched happened in there.', 'Near silence.'],
+    ['15.00', 'The lid comes down', 'Screen light slides over the keys as it closes.', 'A breath in, then: clack. Two real laptops, a slammed book, a billiard ball and a wooden knock, layered. It’s the loudest moment in the film, and it says the name.'],
+  ]},
+  {t: 'Clack', at: '15.2 – 18.0', bg: 'linear-gradient(#FDE3C8,#F7A585)', p: 'Morning. The logo rises out of the closed lid.', f: [
+    ['15.80', 'The name', 'Arrow, halo, then five letters in the logo’s own typeface.', 'One key press per letter.'],
+    ['16.60', 'The glare', 'One band of light crosses the lid.', 'The shimmer from the first version, kept.'],
+    ['17.60', 'Local. Private. Offline.', 'By now each word has been shown, so it only needs to be said once.', 'Three hard hits, the last one the heaviest.'],
+  ]},
 ];
-// [scene, time, title, picture, motion, sound, why, impact?]
-const P = [
-  [0, '0.05', 'Stuck?', 'Frame one already reads: “Stuck?” over the things people get stuck on (a ?, the spinning wheel, a terminal, a warning, a gear, braces) floating at different depths, and the buddy rising out of the light.', 'Tiles drift on springs; the word is already sharp at 0 s, its last letters still settling.', 'An airy bloom with a little weight under it on frame one; a tap as each tile lands.', 'Reels are decided in the first seconds: text you can read on the first frame and motion from the first frame.'],
-  [0, '0.87', 'Impact · the halo', 'The halo drops onto the cursor: the frame goes deep sky blue, everything in white, thin focus lines and a ring on the halo; then two white frames.', '2 + 2 frames at 60 fps (67 ms); a 2 % pull-back just before, a zoom punch about the halo, a short shake.', 'The new impact hit, small size: a breath in cut dead on the frame, a crack, a punch, a short sub drop.', 'A peak inside the first second. Character plus halo is the brand.', 1],
-  [0, '1.95', 'It looks, then thinks', 'It looks left, then up-right, at the problems; then its outline becomes the spinner and three dots pop in, exactly as in the app: it’s on it.', 'Head turns on snappy springs about its centre; the spinner runs one lap per 1.1 s.', 'A tiny swish per look; three rising taps for the dots.', 'An arrow that looks around: arrows and gaze both shift attention reflexively.'],
-  [1, '2.33', 'Whip-pan', 'The camera whips right into the next scene; near tiles slide past faster than far ones; iris blooms in from the right edge.', 'Exponential S-curve (0.87, 0, 0.13, 1), nearly all the travel hidden in the blur; a directional blur matched to the camera’s speed.', 'Air driven by the camera’s measured speed.', 'A second shot before 2.5 s; the buddy stays on screen through it.'],
-  [1, '2.85', '“Just ask Clack.” · flips a switch', '“Just ask Clack.” focuses in above a card; the buddy flips the Focus switch on its own.', 'Words blur in 90 ms apart; the knob slides on a spring and squashes as it goes.', 'A tap per word; mouse click down and up, a quick rising blip, a tap as the knob lands.', 'Brand and message together, early, without opening on a logo.'],
-  [1, '3.70', 'It types', 'It clicks into a search field and types “Tokyo, Friday”, then steps aside so you can read it.', 'Characters arrive at about 38 a second, each rising into place.', 'Key clacks, randomised in pitch and weight.', 'Fast enough to feel like help, slow enough to read.'],
-  [1, '4.30', 'Drag and drop', 'It picks up a photo and carries it on an arc into a folder, which tips open and gulps it.', 'The photo lifts and flies a curved arc; the folder’s flap tips back and bounces.', 'Grab click, a lift swish; on drop a plop, a low thump and a tap.', 'Physical, familiar, satisfying.'],
-  [1, '5.10', 'Circles the answer', 'The bars grow; it draws a hand-drawn loop round the tallest bar, which lights up, and it throws sparks.', 'The loop is drawn by the buddy’s own tip.', 'Rising taps for the bars, a felt-marker scribble, then a crackle and a tap.', 'This is “helps when you’re stuck”: it doesn’t just do, it shows.'],
-  [2, '6.10', 'Two slow steps', 'A tall picker fills the frame: Chat assistant $20/mo, Voice dictation $15/mo, Screen tutor $25/mo go by one at a time, readable, with the buddy in the selection band.', 'Rows sit on a cylinder, bunching toward the rim like a real picker; two steps 0.32 s apart.', 'A detent tick and a light swish per step.', 'Anchoring: real-feeling monthly prices set the reference before the reveal.'],
-  [2, '6.80', 'The spin', 'Then it speeds up and spins hard through the rest of the list (meeting notes, search, code, research, email, a $200 computer agent): a blur of paid tools, while the buddy thinks.', 'One curve, cubic-bezier(0.62, 0, 0.14, 1.16), over 0.86 s (a little slower than v3): slow start, a fast middle, then it catches; vertical blur matched to the speed.', 'A ratchet tick per row, quicker and brighter as it speeds up, over air that follows the wheel.', 'Anticipation, and a sense of how much you would otherwise pay.'],
-  [2, '7.13', 'Impact · $0', 'Clack reaches the centre: the frame flashes deep rose with “Clack $0” in white, focus lines and a ring on the 0, then white with rose forms.', 'The biggest punch and shake; the wheel’s overshoot carries on underneath.', 'The full-size impact hit over the $0’s own knock, thump and crack; everything else ducks.', 'Zero is not cheaper, it is a different category (the zero-price effect). It gets the biggest hit.', 1],
-  [2, '7.45', '$0', 'It settles: $0 pops, a glow blooms behind it, the buddy wiggles and throws confetti; the other rows blur away.', 'The overshoot is part of the same curve, so the wheel catches and settles in one move.', 'Confetti crackle as the hit’s tail opens out.', 'Let the reward breathe for a beat before moving on.'],
-  [3, '7.80', 'Through the 0', 'The camera dives through the hole in the 0; the next scene shows through it.', 'An exponential zoom (×140 in 0.42 s); the 0 is a vector, crisp at any size.', 'A warp rising with the zoom, released as we pass through.', 'The $0 becomes the doorway to the next promise.'],
-  [3, '8.47', 'Impact · Wi‑Fi off', '“No Wi‑Fi?”: the buddy hits the switch and the frame flashes deep ember with the card in white, lines on the switch.', 'A medium punch about the switch.', 'A medium impact hit over the click and the falling blip.', 'No doubt about it: we watch the connection go.', 1],
-  [3, '8.85', 'Wi‑Fi off', 'The arcs fall away one by one, a slash draws through what’s left, and “Off” appears.', 'Arcs fall 26 px each, 90 ms apart, outer first; the slash draws in 180 ms.', 'Three falling taps, a thump; a swish and a hard tap for the slash.', 'Offline, shown, not claimed.'],
-  [3, '9.85', '“Still works.”', '“Summarize my notes.” It thinks (spinner and dots), the answer writes itself in a reply bubble, a check pops, sparks. “Still works.”', 'The question pops from the right; the buddy flies down on an arc; lines grow 120 ms apart.', 'A tap for each bubble, three taps for the dots, ticks as the lines write.', 'A real request, with no internet. The payoff in two words.'],
-  [4, '10.80', '“Runs on your Mac.”', 'The camera pulls back: all of that was on a MacBook’s screen. Its menu bar (Wi‑Fi still off), a dock and a few files fade in. A cloud floats above, tethered to the laptop.', 'Real geometry: the laptop is built around the frame, so the camera finds it by moving back.', 'A zoom-out of air, the laptop settling with a thump; a tap per caption word.', 'Local, with one camera move.'],
-  [4, '11.30', 'The cloud, cut loose', 'The tether is snipped; the cloud is struck through and drifts away. The Mac keeps working.', 'The two halves of the tether spring back; the cloud greys and floats off.', 'A scissor snip (two hard bites 24 ms apart) and falling air.', 'No cloud needed: it all runs here.'],
-  [5, '12.40', 'Off the shield', 'A message, a photo, a document and a location fly up toward a watching cloud. A shield snaps up over the Mac; they bounce off it, the eye closes, and they’re pulled back in.', 'They rise fast and hit the shield in turn, squash and recoil, then get sucked back on an ease-in.', 'A low thump for the shield, a hard tap per bounce, a reverse suck.', 'Private, shown: nothing leaves the machine.'],
-  [5, '12.97', 'Impact · the lock', 'The shackle snaps shut: deep green with the lock in white, then a white frame with a green lock.', 'The lock goes dark for these four frames only, so it reads white in the negative.', 'The impact hit over the latch’s two metal transients and its knock.', 'The oldest privacy sign there is; the brand is the keyhole.', 1],
-  [5, '13.30', '“Nothing leaves your Mac.”', 'The lock holds over the screen with the buddy as its keyhole, sparks settling; the caption reads under it.', 'Settle on a spring; the screen behind steps back.', 'The hit’s dark tail, the duck easing off.', 'One clear sentence, after it has been shown.'],
-  [6, '13.93', 'Impact · the logo lands', 'After a launch and a twirl, the buddy lands as the logo’s arrow: the frame goes ink-black, the arrow white, lines all round; then white.', 'The biggest punch, about the arrow’s tip.', 'The full-size hit with the deep key thock and low bloom of the landing.', 'The strongest peak is saved for the end (peak-end).', 1],
-  [6, '14.50', 'Clack, typed in clacks', 'The halo drops on; “Clack” types itself in, letter by letter, then the logo’s own pixels take over.', 'Letters pop in 80 ms apart.', 'Five key clacks, the last on a low thump.', 'The name, the sound and the mark arrive together.'],
-  [6, '16.10', 'Local. Private. Offline.', '“Coming soon to macOS”; one glint crosses the mark; then Local. Private. Offline. land one word at a time, “Offline.” on a small hit.', 'Each word drops in from 1.35× with a blur, about 170 ms apart.', 'The rising shimmer under the glare (kept from v1), then three hard hits, the last the heaviest.', 'The three promises named once, at the end, after they’ve been shown.'],
-  [6, '16.55', 'Loop', 'The end card is pulled away (lift, scale, blur) and sky rises from below with “Stuck?” already there: the next frame is the first frame.', 'The exit is quick (170 ms); the sky wash takes the last 0.3 s.', 'A breath in rising to the cut; the sound’s tail wraps onto the start, so there is no seam.', 'Reels loop: a seamless one invites a second watch.'],
-];
-const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let n = 0;
-document.getElementById('scenes').innerHTML = SCENES.map((s, si) => `
-  <div class="scene" style="background:linear-gradient(180deg,${s.a},${s.b})">
-    <h2>${esc(s.name)}</h2><p class="sub">${esc(s.sub)}</p>
-    <div class="grid">${P.filter(p => p[0] === si).map(p => { n++; const id = String(n).padStart(2, '0'); return `
-      <article class="panel${p[7] ? ' hit' : ''}"><img src="frames/p${id}.jpg" alt="${esc(p[2])}" loading="lazy" width="540" height="960">
-        <div class="pbody">${p[7] ? '<span class="tag">Impact frame</span>' : ''}<div class="ph"><span class="n">${id}</span><span class="t">${esc(p[2])}</span><span class="tc">${p[1]} s</span></div>
-        <dl><dt>Picture</dt><dd>${esc(p[3])}</dd><dt>Motion</dt><dd>${esc(p[4])}</dd><dt>Sound</dt><dd>${esc(p[5])}</dd><dt>Why</dt><dd>${esc(p[6])}</dd></dl></div></article>`; }).join('')}</div>
-  </div>`).join('');
-
-const B = [[0, 2.16, 'Hook', '“Stuck?”'], [2.16, 5.32, 'Act', '“Just ask Clack.” + 4 actions'], [5.32, 7.7, 'Free', 'spin to $0'], [7.7, 10.22, 'Offline', 'Wi‑Fi off, still works'], [10.22, 11.74, 'Local', 'on your Mac'], [11.74, 13.5, 'Private', 'nothing leaves'], [13.5, 16.7, 'End', 'Clack · Local. Private. Offline. · loop']];
-document.getElementById('bar').innerHTML = B.map(([a, b, t, d], i) => `<div style="width:${(b - a) / FILM * 100}%;background:linear-gradient(180deg,${SCENES[i].a},${SCENES[i].b})"><b>${t}</b>${d}<br>${a.toFixed(1)}–${b.toFixed(1)} s</div>`).join('');
-const C = [[0, 'bloom'], [0.87, 'HIT halo', 1], [1.06, 'bonk bonk'], [1.8, 'dot taps'], [2.16, 'whip'], [2.72, 'click, switch'], [2.94, 'whip'], [3.46, 'typing'], [4.12, 'grab'], [4.4, 'drop'], [4.86, 'marker'], [5.32, 'whip down'], [5.92, 'detents'], [6.52, 'spin: ratchet'], [7.13, 'HIT $0', 1], [7.7, 'warp'], [8.47, 'HIT Wi‑Fi', 1], [8.74, 'slash'], [8.96, 'question'], [9.4, 'answer'], [9.82, 'check'], [10.22, 'pull back'], [11.14, 'snip'], [12.18, 'shield'], [12.32, 'bounces'], [12.97, 'HIT lock', 1], [13.5, 'launch'], [13.93, 'HIT logo', 1], [14.1, 'C l a c k'], [14.72, 'glint'], [14.98, 'Local. Private.'], [15.33, 'HIT Offline.', 1], [16.4, 'loop']];
-document.getElementById('cues').innerHTML = C.map(([t, l, h], i) => `<span class="cue${h ? ' hit' : ''}" style="left:${t / FILM * 100}%;top:${(i % 4) * 26}px">${l}</span>`).join('');
-
-const COLS = [
-  ['Impact frames', ['Six hits, each where something lands: the halo, the $0, the Wi‑Fi switch, the lock, the logo, “Offline.”. The $0 and the logo are the biggest.', 'A big hit is 2 negative frames then 2 positive frames at 60 fps, 67 ms in all. The negative is the picture in black and white, inverted, with its black lifted to the scene’s own deep tint (rose, ember, green; ink for the logo), with thin tapered focus lines and one ring on what was hit. Small hits are just 2 positive frames.', 'Around it: a 2 % pull-back in the 120 ms before (anticipation), a zoom punch that springs back, and a shake gone in about 120 ms.', 'Every hit sits on a 30 fps frame boundary, so the motion blur never mixes it with a normal frame, and a 30 fps conversion keeps one negative and one positive.', 'Felt more than read: one or two frames at 24–30 fps mostly go unidentified; three or four are seen.']],
-  ['Motion', ['Entrances ease out, (0.16, 1, 0.3, 1): fast start, long soft landing. Exits ease in. Camera whips use an exponential S-curve, (0.87, 0, 0.13, 1): almost all the travel happens inside the motion blur.', 'The buddy moves on damped springs and on arcs, with follow-through (the halo lags), squash and stretch, and anticipation before big moves.', 'The wheel is a little slower than v3 (0.86 s of spin instead of 0.62 s, steps 0.32 s apart), and in 9:16 it is a tall cylinder of rows that fills the frame.', 'No hard cuts: every change is a camera move or a bloom of the next tint out of the buddy. The end loops back into the first frame.', 'Rendered at 240 fps and blended four frames to one (a 360° shutter), with a blur matched to each layer’s speed.']],
-  ['Sound', ['Every effect is synthesised for this cut, no samples, placed from the same timeline file as the picture.', 'New: the impact hit. A breath in cut dead on the frame, a 1.5 ms crack, a punch dropping from 300 to 96 Hz, a sub from 124 to 47 Hz (saturated so phone speakers still hear it), a slam of low-mid noise, dark air and a short dark tail. Everything else ducks about 6 dB for ~0.4 s, after the scene’s own transient.', 'Still no chimes: taps, knocks, thumps, clicks and key-clacks; the one bright sound is the shimmer on the logo’s glare.', 'Whooshes follow the camera’s, the buddy’s and the wheel’s measured speed and pan with where the motion is in the 9:16 frame.', 'Mastered to −14 LUFS, −1 dBTP, where Instagram normalises; the tail wraps onto the start so the loop is seamless.']],
-  ['Why it works on Reels', ['The first seconds decide it: readable text on frame one, motion from frame one, a hit before 1 s, and a second shot by 2.3 s.', 'Brand and message together early (“Just ask Clack.” at 2.5 s), without opening on a logo; Meta reports that lifts purchase intent.', 'Several emotional peaks, each on a hit, with the strongest at the end: multiple peaks were linked to about 3x brand recall, an end peak to 2x (peak-end).', 'Anchor, then zero: real-feeling monthly prices set the reference, and $0 is a different category, not just cheaper.', 'Show, then say: each promise is acted out first, with a short caption, then named once at the end.', 'Arrows cue attention reflexively; the buddy is an arrow, and it leads the eye to every payoff.', 'Captioned for sound-off; designed for sound-on. Key content stays out of Reels’ top bar, caption area and right-hand buttons.']],
-  ['Open questions for you', ['The price rows are categories, not brand names. Want named products? Their prices would need to be current and accurate.', 'A music bed under the effects?', 'Want a 16:9 cut of v4 for YouTube or the site? The same project renders it.', 'Six hits: too many, or just right? The halo and “Offline.” hits are the easiest to drop.']],
+document.getElementById('film').innerHTML = BANDS.map(b => `<section class="${b.dusk ? 'dusk' : ''}" style="background:${b.bg}"><div class="in">
+  <div class="top"><h2>${b.t}</h2><time>${b.at} s</time><p>${b.p}</p></div>
+  <div class="row">${b.f.map(([t, h, see, hear]) => { const id = String(++n).padStart(2, '0'); return `<figure><button aria-label="Enlarge: ${h}"><img src="frames/p${id}.jpg" alt="${h}: ${see}" width="540" height="960" loading="lazy"></button>
+    <figcaption><h3>${h}<time>${t} s</time></h3><p>${see}</p><p><b>Sound</b> ${hear}</p></figcaption></figure>`; }).join('')}</div></div></section>`).join('');
+const NOTES = [
+  ['Picture', ['Built in Blender and ray-traced: real shadows, real depth of field, real motion blur. The cursor is solid coloured glass, inflated from the logo’s own outline.', 'One set, one camera, one light rig. Every change of mood is a wave of colour spreading from the thing that was just touched.', 'Entrances ease out, exits ease in, and anything with weight overshoots once and settles.', 'Colour runs in one direction: stone, ember, iris, mint, dusk, then morning in the logo’s own orange.']],
+  ['Sound', ['Built on 24 real recordings: laptop lids, light switches, a breaker, a felt marker, a ratchet, wood knocks, keys. Only the air, the deep weight and the shimmer are synthesised.', 'Picture and sound read the same clock, so each hit lands on the frame where the thing actually touches down.', 'No chimes. All the low weight is tuned to one note, so the hits belong together.', 'Balanced for phone speakers and levelled to −14 LUFS, where Instagram plays it back.']],
+  ['Yours to decide', ['Music: the effects are also saved on their own, so a track can go under them without rendering again.', 'Prices are typical monthly prices by category. Naming real products would hit harder, but those prices must be right on the day you post.', 'A 16:9 cut for YouTube or the site needs its own camera framing and a new render.']],
 ];
-document.getElementById('cols').innerHTML = COLS.map(([h, items]) => `<div class="col"><h3>${h}</h3><ul>${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
-
-const lb = document.getElementById('lb');
-document.getElementById('scenes').addEventListener('click', e => {
-  if (e.target.tagName === 'IMG') { lb.querySelector('img').src = e.target.src; lb.classList.add('on'); }
-});
-lb.addEventListener('click', () => lb.classList.remove('on'));
-addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('on'); });
+document.getElementById('notes').innerHTML = NOTES.map(([h, l]) => `<div><h3>${h}</h3><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('');
+const big = document.getElementById('big');
+document.getElementById('film').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { big.querySelector('img').src = b.querySelector('img').src; big.showModal(); } });
+big.addEventListener('click', () => big.close());
 }
 </script>
 </body>

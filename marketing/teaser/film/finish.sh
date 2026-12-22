@@ -1,7 +1,7 @@
 #!/bin/bash
 # Frames + sound -> the finished film.   ./finish.sh frames/ out.mp4 [fps] [step]
 # A whisper of moving grain keeps the soft gradients from banding once Instagram has compressed them.
-set -e; cd "$(dirname "$0")"; IN=${1:-frames}; OUT=${2:-../clack-teaser-reels.mp4}; FPS=${3:-60}; PY=${PY:-python3}; WAV=${WAV:-clack-launch-sfx.wav}
+set -e; cd "$(dirname "$0")"; IN=${1:-frames}; OUT=${2:-../clack-launch.mp4}; FPS=${3:-60}; PY=${PY:-python3}; WAV=${WAV:-../clack-launch-sfx.wav}
 [ -f "$WAV" ] || $PY sound.py "$WAV"
 n=$(ls "$IN" | grep -c '^[0-9]\{4\}\.png$'); [ "$n" -ge $((18 * FPS)) ] || { echo "only $n of $((18 * FPS)) frames"; exit 1; }
 ffmpeg -y -v error -stats -framerate "$FPS" -i "$IN/%04d.png" -i "$WAV" \
