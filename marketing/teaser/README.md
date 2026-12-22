@@ -4,8 +4,11 @@
 Instagram Reels. Version 5, a complete redesign: one unbroken camera move, ray-traced in Blender, with
 sound cut from real recordings. No cuts, no flashes, no impact frames.
 
-`clack-launch-sfx.wav` is the mastered effects on their own, so music can go under them later without
-rendering again. `storyboard/index.html` is the storyboard, with a still for every beat.
+`clack-launch-wide.mp4`: the landscape film, 1920 × 1080, for YouTube, X, the site or a talk. Same story, clock,
+light and sound, but every scene is laid out again for the wide frame. It is not a crop.
+
+`clack-launch-sfx.wav` and `clack-launch-wide-sfx.wav` are the mastered effects on their own, so music can go
+under them later without rendering again. `storyboard/index.html` is the storyboard, with a still for every beat.
 
 ## Story
 
@@ -34,6 +37,17 @@ $PY film.py --still 1.5 9.5 14.4 --w 540 --spp 12 --out out/             # a few
 ./render.sh frames/                                                       # every frame, about 3 hours on 4 cores
 ./finish.sh frames/ ../clack-launch.mp4                                   # sound, grain, encode
 ```
+
+For the landscape film, set `FORMAT=wide`:
+
+```bash
+FORMAT=wide ./render.sh frames-wide/
+FORMAT=wide WAV=../clack-launch-wide-sfx.wav ./finish.sh frames-wide/ ../clack-launch-wide.mp4
+```
+
+In the code, `by(tall, wide)` marks every value that differs between the two: where words and cards stand, how
+wide the price rows are, the cursor's path, the camera. In the wide mix each sound comes from where its object
+stands on screen.
 
 `render.sh` skips frames that exist, so it can be stopped and started. It renders even frames first, so at
 the halfway point there is a complete 30 fps film. For a quick look at motion:

@@ -389,6 +389,7 @@ class Film:
         # ---- 3. free: the drum turns up out of the wall
         if B.FLIP + .05 < t < B.MORPH + 1.2 or t >= B.MORPH and t < B.PULL[0] + .5:
             pos = roll(t); rise = io(t, B.FLIP + .06, B.FLIP + .80); gone = io(t, B.ZERO + .16, B.ZERO + .72); mo = io(t, B.MORPH - .02, B.MORPH + .42)
+            away = 1 - inn(t, B.PULL[0], B.PULL[0] + .30, 1.9)            # the switch shrinks away as the camera leaves
             for j, (sl, nm, pr, m_) in enumerate(s.rows):
                 i = min(j, NR - 1); early = t < B.FLICK + .45
                 if j == NR - 1 and early or j == NR and not early: continue
@@ -398,7 +399,8 @@ class Film:
                 if RR * math.cos(ph) + zc < -.25: continue
                 near = math.exp(-(ph / .30) ** 2); lift = (.30 * gone if hero else 0) - (.20 * mo if hero else 0)
                 M = F @ T((0, RR * math.sin(ph) * lerp(1, 1.0, gone), zc + RR * math.cos(ph) + lift)) @ RX(-ph) @ SC(1 + .035 * near + (.02 * spring(t, B.ZERO + .02, 2.4, .5) if hero else 0))
-                if hero and t > B.PULL[0]: M = M @ T((0, 0, -1.7 * inn(t, B.PULL[0], B.PULL[0] + .4, 2)))
+                if hero and away < .01: continue
+                if hero: M = M @ T((0, 0, -1.7 * inn(t, B.PULL[0], B.PULL[0] + .4, 2))) @ SC(away)
                 if hero:
                     if t > B.MORPH: s._pill(mo); M = F @ T((0, lerp(0, KNOB_Y, mo), 0)) @ WALL.inverted() @ (T((0, 0, 0)) @ WALL) @ F.inverted() @ M
                     offk = io(t, B.OFF - .02, B.OFF + .16); put(sl, M, mixc(mixc('#06A67A', '#06A67A', mo), '#8F82BE', offk))
@@ -422,9 +424,9 @@ class Film:
                 if k > .002: put(s.beads[i], F @ T((px, py, pz)) @ SC(k), lin(cols[i % len(cols)]))
         # ---- 4. offline: the $0 row is now the Wi-Fi switch
         if B.MORPH < t < B.PULL[0] + .5:
-            up = spring(t, B.MORPH + .20, 2.4, .6); dn = 1.7 * inn(t, B.PULL[0], B.PULL[0] + .4, 2); off = io2(t, B.OFF - .10, B.OFF + .13, 2.6)
+            away = 1 - inn(t, B.PULL[0], B.PULL[0] + .30, 1.9); up = spring(t, B.MORPH + .20, 2.4, .6); dn = 1.7 * inn(t, B.PULL[0], B.PULL[0] + .4, 2); off = io2(t, B.OFF - .10, B.OFF + .13, 2.6)
             zt = -1.05 + RR + .30 - .20 * io(t, B.MORPH - .02, B.MORPH + .42)
-            if up > .01: put(s.bigknob, F @ T((lerp(.46, -.46, off) - .02 * kick(t, B.OFF + .12, 3.2, .3), KNOB_Y, zt - .12 + .24 * up - dn)), lin('#FFFFFF'))
+            if up > .01 and away > .01: put(s.bigknob, F @ T((away * lerp(.46, -.46, off) - .02 * kick(t, B.OFF + .12, 3.2, .3), KNOB_Y, zt - .12 + .24 * up - dn)) @ SC(away), lin('#FFFFFF'))
             for i, o in enumerate(s.arcs):
                 u = spring(t, B.WIFI[i], 2.5, .55); dr = inn(t, B.DROP[3 - i], B.DROP[3 - i] + .26, 2.4) if i else inn(t, B.DROP[2] + .1, B.DROP[2] + .36, 2.4)
                 if u > .01 and dr < 1: put(o, F @ T((0, ARC_Y, lerp(-.2, .34, u) - .62 * dr)), mixc('#0DB387', '#8F82BE', io(t, B.OFF, B.OFF + .2)))

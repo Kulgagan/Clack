@@ -1,5 +1,6 @@
 """The film's clock. Picture (film.py) and sound (sound.py) both read their times from here, so a
 sound can never drift off its picture. Seconds; the film runs at 30 fps."""
+import os
 FPS = 30
 END = 18.0
 
@@ -27,7 +28,7 @@ DROP = [11.20, 11.31, 11.42]                    # arcs sink, outer first
 OFFLINE = 11.58
 # 5. Private: pull back, it was on your Mac all along; the lid closes
 PULL = (12.72, 14.30)
-MAC = 12.98
+MAC = 13.16 if os.environ.get('FORMAT') == 'wide' else 12.98    # wide: once the camera is far enough back to hold the line
 CLOSE = (14.52, 15.20)
 CLACK = 15.20
 # 6. Logo on the lid

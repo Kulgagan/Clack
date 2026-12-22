@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clack launch storyboard</title>
-<meta name="claude:search" content="A storyboard for an 18-second vertical product launch film: the finished video at the top, then twenty-one stills in six full-width colour bands that follow the film's own colours, each still with what you see and what you hear. Ends with how the picture and sound were made and a few open questions. Like a film storyboard or shot list with frames.">
+<meta name="claude:search" content="A storyboard for an 18-second product launch film in vertical and landscape: the finished video at the top, then twenty-one stills in six full-width colour bands that follow the film's own colours, each still with what you see and what you hear. Ends with the landscape version of the film, how the picture and sound were made, and a few open questions. Like a film storyboard or shot list with frames.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:wght@400..600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -16,6 +16,7 @@ h1{font-size:clamp(38px,6vw,64px);letter-spacing:-.015em}h2{font-size:clamp(32px
 p{margin:0;max-width:62ch}
 section,header,footer{padding:clamp(32px,5vw,72px) max(5vw,16px)}
 .in{max-width:1240px;margin:0 auto}
+a{color:inherit}video.wide{aspect-ratio:16/9;margin-bottom:22px}.row.two{gap:22px}.row.two img{aspect-ratio:16/9}
 header .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:clamp(24px,5vw,80px);align-items:center}
 header p{font-size:18px;margin-top:20px}header small{display:block;font-size:14px;margin-top:20px;opacity:.72;max-width:56ch}
 video{display:block;width:100%;aspect-ratio:9/16;border-radius:26px;box-shadow:0 40px 90px #17161c40,0 4px 14px #17161c1f;background:#EFE8DF}
@@ -30,7 +31,7 @@ figcaption p+p{margin-top:6px}figcaption b{font-weight:600}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:32px clamp(24px,4vw,56px);margin-top:28px}.cols ul{margin:12px 0 0;padding-left:18px}.cols li{margin-bottom:9px}
 footer{padding-top:0;font-size:14px}footer p{max-width:90ch}
 dialog{border:0;padding:0;background:none;max-width:100vw;max-height:100vh}dialog::backdrop{background:#17161ce0}dialog img{display:block;max-width:96vw;max-height:94vh;border-radius:16px}
-@media(max-width:700px){header .in{grid-template-columns:1fr}video{max-width:340px;margin:0 auto}.row{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px}figure:last-child:nth-child(odd){grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:center}figcaption{font-size:14px}figcaption h3{font-size:19px;flex-direction:column;gap:2px}}
+@media(max-width:700px){header .in{grid-template-columns:1fr}header video{max-width:340px;margin:0 auto}.row{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px}figure:last-child:nth-child(odd){grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:center}figcaption{font-size:14px}figcaption h3{font-size:19px;flex-direction:column;gap:2px}}
 </style>
 </head>
 <body>
@@ -38,11 +39,16 @@ dialog{border:0;padding:0;background:none;max-width:100vw;max-height:100vh}dialo
   <div>
     <h1>Everything happens on your Mac</h1>
     <p>The Clack launch film, rebuilt from nothing. It is one unbroken camera move: no cuts, no flashes, no impact frames. Words and controls rise out of a softly lit wall and sink back into it. At the end the camera pulls away, and the wall was a Mac’s screen all along. Then the lid closes. <em>Clack.</em></p>
-    <small>18 seconds, 1080 × 1920, 60 frames per second. Modelled, lit and ray-traced in 3D. Sound effects cut from real recordings, no music.</small>
+    <small>18 seconds, 60 frames per second, in vertical (1080 × 1920) and <a href="#wide">landscape (1920 × 1080)</a>. Modelled, lit and ray-traced in 3D. Sound effects cut from real recordings, no music.</small>
   </div>
   <video controls playsinline preload="metadata" poster="frames/p01.jpg"><source src="clack-launch.mp4" type="video/mp4"><source src="../clack-launch.mp4" type="video/mp4"></video>
 </div></header>
 <main id="film"></main>
+<section id="wide" style="background:#EFE8DF"><div class="in">
+  <div class="top"><h2>The landscape film</h2><time>1920 × 1080</time><p>The same story on the same clock, laid out again for a wide frame. Words stand on the left and things happen on the right, the price drum is broader, and each sound comes from where its object stands.</p></div>
+  <video class="wide" controls playsinline preload="metadata" poster="frames/w0.jpg"><source src="clack-launch-wide.mp4" type="video/mp4"><source src="../clack-launch-wide.mp4" type="video/mp4"></video>
+  <div class="row two" id="stills"></div>
+</div></section>
 <section style="background:#EFE8DF"><div class="in">
   <h2>How it’s made</h2>
   <div class="cols" id="notes"></div>
@@ -94,11 +100,12 @@ document.getElementById('film').innerHTML = BANDS.map(b => `<section class="${b.
 const NOTES = [
   ['Picture', ['Built in Blender and ray-traced: real shadows, real depth of field, real motion blur. The cursor is solid coloured glass, inflated from the logo’s own outline.', 'One set, one camera, one light rig. Every change of mood is a wave of colour spreading from the thing that was just touched.', 'Entrances ease out, exits ease in, and anything with weight overshoots once and settles.', 'Colour runs in one direction: stone, ember, iris, mint, dusk, then morning in the logo’s own orange.']],
   ['Sound', ['Built on 24 real recordings: laptop lids, light switches, a breaker, a felt marker, a ratchet, wood knocks, keys. Only the air, the deep weight and the shimmer are synthesised.', 'Picture and sound read the same clock, so each hit lands on the frame where the thing actually touches down.', 'No chimes. All the low weight is tuned to one note, so the hits belong together.', 'Balanced for phone speakers and levelled to −14 LUFS, where Instagram plays it back.']],
-  ['Yours to decide', ['Music: the effects are also saved on their own, so a track can go under them without rendering again.', 'Prices are typical monthly prices by category. Naming real products would hit harder, but those prices must be right on the day you post.', 'A 16:9 cut for YouTube or the site needs its own camera framing and a new render.']],
+  ['Yours to decide', ['Music: the effects are also saved on their own, so a track can go under them without rendering again.', 'Prices are typical monthly prices by category. Naming real products would hit harder, but those prices must be right on the day you post.']],
 ];
+document.getElementById('stills').innerHTML = ['The cursor drops in beside the word', 'Four things it does, on the right', 'The drum settles on Clack, $0', 'Works offline', 'It was a Mac all along', 'The end card'].map((a, i) => `<figure><button aria-label="Enlarge: ${a}"><img src="frames/w${i + 1}.jpg" alt="${a}" width="960" height="540" loading="lazy"></button></figure>`).join('');
 document.getElementById('notes').innerHTML = NOTES.map(([h, l]) => `<div><h3>${h}</h3><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('');
 const big = document.getElementById('big');
-document.getElementById('film').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { big.querySelector('img').src = b.querySelector('img').src; big.showModal(); } });
+document.addEventListener('click', e => { const b = e.target.closest('figure button'); if (b) { big.querySelector('img').src = b.querySelector('img').src; big.showModal(); } });
 big.addEventListener('click', () => big.close());
 }
 </script>
