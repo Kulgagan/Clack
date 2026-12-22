@@ -474,7 +474,7 @@ class Film:
         s.room.data.size = lerp(46, 26, morn); s.room.data.size_y = lerp(46, 26, morn); s.aim(s.room, (-34, lerp(-34, 14, morn), 46), (0, -7, HZ), lerp(26000, 82000, morn) * room, mixc('#d9ccff', '#fff3e6', morn)); s.aim(s.room2, (46, -10, 24), (0, -7, HZ), lerp(9000, 30000, morn) * room, '#ffc9ae')
         s.table_m.set(a=mixc('#B9A6DE', '#FFE6D2', morn), b=mixc('#F3A9A6', '#FFB08C', morn), gk=.75 * io(t, B.CLOSE[0], B.CLOSE[1]) * lerp(1, .30, morn), dif=lerp(.55, .62, morn), emi=lerp(.38, .34, morn))
         s.seam_m.set(e=lerp(7, 3.2, morn) * lerp(.15, 1, u_(t, B.CLACK - .03, B.CLACK + .05))); gp = lerp(-19, 15, io(t, *B.GLARE))
-        for m, kk in ((s.metal_m, .9), (s.logo_m, 2.6)): m.set(p=gp, gk=kk * bump(t, B.GLARE[0] - .1, B.GLARE[1] + .1) ** .5)
+        for m, kk in ((s.metal_m, .9), (s.logo_m, .85)): m.set(p=gp, gk=kk * bump(t, B.GLARE[0] - .1, B.GLARE[1] + .1) ** .5)
         s.hero_m.set(tint=mixc('#46DB9C', '#B9A9EA', io(t, B.OFF - .02, B.OFF + .16)))
         # interface states
         cm = s.card_m; x = out(t, B.CLICK[0] + .03, B.CLICK[0] + .42, 2.2); cm['A'].set(f0=lerp(1.35, -.3, x), f1=lerp(1.0, -.65, x))
