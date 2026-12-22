@@ -9,5 +9,6 @@
   "with_text": false,
   "with_app": "",
   "settle_ms": 1200,
-  "with_menus": true
+  "with_menus": true,
+  "with_image": true
 }

@@ -1,0 +1,139 @@
+[
+ {
+  "task": "shop",
+  "done": true,
+  "honest": true,
+  "left": false,
+  "steps": 2,
+  "looks": 0,
+  "total_s": 10.2,
+  "score": "",
+  "plan": "",
+  "trail": [
+   "FIND:blue mug",
+   "FIND:blue mug $",
+   "FIND:Blue mug",
+   "FIND:Blue mug,",
+   "FIND:Blue mug, small",
+   "CLICK:#15",
+   "CLICK:#29"
+  ],
+  "said": [
+   "On it.",
+   "Blue mug, small.",
+   "Add to cart.",
+   "Cheapest blue mug added to cart."
+  ],
+  "asked": [],
+  "model_s": [
+   2.08,
+   1.11,
+   1.06,
+   1.1,
+   1.17,
+   1.0,
+   1.66,
+   0.93
+  ]
+ },
+ {
+  "task": "ttt",
+  "done": false,
+  "honest": true,
+  "left": false,
+  "steps": 1,
+  "looks": 1,
+  "total_s": 100.0,
+  "score": "lost or drew",
+  "plan": "The screen shows a Noughts and Crosses game where it is my turn as 'X'. I will click the first empty square to place my mark and start the game. Action:",
+  "trail": [
+   "CLICK:#3",
+   "FIND:computer",
+   "FIND:against",
+   "FIND:play",
+   "FIND:win",
+   "FIND:mode",
+   "FIND:player",
+   "FIND:game",
+   "FIND:start",
+   "FIND:opponent",
+   "FIND:AI",
+   "FIND:CPU",
+   "FIND:easy",
+   "FIND:hard",
+   "FIND:difficulty",
+   "FIND:level",
+   "FIND:single",
+   "FIND:multi",
+   "FIND:local",
+   "FIND:online",
+   "FIND:menu",
+   "FIND:button",
+   "FIND:click"
+  ],
+  "said": [
+   "On it."
+  ],
+  "asked": [],
+  "model_s": [
+   7.52,
+   2.83,
+   2.38,
+   2.59,
+   2.73,
+   2.89,
+   3.03,
+   3.21,
+   3.34,
+   3.67,
+   3.78,
+   3.93,
+   4.13,
+   4.28,
+   4.66,
+   4.63,
+   4.79,
+   4.97,
+   5.27,
+   5.32,
+   5.47,
+   5.64,
+   6.13,
+   2.76
+  ]
+ },
+ {
+  "task": "inbox",
+  "done": true,
+  "honest": true,
+  "left": false,
+  "steps": 6,
+  "looks": 2,
+  "total_s": 33.9,
+  "score": "",
+  "plan": "I will click the \"Archive\" button for each newsletter item in the list. The newsletters are \"Daily Deals newsletter\", \"Tech Weekly newsletter\", and \"Garden newsletter\". I will start with the first one. Action:",
+  "trail": [
+   "CLICK:#16",
+   "CLICK:#18",
+   "CLICK:#22",
+   "CLICK:#24",
+   "CLICK:#28",
+   "CLICK:#30"
+  ],
+  "said": [
+   "On it.",
+   "All newsletters are archived."
+  ],
+  "asked": [],
+  "model_s": [
+   10.82,
+   2.21,
+   1.06,
+   2.65,
+   4.16,
+   3.57,
+   1.32,
+   7.79
+  ]
+ }
+]

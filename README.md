@@ -240,7 +240,7 @@ Every hotkey can be rebound in Home > Settings.
 | **Python 3.12, FastAPI, uv** | The brain, its local WebSocket server, and its packaging |
 | **MLX, mlx-lm, mlx-vlm, parakeet-mlx, mlx-audio** | Every model, on the Apple GPU |
 | **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
-| **pytest, Swift Testing, `bench/`** | 449 Python tests, 57 Swift tests and 15 benchmark scripts |
+| **pytest, Swift Testing, `bench/`** | 474 Python tests, 57 Swift tests and 17 benchmark scripts |
 | **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
 | **GitHub Actions** | Builds and publishes the app for every version tag, for the install command to fetch |
 
@@ -349,6 +349,12 @@ say it did it. It goes to a loop that really does it, one checked step at a time
    be there with the same name. If it moved, Clack follows it. If it is gone or covered, nothing is clicked.
 5. **Check before saying "done".** If nothing changed, or the switch is still the wrong way round, the model is told
    so and goes on. If it cannot be confirmed, Clack says that.
+
+**Longer or unfamiliar tasks** ("fill in this form", "play this") get a second gear. Clack takes one small picture of the window,
+writes itself a plan (how this screen is used, what to do, what will show it is done), and thinks before moves that matter.
+Things without a name, like the squares of a board, get numbers drawn on the picture so it can click them. It notices when it
+is getting nowhere, looks again, and checks the picture before saying it is done. Nothing about any site or app is built in.
+This takes 2 to 8 s per action.
 
 **What it asks about.** Opening, clicking, typing, scrolling, settings and closing windows just happen. Clack asks first
 before deleting, paying, sending or posting, shutting down, logging out or installing, and before running a terminal

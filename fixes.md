@@ -1506,3 +1506,41 @@ did not, and everything else was explained.
 
 **Checked.** `bench/intent_eval.py`: 68 of 69 phrases right (miss: "bigger text please"). Spoken end to end: "clack, search up
 krillion.io" opened it 0.3 s after letting go (simulated Mac).
+
+## 26. Long and confusing tasks: see, plan, watch, check
+
+*2026-12-21 to 22, not committed yet*
+
+**What happened.** Asked to play Wordle, Clack got into the game and typed "crate", the right move. The shell refused (no
+text field had the focus) and `act.py` answered "Click one of these first: Address and search bar". It obeyed, left the
+game, typed the same address eight times and used up its 30 steps.
+
+**What was missing, for any task:** it never saw the screen, could not press keys without a field, did not know the page
+from the browser around it, had no plan, and nothing noticed that it was getting nowhere.
+
+**What changed.** No site or app is described anywhere in the code; the per-app tips from entry 24 are gone (one misled it).
+- **Two gears** (`act.py` run, `intent.is_long`). Obvious orders stay fast (about 1 s per action). Anything else, or a simple
+  order not done after 6 steps, starts with a small picture of the window and a plan in the model's own words: how this
+  screen is used, what to do, what will show it is done. The plan is kept when a long task is folded up.
+- **`[KEYS:...]`** presses keys on the page itself. If the page only takes its own on-screen keys, those are clicked.
+- **Page and browser apart.** Browser controls are listed separately and are not clicked or typed into by mistake.
+- **Numbers on the picture** (`vision/shapes.py`, OpenCV, 2 to 17 ms): nameless things (board squares, tiles, icons) get a number to
+  click, and controls show the number they have in the list.
+- **Results that mean something:** a new order of rows, "18" (was "17") under the same number, where the picture changed when
+  the list did not, what is further down out of sight, a ring where the last click by place landed.
+- **Watching itself** (`_watch`): actions without effect, circles, repeated tries. It looks again, rethinks, and in the end
+  says it is stuck.
+- **Done is checked against a picture,** and "won" must be what the screen says.
+- Elements below the window's edge are no longer clickable targets (a click there hit another window).
+
+**Checked**
+- `bench/long_eval.py`: 18 small apps, each used differently, drawn as real pictures. First blind runs: 0/3, 2/3, 0/3, and 2/3
+  for the last set, which was not tuned on. The 14 tuned tasks run again on the final code: 13 done outright, 1 (sorting) done but
+  cut off by the time limit; flashcards finished with wrong answers and was not run again.
+- `bench/act_eval.py`, short tasks: 26 of 29 in the last full run, 7 of 8 in a rerun of the problem cases after fixes. 0.9 to 1.0 s per
+  action.
+
+**Limits**
+- **Wordle is played properly and mostly lost.** The 9B reads the answers but is poor at finding a word that fits them.
+- A long task takes 2 to 8 s per action, more while the Mac swaps.
+- Not tried on real apps after this change.

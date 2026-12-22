@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 TAG_NAMES = (
     "POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE", "CARD", "SCENE3D", "FOCUS3D", "DIAGRAM", "MAP", "FOCUS",
     "REMEMBER", "FORGET", "SEEN", "OPEN", "LOOKUP", "CLICK", "DOUBLECLICK", "RIGHTCLICK", "DRAG", "SCROLL", "ENTER", "KEY", "MENU",
-    "FIND", "WAIT", "DONE", "ASK", "FAIL",
+    "FIND", "WAIT", "KEYS", "LOOK", "DONE", "ASK", "FAIL",
     "TYPE",  # [TYPE:text], the act loop's typing step; [TYPE]...[/TYPE] stays a draft block
 )
 VISUAL_TAGS = {"POINT", "CIRCLE", "ARROW", "HIGHLIGHT", "UNDERLINE"}

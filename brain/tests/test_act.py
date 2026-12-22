@@ -199,6 +199,8 @@ def test_the_same_name_on_every_row_says_which():
     items = merge([el(1, "AXStaticText", "Invoice", y=100), el(2, "AXButton", "Delete", y=100, x=500), el(3, "AXStaticText", "Photo", y=140),
                    el(4, "AXButton", "Delete", y=140, x=500)], [], [0, 0, 900, 900])
     assert [i.near for i in items if i.label == "Delete"] == ["Invoice", "Photo"]
+    two = merge([e for y, n in ((100, "Emma"), (140, "Dracula")) for e in (el(y, "AXStaticText", n, y=y), el(y + 1, "AXButton", "Up", y=y, x=500, w=60), el(y + 2, "AXButton", "Down", y=y, x=570, w=60))], [], [0, 0, 900, 900])
+    assert [i.near for i in two if i.label == "Down"] == ["Emma", "Dracula"]  # not "Up", which is on every row
 
 
 def look(els, app="Notes", title="Notes", text=(), **kw):
@@ -224,6 +226,27 @@ def test_only_menu_commands_that_exist():
     s.look(look([el(1, "AXButton", "A")], menus=["File", "File > New Note (cmd+n)", "View", "View > Hide Sidebar"]))
     assert s.menu("File > New note (cmd+n)") == "File > New Note" and s.menu("Window > Hide Sidebar") == "View > Hide Sidebar"
     assert s.menu("View > Search Messages...") is None and s.menu("File") == "File"
+
+
+def test_a_value_that_changes_keeps_its_number():
+    s = ScreenContext(goal="warmer")
+    s.look(look([el(1, "AXStaticText", "17°"), el(2, "AXButton", "Save", y=200)]))
+    n = s.find("17°").n
+    s.look(look([el(1, "AXStaticText", "18°"), el(2, "AXButton", "Save", y=200)]))
+    assert s.find(f"#{n}").label == "18°" and f'#{n} "18°" (was "17°")' in s.changes() and "New" not in s.changes()
+    s.look(look([el(1, "AXStaticText", "17°"), el(2, "AXButton", "Save", y=200)]))
+    assert s.find(f"#{n}").label == "17°"  # and back
+
+
+def test_a_new_order_is_a_change():
+    s = ScreenContext(goal="sort the list")
+    def rows(*names):
+        return look([e for i, n in enumerate(names) for e in (el(2 * i + 1, "AXStaticText", n, y=100 + 40 * i), el(2 * i + 2, "AXButton", "Move up", y=100 + 40 * i, x=500))])
+    s.look(rows("Emma", "Dracula"))
+    up = next(i for i in s.items if i.near == "Dracula").n
+    s.look(rows("Dracula", "Emma"))
+    assert s.changed and f'From top to bottom now: "Dracula" (#{up} Move up); "Emma"' in s.changes()
+    assert next(i for i in s.items if i.near == "Dracula").n == up  # the button keeps its number, wherever its row goes
 
 
 def test_a_missing_thing_is_said_to_be_missing():
@@ -296,13 +319,13 @@ DARK = look([el(1, "AXRadioButton", "Light", y=300, value="0"), el(2, "AXRadioBu
 
 
 def test_a_setting_is_one_model_step_away():
-    loop, shell, model, said, sent = do("change the appearance to dark", ["[CLICK:#2]", "[DONE:dark mode is on]"], [LIGHT, DARK])
+    loop, shell, model, said, sent = do("switch the appearance to dark", ["[CLICK:#2]", "[DONE:dark mode is on]"], [LIGHT, DARK])
     assert shell.looks[0].kind == "open" and shell.looks[0].target == "Appearance settings"  # no model for that
     c = shell.did[0]
     assert (c.action, c.ax_id, c.role, c.label, c.pid) == ("press", 2, "AXRadioButton", "Dark", 7)  # what the shell checks again
     assert said == ["On it. Opening Appearance settings.", "Dark.", "Dark mode is on."] and loop.worked == 2
     result = model.frags[1].messages[1].content
-    assert result.startswith("<tool_response>") and '"Dark" (on)' in result and "Goal: change the appearance to dark" in result
+    assert result.startswith("<tool_response>") and '"Dark" (on)' in result and "Goal: switch the appearance to dark" in result
     assert [m.active for m in sent if isinstance(m, P.DriveSessionMsg)] == [True, False]
 
 
@@ -332,7 +355,7 @@ def test_done_is_not_believed_while_the_switch_says_otherwise():
 
 def test_a_step_that_failed_is_told_as_failed():
     s = look([el(1, "AXButton", "Blue")])
-    loop, shell, model, said, _ = do("press the blue button", ["[CLICK:#1]", "[DONE:pressed]", "[FAIL:Notes is covering it]"], [s], errors=["Notes is covering it"])
+    loop, shell, model, said, _ = do("press the blue button", ["[CLICK:#1]", "[DONE:pressed]", "[FAIL:Notes is covering it]", "[FAIL:Notes is covering it]"], [s], errors=["Notes is covering it"])
     assert "Could not click" in model.frags[1].messages[1].content and "Notes is covering it" in model.frags[1].messages[1].content
     assert "last action failed" in model.frags[2].messages[1].content and "Blue." not in said
 
@@ -369,7 +392,7 @@ def test_deleting_needs_something_selected_and_one_yes():
 
 def test_what_was_not_asked_for_is_never_even_offered():
     s = look([el(1, "AXCell", "Old draft.txt"), el(2, "AXButton", "Buy now", y=300)], "Finder", "Downloads", menus=["File", "File > Move to Trash"])
-    loop, shell, model, said, _ = do("open the file called taxes.xlsx", ["[CLICK:#1]", "[KEY:cmd+delete]", "[MENU:File > Move to Trash]", "[CLICK:#2]"] + ["[FAIL:there is no such file]"] * 2, [s])
+    loop, shell, model, said, _ = do("open the file called taxes.xlsx", ["[CLICK:#1]", "[KEY:cmd+delete]", "[MENU:File > Move to Trash]", "[CLICK:#2]"] + ["[FAIL:there is no such file]"] * 3, [s])
     assert not shell.asked and [d.action for d in shell.did] == ["press"]
     assert "did not ask to delete" in model.frags[2].messages[1].content and "did not ask to spend money" in model.frags[4].messages[1].content
 
@@ -458,7 +481,7 @@ def test_a_claimed_action_is_really_done_instead():
     playing = look([el(1, "AXButton", "Pause")], "Music", "Jazz")
     q = "Jazz would be nice, play it"  # not a plain order, but the talk model answers as if it did it
     assert not intent.is_order(q) and intent.may_be_order(q)
-    b, shell, t, said = turn(q, ["Got it. I'm playing some jazz now."], ["[CLICK:Play]", "[DONE:jazz is playing]"], [s, playing])
+    b, shell, t, said = turn(q, ["Got it. I'm playing some jazz now."], ["[CLICK:Play]", "[DONE:jazz is playing]", "[DONE:jazz is playing]"], [s, s, playing])
     assert not any("I'm playing" in x for x in said)
     assert [d.action for d in shell.did] == ["press"] and said[-1] == "Jazz is playing." and t.metrics["claimed"]
 
@@ -483,3 +506,115 @@ def test_taking_the_mouse_stops_it():
         globals()["Shell"] = real
     assert t.interrupted and b.spoken == ["Okay, you've got it."] and said == ["On it."]
     assert len(shell.did) == 1
+
+
+def test_nameless_things_in_a_picture_get_numbers():
+    from PIL import Image, ImageDraw
+
+    from clack_brain.vision import shapes
+
+    img = Image.new("RGB", (600, 400), "white")
+    d = ImageDraw.Draw(img)
+    for i in range(9):  # a board of nine squares, close together, one with a cross in it
+        x, y = 100 + 84 * (i % 3), 60 + 84 * (i // 3)
+        d.rectangle((x, y, x + 78, y + 78), fill=(238, 238, 238), outline=(150, 150, 150))
+    d.line((120, 80, 160, 120), fill="black", width=5)
+    d.ellipse((450, 100, 510, 160), fill=(40, 90, 220))
+    found = shapes.find(img)
+    assert len(found) == 10  # the squares, not the board around them nor the cross inside
+    assert len(shapes.find(img, taken=[(450, 100, 60, 60)])) == 9  # what has a name already keeps that
+    s = ScreenContext()
+    first = [i.n for i in s.add_shapes([tuple(map(float, b)) for b in found])]
+    assert [i.n for i in s.add_shapes([(b[0] + 2.0, b[1] + 1.0, b[2], b[3]) for b in found])] == first and s.find(f"#{first[4]}").kind == "shape"
+
+
+# ------------------------------------------------------------------ long and unfamiliar tasks
+AREA = P.AXElement(id=90, role="AXWebArea", title="Game", frame=[0, 100, 1000, 700])
+BAR = el(91, "AXTextField", "Address and search bar", y=40, value="game.example")
+
+
+def page(*els, focused=None, title="Game", **kw):
+    return look([AREA, BAR, *els], "Google Chrome", title, window_frame=[0, 0, 1000, 800], focused=focused or P.FocusInfo(role="AXButton"), **kw)
+
+
+def test_a_word_for_a_game_is_pressed_on_the_page_not_typed_in_the_address_bar():
+    """2026-12-21, for real: "crate" was typed at Wordle, refused for want of a text field, and the address bar was named instead."""
+    empty, row = page(el(1, "AXStaticText", "Guess the word", y=200)), page(el(1, "AXStaticText", "Guess the word", y=200), el(2, "AXStaticText", "CRATE", y=300))
+    loop, shell, model, said, _ = do("click start", ["[TYPE:crate]", "[DONE:typed it]"], [empty, row])
+    assert [(d.action, d.text) for d in shell.did] == [("keys", "crate")]
+    assert "CRATE" in model.frags[1].messages[1].content and "Address" not in model.frags[1].messages[1].content
+
+
+def test_the_page_and_the_browser_around_it_are_told_apart():
+    s = ScreenContext(goal="x")
+    s.look(page(el(1, "AXButton", "Play", y=300)))
+    assert "The page:\n" in s.full() and "[leaves this page]" in s.full().split("The browser around the page:")[1]
+    assert not s.fields()  # the address bar is not a field of the page
+
+
+def test_an_on_screen_keyboard_is_one_line_and_is_clicked_when_real_keys_do_nothing():
+    keys = [el(10 + i, "AXButton", c, y=500, x=20 + 40 * i, w=36) for i, c in enumerate("qwertyuiopa")] + [el(30, "AXButton", "enter", y=560)]
+    s = ScreenContext()
+    s.look(page(*keys))
+    assert "On-screen keys: q w e r" in s.full() and 'button "q"' not in s.full()
+    before, after = page(*keys), page(*keys, el(40, "AXStaticText", "TOP", y=300))
+    loop, shell, model, *_ = do("click start", ["[KEYS:top]", "[DONE:ok]"], [before, before, after])
+    assert [d.action for d in shell.did] == ["keys", "press", "press", "press"] and [d.label for d in shell.did[1:]] == ["t", "o", "p"]
+
+
+def test_going_in_circles_is_noticed_even_when_things_move():
+    pages = [page(el(1, "AXStaticText", f"v{i % 2}", y=300)) for i in range(20)]
+    loop, shell, model, said, _ = do("click start", ["[ENTER:games.example/wordle]"] * 14, pages)
+    assert any("going in circles" in f.messages[1].content for f in model.frags[1:] if isinstance(f.messages[-1].content, str))
+    assert loop.failed and loop.steps < 14
+
+
+def test_a_long_task_looks_plans_and_checks_the_picture_before_done():
+    import base64
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (400, 300), "white").save(buf, "JPEG")
+    shot = P.ScreenImage(jpeg_b64=base64.b64encode(buf.getvalue()).decode(), w_px=400, h_px=300)
+
+    class Seeing(Shell):
+        async def ask(self, msg, timeout=8.0):
+            r = await super().ask(msg, timeout)
+            if isinstance(msg, P.ActionRequest) and msg.with_image:
+                r = r.model_copy(update={"image": shot, "image_frame": [0, 100, 1000, 700]})
+            return r
+
+    real, globals()["Shell"] = Shell, Seeing
+    try:
+        a, b = page(el(1, "AXButton", "Start", y=300)), page(el(2, "AXStaticText", "Finished, well done", y=300))
+        loop, shell, model, said, _ = do("finish this puzzle", ["It is a puzzle; I press Start. [CLICK:#2]", "[DONE:finished]", "[DONE:finished]"], [a, a, b])
+    finally:
+        globals()["Shell"] = real
+    assert loop.deep and loop.plan == "It is a puzzle; I press Start." and loop.looks == 2  # to plan, and to check
+    assert said == ["On it.", "Finished."] and not loop.failed
+
+
+def test_what_is_out_of_sight_is_known_and_not_forgotten():
+    s = ScreenContext(goal="x")
+    s.look(page(el(1, "AXButton", "Yes", y=300), below=["AXButton Send answers"]))
+    assert 'Further down, reached with [SCROLL:down]: button "Send answers"' in s.full()
+
+
+@pytest.mark.parametrize("q, deep", [("play this game of Wordle, make sure I win", True), ("fill in this form for Ada", True), ("book us a table for four", True),
+                                     ("turn on dark mode", False), ("play some jazz", False), ("open Notes", False), ("rename this file to test", False)])
+def test_which_tasks_are_thought_about_first(q, deep):
+    assert intent.is_long(q) == deep
+
+
+def test_a_win_is_only_a_win_if_the_screen_says_so():
+    def judge(screen, text):
+        loop = act.ActLoop(goal="play this and win", requests=None, send=None, say=None, stopped=lambda: False)
+        loop.screen.look(page(el(1, "AXStaticText", screen, y=300)))
+        loop.worked = 3
+        return loop._judge(text, act.Outcome("x"))
+
+    assert "not a win" in judge("The word was STORM. Game over.", "Wordle is won!")
+    assert "nothing on the screen says" in judge("Moves: 12", "I won the game")
+    assert judge("Splendid! You won.", "You won Wordle") is None and judge("The word was STORM. Game over.", "You did not win, the word was STORM") is None

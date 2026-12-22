@@ -33,25 +33,19 @@ KINDS = {
     "AXColorWell": "color", "AXDockItem": "dock item", "AXSegmentedControl": "tabs", "AXImage": "image", "AXHeading": "text",
     "AXStaticText": "text",
 }
-# How a few common apps work, for what their screen does not show. Added when the app is in front (about 25 tokens).
-TIPS = {
-    "Finder": "to rename a file: click it, KEY:return, then ENTER the new name. A right-click has more. Drag a file onto a folder to move it.",
-    "Chrome": "to go to an address or search the web: KEY:cmd+l, then ENTER it. KEY:cmd+f finds words on the page.",
-    "Safari": "to go to an address or search the web: KEY:cmd+l, then ENTER it. KEY:cmd+f finds words on the page.",
-    "Messages": "KEY:cmd+n starts a message: ENTER the name, click the message field, TYPE, then KEY:return sends.",
-    "Mail": "KEY:cmd+n starts an email; KEY:tab goes to the next field.",
-    "Spotify": "KEY:cmd+k searches; KEY:space plays or pauses.",
-    "Music": "KEY:space plays or pauses; KEY:cmd+f searches.",
-    "Notes": "KEY:cmd+n starts a new note, ready for typing.",
-    "Terminal": "ENTER runs a command.",
-}
+# A key of an on-screen keyboard or keypad: one character or a key's name, maybe with a state ("e present", "add a").
+_KEY = re.compile(r"^(?:add )?([\w+\-−×÷*/=.,%]|enter|return|space|backspace|delete|del|clear|ac|c|⌫|⏎|equals|plus|minus|times|divide(?:d by)?|multiply|add|subtract)"
+                  r"((?:,? (?:absent|present|correct|used|unused|selected|disabled)[\w ]*)?)$", re.IGNORECASE)
+_KEY_NAMES = {"⌫": "backspace", "⏎": "enter", "return": "enter", "del": "delete", "equals": "=", "plus": "+", "add": "+", "minus": "-", "subtract": "-", "−": "-",
+              "times": "*", "multiply": "*", "×": "*", "÷": "/", "divide": "/", "divided by": "/", "ac": "clear"}
+_BAR = {"back"}
 FIELDS = {"field", "search field", "text area"}
 # When two things share a name and a place, the one that says most about what it does is kept.
 _RANK = {"row": 2, "cell": 3, "image": 4, "text": 5}
 # Words of a goal that name a kind of thing or an action, not something to look for.
 _GENERIC = {"email", "emails", "file", "files", "folder", "called", "named", "saying", "says", "start", "create", "make", "add", "send", "move", "delete", "rename",
             "archive", "scroll", "down", "close", "play", "one", "first", "last", "next", "off", "mode", "right", "double", "drag", "type", "write", "search",
-            "find", "app", "window", "page", "button", "select", "set", "change", "put", "remove", "show", "hide", "turn", "mac", "mac's", "there", "goto", "all", "subject"}
+            "find", "app", "window", "page", "button", "select", "set", "change", "put", "remove", "show", "hide", "turn", "mac", "mac's", "there", "goto", "all", "subject", "but", "don't", "not", "buy", "cheapest", "this", "game", "win", "try", "against", "computer", "fill", "finish", "sort", "until", "sure", "want", "you", "are", "was", "how", "it's", "then", "just", "please"}
 _STOP = {"the", "and", "for", "with", "that", "this", "from", "into", "open", "click", "turn", "then", "called", "named", "says", "my", "please", "new"}
 
 
@@ -75,6 +69,8 @@ class Item:
     near: str = ""  # what it is next to, when its name is not enough
     unnamed: bool = False
     focused: bool = False
+    was: str = ""  # what it said before, when only its value changed
+    bar: bool = False  # the browser's own (address bar, tabs, bookmarks), not the page
     n: int = 0
 
     @property
@@ -90,7 +86,9 @@ class Item:
     def line(self) -> str:
         """'#12 option "Dark" (on)'; plain text is just '#3 "Appearance"'. Calls: nothing."""
         what = f"unnamed {self.kind}" if self.unnamed else (f'"{self.label}"' if self.kind == "text" else f'{self.kind} "{self.label}"')
-        extra = ", ".join(x for x in (f'near "{self.near}"' if self.near else "", self.state, "typing goes here" if self.focused else "") if x)
+        if self.bar and self.kind in FIELDS:
+            what = f'{self.kind} "{self.label}" [leaves this page]'
+        extra = ", ".join(x for x in (f'near "{self.near}"' if self.near else "", f'was "{self.was}"' if self.was else "", self.state, "typing goes here" if self.focused else "") if x)
         return f"#{self.n} {what}" + (f" ({extra})" if extra else "")
 
 
@@ -160,17 +158,18 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
         names[(i.kind, key(i.label))] = names.get((i.kind, key(i.label)), 0) + 1
     for i in kept:
         if i.unnamed or names[(i.kind, key(i.label))] > 1:
-            i.near = i.near or _near(i, kept)
+            i.near = i.near or _near(i, kept, {k for (_, k), n in names.items() if n > 1})
     kept.sort(key=lambda i: (round(i.center[1] / 10), i.frame[0]))
     return kept
 
 
-def _near(i: Item, others: list[Item]) -> str:
-    """The name of what is beside (first) or right above something. Calls: nothing."""
+def _near(i: Item, others: list[Item], repeated: set[str] = frozenset()) -> str:  # type: ignore[assignment]
+    """The name of what is beside (first) or right above something. Not a name that is on every row itself: "Move down"
+    beside "Move up" says nothing about which row. Calls: nothing."""
     x, y = i.center
     best, dist = "", 1e9
     for o in others:
-        if o is i or o.unnamed or not o.label or key(o.label) == key(i.label):
+        if o is i or o.unnamed or not o.label or key(o.label) == key(i.label) or key(o.label) in repeated:
             continue
         ox, oy = o.center
         gap = max(o.frame[0] - (i.frame[0] + i.frame[2]), i.frame[0] - (o.frame[0] + o.frame[2]), 0)
@@ -183,6 +182,11 @@ def _near(i: Item, others: list[Item]) -> str:
         if d < dist and d < 600:
             best, dist = o.label[:30], d
     return best
+
+
+def _digits_out(s: str) -> str:
+    """A label with its numbers blanked. Calls: nothing."""
+    return re.sub(r"\d+(?:[.,]\d+)?", "#", s.lower())
 
 
 def goal_words(goal: str) -> list[str]:
@@ -211,14 +215,23 @@ class ScreenContext:
     window_frame: list[float] | None = None
     items: list[Item] = field(default_factory=list)
     menus: list[str] = field(default_factory=list)
+    moved: list = field(default_factory=list)  # where the picture changed, on the page (display points)
+    shapes: list[Item] = field(default_factory=list)  # numbered on the last picture only
+    below: list[str] = field(default_factory=list)  # further down, out of sight
+    page: tuple | None = None  # where the web page is, in a browser
     focused: P.FocusInfo | None = None
     _numbers: dict[tuple, int] = field(default_factory=dict)
     _before: dict[int, str] = field(default_factory=dict)
     _where: tuple = ()
+    _told_below: list = field(default_factory=list)
+    _old: list = field(default_factory=list)
+    _order: list = field(default_factory=list)
 
     def look(self, res: P.ActionResult) -> None:
         """Take in a new look at the screen. Calls: merge, _number."""
         self._before = {i.n: i.line() for i in self.items}
+        self._order = [i.n for i in self.items if not i.bar]
+        self._old = list(self.items)
         self._where = (self.app, self.window)
         self.app, self.bundle, self.pid = res.app.name, res.app.bundle_id, res.app.pid
         self.window, self.window_frame = res.window_title, res.window_frame
@@ -227,10 +240,29 @@ class ScreenContext:
         if res.menus or self._where[0] != self.app:
             self.menus = res.menus
         self.items = merge(res.elements, res.screen_text, res.window_frame, res.focused)
+        self.below = [f'{KINDS.get(b.split(" ", 1)[0], "text")} "{b.split(" ", 1)[1]}"' for b in res.below if " " in b]
+        areas = [tuple(e.frame) for e in res.elements if e.role == "AXWebArea" and e.frame[2] > 200 and e.frame[3] > 150]
+        self.page = max(areas, key=lambda f: f[2] * f[3]) if areas else None
+        for i in self.items:
+            i.bar = self.page is not None and i.kind != "menu item" and not _inside(i.center, self.page)
+        area = self.page or self.window_frame
+        self.moved = [m for m in res.moved if len(m) == 4 and (area is None or _inside((m[0] + m[2] / 2, m[1] + m[3] / 2), area))]
         self._number()
 
     def _number(self) -> None:
         """Give each thing its number: the one it had, or the next free one. Calls: nothing."""
+        # A readout that moved on ("17°" -> "18°", "Cart: 0 items" -> "Cart: 1 items") is the same thing with a new value. As
+        # a new thing with a new number, the model took that number for the button it had just pressed.
+        labels = {key(i.label) for i in self.items}
+        gone = [o for o in self._old if key(o.label) not in labels and re.search(r"\d", o.label)]
+        for i in self.items:
+            i.was = ""
+            if gone and i.kind == "text" and re.search(r"\d", i.label):
+                o = next((o for o in gone if o.kind == i.kind and _digits_out(o.label) == _digits_out(i.label)
+                          and abs(o.center[1] - i.center[1]) < 6 and abs(o.center[0] - i.center[0]) < 40), None)
+                if o is not None and self._numbers.get((self.app, i.kind, key(i.label), i.near, 0)) is None:
+                    i.was = o.label
+                    self._numbers[(self.app, i.kind, key(i.label), i.near, 0)] = o.n
         seen: dict[tuple, int] = {}
         for i in self.items:
             base = (self.app, i.kind, key(i.label), i.near)
@@ -247,6 +279,31 @@ class ScreenContext:
     def search_field(self) -> bool:
         """Is that field a search box or an address bar? Calls: nothing."""
         return any(i.focused and (i.kind == "search field" or re.search(r"search|address|url|find", i.label + i.near, re.IGNORECASE)) for i in self.items)
+
+    def state(self) -> str:
+        """The page as one string, without the browser around it. Calls: Item.line."""
+        return "\n".join(i.line() for i in self.items if not i.bar)
+
+    @property
+    def in_bar(self) -> bool:
+        """Would typing go into the browser's address bar rather than the page? Calls: nothing."""
+        return any(i.focused and i.bar for i in self.items)
+
+    def fields(self) -> list[Item]:
+        """The text fields of the page (or the window): never the browser's own. Calls: nothing."""
+        return [i for i in self.items if i.kind in FIELDS and not i.bar]
+
+    def keys(self) -> dict[str, Item]:
+        """On-screen keys, if this looks like a keyboard or a keypad: {"q": item, "enter": item}. A key may carry its
+        state ("e present"). Calls: nothing."""
+        out: dict[str, Item] = {}
+        for i in self.items:
+            if i.bar or i.kind not in ("button", "text", "cell"):
+                continue
+            m = _KEY.match(i.label)
+            if m:
+                out.setdefault(_KEY_NAMES.get(m.group(1).lower(), m.group(1).lower()), i)
+        return out if sum(len(k) == 1 for k in out) >= 10 else {}
 
     def shows(self, text: str) -> bool:
         """Is this text on the screen now (in the focused field, a value or a line)? Calls: key."""
@@ -276,16 +333,54 @@ class ScreenContext:
     def full(self) -> str:
         """The whole screen: the app and window, the numbered things, and the menu commands that look useful.
         Calls: _pick, _menu_lines."""
-        shown = self._pick(self.items, MAX_LISTED)
+        keys = {id(i) for i in self.keys().values()}
+        rest = [i for i in self.items if id(i) not in keys]
+        shown = self._pick([i for i in rest if not i.bar], MAX_LISTED)
+        bar = [i for i in rest if i.bar and (i.kind in FIELDS or key(i.label) in _BAR)][:5]
         out = [f"On screen: {self._place()}"]
-        out += [i.line() for i in shown] or ["(nothing could be read here)"]
+        if self.page is not None:
+            out.append("The page:")
+        out += self._lines(shown) or ["(nothing could be read here)"]
+        out += self._key_line()
+        if self.below:
+            out.append("Further down, reached with [SCROLL:down]: " + "; ".join(self.below[:10]))
+        if bar:
+            out.append("The browser around the page: " + "; ".join(i.line() for i in bar))
+        shown = shown + bar + [i for i in self.items if id(i) in keys or i.bar]
         missing = self.missing()
         if missing:
             out.append("Not on this screen now: " + ", ".join(f'"{w}"' for w in missing) + ". Do not settle for something similar: SCROLL:down or FIND it.")
         if len(self.items) > len(shown):
             out.append(f"({len(self.items) - len(shown)} more things not listed; [FIND:words] looks through them)")
-        tip = next((t for a, t in TIPS.items() if a in self.app), "")
-        return "\n".join(out + self._menu_lines() + ([f"Tip: {tip}"] if tip else []))
+        self._told_below = self.below
+        return "\n".join(out + self._menu_lines())
+
+    @staticmethod
+    def _lines(items: list[Item]) -> list[str]:
+        """One line each; plain things that repeat many times (30 empty squares) are one line with a count.
+        Calls: Item.line."""
+        same: dict[str, int] = {}
+        for i in items:
+            if i.kind in ("text", "image", "cell"):
+                same[key(re.sub(r"\d+(?:st|nd|rd|th)?", "", i.label))] = same.get(key(re.sub(r"\d+(?:st|nd|rd|th)?", "", i.label)), 0) + 1
+        out, told = [], set()
+        for i in items:
+            k = key(re.sub(r"\d+(?:st|nd|rd|th)?", "", i.label))
+            if i.kind in ("text", "image", "cell") and same[k] > 6:
+                if k not in told:
+                    told.add(k)
+                    out.append(f"{i.line()} and {same[k] - 1} more like it")
+                continue
+            out.append(i.line())
+        return out
+
+    def _key_line(self) -> list[str]:
+        """The on-screen keyboard as one line. Calls: keys."""
+        ks = self.keys()
+        if not ks:
+            return []
+        names = [k + (f"({m.group(2).strip(' ,')})" if (m := _KEY.match(i.label)) and m.group(2) else "") for k, i in ks.items()]
+        return ["On-screen keys: " + " ".join(names) + ". Press them with [KEYS:...], for example [KEYS:" + next(iter(ks)) + "], not by clicking a place."]
 
     def missing(self) -> list[str]:
         """The goal's own words that nothing here has: the thing may need scrolling to or finding. Without this
@@ -307,35 +402,90 @@ class ScreenContext:
     @property
     def changed(self) -> bool:
         """Did anything change since the look before? Calls: Item.line."""
-        return self._where != (self.app, self.window) or self._before != {i.n: i.line() for i in self.items}
+        return self._where != (self.app, self.window) or self._before != {i.n: i.line() for i in self.items} or self.reordered
+
+    @property
+    def reordered(self) -> bool:
+        """The same things in another order: a row moved up a list. Calls: nothing."""
+        now = [i.n for i in self.items if not i.bar]
+        return now != self._order and sorted(now) == sorted(self._order)
+
+    def _row(self, i: Item) -> str:
+        """A row's name with the controls that belong to it: '"Emma" (#13 Move up, #14 Move down)'. Calls: nothing."""
+        own = [f"#{o.n} {o.label}" for o in self.items if o.near and o.near == i.label[:30] and o.kind not in ("text", "image")][:5]
+        return f'"{i.label}"' + (f" ({', '.join(own)})" if own else "")
+
+    def news(self) -> int:
+        """How many things on the page are new, changed or gone since the look before. Calls: Item.line."""
+        now = {i.n: i.line() for i in self.items if not i.bar}
+        return 2 * self.reordered + len({n for n in now if self._before.get(n) != now[n]} | {n for n in self._before if n not in {i.n for i in self.items}})
 
     def changes(self) -> str:
         """What the last step did to the screen: the whole list in a new place, else only what is new, changed or
         gone. Calls: full, _pick."""
-        now = {i.n: i for i in self.items}
+        keys = {id(i) for i in self.keys().values()}
+        now = {i.n: i for i in self.items if id(i) not in keys and (not i.bar or i.kind in FIELDS)}
         kept = [n for n in now if n in self._before]
         if self._where[0] != self.app or not self._before or len(kept) < 0.4 * max(1, len(now)):
             return self.full()
         if not self.changed:
             return "Nothing changed on screen."
-        new = self._pick([i for i in self.items if i.n not in self._before], MAX_NEW)
+        new = self._pick([i for i in now.values() if i.n not in self._before], MAX_NEW)
         diff = [now[n] for n in kept if self._before[n] != now[n].line()]
-        gone = [n for n in self._before if n not in now]
+        all_now = {i.n for i in self.items}
+        gone = [n for n in self._before if n not in all_now]
         out = [f"Now in {self._place()}."] if self._where != (self.app, self.window) else []
+        if self.reordered:
+            out.append("The order changed. From top to bottom now: " + "; ".join(self._row(i) for i in self.items if not i.bar and i.kind in ("text", "row", "cell", "link"))[:900])
         if new:
-            out.append("New:\n" + "\n".join(i.line() for i in new))
+            out.append("New:\n" + "\n".join(self._lines(new)))
         if diff:
             out.append("Changed:\n" + "\n".join(i.line() for i in diff[:12]))
         if gone:
             out.append("Gone: " + ", ".join(f"#{n}" for n in gone[:15]) + (f" and {len(gone) - 15} more" if len(gone) > 15 else ""))
+        out += self._key_line()
+        if self.below and self.below != self._told_below:
+            out.append("Further down, reached with [SCROLL:down]: " + "; ".join(self.below[:10]))
+        self._told_below = self.below
         return "\n".join(out)
+
+    def add_shapes(self, frames: list[tuple]) -> list[Item]:
+        """Number the nameless things found in a picture. One in the same place keeps its number for the whole task.
+        They are only shown on the picture, not in the list. Calls: nothing."""
+        self.shapes = []
+        for f in frames:
+            cx, cy = f[0] + f[2] / 2, f[1] + f[3] / 2
+            i = Item("shape", "", f)
+            k = next((k for k in self._numbers if k[0] == "shape" and abs(k[1] - cx) < 12 and abs(k[2] - cy) < 12), ("shape", cx, cy))
+            i.n = self._numbers.setdefault(k, len(self._numbers) + 1)
+            i.label = f"shape {i.n}"
+            self.shapes.append(i)
+        return self.shapes
+
+    def around(self, x: float, y: float) -> str:
+        """The nearest things to a point that turned out to have nothing: '#12 button "S" (just right of it)'.
+        Calls: Item.line."""
+        near = sorted((i for i in self.items if not i.bar and i.label), key=lambda i: abs(i.center[0] - x) + abs(i.center[1] - y))[:3]
+
+        def side(i: Item) -> str:
+            dx, dy = i.center[0] - x, i.center[1] - y
+            return ("right of" if dx > 0 else "left of") if abs(dx) > abs(dy) else ("below" if dy > 0 else "above")
+
+        return "; ".join(f"{i.line()} is {side(i)} it" for i in near)
+
+    def at(self, x: float, y: float) -> Item:
+        """What is at a point of the display: a small thing there (or right beside it), else just the spot, for apps
+        drawn as one picture. Calls: _inside."""
+        near = sorted((i for i in self.items if i.kind != "image" and (_inside((x, y), i.frame) or abs(i.center[0] - x) + abs(i.center[1] - y) < 24)
+                       and i.frame[2] * i.frame[3] < 40_000), key=lambda i: abs(i.center[0] - x) + abs(i.center[1] - y))
+        return near[0] if near else Item("spot", f"the spot at {x:.0f}, {y:.0f}", (x - 1, y - 1, 2, 2))
 
     def find(self, arg: str) -> Item | None:
         """What "#12" or a name ("Dark") means on this screen. Calls: key."""
         a = arg.strip()
         m = re.match(r"^#?\s*(\d+)\b", a)
         if m:
-            hit = next((i for i in self.items if i.n == int(m.group(1))), None)
+            hit = next((i for i in self.items + self.shapes if i.n == int(m.group(1))), None)
             if hit is not None or a.startswith("#") or a.isdigit():
                 return hit
         want = key(re.sub(r"^#\d+\s*", "", a).strip("\"'“” "))

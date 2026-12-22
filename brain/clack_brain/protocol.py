@@ -315,6 +315,10 @@ class ActionResult(Msg):
     menus: list[str] = []  # the app's menu commands: "File > New Window (cmd+n)"
     focused: FocusInfo | None = None
     read_ms: int | None = None
+    below: list[str] = []  # what comes further down, out of sight: 'button "Send"'
+    moved: list[list[float]] = []  # where the picture changed since the last look: up to 4 boxes [x, y, w, h]
+    image: ScreenImage | None = None  # the front window, at most 832 px, when asked for (with_image)
+    image_frame: list[float] | None = None  # what it covers: [x, y, w, h] in display points
 
 
 class DriveResult(Msg):
@@ -593,13 +597,13 @@ class DriveAction(Msg):
 
     Brain -> shell (DriveSession.swift); answered with drive.result.
     x, y, ax_id, role, label: the target as the brain saw it (ax_id absent: a line of text read off the screen,
-    label is that text). to_*: where a drag ends. path: a menu command ("File > Export"). pid: the app that must
+    label is that text). keys: text pressed key by key on whatever has the focus, no text field needed. to_*: where a drag ends. path: a menu command ("File > Export"). pid: the app that must
     be in front, or nothing is done.
     """
 
     type: Literal["drive.action"] = "drive.action"
     request_id: str
-    action: Literal["click", "press", "double_click", "right_click", "drag", "scroll", "type_text", "key", "menu"]
+    action: Literal["click", "press", "double_click", "right_click", "drag", "scroll", "type_text", "keys", "key", "menu"]
     display_id: int | None = None
     x: float | None = None
     y: float | None = None
@@ -647,6 +651,7 @@ class ActionRequest(Msg):
     with_app: str = ""
     settle_ms: int = 0
     with_menus: bool = False
+    with_image: bool = False  # also a small picture of the front window (only when the act loop needs to see)
 
 
 class DriveSessionMsg(Msg):

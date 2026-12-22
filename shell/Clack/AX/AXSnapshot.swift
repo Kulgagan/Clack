@@ -20,7 +20,10 @@ enum AXSnapshot {
         "AXTextArea", "AXTab", "AXLink", "AXRow", "AXCell", "AXImage", "AXStaticText", "AXComboBox", "AXSlider",
         "AXSwitch", "AXDisclosureTriangle", "AXMenuButton", "AXSearchField", "AXIncrementor", "AXColorWell",
         "AXSegmentedControl", "AXRadioGroup", "AXHeading",
+        "AXWebArea",  // where the page is: the brain tells it apart from the browser around it
     ]
+    /// What the last capture found below the window's edge. Read right after capture, on the same thread.
+    private(set) static var lastBelow: [String] = []
     private static var manualAXDone = Set<pid_t>()
 
     /// Electron apps expose a sparse tree unless AXManualAccessibility is set.
@@ -66,6 +69,8 @@ enum AXSnapshot {
         let attrs = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
                      kAXValueAttribute, kAXHelpAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXEnabledAttribute] as [CFString]
         var nextId = 1
+        lastBelow = []
+        let bottom = roots.first.flatMap { AX.frame($0)?.maxY } ?? displayRect.maxY
         while let (el, depth) = stack.popLast() {
             if ProcessInfo.processInfo.systemUptime - start > budget || out.count >= maxElements { break }
             var valuesRef: CFArray?
@@ -85,6 +90,11 @@ enum AXSnapshot {
                 AXValueGetValue(values[6] as! AXValue, .cgPoint, &p)
                 AXValueGetValue(values[7] as! AXValue, .cgSize, &s)
                 frame = CGRect(origin: p, size: s)
+            }
+            if let f = frame, f.minY >= bottom - 4, lastBelow.count < 14, keepRoles.contains(role), role != "AXImage", role != "AXMenuItem" {
+                let name = [str(2), str(3), str(4)].first { !$0.isEmpty } ?? ""
+                if !name.isEmpty { lastBelow.append("\(role) \(name.prefix(40))") }
+                continue  // out of sight: a click there would land on another window
             }
             let visible = frame.map { $0.width > 0 && $0.height > 0 && $0.intersects(displayRect) } ?? false
             if visible, let f = frame, keepRoles.contains(role) {

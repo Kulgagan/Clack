@@ -97,17 +97,20 @@ enum InputSynth {
 
     /// Type text one character at a time as Unicode key events, waiting off the main thread so Esc and the mouse
     /// are heard between characters. False if the user took over. Calls: CGEvent.keyboardSetUnicodeString.
-    static func type(_ text: String, stop: StopFlag) async -> Bool {
+    /// `gap`: the pause between characters. Games that listen for keys need real key codes and a slower pace, so with a
+    /// longer gap each letter goes out as the key that types it.
+    static func type(_ text: String, stop: StopFlag, gap: UInt64 = 5_000_000) async -> Bool {
         for ch in text {
             if stop.isSet { return false }
             let utf16 = Array(String(ch).utf16)
             for down in [true, false] {
-                guard let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { continue }
+                let code = gap > 20_000_000 ? TextInserter.keyCode(for: Character(ch.lowercased())) ?? 0 : 0
+                guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { continue }
                 e.flags = []
                 e.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: utf16)
                 mark(e).post(tap: .cghidEventTap)
             }
-            try? await Task.sleep(nanoseconds: 5_000_000)
+            try? await Task.sleep(nanoseconds: gap)
         }
         return true
     }

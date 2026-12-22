@@ -352,9 +352,15 @@ public struct ActionResult: ShellMessage, Codable, Sendable { public static let 
     public var windowFrame: [Double]?; public var menus: [String]?; public var focused: FocusInfo?; public var readMs: Int?
     /// The display all of this is on (the front window's).
     public var displayId: UInt32?
+    /// A small picture of the front window, and what it covers in display points, when the brain asked to see it.
+    public var image: ScreenImage?; public var imageFrame: [Double]?
+    /// Where the picture changed since the last look (boxes in display points): what the list of things cannot show.
+    public var moved: [[Double]]?
+    /// Named things further down the window, out of sight ("AXButton Send"): reached by scrolling.
+    public var below: [String]?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", ok, items, app, windowTitle = "window_title", elements, screenText = "screen_text", error
-        case windowFrame = "window_frame", menus, focused, readMs = "read_ms", displayId = "display_id"
+        case windowFrame = "window_frame", menus, focused, readMs = "read_ms", displayId = "display_id", image, imageFrame = "image_frame", moved, below
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, ok: Bool = true, items: [DataItem] = [], app: FrontApp = FrontApp(), windowTitle: String = "",
@@ -488,10 +494,10 @@ public struct ActionRequest: Codable, Sendable {
     public var start: String?; public var end: String?; public var view: String?; public var day: String?
     public var displayId: UInt32?; public var withText: Bool?
     /// open: the browser to open a website in. Looks at the screen: wait this long for it to settle; menus too.
-    public var withApp: String?; public var settleMs: Int?; public var withMenus: Bool?
+    public var withApp: String?; public var settleMs: Int?; public var withMenus: Bool?; public var withImage: Bool?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", kind, target, start, end, view, day, displayId = "display_id", withText = "with_text"
-        case withApp = "with_app", settleMs = "settle_ms", withMenus = "with_menus"
+        case withApp = "with_app", settleMs = "settle_ms", withMenus = "with_menus", withImage = "with_image"
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, kind: String, target: String? = nil, start: String? = nil, end: String? = nil,

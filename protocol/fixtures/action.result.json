@@ -76,5 +76,27 @@
     ],
     "value": ""
   },
-  "read_ms": 180
+  "read_ms": 180,
+  "below": [
+    "AXButton Send"
+  ],
+  "moved": [
+    [
+      420,
+      260,
+      90,
+      90
+    ]
+  ],
+  "image": {
+    "jpeg_b64": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==",
+    "w_px": 1,
+    "h_px": 1
+  },
+  "image_frame": [
+    200,
+    30,
+    1000,
+    700
+  ]
 }

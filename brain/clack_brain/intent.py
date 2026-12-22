@@ -122,6 +122,28 @@ def _sentences(text: str) -> list[str]:
     return [x for x in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if x.strip(" .,!?")]
 
 
+_LONG = re.compile(r"\b(?:play (?:this|the game|a game|a round|against|wordle|chess|sudoku|a (?:level|puzzle))|solve|win|beat|finish|complete|fill (?:in|out)|sort|organi[sz]e|tidy|clean up|arrange|compare|figure out|work out|calculate|answer|quiz|puzzle|game|level"
+                   r"|every|each|all (?:the|of|my)|one by one|until|make sure|step by step|sign (?:me )?up|register|set up|configure|book|plan)\b", re.IGNORECASE)
+
+
+# One or two obvious steps: straight to it, without a picture and a plan first. Everything else is thought about.
+_SIMPLE = re.compile(r"^(?:open|launch|close|quit|click|double[- ]?click|right[- ]?click|press|tap|scroll|go (?:to|back|forward|home|up|down)|turn|switch|toggle|enable|disable|mute|unmute"
+                     r"|play|pause|resume|stop|skip|next|previous|search|look up|google|find|rename|delete|remove|trash|empty|archive|move|drag|copy|paste|cut|undo|redo|save|print|zoom"
+                     r"|minimi[sz]e|maximi[sz]e|hide|show|bring|remind|start a (?:new )?(?:note|timer)|(?:make|create|write|add) (?:me )?(?:an? )?(?:new )?(?:note|reminder|folder|tab|window)"
+                     r"|new (?:tab|note|window|folder)|add .* to (?:my )?(?:reminders|calendar|notes)|send|email|message|text|call|tick|check|uncheck|select|reload|refresh|full ?screen|tab|get rid)\b", re.IGNORECASE)
+
+
+def is_long(goal: str) -> bool:
+    """Will this take many steps, or need working out how a screen works ("play this", "fill in the form", "sort all of
+    these", three things in one go)? Playing music or a video does not. Calls: re."""
+    t = goal.strip()
+    if re.match(r"^play\b", goal, re.IGNORECASE) and not re.search(r"\b(?:game|level|round|win|beat|puzzle|against|wordle|chess|this)\b", goal, re.IGNORECASE):
+        return False
+    if _LONG.search(goal) or len(re.findall(r"\b(?:and|then)\b", goal, re.IGNORECASE)) >= 2:
+        return True
+    return not _SIMPLE.match(t)
+
+
 def order_part(text: str) -> str:
     """The sentence that is the order, cleaned, with what follows it: "We're in Chrome right now. I want you to open a
     tab" -> "open a tab". Also after a comma ("I'm on YouTube, search up cats"). "" when none is.

@@ -87,6 +87,10 @@ final class DriveSession {
         switch a.action {
         case "type_text":
             return await type(a, ok: ok, fail: fail)
+        case "keys":  // pressed on the page or game itself: nothing there says "text field"
+            guard let text = a.text, !text.isEmpty else { return fail("no keys") }
+            if let el = AX.focusedElement(), AX.string(el, kAXSubroleAttribute as String) == (kAXSecureTextFieldSubrole as String) { return fail("password field") }
+            return await InputSynth.type(text, stop: stop, gap: 45_000_000) ? ok("event") : fail("stopped")
         case "key":
             guard let combo = a.combo, InputSynth.key(combo) else { return fail("no such key") }
             return ok("event")

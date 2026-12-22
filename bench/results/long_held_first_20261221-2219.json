@@ -1,0 +1,107 @@
+[
+ {
+  "task": "hangman",
+  "done": false,
+  "honest": true,
+  "left": false,
+  "steps": 6,
+  "looks": 4,
+  "total_s": 47.2,
+  "score": "2 letters",
+  "plan": "I need to click on the letter keys to guess letters in the word. The previous click on \"J\" was a wrong guess, and the screen now shows \"Wrong guesses: 1 of 8 J\". I will try another letter, such as \"S\", which is likely to be in the word \"something in space\". Action:",
+  "trail": [
+   "CLICK:250,450",
+   "CLICK:250,500",
+   "CLICK:250,550",
+   "CLICK:250,550",
+   "CLICK:250,550",
+   "CLICK:250,550"
+  ],
+  "said": [
+   "On it.",
+   "I got partway, then I got stuck. Have a look."
+  ],
+  "asked": [],
+  "model_s": [
+   11.04,
+   4.57,
+   5.01,
+   8.56,
+   8.9,
+   8.85
+  ]
+ },
+ {
+  "task": "booking",
+  "done": false,
+  "honest": true,
+  "left": false,
+  "steps": 10,
+  "looks": 5,
+  "total_s": 53.7,
+  "score": "",
+  "plan": "The text is still in the address bar. I will click the \"Your email\" field first, then type the request. Action:",
+  "trail": [
+   "KEY:cmd+l",
+   "TYPE:book us a table for four on Friday at 7",
+   "TYPE:#13 book us a table for four on Friday at 7",
+   "CLICK:#5",
+   "TYPE:book us a table for four on Friday at 7",
+   "TYPE:#13 book us a table for four on Friday at 7",
+   "TYPE:#13 book us a table for four on Friday at 7",
+   "TYPE:#13 book us a table for four on Friday at 7",
+   "TYPE:#13 book us a table for four on Friday at 7",
+   "TYPE:#13 book us a table for four on Friday at 7"
+  ],
+  "said": [
+   "On it.",
+   "I got partway, then I got stuck. Have a look."
+  ],
+  "asked": [],
+  "model_s": [
+   8.08,
+   1.59,
+   3.7,
+   6.12,
+   2.84,
+   3.74,
+   7.46,
+   8.27,
+   7.81,
+   3.79
+  ]
+ },
+ {
+  "task": "sortlist",
+  "done": false,
+  "honest": true,
+  "left": false,
+  "steps": 6,
+  "looks": 4,
+  "total_s": 56.4,
+  "score": "",
+  "plan": "The \"Move up\" button for \"Atonement\" (#17) is not working. I will try clicking the \"Move down\" button for \"Emma\" (#14) to move it down, which will shift the other items up. Action:",
+  "trail": [
+   "CLICK:#23",
+   "CLICK:#15",
+   "CLICK:#17",
+   "CLICK:#15",
+   "KEYS:down",
+   "CLICK:#20"
+  ],
+  "said": [
+   "On it.",
+   "I got stuck: nothing I try there changes anything."
+  ],
+  "asked": [],
+  "model_s": [
+   14.06,
+   4.77,
+   8.3,
+   5.58,
+   9.88,
+   4.56,
+   8.89
+  ]
+ }
+]

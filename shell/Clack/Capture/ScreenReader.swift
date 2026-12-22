@@ -27,6 +27,7 @@ struct ScreenLook: @unchecked Sendable {
 actor ScreenReader {
     private struct Seen { var display: UInt32; var grid: FrameGrid; var lines: [ScreenTextItem] }
     private var seen: Seen?
+    private var moved: [[Double]] = []  // where the last look differed from the one before
 
     /// How little may still move for the screen to count as settled (a blinking caret or a spinner is fine).
     private static let still = 0.004
@@ -52,9 +53,12 @@ actor ScreenReader {
         let (W, H) = (display.width, display.height)
         var areas = [[0, 0, W, H]]
         var old: [ScreenTextItem] = []
+        moved = []
         if let s = seen, s.display == display.id {
             let boxes = grid.changedBoxes(from: s.grid)
             if boxes.isEmpty { return s.lines }
+            // a blinking caret is not news: at least about 12 x 12 points
+            moved = boxes.map { [$0.x1 * W, $0.y1 * H, ($0.x2 - $0.x1) * W, ($0.y2 - $0.y1) * H] }.filter { $0[2] * $0[3] > 150 }
             if boxes.reduce(0, { $0 + $1.area }) < 0.45 {
                 old = s.lines
                 areas = boxes.map {
@@ -106,6 +110,21 @@ actor ScreenReader {
         return ok ? FrameGrid(width: w, height: h, pixels: px) : nil
     }
 
+    /// One area of a capture as a small JPEG (longest side 832 px: about 400 tokens for the model, 3 to 4 s to read).
+    /// Calls: CGContext, ScreenCapture.encodeJPEG.
+    private static func picture(_ image: CGImage, area a: [Double], width: Double, height: Double) -> ScreenImage? {
+        let (sx, sy) = (Double(image.width) / width, Double(image.height) / height)
+        guard let crop = image.cropping(to: CGRect(x: a[0] * sx, y: a[1] * sy, width: a[2] * sx, height: a[3] * sy).integral) else { return nil }
+        let k = min(1, 832 / Double(max(crop.width, crop.height)))
+        let (w, h) = (max(1, Int(Double(crop.width) * k)), max(1, Int(Double(crop.height) * k)))
+        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        c.interpolationQuality = .high
+        c.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let small = c.makeImage(), let jpeg = ScreenCapture.encodeJPEG(small, quality: 0.8) else { return nil }
+        return ScreenImage(jpegB64: jpeg.base64EncodedString(), wPx: w, hPx: h)
+    }
+
     /// Everything about the front app for the brain: its controls and menus (Accessibility) and the text on the
     /// display, once the screen has settled. Calls: lines, AXSnapshot.capture, AppMenus.paths, AX.
     /// Needs: the request (display_id, with_text, with_menus, settle_ms).
@@ -120,17 +139,26 @@ actor ScreenReader {
         // Text first: it is what waits for the screen to settle, and the controls must be read after that.
         let text = r.withText ?? false ? await lines(on: display, settle: settle) : []
         let menus = r.withMenus ?? false
-        let (els, refs, win, menuPaths, focus): ([AXElementInfo], [Int: AXUIElement], AppWindow, [String], FocusInfo?) =
+        let (els, refs, below, win, menuPaths, focus): ([AXElementInfo], [Int: AXUIElement], [String], AppWindow, [String], FocusInfo?) =
             await Task.detached(priority: .userInitiated) {
                 let (els, refs) = AXSnapshot.capture(pid: pid, display: display, budget: 0.35, maxElements: 600)
-                return (els, refs, AppWindow.focused(pid: pid, display: display), menus ? AppMenus.paths(pid: pid) : [],
+                return (els, refs, AXSnapshot.lastBelow, AppWindow.focused(pid: pid, display: display), menus ? AppMenus.paths(pid: pid) : [],
                         FocusInfo.now(display: display))
             }.value
         var out = ActionResult(requestId: r.requestId, app: FrontApp(front), windowTitle: win.title, elements: els, screenText: text)
         out.displayId = display.id
+        out.moved = moved
+        out.below = below
         out.windowFrame = win.frame
         out.menus = menuPaths
         out.focused = focus
+        if r.withImage ?? false, let shot = try? await ScreenCapture.grab(display) {
+            // In a browser, the page alone: more detail for what matters, and nothing of the toolbar to click by mistake.
+            let page = els.filter { $0.role == "AXWebArea" && $0.frame[2] > 200 && $0.frame[3] > 150 }.max { $0.frame[2] * $0.frame[3] < $1.frame[2] * $1.frame[3] }
+            let f = (page?.frame ?? win.frame).map { ScreenLines.grow($0, over: [], pad: 0, width: display.width, height: display.height) } ?? [0, 0, display.width, display.height]
+            out.image = Self.picture(shot, area: f, width: display.width, height: display.height)
+            out.imageFrame = f
+        }
         out.readMs = Int((ProcessInfo.processInfo.systemUptime - t0) * 1000)
         return ScreenLook(result: out, refs: refs)
     }
