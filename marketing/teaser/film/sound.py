@@ -10,10 +10,12 @@ import json, os, subprocess, sys
 import numpy as np
 from scipy import signal
 import beats as B
-from film import roll, NR, SPIN_ROWS
+from film import roll, NR, SPIN_ROWS, by
 
 HERE = os.path.dirname(os.path.abspath(__file__)); SR = 48000; TAIL = 1.6
 N = lambda d: int(round(d * SR)); db = lambda x: 10 ** (x / 20); rng = np.random.default_rng(5)
+# where things stand on the stage: in 16:9 the wheel and the cards are on the right, the words on the left
+WHEEL, WORDS_L, CARDS, SPREAD = by(0, .34), by(0, -.34), by(0, .32), by(1, 1.25)
 F1 = 43.65                                                        # the root all the weight is tuned to
 
 
@@ -84,7 +86,7 @@ class Bus:
 
 dry, room, hall = Bus(), Bus(), Bus()
 def put(t, y, g=0., pan=0., rm=-14., hl=None, width=0.):
-    dry.add(t, y, g, pan, width); room.add(t, y, g + rm, pan * .6)
+    pan *= SPREAD; dry.add(t, y, g, pan, width); room.add(t, y, g + rm, pan * .6)
     if hl is not None: hall.add(t, y, g + hl, pan * .4)
 
 
@@ -110,27 +112,27 @@ def score():
     # 1. stuck: a tired wheel. The last two ticks are lower and further apart: it is giving up
     for i, q in enumerate(B.TICKS):
         tired = [1, 1, 1, 1, 1, .84, .70][i]
-        put(q, hit('742356', 2.0 * tired, .10, tau=.030, lpf=3800), -14 if i < 5 else -12.5, .12 * (-1) ** i, -15); put(q, hit('570754', 1.25 * tired, .08, lpf=5200), -21, .12 * (-1) ** i, -14)
-    wh(B.HOOK - .47, '701104', -17, (.8, -.7), pitch=1.25, dur=1.1); wh(B.HOOK - .45, '427823', -14, (.7, -.8), pitch=.85); wh(B.HOOK - .05, '830856', -11, (-.5, .3), pitch=.9)
+        put(q, hit('742356', 2.0 * tired, .10, tau=.030, lpf=3800), -14 if i < 5 else -12.5, WHEEL + .12 * (-1) ** i, -15); put(q, hit('570754', 1.25 * tired, .08, lpf=5200), -21, WHEEL + .12 * (-1) ** i, -14)
+    wh(B.HOOK - .47, '701104', -17, (.8, by(-.7, .1)), pitch=1.25, dur=1.1); wh(B.HOOK - .45, '427823', -14, (.7, by(-.8, .1)), pitch=.85); wh(B.HOOK - .05, '830856', -11, (by(-.5, .1), by(.3, .45)), pitch=.9)
     # the wheel closes up into a ring: twelve ticks running together, then it snaps shut
-    for i in range(12): put(B.HOOK + .02 + .24 * (i / 12) ** .8, hit('566176', .8 + .035 * i, .05, lpf=7500), -27 + i * .5, -.5 + i / 12, -13)
-    f = B.HOOK + .27; put(f, hit('878235', 1.12, .3), -8, 0, -14); put(f, hit('539854', .72, .2, lpf=4200), -21, 0, -12); put(f, weight(F1 * 1.5, .5, .15), -11, 0, -30)
+    for i in range(12): put(B.HOOK + .02 + .24 * (i / 12) ** .8, hit('566176', .8 + .035 * i, .05, lpf=7500), -27 + i * .5, WHEEL + by(1, .5) * (-.5 + i / 12), -13)
+    f = B.HOOK + .27; put(f, hit('878235', 1.12, .3), -8, WHEEL * .8, -14); put(f, hit('539854', .72, .2, lpf=4200), -21, WHEEL, -12); put(f, weight(F1 * 1.5, .5, .15), -11, 0, -30)
     put(B.HOOK, air(1.0, 240, 1500, lambda u: np.sin(np.pi * u ** .55) ** 2), -25, 0, -10, -10)
-    for i in range(6): put(B.STUCK_OUT + .0315 * i + .16, hit('882265', 1.25 - .06 * i, .16, lpf=1500), -22, -.5 + i * .2, -12)
+    for i in range(6): put(B.STUCK_OUT + .0315 * i + .16, hit('882265', 1.25 - .06 * i, .16, lpf=1500), -22, WORDS_L + by(1, .6) * (-.5 + i * .2), -12)
 
     # 2. just ask: the letters are typed up out of the surface
-    for i in range(8): key(B.ASK + .06 + .032 * i, i, -17 if i < 7 else -13, -.4 + i * .11)
+    for i in range(8): key(B.ASK + .06 + .032 * i, i, -17 if i < 7 else -13, WORDS_L + by(1, .6) * (-.4 + i * .11))
     for a, g in ((2.20, -21), (2.40, -18), (2.62, -20), (2.78, -23)): put(a + .02, weight(F1 * 3, .30, .09, 1.1), g, 0, -20); put(a, air(.3, 300, 620, lambda u: np.sin(np.pi * u) ** 2), g - 10, 0, -10, -12)
     for i, (a, c) in enumerate(zip(B.LAND, B.CLICK)):
-        a -= .066; p = 1 + .06 * i; side = (-.45, -.45, .5, .25)[i]
+        a -= .066; p = 1 + .06 * i; side = by((-.45, -.45, .5, .25), (.6, .15, .75, .5))[i]
         wh(a - .13, '427823', -20, (side * 1.6, side * .4), pitch=1.25 + .08 * i, dur=.5)
         put(a - .012, hit('484906', 1.25 * p, .34, tau=.10), -13, side * .5, -13); put(a - .012, hit('878235', .95 * p, .25), -13.5, side * .5, -15); put(a - .012, weight(F1 * 1.5, .3, .09), -15, 0, None if 0 else -30)
     # flips the switch / types / draws the circle / writes the reply
-    c = B.CLICK; put(c[0] + .01, hit('278205', .92, .2), -13, .4, -14); put(c[0] + .09, hit('742356', 1.35, .15, tau=.05), -13, .45, -15)
-    for i in range(8): key(c[1] + .02 + .043 * i, i + 2, -21, -.35 + .03 * i, 1.12)
-    x = raw('321137')[N(.06):N(.74)]; x = signal.resample(x, N(.36)); put(c[2], fade(hp(x, 700) / np.abs(x).max(), .02, .05), -15, .35, -13); put(c[2] + .33, hit('742356', 1.5, .12, tau=.04), -17, .4, -14)
-    for i in range(9): key(c[3] + .01 + .035 * i, i, -21, .0 + .04 * i, 1.18)
-    put(c[3] + .38, hit('882265', 1.35, .2, lpf=2400), -13, .35, -12); wh(c[3] + .44, '878248', -23, (.2, .7))
+    c = B.CLICK; put(c[0] + .01, hit('278205', .92, .2), -13, by(.4, .62), -14); put(c[0] + .09, hit('742356', 1.35, .15, tau=.05), -13, by(.45, .62), -15)
+    for i in range(8): key(c[1] + .02 + .043 * i, i + 2, -21, by(-.35, .12) + .03 * i, 1.12)
+    x = raw('321137')[N(.06):N(.74)]; x = signal.resample(x, N(.36)); put(c[2], fade(hp(x, 700) / np.abs(x).max(), .02, .05), -15, by(.35, .57), -13); put(c[2] + .33, hit('742356', 1.5, .12, tau=.04), -17, by(.4, .57), -14)
+    for i in range(9): key(c[3] + .01 + .035 * i, i, -21, CARDS + .04 * i, 1.18)
+    put(c[3] + .38, hit('882265', 1.35, .2, lpf=2400), -13, by(.35, .57), -12); wh(c[3] + .44, '878248', -23, (.2, .7))
 
     # 3. free: the cards roll over; a drum turns up out of the wall and finds its detents
     for i in range(3): wh(B.FLIP + .16 + .07 * i, '427823', -21, (-.3, .3), pitch=1.5 - .12 * i, dur=.32); put(B.FLIP + .10 + .08 * i, hit('484906', 1.7 - .15 * i, .16, tau=.05), -19, -.3 + .3 * i, -12)
