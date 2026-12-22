@@ -50,7 +50,7 @@ DUSK  = ('#5A4B93', '#F4959A', '#FF5A36', '#FFB23E', '#FF9470')
 THEMES = [(0, STONE, None), (B.HOOK, EMBER, 'hook'), (B.LAND[0] - .22, IRIS, 'card'), (B.ZERO, MINT, 'zero'), (B.OFF + .04, DUSK, 'knob')]
 INK = lin('#17161C')
 
-ROWS = [('Chatbot', '$20'), ('Dictation', '$15'), ('AI tutor', '$25'), ('Notetaker', '$18'), ('AI writer', '$12'), ('AI search', '$20'), ('Code helper', '$19'),
+ROWS = [('Chatbot', '$20'), ('Dictation', '$15'), ('AI tutor', '$25'), ('Notetaker', '$18'), ('AI writer', '$12'), ('AI search', '$20'), ('Coding', '$19'),
         ('Research', '$200'), ('Images', '$10'), ('AI inbox', '$15'), ('Study aid', '$8'), ('AI agent', '$200'), ('Clack', '$0'), ('Voice AI', '$30')]
 NR = len(ROWS) - 1; DA = 2 * math.pi / NR; RR = 1.98
 SPIN_ROWS = 23
