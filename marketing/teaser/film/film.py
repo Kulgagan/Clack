@@ -22,6 +22,13 @@ SC = lambda s: Matrix.Diagonal((s, s, s, 1)) if not hasattr(s, '__len__') else M
 rad = math.radians
 
 
+# ---- two formats, one film -----------------------------------------------------------------------
+# FORMAT=wide recomposes every scene for 16:9 (things sit side by side instead of stacked). The clock,
+# the set, the light and the sound are shared.
+WIDE = os.environ.get('FORMAT') == 'wide'
+def by(tall, wide): return wide if WIDE else tall
+
+
 # ---- curves of motion ----------------------------------------------------------------------------
 def u_(t, a, b): return min(1., max(0., (t - a) / (b - a)))
 def io(t, a, b):                                                  # S-curve: slow, fast, slow (quintic)
@@ -54,7 +61,7 @@ ROWS = [('Chatbot', '$20'), ('Dictation', '$15'), ('AI tutor', '$25'), ('Notetak
         ('Research', '$200'), ('Images', '$10'), ('AI inbox', '$15'), ('Study aid', '$8'), ('AI agent', '$200'), ('Clack', '$0'), ('Voice AI', '$30')]
 NR = len(ROWS) - 1; DA = 2 * math.pi / NR; RR = 1.98
 SPIN_ROWS = 23
-RW, RHH = 2.86, .80
+RW, RHH, RPAD = by(2.86, 4.5), .80, by(.22, .34)
 
 
 def roll(t):
@@ -72,31 +79,31 @@ def roll(t):
 # ---- the buddy's flight --------------------------------------------------------------------------
 # (start, end, where, bulge, curve): each leg is an S-curve that may start before the last one ends,
 # so it never stops dead between two places
-P0 = Vector((2.1, 2.9, 9.3))
-RING = Vector((0, -.42, 2.0))
-CARD = {'A': (0, .86, 2.9, .92), 'B': (-.765, -.33, 1.37, 1.30), 'C': (.765, -.33, 1.37, 1.30), 'D': (0, -1.52, 2.9, .92)}
-CX, CY = 0., 0.
-KNOB_Y = -.62
+P0 = Vector(by((2.1, 2.9, 9.3), (2.35, 1.75, 7.2)))
+RING = Vector(by((0, -.42, 2.0), (1.85, .0, 2.0)))
+CO = Vector(by((0, 0, 0), (1.80, .33, 0)))                        # where the block of cards sits
+CARD = {k: (x + CO.x, y + CO.y, w, h) for k, (x, y, w, h) in {'A': (0, .86, 2.9, .92), 'B': (-.765, -.33, 1.37, 1.30), 'C': (.765, -.33, 1.37, 1.30), 'D': (0, -1.52, 2.9, .92)}.items()}
+KNOB_Y, ARC_Y = by((-.62, .38), (-.84, .14))
 LEGS = [
     (B.ENTER, B.HOOK + .02, RING + Vector((.0, .10, .1)), Vector((-1.15, -.85, 0)), 'inn'),
-    (B.HOOK - .06, B.HOOK + .52, Vector((-.50, .22, 1.35)), Vector((.45, -.40, -.5)), 'out'),
-    (B.HOOK + .40, B.ASK + .30, Vector((-.48, .02, 1.5)), Vector((-.1, .18, .3)), 'io'),
-    (B.LAND[0] - .16, B.CLICK[0], Vector((.70, .80, .62)), Vector((.5, .75, .9)), 'io'),
-    (B.CLICK[0] + .02, B.CLICK[0] + .17, Vector((1.10, .80, .62)), Vector((0, 0, 0)), 'io'),
-    (B.CLICK[0] + .20, B.CLICK[1], Vector((-.86, -.42, .55)), Vector((.35, .10, .7)), 'io'),
-    (B.CLICK[1] + .06, B.CLICK[1] + .34, Vector((-.28, -.42, .55)), Vector((0, -.05, .05)), 'io'),
-    (B.CLICK[1] + .30, B.CLICK[2] - .02, Vector((.70, -.16, .5)), Vector((.0, .45, .6)), 'io'),
-    (B.CLICK[2] + .34, B.CLICK[3], Vector((-.12, -1.70, .55)), Vector((.8, -.35, .7)), 'io'),
-    (B.CLICK[3] + .06, B.CLICK[3] + .36, Vector((.74, -1.70, .55)), Vector((0, .04, .05)), 'io'),
-    (B.CLICK[3] + .42, B.FLIP + .5, Vector((.40, 2.18, 1.35)), Vector((.5, .1, .8)), 'io'),
-    (B.FLICK - .30, B.FLICK - .04, Vector((.52, 2.42, 1.6)), Vector((0, .1, .2)), 'io'),
-    (B.FLICK - .05, B.FLICK + .22, Vector((.66, -1.15, 1.7)), Vector((.35, 0, .5)), 'io2'),
-    (B.FLICK + .16, B.FLICK + 1.0, Vector((.42, -1.42, 1.6)), Vector((.1, -.3, .3)), 'out'),
-    (B.ZERO - .36, B.ZERO + .30, Vector((-.02, -.72, 1.75)), Vector((.3, -.5, .7)), 'io'),
-    (B.MORPH - .05, B.OFF - .20, Vector((.66, -1.34, 1.35)), Vector((.3, -.35, .5)), 'io'),
-    (B.OFF - .12, B.OFF + .16, Vector((-.02, -.66, 1.0)), Vector((0, -.04, 0)), 'io2'),
-    (B.OFFLINE - .16, B.OFFLINE + .10, Vector((-1.5, .92, 1.2)), Vector((-.4, -.3, .5)), 'io'),
-    (B.OFFLINE + .02, B.OFFLINE + .66, Vector((.50, -1.36, 1.85)), Vector((1.35, .75, .3)), 'io'),
+    (B.HOOK - .06, B.HOOK + .52, Vector(by((-.50, .22, 1.35), (1.45, .52, 1.35))), Vector((.45, -.40, -.5)), 'out'),
+    (B.HOOK + .40, B.ASK + .30, Vector(by((-.48, .02, 1.5), (1.48, .36, 1.5))), Vector((-.1, .18, .3)), 'io'),
+    (B.LAND[0] - .16, B.CLICK[0], CO + Vector((.70, .80, .62)), Vector((.5, .75, .9)), 'io'),
+    (B.CLICK[0] + .02, B.CLICK[0] + .17, CO + Vector((1.10, .80, .62)), Vector((0, 0, 0)), 'io'),
+    (B.CLICK[0] + .20, B.CLICK[1], CO + Vector((-.86, -.42, .55)), Vector((.35, .10, .7)), 'io'),
+    (B.CLICK[1] + .06, B.CLICK[1] + .34, CO + Vector((-.28, -.42, .55)), Vector((0, -.05, .05)), 'io'),
+    (B.CLICK[1] + .30, B.CLICK[2] - .02, CO + Vector((.70, -.16, .5)), Vector((.0, .45, .6)), 'io'),
+    (B.CLICK[2] + .34, B.CLICK[3], CO + Vector((-.12, -1.70, .55)), Vector((.8, -.35, .7)), 'io'),
+    (B.CLICK[3] + .06, B.CLICK[3] + .36, CO + Vector((.74, -1.70, .55)), Vector((0, .04, .05)), 'io'),
+    (B.CLICK[3] + .42, B.FLIP + .5, Vector(by((.40, 2.18, 1.35), (2.46, 1.00, 1.35))), Vector(by((.5, .1, .8), (.25, .1, .8))), 'io'),
+    (B.FLICK - .30, B.FLICK - .04, Vector(by((.52, 2.42, 1.6), (2.50, 1.30, 1.6))), Vector((0, .1, .2)), 'io'),
+    (B.FLICK - .05, B.FLICK + .22, Vector(by((.66, -1.15, 1.7), (2.46, -.40, 1.7))), Vector(by((.35, 0, .5), (-.1, 0, .4))), 'io2'),
+    (B.FLICK + .16, B.FLICK + 1.0, Vector(by((.42, -1.42, 1.6), (2.36, -.54, 1.6))), Vector(by((.1, -.3, .3), (.1, -.2, .3))), 'out'),
+    (B.ZERO - .36, B.ZERO + .30, Vector(by((-.02, -.72, 1.75), (.10, -.60, 1.75))), Vector(by((.3, -.5, .7), (.5, -.3, .7))), 'io'),
+    (B.MORPH - .05, B.OFF - .20, Vector(by((.66, -1.34, 1.35), (1.30, -.62, 1.35))), Vector(by((.3, -.35, .5), (.2, -.25, .5))), 'io'),
+    (B.OFF - .12, B.OFF + .16, Vector((-.02, KNOB_Y - .04, 1.0)), Vector((0, -.04, 0)), 'io2'),
+    (B.OFFLINE - .16, B.OFFLINE + .10, Vector(by((-1.5, .92, 1.2), (-3.3, .55, 1.2))), Vector((-.4, -.3, .5)), 'io'),
+    (B.OFFLINE + .02, B.OFFLINE + .66, Vector(by((.50, -1.36, 1.85), (1.75, -.42, 1.5))), Vector(by((1.35, .75, .3), (.9, .95, .4))), 'io'),
     (B.PULL[0], B.PULL[1] - .1, Vector((6.6, -2.3, 1.5)), Vector((-1.5, -1.5, 2.5)), 'io'),
 ]
 
@@ -111,7 +118,7 @@ def bpos(t):
     return p + Vector((w * math.sin(t * 2.1), w * 1.3 * math.sin(t * 2.7 + 1), w * math.sin(t * 1.7 + 2)))
 
 
-def bscale(t): return lerp(1.22, .92, io(t, B.LAND[0] - .2, B.CLICK[0])) * lerp(1, 1.12, io(t, B.FLIP, B.STEP1)) * lerp(1, 3.0, io(t, *B.PULL))
+def bscale(t): return by(1, lerp(.86, 1, io(t, *B.PULL))) * lerp(1.22, .92, io(t, B.LAND[0] - .2, B.CLICK[0])) * lerp(1, 1.12, io(t, B.FLIP, B.STEP1)) * lerp(1, 3.0, io(t, *B.PULL))
 
 
 def bpose(t):
@@ -140,7 +147,7 @@ def halo_pose(t):
 
 def ring_pose(t):
     k = out(t, -.4, .5, 3)
-    return T(RING) @ RX(rad(-10) + .5 * io(t, B.HOOK - .1, B.HOOK + .3)) @ RY(rad(12) * math.sin(t * .9)) @ SC(.66 * lerp(.93, 1, k))
+    return T(RING) @ RX(rad(-10) + .5 * io(t, B.HOOK - .1, B.HOOK + .3)) @ RY(rad(12) * math.sin(t * .9)) @ SC(by(.66, .80) * lerp(.93, 1, k))
 
 
 # ---- camera: a sum of overlapping S-curves, so one move is always becoming the next ---------------
@@ -155,16 +162,17 @@ def camera(t):
     ex += -.85 * g(B.FLICK, B.FLICK + 1.0) + .85 * g(B.ZERO - .7, B.ZERO + .4); ey += .8 * g(B.FLICK, B.FLICK + .9) - .8 * g(B.ZERO - .8, B.ZERO + .4)
     ex += .55 * g(B.MORPH, B.OFF) - 1.0 * g(B.OFF, B.OFFLINE + .9); ty += .16 * g(B.MORPH - .1, B.OFF)
     ez += .25 * math.sin(t * .8) * .3
-    eye = WALL @ Vector((ex, ey, ez)); tgt = WALL @ Vector((tx, ty, tz)); fov = 30.
+    if WIDE: ez -= 2.2; ex *= .7; ey *= .45; ty = .4 * ty - .02
+    eye = WALL @ Vector((ex, ey, ez)); tgt = WALL @ Vector((tx, ty, tz)); fov0 = fov = by(30., 27.)
     foc = WALL @ Vector((0, 0, .34 + .55 * g(B.HOOK - .25, B.HOOK + .3) - .30 * g(B.CLICK[0] - .5, B.CLICK[0]) + .55 * g(B.FLIP, B.STEP1)))
     p = g(*B.PULL); c = io(t, B.CLOSE[0] - .35, B.CLOSE[1] + .55)
     if p > 0:
         # out of the screen (log zoom, so it feels like one steady pull), then up and over the lid
-        d0 = (eye - tgt).length; far, top = 69., 63.
+        d0 = (eye - tgt).length; far, top = by((69., 63.), (39.5, 39.5))
         d = math.exp(lerp(math.log(d0), math.log(far), p)); d = lerp(d, top, c) * lerp(1, .955, out(t, B.CLACK + .2, B.END + 1, 2))
         dirn = (eye - tgt).normalized()
         el = lerp(math.asin(max(-1, min(1, dirn.z))), rad(17), p); el = lerp(el, rad(63), c); az = lerp(math.atan2(dirn.x, -dirn.y), rad(-8) * (1 - c), p)
-        tgt = tgt.lerp(Vector((.7, -4.2, -2.3)), p).lerp(Vector((0, -11.2, HZ)), c); fov = lerp(30, 36, p)
+        tgt = tgt.lerp(Vector((.7, -4.2, -2.3)), p).lerp(Vector((0, by(-11.2, -11.9), HZ)), c); fov = lerp(fov0, 36, p)
         eye = tgt + d * Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
         foc = foc.lerp(Vector((0, 0, 0)), p).lerp(Vector((0, -6.7, HZ + .4)), c)
     return eye, tgt, fov, foc
@@ -196,7 +204,7 @@ class Film:
         c.max_bounces = 6; c.diffuse_bounces = 1; c.glossy_bounces = 2; c.transmission_bounces = 5; c.transparent_max_bounces = 4
         c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.use_light_tree = False; c.use_animated_seed = True
         r.use_motion_blur = True; r.motion_blur_shutter = .6; r.use_persistent_data = True
-        r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = w, w * 16 // 9, 100, B.FPS
+        r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = w, by(w * 16 // 9, w * 9 // 16), 100, B.FPS
         r.image_settings.file_format = 'PNG'; r.image_settings.color_depth = '16'
         sc.view_settings.view_transform = 'Khronos PBR Neutral'; sc.view_settings.look = 'None'
         s.bk = Baker(); s.world(); s.materials(); s.build(); s.lights()
@@ -296,7 +304,7 @@ class Film:
         v, f = tube_geo([(x, 0) for x in np.linspace(-.5, .5, 8)], 1.); s.capv = np.array(v)
         for i in range(12): s.caps.append(new_mesh(f'cap{i}', v, f, s.soft))
         W = lambda txt, size, **k: Word(txt, k.pop('font', SERIF), size, k.pop('mat', s.ink), **k)
-        s.w_stuck = W('Stuck?', .98, ext=.16); s.w_ask = W('Just ask.', .80, ext=.14)
+        s.w_stuck = W('Stuck?', by(.98, 1.18), ext=.16); s.w_ask = W('Just ask.', by(.80, .92), ext=.14)
         s.w_off = [W('Works', .92, ext=.15), W('offline.', .92, ext=.15)]
         s.w_mac = [W('Nothing leaves', 2.5, ext=.34, bev=.02), W('your Mac.', 2.5, ext=.34, bev=.02)]
         s.w_soon = W('Coming soon to macOS', 1.8, ext=.12, bev=.012); s.w_words = [W(q, 1.62, ext=.12, bev=.012) for q in ('Local.', 'Private.', 'Offline.')]
@@ -310,8 +318,8 @@ class Film:
         for i, (n, p) in enumerate(ROWS):
             hero = i == NR - 1; sl = slab(f'row{i}', RW, RHH, .17, .22, .05, s.hero_mat if hero else s.soft)
             if hero: s.hero = sl
-            nm = W(n, .46 if hero else .30, align='l', ext=.02, bev=.004, font=SERIF6 if hero else SERIF, mat=s.lit if hero else s.ink); pr = W(p, .62 if hero else .36, align='r', ext=.02, bev=.004, font=SERIF6, mat=s.lit if hero else s.ink)
-            mo = None if hero else W('/mo', .155, align='r', ext=.02, bev=.004)
+            nm = W(n, by(.46, .54) if hero else by(.30, .38), align='l', ext=.02, bev=.004, font=SERIF6 if hero else SERIF, mat=s.lit if hero else s.ink); pr = W(p, by(.62, .70) if hero else by(.36, .44), align='r', ext=.02, bev=.004, font=SERIF6, mat=s.lit if hero else s.ink)
+            mo = None if hero else W('/mo', by(.155, .19), align='r', ext=.02, bev=.004)
             s.rows.append((sl, nm, pr, mo))
         s.bigknob = slab('bigknob', .80, .80, .24, .399, .11, s.soft)
         s.arcs = [new_mesh('dot', *tube_geo([(-.004, 0), (.004, 0)], .125, 28, 12), s.lit)]
@@ -345,7 +353,7 @@ class Film:
                 z = lerp(-.02, h, up) - (h + .02) * dn
                 if up > 1e-3 and dn < 1: put(o, frame @ T((x + lx, y, z * k)) @ RX(rad(-38) * (1 - min(up, 1)) + rad(24) * dn) @ SC((1, 1, k)), col)
         # ---- 1. stuck
-        if t < B.STUCK_OUT + .7: word(s.w_stuck, -.03, .98, None, B.STUCK_OUT, .30, INK, st=.045)
+        if t < B.STUCK_OUT + .7: word(s.w_stuck, *by((-.03, .98), (-1.58, -.38)), None, B.STUCK_OUT, .30, INK, st=.045)
         fuse = io(t, B.HOOK - .02, B.HOOK + .26)
         if t < B.HOOK + .26:
             R = halo_pose(t); n = sum(t >= x for x in B.TICKS); el = t - max([x for x in B.TICKS if x <= t], default=-1)
@@ -360,9 +368,11 @@ class Film:
             for o in s.caps: P[o] = (F @ P[o][0], P[o][1])
         if t > B.ENTER - .1 and t < B.CLACK: put(s.buddy, F @ flatten(bpose(t), flat))
         # ---- 2. just ask
-        if B.ASK - .1 < t < B.ASK_OUT + .8: word(s.w_ask, 0, lerp(1.12, 1.72, io(t, B.LAND[0] - .45, B.LAND[0] + .15)), B.ASK, B.ASK_OUT, .30, INK)
+        ask_out = B.ASK_OUT - by(0, .17)                              # in 16:9 the drum needs its place
+        if B.ASK - .1 < t < ask_out + .8: word(s.w_ask, *by((0, lerp(1.12, 1.72, io(t, B.LAND[0] - .45, B.LAND[0] + .15))), (-1.93, -.30)), B.ASK, ask_out, .30, INK)
         if B.LAND[0] - .5 < t < B.FLIP + .8:
-            FLY = {'A': ((-2.6, 2.4, 6.5), (-1.2, .9, .5)), 'B': ((-3.0, -1.8, 6.0), (.8, 1.2, -.7)), 'C': ((3.0, .6, 6.5), (-.9, -1.3, .6)), 'D': ((1.2, -3.6, 6.0), (1.3, -.5, .5))}
+            FLY = by({'A': ((-2.6, 2.4, 6.5), (-1.2, .9, .5)), 'B': ((-3.0, -1.8, 6.0), (.8, 1.2, -.7)), 'C': ((3.0, .6, 6.5), (-.9, -1.3, .6)), 'D': ((1.2, -3.6, 6.0), (1.3, -.5, .5))},
+                     {'A': ((5.2, 2.6, 4.6), (-1.2, -.9, -.5)), 'B': ((.2, -3.4, 4.4), (1.0, .8, .6)), 'C': ((5.6, .4, 4.6), (-.6, -1.3, .6)), 'D': ((3.2, -3.6, 4.4), (1.3, -.5, .5))})
             for i, (k, (x, y, w, h)) in enumerate(CARD.items()):
                 a, b = B.LAND[i] - .44, B.LAND[i]; e = io2(t, a, b, 2.4); fo, ro = FLY[k]
                 if t < a: continue
@@ -396,18 +406,18 @@ class Film:
                 sink = .10 * io(t, B.MORPH - .02, B.MORPH + .20) if hero else 0
                 if sink < .099:
                     c = lin('#ffffff') if hero else mixc('#9A9BA8', '#17161C', near); pop = 1 + (.16 * bump(t, B.ZERO - .02, B.ZERO + .30) if hero else 0)
-                    for o, x in zip(nm.o, nm.x): put(o, M @ T((-RW / 2 + .22 + x, -.10 if not hero else -.15, .028 - sink)), c)
-                    rx = RW / 2 - .22 - (0 if hero else .272)
-                    for o, x in zip(pr.o, pr.x): put(o, M @ T((rx + x, -.115 if not hero else -.205, .028 - sink)), c)
+                    for o, x in zip(nm.o, nm.x): put(o, M @ T((-RW / 2 + RPAD + x, by(-.10, -.13) if not hero else by(-.15, -.18), .028 - sink)), c)
+                    rx = RW / 2 - RPAD - (0 if hero else by(.272, .335))
+                    for o, x in zip(pr.o, pr.x): put(o, M @ T((rx + x, by(-.115, -.145) if not hero else by(-.205, -.235), .028 - sink)), c)
                     if m_:
-                        for o, x in zip(m_.o, m_.x): put(o, M @ T((RW / 2 - .22 + x, -.115, .028)), mixc('#B9BAC6', '#6E6F7C', near))
+                        for o, x in zip(m_.o, m_.x): put(o, M @ T((RW / 2 - RPAD + x, by(-.115, -.145), .028)), mixc('#B9BAC6', '#6E6F7C', near))
         # it celebrates the way it does in the app: a little burst of beads, slowed by the air, then gone
         for t0, (cx, cy, cz), ids, sp, cols in ((B.HOOK + .27, (RING.x, RING.y, 1.7), range(0, 10), 3.4, ('#FF5A2A', '#FFB23E')), (B.ZERO - .02, (0, 0, .95), range(10, 34), 5.2, ('#07B488', '#9BE04A', '#46DB9C'))):
             x = t - t0
             if not 0 < x < 1.05: continue
             for i in ids:
                 q = np.random.default_rng(40 + i); a = 2 * math.pi * (i + q.uniform(-.3, .3)) / len(ids) * 1.0; v0 = sp * q.uniform(.65, 1.2); d = (1 - math.exp(-3.4 * x)) / 3.4
-                e = (1.25, .30) if t0 > 5 else (.55, .55); px, py = cx + math.cos(a) * (e[0] + v0 * .62 * d), cy + math.sin(a) * (e[1] + v0 * d) - .9 * x * x; pz = cz + q.uniform(-.2, 1.) * v0 * .5 * d
+                e = (by(1.25, 2.1), .30) if t0 > 5 else (.55, .55); px, py = cx + math.cos(a) * (e[0] + v0 * by(.62, .9) * d), cy + math.sin(a) * (e[1] + v0 * d) - .9 * x * x; pz = cz + q.uniform(-.2, 1.) * v0 * .5 * d
                 k = min(1, x / .06) * (1 - u_(x, .30, .75 + .25 * q.random())) ** 1.4 * q.uniform(.035, .082)
                 if k > .002: put(s.beads[i], F @ T((px, py, pz)) @ SC(k), lin(cols[i % len(cols)]))
         # ---- 4. offline: the $0 row is now the Wi-Fi switch
@@ -417,13 +427,14 @@ class Film:
             if up > .01: put(s.bigknob, F @ T((lerp(.46, -.46, off) - .02 * kick(t, B.OFF + .12, 3.2, .3), KNOB_Y, zt - .12 + .24 * up - dn)), lin('#FFFFFF'))
             for i, o in enumerate(s.arcs):
                 u = spring(t, B.WIFI[i], 2.5, .55); dr = inn(t, B.DROP[3 - i], B.DROP[3 - i] + .26, 2.4) if i else inn(t, B.DROP[2] + .1, B.DROP[2] + .36, 2.4)
-                if u > .01 and dr < 1: put(o, F @ T((0, .38, lerp(-.2, .34, u) - .62 * dr)), mixc('#0DB387', '#8F82BE', io(t, B.OFF, B.OFF + .2)))
+                if u > .01 and dr < 1: put(o, F @ T((0, ARC_Y, lerp(-.2, .34, u) - .62 * dr)), mixc('#0DB387', '#8F82BE', io(t, B.OFF, B.OFF + .2)))
             c = mixc('#17161C', '#FFF3EA', io(t, B.OFF, B.OFF + .5))
-            for w, y, d in zip(s.w_off, (.98, .10), (0, .20)): word(w, 0, y, B.OFFLINE + d, B.PULL[0] + d * .4, .34, c, st=.04)
+            gap = .24; half = (s.w_off[0].w + gap + s.w_off[1].w) / 2; xs = by((0, 0), (s.w_off[0].w / 2 - half, half - s.w_off[1].w / 2))
+            for w, x, y, d in zip(s.w_off, xs, by((.98, .10), (.16, .16)), (0, .20)): word(w, x, y, B.OFFLINE + d, B.PULL[0] + d * .4, .34, c, st=.04)
         # ---- 5. private: it was your Mac all along
         if mac:
-            put(s.bez, F @ T((0, 0, -.022))); put(s.lidback, F @ T((0, 0, -.044))); by = -(DH / 2 + .55) + .02
-            b = T((0, by, HZ - .10)); put(s.base, b); put(s.well, b @ T((0, 2.55, .012))); put(s.keys, b @ T((0, -.05, .10))); put(s.pad, b @ T((0, -3.75, .012))); put(s.notch, b @ T((0, -(DH + 1.05) / 2 - .02, -.12)) @ RX(rad(90)) @ SC((1, .35, 1))); put(s.cyc, Matrix.Identity(4))
+            put(s.bez, F @ T((0, 0, -.022))); put(s.lidback, F @ T((0, 0, -.044))); yb = -(DH / 2 + .55) + .02
+            b = T((0, yb, HZ - .10)); put(s.base, b); put(s.well, b @ T((0, 2.55, .012))); put(s.keys, b @ T((0, -.05, .10))); put(s.pad, b @ T((0, -3.75, .012))); put(s.notch, b @ T((0, -(DH + 1.05) / 2 - .02, -.12)) @ RX(rad(90)) @ SC((1, .35, 1))); put(s.cyc, Matrix.Identity(4))
             if t < B.CLACK:
                 for w, y, d in zip(s.w_mac, (1.15, -1.75), (0, .22)): word(w, -.4, y, B.MAC + d, None, .55, lin('#FFF6EE'), st=.030, k=flat)
         # ---- 6. the logo rises out of the lid
@@ -454,11 +465,11 @@ class Film:
     def shade(s, t):
         i = max(k for k, (a, *_r) in enumerate(THEMES) if t >= a or k == 0); t0, new, how = THEMES[i]; old = THEMES[i - 1][1] if i else new
         k = io(t, t0, t0 + .55) if i else 1.; bp = bpos(t); w = s.wall_m
-        at = {'hook': (0, -.42), 'card': (.0, .9), 'zero': (.6, 0), 'knob': (0, KNOB_Y), None: (0, 0)}[how]
-        r = 7.2 * out(t, t0, t0 + .95, 2.2) if i else 9; pull = io(t, *B.PULL)
-        w.set(a0=lin(old[0]), b0=lin(old[1]), a1=lin(new[0]), b1=lin(new[1]), fx=at[0], fy=at[1], r0=r - 1.0 if i else 90, r1=r + .1 if i else 99, ph=t * .7, g0=lerp(-3.1, -6.6, pull), g1=lerp(2.3, 5.2, pull), wob=lerp(1, 2, pull))
+        at = {'hook': RING.xy, 'card': (CO.x, CO.y + .9), 'zero': (by(.6, 1.6), 0), 'knob': (0, KNOB_Y), None: (0, 0)}[how]
+        r = by(7.2, 9.4) * out(t, t0, t0 + .95, 2.2) if i else 9; pull = io(t, *B.PULL)
+        w.set(a0=lin(old[0]), b0=lin(old[1]), a1=lin(new[0]), b1=lin(new[1]), fx=at[0], fy=at[1], r0=r - 1.0 if i else 90, r1=r + .1 if i else 99, ph=t * .7, g0=lerp(by(-3.1, -2.5), -6.6, pull), g1=lerp(by(2.3, 1.9), 5.2, pull), wob=lerp(1, 2, pull))
         x = u_(t, t0, t0 + .95); w.set(rr=r - .3 if i else 99, fk=(.85 if i else 0) * (1 - x) ** .8 * min(1, x / .08), fc=mixc(new[4], '#ffffff', .45))
-        if i and r > 6.9: w.set(r0=90, r1=99)
+        if i and r > by(6.9, 9.1): w.set(r0=90, r1=99)
         gc = mixc(old[4], new[4], k); talk = sum(bump(t, a, a + .30) * h for a, h in ((2.20, .7), (2.40, 1.), (2.62, .8), (2.78, .55))); dusk = io(t, B.OFF, B.OFF + .6)
         w.set(gx=bp.x + .3 * bscale(t), gy=bp.y - .35 * bscale(t), gs=-lerp(lerp(.75, .42, dusk), .085, pull), gc=gc, gk=io(t, B.HOOK - .1, B.HOOK + .4) * (.55 + .4 * talk + .30 * dusk))
         ba, bb = mixh(old[2], new[2], k), mixh(old[3], new[3], k)
@@ -482,7 +493,7 @@ class Film:
             q = lerp(lo, hi, u_(t, a, b)); cm[key].set(f1=q + .004, f0=q - .004)
         n = len(s.circ_p); kk = max(2, int(n * io(t, B.CLICK[2], B.CLICK[2] + .34))); v = s.circ_v.reshape(-1, 20, 3).copy(); cut = min(len(v) - 1, kk + 5); v[cut:] = v[cut].mean(0); s.circ.data.vertices.foreach_set('co', v.ravel()); s.circ.data.update()
         eye, tgt, fov, foc = camera(t); c = s.cam.data; c.lens = 12 / math.tan(rad(fov) / 2); fd = (foc - eye).length; c.dof.focus_distance = fd
-        c.dof.aperture_fstop = lerp(lerp(.50, .85, io(t, B.HOOK, B.HOOK + .5)), .45, pull)
+        c.dof.aperture_fstop = lerp(by(1, 1.5) * lerp(.50, .85, io(t, B.HOOK, B.HOOK + .5)), by(.45, .75), pull)
 
     def frame(s, f, path):
         t = f / B.FPS; s.sc.frame_set(f); h = s.sc.render.motion_blur_shutter / 2
