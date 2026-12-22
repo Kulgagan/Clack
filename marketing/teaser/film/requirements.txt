@@ -1,0 +1,11 @@
+# Python 3.13 (Blender 5.3 as a module)
+bpy==5.3.1
+numpy
+scipy
+soundfile
+pyloudnorm
+pillow
+scikit-image
+fonttools
+brotli
+uharfbuzz
