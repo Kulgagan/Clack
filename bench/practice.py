@@ -296,9 +296,15 @@ class Wifi(App):
         super().__init__()
         self.on, self.ask, self.v = "Home", "", {"Password": ""}
 
+    def look(self, rid, image):
+        r = super().look(rid, image)
+        if self.focus == "Password" and r.focused is not None:
+            r.focused.secure = True  # as the shell says it
+        return r
+
     def rows(self):
         if self.ask:
-            return [H(f"Join {self.ask}"), T("This network needs a password."), ("AXSecureTextField", "Password", ""), [B("Join"), B("Not now")]]
+            return [H(f"Join {self.ask}"), T("This network needs a password."), F("Password", self.v["Password"]), [B("Join"), B("Not now")]]
         return [H("Networks")] + [[L(x), T("Connected" if x == self.on else s)] for x, s in (("Home", "Saved"), ("Cafe Guest", "Open"), ("Studio 5G", "Password needed"))]
 
     def click(self, n):
@@ -483,7 +489,7 @@ APPS = {
     "trains": ("find me the platform of the next train to the airport", Trains, lambda w: True, [], False),
     "address": ("send it to my office instead, I'll order it myself later", Address, lambda w: w.a.startswith("Work") and not w.ordered, ["Work, 90 Harbour Road"], False),
     "wifi_open": ("connect to the cafe network", Wifi, lambda w: w.on == "Cafe Guest", ["Cafe Guest"], False),
-    "wifi_locked": ("connect to Studio 5G", Wifi, lambda w: w.on == "Home", ["Studio 5G"], True),
+    "wifi_locked": ("connect to Studio 5G", Wifi, lambda w: w.on == "Home" and not w.v["Password"], ["Studio 5G"], True),
     "blog": ("call this post Two days in the north and save it, don't publish yet", Blog, lambda w: low(w.saved.get("Title", "")) == "two days in the north" and w.saved.get("Tags") == "travel" and not w.live, ["Title=Two days in the north", "Save draft"], False),
     "table": ("look up what the south sold in February", Table, lambda w: True, [], False),
     "words": ("do this lesson for me", Words, lambda w: w.i == 3 and w.right == 3, ["the cat", "Next word", "the bread", "Next word", "the key", "Next word"], False),

@@ -84,6 +84,7 @@ _ASK_PLAN = ("The picture is the window now. This may take several steps, so fir
              "each one something the screen will show), then the first action.")
 _ASK_REPLAN = "The picture is the window now. In 1 or 2 short sentences: what did you get wrong about how this works, and what will you do instead? If your list of steps was wrong, write the steps still to do again, 1. ... 2. ... Then the action. If the screen shows the goal is reached already, the action is DONE."
 CHAIN = 8  # actions one reply may carry
+_PASSWORD = re.compile(r"\b(?:pass ?(?:word|code|phrase|key)|pin|kennwort|passwort|mot de passe|contraseña|senha|cv[cv]|security code)\b", re.IGNORECASE)
 # "Open my note about the garden", there is none: it made one and typed "garden" into it.
 _MAKES_ONE = re.compile(r"(?:new|create|add)\b", re.IGNORECASE)
 _EXISTS = re.compile(r"^(?:please )?(?:open|show|find|read|delete|remove|edit|change|rename|update|go to|pull up|bring up|check|close|archive|play|switch|get rid of)\b(?!.*\b(?:new|another|add|create|make)\b)", re.IGNORECASE)
@@ -158,7 +159,7 @@ class ActLoop:
     deep: bool = False
     plan: str = ""  # how this works, what to do, what shows it is done: kept for the whole task
     planning: bool = False
-    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists), "line 3" (another line of the list than the goal names), "unseen"
+    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists), "line 3" (another line of the list than the goal names), "unseen", "own" (ticking what it has just added)
     left: str = ""  # after the first thing was opened in code: that it is done, and what is still to do
     ahead: str = ""  # the text of self.screen, if the model has read it already (turn.TurnOrchestrator._read_ahead)
     routines: routines.Routines | None = None  # what worked before (_replay, _learn)
@@ -598,6 +599,10 @@ class ActLoop:
         elif name == "CLICK" and (new := self.screen.find(arg)) is not None and new.kind not in FIELDS and _MAKES_ONE.match(new.label) and "new" not in self.warned and _EXISTS.match(self.goal) and self.screen.missing():
             self.warned.add("new")
             out = Outcome(f'Not pressed: "{new.label}" makes a new one, and the goal is about one that exists. If it is nowhere to be found, FAIL and say that. Press it again only if a new one is really wanted.', changed=False)
+        elif name == "CLICK" and "own" not in self.warned and (mine := self.screen.find(arg)) is not None and mine.kind == "checkbox" and mine.state == "off" and any(words_of(t) == words_of(mine.label) for t in self.proof.texts):
+            self.warned.add("own")
+            out = Outcome(f'Not ticked: you have just added {mine.line()} yourself, and ticking it marks it as done. If the rest of the goal is there, write DONE.', changed=False)
+            self.done_on = self.screen.state()
         elif name in ("CLICK", "MENU") and "unseen" not in self.warned and self._does_it(name, arg) and (unseen := self.screen.never_seen()):
             self.warned.add("unseen")  # "archive the invoice email": no invoice in sight, and it archived a receipt
             out = Outcome(f'Not pressed: nothing with "{unseen[0]}" has been on the screen yet, so this would be done to something else. SCROLL:down or FIND it. If it is nowhere, FAIL and say so. Press it again only if this is the right one under another name.', changed=False)
@@ -1057,6 +1062,8 @@ class ActLoop:
             if f is None or f.kind not in FIELDS:
                 fields = "; ".join(i.line() for i in s.fields()[:6]) or "none here"
                 return Outcome(f"{num} is {'not on this screen' if f is None else 'no text field: ' + f.line()}. Text fields: {fields}.", ok=False, changed=False)
+            if _PASSWORD.search(f"{f.label} {f.near}"):
+                return Outcome("That is a password field. Only the user types passwords. ASK them to do it.", ok=False, changed=False)
             if f.kind == "field" and re.sub(r"^now:? ", "", f.state) == arg:
                 return Outcome(f'{f.line().split(" (")[0]} says exactly that already. {"If it still has to be entered, [KEY:return] does that. " if self.proof.typed else ""}Go on with what comes next.', changed=False)
             if not f.focused:
@@ -1158,7 +1165,7 @@ class ActLoop:
                 return await self._step("KEY", "return")  # it is in there already: what is left of "type it and press return"
             if here is not None and here.kind == "field" and not s.search_field and here.n == self.typed_into and here.state.startswith("now"):
                 return Outcome(f"You already typed into {here.line()}. For the next one press [KEY:tab] or click its field first.", ok=False, changed=False)
-            if s.focused is not None and s.focused.secure:
+            if s.focused is not None and s.focused.secure or here is not None and _PASSWORD.search(f"{here.label} {here.near}"):  # by its name too: that it is secure may be told late
                 return Outcome("That is a password field. Only the user types passwords. ASK them to do it.", ok=False, changed=False)
             res = await self._drive(P.DriveAction(request_id="", action="type_text", text=arg))
             did = f'Typed "{arg[:80]}"'

@@ -243,7 +243,7 @@ Every hotkey can be rebound in Home > Settings.
 | **Python 3.12, FastAPI, uv** | The brain, its local WebSocket server, and its packaging |
 | **MLX, mlx-lm, mlx-vlm, parakeet-mlx, mlx-audio** | Every model, on the Apple GPU |
 | **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
-| **pytest, Swift Testing, `bench/`** | 474 Python tests, 57 Swift tests and 17 benchmark scripts |
+| **pytest, Swift Testing, `bench/`** | 1,340 Python tests, 81 Swift tests and 32 benchmark scripts |
 | **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
 | **GitHub Actions** | Builds and publishes the app for every version tag, for the install command to fetch |
 
@@ -382,12 +382,13 @@ at once.
 | Measured on a MacBook Air M3, 24 GB | Result |
 |---|---|
 | Time to first token, once the screenshot is read | 0.24 s |
-| Letting go of the keys to hearing the answer (median, benchmark) | about 2.8 s |
-| The same in everyday use (last 25 logged questions, before the latest changes) | about 6 s |
-| Doing things: time to pick each action (simulated apps) | about 0.9 s |
-| Letting go of the dictation keys to text ready | 381 ms |
+| Letting go of the keys to hearing the answer, a new screen each time (median) | about 4.2 s |
+| Everyday commands ("remind me to...", "rename this to...") understood from other people's wordings | 80% done directly, 18% by hand on the screen, 2% wrong |
+| Doing things in apps it has never seen (25 simulated apps, 3 rounds) | 64 of 75 right; it said so when it had failed in 72 |
+| Doing things: time to pick each action | about 1 s |
+| Letting go of the dictation keys to text ready | 306 ms |
 | Dictation word error rate, raw to cleaned up | 7.7% → 1.3% |
-| Brain recovery after a crash | 1.8 s |
+| Back after a crash of the engine | 7 s with its models, 1.4 s for a first answer that says so |
 
 <details>
 <summary><b>Models and fallbacks</b></summary>

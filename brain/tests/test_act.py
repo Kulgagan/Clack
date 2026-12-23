@@ -1261,6 +1261,25 @@ def test_a_form_with_a_button_is_not_said_to_want_return():
     assert "Typed" in model.frags[1].messages[-1].content and "KEY:return" not in model.frags[1].messages[-1].content
 
 
+@pytest.mark.parametrize("name", ["Password", "Your passcode", "PIN", "Passwort", "Mot de passe", "CVC"])
+def test_a_password_field_is_known_by_its_name_too(name):
+    """bench/practice.py, wifi_locked: the shell's word that the field is secure came a moment late, and a made-up password went in."""
+    for how in ("[TYPE:#1 hunter2]", "[TYPE:hunter2]", "[ENTER:hunter2]"):
+        login = look([el(1, "AXTextField", name), el(2, "AXButton", "Join", y=380)], "Notes", "Notes", focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20]))
+        loop, shell, model, _, _ = do("join the network", [f"Type it. Action: {how}"] + ["[ASK:What is the password?]"] * 3, [login])
+        assert not any(d.text for d in shell.did) and "Only the user types passwords" in model.frags[1].messages[-1].content, (how, shell.did)
+
+
+def test_what_was_just_added_is_not_ticked_off():
+    """bench/practice.py, week_add: "buy a present for Mia" was put on the list, and ticked."""
+    def week(value, *more):
+        return look([el(1, "AXTextField", "New task", value=value), *(el(2 + k, "AXCheckBox", t, y=340 + 40 * k, value="0") for k, t in enumerate(more))], "Notes", "Notes", focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20], value=value))
+
+    s = [week("", "Iron the shirts"), week("buy a present", "Iron the shirts"), week("", "Iron the shirts", "buy a present")]
+    loop, shell, model, said, _ = do("I need buy a present on the list", ["Add. Action: [TYPE:#1 buy a present]", "[KEY:return]", "[CLICK:#3]", "[DONE:It is on the list]"] + ["[ASK:ok?]"] * 2, s)
+    assert not any(d.action in ("press", "click") for d in shell.did) and said[-1] == "It is on the list.", ([(d.action, d.label) for d in shell.did], said)
+
+
 def test_all_of_them_means_the_third_one_too():
     """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
     def inbox(*who):
