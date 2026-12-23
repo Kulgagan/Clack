@@ -79,7 +79,7 @@ _BEFORE = re.compile("^(?:" + "|".join((
     r"(?:just )?(?:give|execute|run|issue) (?:the|a)(?: \w+)? command to\b", r"let(?:'s| us)\b", r"who can\b(?=.*\bfor me\b)")) + r")[\s,.!:]*", re.IGNORECASE)
 _AFTER = re.compile(r"[\s,.!?]+(?:" + "|".join((
     r"for now", r"please", r"for (?:me|us)", r"thanks|thank you|thx|cheers", r"okay|ok|alright", r"real quick|quickly", r"(?:right |just )?(?:now|away|this (?:second|minute|instant))", r"(?:over |right |around )?here|(?:right |over )?there", r"already|actually|then|too|as well",
-    r"(?:would|will|could|can|won't) you(?: please)?", r"when(?:ever)? you(?:'re| are)? (?:can|free|ready|get (?:a|the) (?:chance|moment|second|minute)|have (?:time|a (?:chance|moment|minute|second)))",
+    r"(?:would|will|could|can|won't) (?:you|ya)(?: please)?", r"when(?:ever)? you(?:'re| are)? (?:can|free|ready|get (?:a|the) (?:chance|moment|second|minute)|have (?:time|a (?:chance|moment|minute|second)))",
     r"if (?:you (?:can|could|don't mind|would|want|please|wouldn't mind)|possible|that's (?:ok|okay|alright|possible))", r"(?:would|will) be (?:great|nice|awesome|perfect|good|lovely)", r"(?:is )?what i need", r"as soon as (?:you can|possible)|at your convenience",
     r"babe|buddy|dude|siri|(?<=, )(?:man|friend|sir|mate)", r"topic")) + r")$", re.IGNORECASE)
 _ING = {"putting": "put", "setting": "set", "getting": "get", "cutting": "cut", "shutting": "shut", "dropping": "drop", "stopping": "stop", "skipping": "skip", "quitting": "quit", "taking": "take", "making": "make", "closing": "close", "moving": "move", "renaming": "rename",
@@ -887,7 +887,7 @@ KINDS_OF = {
     "tab": Kind(r"\btab\b", {"tab": CHOICES["tab"][0]}, lambda a: Op("tab", {"do": a["tab"]}) if a.get("tab") else None, all_of_it=True),
     "window": Kind(r"\bwindow\b|\bfull ?-?screen\b", {"window": CHOICES["window"][0]}, lambda a: Op("window", {"do": a["window"]}) if a.get("window") else None, all_of_it=True),
     "media": Kind(r"\b(?:music|song|track|playing|podcast|playback)\b", {"media": CHOICES["media"][0]}, lambda a: Op("media", {"do": a["media"]}) if a.get("media") else None, all_of_it=True),
-    "app": Kind(r"\b(?:quit\w*|exit\w*|kill\w*|shut\w* down|clos\w+|turn\w* off|stop\w*)\b", {"name": "the app to quit, as they called it"}, lambda a: Op("app", {"do": "quit", "name": a["name"]}) if a.get("name") else None),
+    "app": Kind(r"\b(?:quit\w*|exit\w*|kill\w*|shut\w* down|clos\w+|turn\w* off|stop\w*) (?:the |my )?\w", {"name": "the app to quit, as they called it"}, lambda a: Op("app", {"do": "quit", "name": a["name"]}) if a.get("name") and not re.match(r"(?:close|quit|exit|kill|stop|it|this|that)\b", a["name"], re.IGNORECASE) else None),
 }
 FILL_PROMPT = """Take a short command to a Mac apart. Answer with the JSON object you are shown, filled in.
 Copy the user's words, never make any up; leave out politeness and filler. "one of" means: answer with one of those words.

@@ -279,7 +279,7 @@ def test_a_choice_of_the_model_needs_the_words_for_it():
 
 @pytest.mark.parametrize("said, front", [
     ("copy the first paragraph into a note", "Safari"), ("put the ingredients in a new note", "Safari"), ("open a new tab for Krillian", "Google Chrome"), ("open this in a new tab", "Google Chrome"), ("rename the channel to general", "Slack"),
-    ("switch to the design tab in this panel", "Figma"), ("remind me why we need the condenser", ""), ("send an email to sam@example.com saying hi", "Mail")])
+    ("switch to the design tab in this panel", "Figma"), ("remind me why we need the condenser", ""), ("close", ""), ("send an email to sam@example.com saying hi", "Mail")])
 def test_what_only_sounds_like_a_command_never_reaches_the_model(said, front):
     """Each of these was carried out once in the counter-test: a silly note, an empty tab, a channel renamed as if it were a file."""
     assert direct.parse(said, NOW, front) is None and direct.unclear(said, front) is None
