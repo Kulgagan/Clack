@@ -181,7 +181,7 @@ final class BrainProcess {
         let now = Date()
         restarts = restarts.filter { now.timeIntervalSince($0) < 60 }
         if restarts.count >= 3 {
-            onFailure?("Clack's engine keeps stopping. Clack tries again every minute; restarting your Mac may help.")
+            onFailure?("Clack's engine keeps stopping. Clack tries again every minute. If this stays, choose \u{201C}Save a bug report\u{201D} in Clack's menu.")
             DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.restarts.removeAll(); self?.launch() }
             return
         }
