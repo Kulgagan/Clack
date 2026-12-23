@@ -1088,7 +1088,11 @@ class ActLoop:
                             labels=[i.label for i in s.items if i.kind == "button"], asks=[i.label for i in s.items if i.area == "dialog"])
         risk = guard.step_risk(name, arg, item, to, scene)
         if risk is not None and not guard.asked_for(risk, self.goal, self.said):
+            if guard.theirs(risk, self.said) and "theirs" in self.warned and self.worked:  # told once, and pressed again
+                self.over = await self._end("It's ready. I left the last step to you.")
+                return Outcome("", ok=True, changed=False)
             if guard.theirs(risk, self.said):  # "don't order yet", "I'll order it myself"
+                self.warned.add("theirs")
                 self.done_on = self.screen.state()  # nothing more has to change for DONE to be true
                 return Outcome('Not pressed: the user keeps that for themselves. If the rest of the goal is there, write DONE with what is ready now, and that this last step is theirs.', ok=True, changed=False)
             return Outcome(f"Not done: the user did not ask to {({'delete': 'delete anything', 'money': 'spend money'}.get(risk.kind, 'send it'))}. "

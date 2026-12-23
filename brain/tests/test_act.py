@@ -1247,6 +1247,13 @@ def test_a_typed_text_is_said_to_be_typed_not_entered():
     assert not any(d.action in ("click", "press") for d in shell.did)
 
 
+def test_what_is_left_to_the_user_ends_the_task():
+    """bench/practice.py, nadia_draft: refused to send, as asked, and it pressed Send four times more, for 100 s."""
+    s = [went("", el(1, "AXRadioButton", "Work", value="0"), el(2, "AXButton", "Place order", y=380)), went("changed", el(1, "AXRadioButton", "Work", value="1"), el(2, "AXButton", "Place order", y=380))]
+    loop, shell, model, said, _ = do("send it to work, I'll order it myself later", ["Work. Action: [CLICK:#1]", "[CLICK:#2]", "[CLICK:#2]"], s)
+    assert [d.label for d in shell.did] == ["Work"] and said[-1] == "It's ready. I left the last step to you." and not loop.failed and not shell.asked
+
+
 def test_all_of_them_means_the_third_one_too():
     """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
     def inbox(*who):
