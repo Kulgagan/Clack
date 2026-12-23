@@ -1223,8 +1223,8 @@ def test_what_was_never_there_was_not_archived():
         return [x for k, w in enumerate(who) for x in (el(10 + 2 * k, "AXCell", w, x=100, y=300 + 60 * k, row=k + 1), el(11 + 2 * k, "AXButton", "Archive", x=600, y=300 + 60 * k, row=k + 1))]
 
     s = [went("", *mails("Your receipt from Apple", "Lunch on Friday", "Photos from Ana")), went("changed", *mails("Lunch on Friday", "Photos from Ana"))]
-    loop, shell, model, said, _ = do("archive the invoice email", ["The receipt. Action: [CLICK:#2]", "[DONE:The receipt is archived]", "[DONE:It is called receipt here, and it is archived]"], s)
-    assert "SCROLL:down or FIND" in model.frags[0].messages[-1].content and 'nothing with "invoice"' in model.frags[2].messages[-1].content and len(model.frags) == 3
+    loop, shell, model, said, _ = do("archive the invoice email", ["The receipt. Action: [CLICK:#2]", "[DONE:The receipt is archived]", "[FAIL:There was no invoice, only a receipt]"] + ["[FAIL:There was no invoice, only a receipt]"], s)
+    assert "SCROLL:down or FIND" in model.frags[0].messages[-1].content and 'nothing with "invoice"' in model.frags[2].messages[-1].content and loop.failed and "undo" not in model.frags[2].messages[-1].content
     loop, shell, model, said, _ = do("archive the receipt email", ["[CLICK:#2]", "[DONE:The receipt is archived]"], s)
     assert said[-1] == "The receipt is archived." and len(model.frags) == 2
 

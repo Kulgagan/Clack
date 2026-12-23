@@ -59,7 +59,8 @@ _STOP = {"the", "and", "for", "with", "that", "this", "from", "into", "open", "c
 
 
 # What sort of thing it is, not which one: a mail list does not say "message" anywhere.
-_SORTS = set("result results video videos picture photo image item items post article song track message messages conversation thread mail link website site document entry row line thing things note notes event reminder".split())
+_SORTS = set("""result results video videos picture photo image item items post article song track message messages conversation thread mail link website site document entry row line thing things note notes event reminder
+             evening morning afternoon noon night today tonight tomorrow weekend early late class room seat table ticket place spot copy version""".split())
 
 
 def key(s: str) -> str:

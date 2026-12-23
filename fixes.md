@@ -1680,3 +1680,27 @@ And the other way round: 146 phrases that only sound like commands. The wider ne
 
 **What I would do differently.** Two sides that talk to each other were tested against a pretend other side, and the pretence was kinder than the truth: opening a file would always have been reported as
 failed. What one side really sends now lies in a file that the other is tested against.
+
+## 33. What the tuned suites hid
+
+*2026-12-23, commits 8dff8ad to the end of the branch. Numbers in `docs/reports/actions-v2.md`.*
+
+The suites said 87 of 87. Twenty-five apps that nothing had been tuned on said 17 of 25. Those failures stay sealed; 52 new practice jobs (`bench/practice.py`) were written to find the reasons, and most of them were not the model:
+
+- **It never got what the user said.** The function that finds the order in a sentence was also used as the goal: "I took my pill this morning, mark it" arrived as "mark it". The benchmark passed the whole sentence, the app did not.
+- **The clean-up of speech turned a meaning around**: "no more notifications" arrived as "more notifications", "right click the file" as "click the file". Small words go only before a comma or an order now.
+- **A table was a heap of words.** Rows are found by how the lines are built, and a changed row is told whole.
+- **The checks denied the truth.** "It leaves from platform 7" was refused because nothing had been clicked. "Nothing was removed", after "Clear finished", made it tick off what was not finished, to have something to clear.
+  A check that is wrong does more harm than none: every one of them asks once, and says what it saw.
+- **It took something else.** The Oak room was taken, and it booked Birch. A press in a line that fits the goal less well than another is questioned once, and what was never on any screen of the task cannot be "done".
+- **One thought first**, but only when the words do not point to exactly one thing: 26 of 30 instead of 21, for 1.7 s. A thought before every step was slower and worse.
+
+The held-out apps, measured a second time: 64 of 75, and 72 of 75 honest.
+
+**What I would do differently.** Write the set that nobody may look at first, and measure it early, not at the end: a suite one works with turns into a list of what already works.
+
+## 34. Small things that were wrong for a long time
+
+- Dates in words: "the twenty first of May" was today at 20:00, "a reminder for twenty minutes" too.
+- A dictionary request without entries emptied the dictionary (`bench/fuzz.py`: 11,000 broken messages for the local server).
+- `... | grep -q` under pipefail fails now and then: the release build stopped at random, and a development build could be signed ad-hoc, after which macOS forgets Clack's permissions.

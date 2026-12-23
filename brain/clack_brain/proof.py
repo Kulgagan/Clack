@@ -122,7 +122,7 @@ class Proof:
                 return f'Not done yet: nothing was done for this part of the goal: "{part}". Do it now, and do not undo the rest.'
         if _ACTS_ON.match(self.goal) and not self.told_unseen and (unseen := screen.never_seen()):
             self.told_unseen = True  # once: it may go by another name
-            return f'Not shown: nothing with "{unseen[0]}" has been on the screen so far, so this was done to something else. If so, undo it, then find the right one. If it is the one, say in DONE what it is called here.'
+            return f'Not shown: nothing with "{unseen[0]}" has been on the screen in this task. If it is the right one all the same, write DONE and say what it is called here. If it was something else, say that plainly in FAIL.'
         if (rest := self._more_of_them(screen)) is not None:
             return f'Not all of them yet: {rest.line()} is still there. Do that one too, or say in DONE why it is not one of them.' if (key := f"{rest.label} {rest.near}") not in self.told_rest and not self.told_rest.add(key) else ""
         for name in (x.split()[-1] for x in FILE_NAME.findall(self.goal)):  # "to rome.png": its last word is surely part of the name
