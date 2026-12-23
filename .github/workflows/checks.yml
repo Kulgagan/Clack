@@ -51,6 +51,8 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: false
+      - name: The installer, with every failure caused on purpose
+        run: scripts/test-install.sh
       - name: Build Clack.zip
         run: scripts/build-release.sh
       - name: Install it into an empty folder
