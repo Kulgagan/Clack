@@ -7,11 +7,12 @@ failed, what is next. If the work stops half way, go on from "Where it stands".
 
 | Part | State |
 |---|---|
-| 1. Tests that can fail | simulators with lag, perfect policy, held-out set: done. `bench/real_eval.py`: next |
+| 1. Tests that can fail | simulators with lag, perfect policy, held-out set: done. `bench/real_eval.py` and the test website: written, the bridge to the real app works (a copy started with `open --env` keeps all four permissions). No real task run yet |
 | 2. Observation that is true | written on both sides, proven in simulation. Not yet run on a real Mac |
 | 3 to 10 | not started |
 
-**Next:** `bench/real_eval.py` and the local test website, then ask the owner before the first run that moves the mouse.
+**Next:** the owner's yes for the first run that moves the mouse. Then `real_eval.py --probe` with a build of `67cf757` and with this one (elements per
+app, before and after), `--player rules` (is the observation true on a real Mac?), and only then `--player 9b`.
 
 ## The claims in the brief, checked
 

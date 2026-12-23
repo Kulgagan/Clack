@@ -1,6 +1,8 @@
 #!/bin/zsh
 # Build Clack.app with SwiftPM and sign it with the "Clack Dev" identity.
 # Usage: scripts/build_app.sh [debug|release]   (default release)
+#     CLACK_APP_OUT=/some/folder/Clack.app builds somewhere else (bench/real_eval.py tests a copy). The permissions go with
+#     the signature, not the place, so a copy has them too.
 # Calls: swift build (Package.swift), sed (fills __BRAIN_PROJECT__ / __BUILD_NUMBER__ in Info.plist),
 #     security + codesign (signing with the entitlements).
 # Needs: the Xcode Command Line Tools; optionally the "Clack Dev" identity from make_dev_cert.sh.
@@ -11,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 CONFIG=${1:-release}
 ROOT=$(cd .. && pwd)
-APP="$ROOT/build/Clack.app"
+APP=${CLACK_APP_OUT:-"$ROOT/build/Clack.app"}
 swift build -c "$CONFIG" --product Clack
 BIN=$(swift build -c "$CONFIG" --show-bin-path)/Clack
 rm -rf "$APP"
