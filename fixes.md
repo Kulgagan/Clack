@@ -1616,3 +1616,48 @@ screenshot each) showed 19.3 GB. 7.8 GB of that was memory MLX had freed and kep
 **Checked.** All tests; `act_eval` 27 of 29 as before; dictation word errors as before (0.9 to 1.9% with either version).
 
 **Limits.** Measured on the 24 GB Mac with a simulated shell, not on a 16 GB one. The Swift app's own memory is not in these numbers.
+
+## 29. What Clack sees is true: it waits for the reaction, not for the first quiet moment
+
+*2026-12-22, branch `actions-v2`, commits 83525df to 2b55e63. The whole record with every number: `docs/reports/actions-v2.md`.*
+
+**What happened.** After a click Clack looked again as soon as the screen held still. An app that needs 150 ms or more to react was still showing the old screen then, so
+the model was told "nothing changed", clicked again, and undid its own work. No test could see it: the simulated apps answered at once.
+
+**Shown first.** A lag simulator (`bench/lag.py`) and a player that makes no mistakes (`bench/policy_eval.py`, rules instead of the model): with 150 ms of lag it
+finished 7 of 25 tasks, with 600 ms one.
+
+**What changed**
+- **A picture before the action, then a reaction, then quiet** (`Core/Reaction.swift`, the same rules in `bench/reaction.py`, played against the same traces). Signs are pixels,
+  Accessibility notifications, focus, title, menus and loading. The outcome has four names: it worked, something else changed, still loading, nothing.
+- **The clicked button does not count.** It lights up and takes the focus at once; what it does comes later. In the first run on a real Mac "Add to cart" was pressed four times for that.
+- **Chrome and Electron show their page elements** (`AX/WebAccessibility.swift`): 0 to 316 elements at the first look, and the switch is put back afterwards.
+- **The screen text keeps its structure**: areas, one line per row with its buttons, names for icons, nothing from behind a dialog. 931 to 557 tokens for a mailbox.
+
+**Result.** The perfect player: 25 of 25 with any lag up to 1.5 s, with pages that take 5 s, with a third of the reads unanswered, and next to things that never stop moving. No false claims in any run.
+
+**Tried and dropped.** Believing the element list when only the pressed button looks different: at 3 s of lag that news belongs to the action before, and clicks were doubled.
+
+## 30. Everyday commands are done, not clicked
+
+*2026-12-22, commits f773cb4, 58e6822, 0950371*
+
+Reminders, events, notes, files, volume, dark mode, Wi-Fi, music, timers, screenshots, windows, tabs, quitting apps and e-mail drafts go straight to macOS, are read back, and can be undone.
+Code takes the words apart (`direct.py`, `when.py`); the 9B copies fields or picks from fixed answers when it cannot, and code checks both.
+
+**What went wrong on the way.** On 282 phrases of my own the parser was right every time. On 377 the 9B wrote it was right for 40%, and 12% were wrong: "set a reminder for me in 30 minutes to move the laundry" lost
+its time. The commands were understood, the politeness around them was not. It comes off first now: 89% by code alone, 95% with the model, 0.5% wrong. **A rule set must be tested on words its author did not choose.**
+And the other way round: 146 phrases that only sound like commands. The wider net first wrote a note "copy the first paragraph into a note".
+
+## 31. The loop acts first, writes only what exists, and reads ahead
+
+*2026-12-22, commits 9d32210, 073414e*
+
+- **From text at once.** A picture and a plan (9 s) only for games and drawings, or when two actions in a row did nothing. Several fields and boxes in one reply.
+- **"Done" is checked in code**: "deleted" needs a step that deleted, every part of the goal needs a trace, a text that is only typed is not "added". Faster replies had made false claims
+  more likely (3 of 29) until this was in.
+- **The model writes only actions that exist** (`llm/guide.py`): this screen's numbers, this app's menu commands. **It corrects, it does not overrule**: held strictly to the list, it pressed "View > Reload Page" six times to mute
+  the Mac, because the command it wanted was not there. Below 30% agreement it may write its wish, and is told what there is instead.
+- **The screen is read while you speak**, once the first words sound like an order (158 of 160 orders, 0 of 70 questions).
+- **What worked is remembered** by meaning (`routines.py`) and done again without the model. Tasks with typed text are never kept.
+- A token read costs 9 ms here and a token written 70, so what is certain is not written by the model, and the steps are as short as the chat format allows.
