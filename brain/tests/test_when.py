@@ -54,3 +54,12 @@ def test_no_such_day_is_no_time():
 def test_said_back():
     assert [when.spoken(x, NOW) for x in ("2027-01-06T17:00", "2027-01-07T09:30", "2027-01-08", "2027-03-15T12:00", "")] == [
         "today at 5 pm", "tomorrow at 9:30 am", "on Friday", "on Monday 15 March at 12 pm", ""]
+
+
+@pytest.mark.parametrize("words, iso", [("on the third of June", "2027-06-03"), ("June third", "2027-06-03"), ("on the twenty first of May", "2027-05-21"), ("May thirty-first at five pm", "2027-05-31T17:00"), ("on the thirtieth", "2027-05-30"), ("this coming Sunday at 10 am", "2027-05-16T10:00")])
+def test_a_date_said_in_words(words, iso):
+    """"The twenty first of May" was today at 20:00, and "the third of June" stayed in the title."""
+    now = datetime(2027, 5, 11, 13, 5)
+    w, rest = when.take(f"renew my passport {words}", now)
+    assert w.iso == iso and rest == "renew my passport"
+    assert when.digits("the first draft, and a second look") == "the first draft, and a second look"

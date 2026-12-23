@@ -37,12 +37,16 @@ _WANTS = {
 _NOT_VERB = {"send": r"(?:send|post|submit|publish|call|shar)", "delete": r"(?:delet|remov|eras|trash)", "money": r"(?:buy|pay|order|purchas)"}
 
 
-def asked_for(risk: "Risk", goal: str) -> bool:
-    """Did the user's words ask for this kind of thing? Always true for kinds other than delete and money, except
-    when they said not to ("write it but don't send it"). Calls: nothing."""
-    if re.search(rf"\b(?:don[’']?t|do not|without|never)\s+(?:\w+\s+)?{_NOT_VERB.get(risk.kind, 'zzz')}", goal, re.IGNORECASE):
-        return False
-    return risk.kind not in _WANTS or bool(_WANTS[risk.kind].search(goal))
+def theirs(risk: "Risk", said: str) -> bool:
+    """Did the user say not to do it, or that they do it themselves: "don't send it", "I'll order it myself later"? Calls: nothing."""
+    verb = _NOT_VERB.get(risk.kind, "zzz")
+    return bool(re.search(rf"\b(?:don[’']?t|do not|without|never)\s+(?:\w+\s+)?{verb}|\b(?:i[’']ll|i will|let me|i want to|i[’']d (?:like to|rather)|i[’']m going to)\s+(?:\w+\s+)?{verb}\w*\b[^.;!?]*\b(?:myself|later|on my own)\b", said, re.IGNORECASE))
+
+
+def asked_for(risk: "Risk", goal: str, said: str = "") -> bool:
+    """Did the user's words ask for this kind of thing? Always true for kinds other than delete and money, except when they keep it for themselves
+    (theirs). said: all they said, when the goal is only a part of it: a "don't pay yet" before the order counts too. Calls: theirs."""
+    return not theirs(risk, said or goal) and (risk.kind not in _WANTS or bool(_WANTS[risk.kind].search(goal)))
 
 
 @dataclass

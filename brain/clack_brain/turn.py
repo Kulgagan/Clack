@@ -1196,7 +1196,7 @@ class TurnOrchestrator:
             n[0] += 1
 
         loop = t.act = act.ActLoop(
-            goal=t.goal or intent.clean(t.transcript) or t.transcript, requests=self.b.requests, send=self.send, say=say,
+            goal=t.goal or intent.clean(t.transcript) or t.transcript, said=intent.clean(t.transcript) if t.goal == intent.order_part(t.transcript) else t.goal, requests=self.b.requests, send=self.send, say=say,
             stopped=lambda: t.interrupted, turn_id=t.id, display_id=t.display_id, window=t.begin.window_title,
             routines=self._routines(), recent=self._last_exchange(), pointed=tuple(t.strokes[-1].bbox) if t.strokes else None)
         try:

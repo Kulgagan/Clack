@@ -253,7 +253,7 @@ def test_a_new_order_is_a_change():
 def test_a_missing_thing_is_said_to_be_missing():
     s = ScreenContext(goal="archive the invoice email")
     s.look(look([el(1, "AXCell", "Your receipt from Apple")]))
-    assert 'Not on this screen now: "invoice"' in s.full()
+    assert 'Nowhere on this screen: "invoice"' in s.full()
     assert "is not on this screen" in s.search("invoice")
 
 
@@ -1027,6 +1027,76 @@ def test_only_a_goal_that_compares_starts_with_a_thought():
     for goal, prefix in (("open the cheapest mug", "Thought:"), ("open the red mug", "Action:")):
         loop, _, model, _, _ = do(goal, ["It is the red one. Action: [ASK:ok?]" if prefix == "Thought:" else "[ASK:ok?]"], [shop])
         assert loop.prefix == prefix and not loop.deep, goal
+
+
+def test_the_finish_button_is_the_only_one_of_its_kind():
+    """bench/practice.py, gym: "Next day" beside "Previous day" was taken for a form's Next, and the model was told to press it."""
+    for names, finish in ((["Previous day", "Next day", "Book"], None), (["Save Mill Lane", "Save Park View"], None), (["Back", "Next"], "Next"), (["Save changes", "Cancel"], "Save changes"), (["Continue to review"], "Continue to review")):
+        loop = act.ActLoop(goal="x", requests=None, send=None, say=None, stopped=lambda: False)
+        loop.screen.look(page(*(el(k + 1, "AXButton", n, y=300 + 60 * k) for k, n in enumerate(names))))
+        got = loop._finish_button()
+        assert (got and got.label) == finish, names
+
+
+def test_the_whole_sentence_reaches_the_model_and_the_guard_gets_the_order():
+    """"The typo is fixed, close that issue" was "close that issue", and the first issue on the list was closed."""
+    s = [went("", el(1, "AXLink", "Crash on resize"), el(2, "AXLink", "Typo on the welcome page", y=240)), went("changed", el(3, "AXStaticText", "Typo", y=240))]
+    model, shell = Model(["[CLICK:#2]", "[ASK:ok?]"]), Shell(s)
+
+    async def nothing(*a, **k):
+        return None
+
+    loop = act.ActLoop(goal="close that issue", said="the typo is fixed, close that issue", requests=shell, send=nothing, say=nothing, stopped=lambda: False, display_id=1)
+    asyncio.run(loop.run(model, Conv(), None, GenParams()))
+    told = model.frags[0].messages[-1].content
+    assert "Goal: the typo is fixed, close that issue" in told and loop.proof.goal == "close that issue"
+
+
+def test_a_table_is_read_line_by_line():
+    """bench/practice.py, trains and gym: "14:12", "Airport" and "Platform 7" were three things without a connection, before and after a click."""
+    def board(*rows):
+        return page(*(el(10 * r + c, "AXButton" if t == "Book" else "AXStaticText", t, x=60 + 150 * c, y=300 + 40 * r, w=100) for r, row in enumerate(rows, 1) for c, t in enumerate(row)))
+
+    s = ScreenContext(goal="x")
+    s.look(board(("08:00", "Yoga", "4 left", "Book"), ("18:00", "Boxing", "9 left", "Book"), ("20:00", "Yoga", "Full", "Waiting list")))
+    lines = s.full().split("\n")
+    assert sum(all(w in x for w in ("18:00", "Boxing", "9 left", "Book")) for x in lines) == 1 and sum("20:00" in x and "Full" in x for x in lines) == 1
+    s.look(board(("08:00", "Yoga", "4 left", "Book"), ("18:30", "Yoga", "3 left", "Book"), ("20:00", "Yoga", "Full", "Waiting list")))
+    assert any(all(w in x for w in ("18:30", "Yoga", "3 left", "Book")) for x in s.changes().split("\n")), s.changes()
+    shop = ScreenContext(goal="x")  # cards side by side are no table: the names are one line, the prices the next
+    shop.look(page(*(el(10 * r + c, "AXStaticText", t, x=60 + 250 * c, y=300 + 30 * r, w=100) for r, row in enumerate((("Red mug", "Blue mug"), ("$9.00", "$12.00"), ("Green cup", "Tea pot"), ("$7.00", "$22.00"))) for c, t in enumerate(row, 1))))
+    assert not any("Red mug" in x and "Blue mug" in x for x in shop.full().split("\n"))
+
+
+def test_an_answer_that_only_had_to_be_read_is_done():
+    """bench/practice.py, trains: "Platform 7" was right, and was refused five times: "nothing has been done yet"."""
+    board = went("", *(el(4 * r + c, "AXStaticText", t, x=60 + 150 * c, y=300 + 40 * r) for r, row in enumerate((("14:05", "Harbour", "Platform 3"), ("14:12", "Airport", "Platform 7"), ("14:20", "Harbour", "Platform 2"))) for c, t in enumerate(row, 1)))
+    ask = "find me the platform of the next train to the airport"
+    for goal, answer, ok in ((ask, "It leaves from platform 7.", True), (ask, "It leaves from platform 9.", False), (ask, "I looked it up.", False), ("book the next train to the airport", "Platform 7 is booked.", False)):
+        loop, shell, model, said, _ = do(goal, [f"[DONE:{answer}]"] + ["[ASK:ok?]"] * 3, [board])
+        assert (said[-1] == answer) == ok and not shell.did, (goal, answer, said)
+        assert ok == (len(model.frags) == 1) and not loop.deep
+
+
+def test_what_the_user_does_themselves_is_not_asked_for():
+    """bench/practice.py, address: "I'll order it myself later", and it asked "Place order?"."""
+    money, send = guard.Risk("money", "", ""), guard.Risk("send", "", "")
+    assert not guard.asked_for(money, "send it to my office instead, I'll order it myself later") and not guard.asked_for(send, "write the reply, I want to send it myself")
+    assert not guard.asked_for(money, "order the blue one", said="don't pay yet, just put the blue one in the basket") and guard.asked_for(money, "order it for me, I'll pick it up later")
+
+
+def test_all_of_them_means_the_third_one_too():
+    """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
+    def inbox(*who):
+        return [x for k, w in enumerate(who) for x in (el(10 + 2 * k, "AXStaticText", w, x=100, y=300 + 60 * k, row=k + 1), el(11 + 2 * k, "AXButton", "Archive", x=600, y=300 + 60 * k, row=k + 1))]
+
+    three = [went("", *inbox("Mum", "Daily newsletter", "Tech newsletter")), went("changed", *inbox("Mum", "Tech newsletter")), went("changed", *inbox("Mum"))]
+    said = {"archive all of the newsletters": True, "archive the newsletters": True, "archive one of the newsletters": False, "archive the daily newsletter": False}
+    for goal, asks in said.items():
+        loop, shell, model, _, _ = do(goal, ["[CLICK:#4]", "[DONE:All archived]", "[CLICK:#4]" if asks else "[ASK:ok?]", "[DONE:All archived]", "[DONE:All archived]"], three)
+        told = [f.messages[-1].content for f in model.frags if "Not all of them yet" in str(f.messages[-1].content)]
+        assert bool(told) == asks and len(told) < 2, (goal, loop.trail, told)
+        assert not told or "Tech newsletter" in told[0] and "Mum" not in told[0].split("still there")[0]
 
 
 def test_cancel_after_its_own_work_is_questioned_once():

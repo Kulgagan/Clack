@@ -27,7 +27,7 @@ from pathlib import Path
 
 from clack_brain import direct
 
-FILES = {"a": Path(__file__).parent / "phrases_9b.json", "b": Path(__file__).parent / "phrases_9b_fresh.json"}  # a: tuned on; b: measured once at the end
+FILES = {"a": Path(__file__).parent / "phrases_9b.json", "b": Path(__file__).parent / "phrases_9b_fresh.json", "c": Path(__file__).parent / "phrases_9b_third.json"}  # a and b: tuned on (b after it was measured fresh, 76%); c: fresh
 NOW = datetime(2027, 5, 11, 13, 5)  # a Tuesday
 
 # (a plain way to say it, what it means, words a paraphrase has to keep: a list means one of these)
@@ -89,7 +89,7 @@ async def write(which: str) -> None:
     from clack_brain.llm.engine import ChatMessage, GenParams
 
     e, out, dropped = await engine(), [], 0
-    for said, meaning, want in {"a": SEEDS, "b": SEEDS_B}[which]:
+    for said, meaning, want in {"a": SEEDS, "b": SEEDS_B, "c": SEEDS_C}[which]:
         text = await e.complete([ChatMessage("system", PROMPT), ChatMessage("user", said)], GenParams(max_tokens=420, temperature=1.0, top_p=0.95, top_k=0, presence_penalty=0.8))
         lines = {re.sub(r"^[\d\-.*)\s]+", "", x).strip().strip('"“”') for x in text.splitlines()}
         good = [x for x in lines if len(x.split()) > 1 and x.lower() != said.lower() and kept(x, want)]
@@ -126,8 +126,32 @@ SEEDS_B: list[tuple[str, dict, list]] = [
     ("close this window", {"op": "window", "do": "close"}, ["window"]), ("reopen the tab I just closed", {"op": "tab", "do": "reopen"}, ["tab"]), ("go to the next tab", {"op": "tab", "do": "next"}, ["next", "tab"]),
     ("quit Slack", {"op": "app", "do": "quit", "name": "Slack"}, ["slack"]), ("draft an email to omar@example.com about the invoice", {"op": "mail.draft", "to": "omar@example.com", "subject": ["the invoice", "invoice"]}, ["omar@example.com", "invoice"]),
 ]
+# And once more, after what b showed was fixed.
+SEEDS_C: list[tuple[str, dict, list]] = [
+    ("remind me to take out the recycling tomorrow morning at 8", {"op": "reminder.add", "title": "take out the recycling", "due": "2027-05-12T08:00"}, ["recycling", "tomorrow", ["8", "eight"]]),
+    ("remind me on Sunday to call grandma", {"op": "reminder.add", "title": "call grandma", "due": "2027-05-16"}, ["grandma", "sunday"]),
+    ("remind me in 45 minutes to turn off the sprinkler", {"op": "reminder.add", "title": "turn off the sprinkler", "due": "2027-05-11T13:50"}, ["sprinkler", ["45", "forty five", "forty-five"]]),
+    ("put order printer ink on my reminders list", {"op": "reminder.add", "title": "order printer ink", "due": ""}, ["printer ink"]),
+    ("mark the reminder order printer ink as finished", {"op": "reminder.done", "title": "order printer ink"}, ["printer ink"]),
+    ("change the reminder about grandma to Saturday at 5 pm", {"op": "reminder.move", "title": "grandma", "due": "2027-05-15T17:00"}, ["grandma", "saturday", ["5", "five"]]),
+    ("add piano lesson to my calendar on Wednesday at 3 pm", {"op": "event.add", "title": "piano lesson", "start": "2027-05-12T15:00"}, ["piano", "wednesday", ["3", "three"], ["calendar", "schedule", "agenda"]]),
+    ("schedule dinner with Lena on Friday at 7 pm", {"op": "event.add", "title": "dinner with Lena", "start": "2027-05-14T19:00"}, ["lena", "friday", ["7", "seven"]]),
+    ("move the piano lesson to Thursday at 6 pm", {"op": "event.move", "title": "piano lesson", "start": "2027-05-13T18:00"}, ["piano", "thursday", ["6", "six"]]),
+    ("make a note that the garage code is blue heron", {"op": "note.add", "text": "the garage code is blue heron"}, ["garage code", "blue heron"]),
+    ("rename scan.pdf to insurance letter", {"op": "file.rename", "what": "scan.pdf", "to": "insurance letter"}, ["scan.pdf", "insurance letter"]),
+    ("move song.mp3 to my music folder", {"op": "file.move", "what": "song.mp3", "to": "Music"}, ["song.mp3", "music"]),
+    ("copy slides.key to my documents", {"op": "file.copy", "what": "slides.key", "to": "Documents"}, ["slides.key", "documents", ["copy", "duplicate"]]),
+    ("create a folder named Recipes on the desktop", {"op": "file.folder", "name": "Recipes", "folder": "Desktop"}, ["recipes", "desktop", "folder"]),
+    ("delete the file draft-old.docx", {"op": "file.trash", "what": "draft-old.docx"}, ["draft-old.docx"]),
+    ("find the file tickets.pdf", {"op": "file.find", "what": "tickets.pdf"}, ["tickets.pdf"]), ("open the document minutes.docx", {"op": "file.open", "what": "minutes.docx"}, ["minutes.docx"]),
+    ("lower the volume", {"op": "volume", "by": "-"}, [["volume", "quiet", "sound"]]), ("set the volume to 20 percent", {"op": "volume", "to": 20}, [["20", "twenty"]]), ("unmute the sound", {"op": "volume", "mute": False}, [["unmute", "un-mute"]]),
+    ("turn the wifi on", {"op": "wifi", "on": True}, [["wifi", "wi-fi"]]), ("turn off dark mode", {"op": "dark", "on": False}, [["dark", "light"]]), ("resume the music", {"op": "media", "do": "play"}, ["music"]), ("go back to the previous song", {"op": "media", "do": "previous"}, [["previous", "last", "back"]]),
+    ("start a 12 minute timer", {"op": "timer", "seconds": 720}, [["12", "twelve"]]), ("stop the timer", {"op": "timer", "cancel": True}, ["timer"]), ("take a screenshot of the window", {"op": "screenshot", "what": "window"}, ["window", ["screenshot", "screen shot"]]),
+    ("maximize this window", {"op": "window", "do": "fill"}, ["window"]), ("put the window on the left side", {"op": "window", "do": "left"}, ["window", "left"]), ("open another tab", {"op": "tab", "do": "new"}, ["tab"]), ("go back to the previous tab", {"op": "tab", "do": "previous"}, ["tab"]),
+    ("quit Discord", {"op": "app", "do": "quit", "name": "Discord"}, ["discord"]), ("write an email to lena@example.com about the rehearsal", {"op": "mail.draft", "to": "lena@example.com", "subject": ["the rehearsal", "rehearsal"]}, ["lena@example.com", "rehearsal"]),
+]
 FREE_TEXT = ("title", "text", "subject", "body")
-WANTED = {said: words for said, _, words in SEEDS + SEEDS_B}
+WANTED = {said: words for said, _, words in SEEDS + SEEDS_B + SEEDS_C}
 _TIME = re.compile(r"\d|noon|tomorrow|day$|^(?:ten|seven|two|three|four|nine|half)|min|hour", re.IGNORECASE)
 
 
@@ -169,7 +193,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--fill", action="store_true")
-    ap.add_argument("--set", default="a", choices=["a", "b"], help="a: the one that was tuned on; b: the fresh one, to be measured once at the end")
+    ap.add_argument("--set", default="a", choices=["a", "b", "c"], help="a and b were tuned on; c is the fresh one, to be measured once")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     asyncio.run(write(a.set) if a.write else measure(a.set, a.fill, a.v))

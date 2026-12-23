@@ -128,6 +128,7 @@ class ActLoop:
     send: Callable[[P.Msg], Awaitable[None]]
     say: Callable[..., Awaitable[None]]
     stopped: Callable[[], bool]
+    said: str = ""  # all they said, when the order is only a part of it: "the typo is fixed, close that issue". The model reads this, the guard only the order
     turn_id: str = ""
     display_id: int | None = None
     window: str = ""  # the front window's title as the user asked (which site they are on)
@@ -215,7 +216,8 @@ class ActLoop:
         do and what will show it is done (plan), and from then on thinks a sentence before each action. It looks again when
         things stop making sense, and before "done".
         Calls: _start, _next, _handle, _observe. Needs: eng and conv with the system prompt read, and base, the mark at its end."""
-        self.screen.goal, self.proof.parts = self.goal, intent.parts(self.goal)
+        self.said = self.said or self.goal
+        self.screen.goal, self.proof.parts = self.said, intent.parts(self.goal)
         last: Outcome | None = None
         try:
             first = intent.first_step(self.goal, self.window)
@@ -257,7 +259,8 @@ class ActLoop:
             if done or self.stopped():
                 return done
             await eng.rollback(conv, base)
-            if intent.needs_eyes(self.goal) or not any(i.kind not in ("text", "image") and not i.bar for i in self.screen.items):
+            page = [i for i in self.screen.items if not i.bar]
+            if intent.needs_eyes(self.goal) or not any(i.kind not in ("text", "image") for i in page) and not (intent.asks_to_know(self.goal) and len(page) > 5):
                 self.want_look = "start"
             frag = await self._start(self.last)
             read = 0
@@ -318,7 +321,15 @@ class ActLoop:
 
     def _weighs(self) -> bool:
         """Outside the deep gear: does the goal compare things, and is there something new to compare? Calls: intent.compares."""
-        return intent.compares(self.goal) and (not self.trail or self.screen.news() >= 5)
+        return intent.compares(self.said) and (not self.trail or self.screen.news() >= 5)
+
+    def _finish_button(self) -> Item | None:
+        """The button that takes what was filled in or chosen ("Continue", "Save changes"). It is the only one of its kind: "Save Mill Lane" beside
+        "Save Park View" saves one thing, and "Next day" beside "Previous day" only turns the page. Calls: nothing."""
+        buttons = [i for i in self.screen.items if not i.bar and i.kind == "button" and i.label]
+        first = [i.label.lower().split()[0] for i in buttons]
+        turns = {i.label.lower().partition(" ")[2] for i in buttons if re.match(r"(?:previous|prev|back|last|earlier)\b", i.label, re.IGNORECASE)} - {""}
+        return next((i for i, w in zip(buttons, first) if _FINISH.search(f"{i.kind} {i.label}") and first.count(w) == 1 and i.label.lower().partition(" ")[2] not in turns), None)
 
     def _act_now(self) -> str:
         """The next reply is an action and nothing else. Calls: nothing."""
@@ -403,14 +414,14 @@ class ActLoop:
         if self.routines is not None and not self.asked:
             s = self.screen
             signs = [i.label for i in s.items if i.n not in s._before and not i.bar and i.kind in routines.CONTROLS and i.kind != "row" and not i.unnamed]
-            self.routines.learn(self.goal, self.began, self.way, said, signs)
+            self.routines.learn(self.said, self.began, self.way, said, signs)
 
     async def _replay(self) -> str:
         """These words, in this app, were done before: do it the same way, without the model. Every step is an ordinary one, with the guard's
         question and the check. "" when there is no such routine, or when something is not as it was: then the model goes on from there, and
         the routine is forgotten. Calls: Routines.find / used / forget, _step, _end."""
         self.began = self.screen.app
-        r = self.routines.find(self.goal, self.began) if self.routines is not None else None
+        r = self.routines.find(self.said, self.began) if self.routines is not None else None
         for step in r.steps if r is not None else []:
             item = self._same(step) if step.name else None
             if step.name and item is None:
@@ -466,7 +477,7 @@ class ActLoop:
             if doubt is None and self.deep and more and not self.told_more:
                 self.told_more = True
                 return f"Not done yet: the page goes on further down, with {'; '.join(more[:3])}. [SCROLL:down] and finish it."
-            left = next((i for i in self.screen.items if not i.bar and _FINISH.search(f"{i.kind} {i.label}")), None)
+            left = self._finish_button()
             if (doubt is None and not self.deep and self.checked_at < 0 and self.steps >= 3 and not thanked
                     and (left is not None or len(goal_words(self.goal)) >= DETAILS)):
                 # Several steps in, it has only read what changed since the start: the whole screen once more. 1 to 2 s, so only where
@@ -709,7 +720,7 @@ class ActLoop:
             result += "\n" + words.DEDUCE
             self.deduce = self.working_out = True
         where = self._progress() if self.deep else ""
-        text = f"{result}\nGoal: {self.goal}" + (f"\n{where}" if where else "") + (f"\n{ask}" if ask else "")
+        text = f"{result}\nGoal: {self.said}" + (f"\n{where}" if where else "") + (f"\n{ask}" if ask else "")
         if img is None:
             return tool_message(text)
         return ChatMessage("user", [TextPart(f"<tool_response>\n{text}\n"), img, TextPart("\n</tool_response>")])
@@ -728,7 +739,7 @@ class ActLoop:
         else:
             scene = self.screen.scene()
         self.ahead = ""
-        out = [f"Goal: {self.goal}", self.screen.aside()]
+        out = [f"Goal: {self.said}", self.screen.aside()]
         if self.left:
             out.append(self.left)
         if len(self.proof.parts) > 1 and not self.deep:
@@ -1017,7 +1028,9 @@ class ActLoop:
                             field_text=(s.focused.value if s.focused else ""), in_field=s.in_field, search_field=s.search_field, selected=self.selected,
                             labels=[i.label for i in s.items if i.kind == "button"], asks=[i.label for i in s.items if i.area == "dialog"])
         risk = guard.step_risk(name, arg, item, to, scene)
-        if risk is not None and not guard.asked_for(risk, self.goal):
+        if risk is not None and not guard.asked_for(risk, self.goal, self.said):
+            if guard.theirs(risk, self.said):  # "don't order yet", "I'll order it myself"
+                return Outcome('Not pressed: the user keeps that for themselves. If the rest of the goal is there, write DONE.', ok=True, changed=False)
             return Outcome(f"Not done: the user did not ask to {({'delete': 'delete anything', 'money': 'spend money'}.get(risk.kind, 'send it'))}. "
                            "Go back to the goal; if it cannot be reached, say FAIL with why.", ok=False, changed=False)
         if risk is not None and risk.kind == "delete" and name in ("KEY", "MENU") and not self.selected and not re.search(r"\bempty\b|\ball\b", arg, re.IGNORECASE):
@@ -1038,6 +1051,8 @@ class ActLoop:
             action = {"CLICK": "press" if item.ax_id is not None else "click", "DOUBLECLICK": "double_click", "RIGHTCLICK": "right_click"}[name]
             res = await self._drive(P.DriveAction(request_id="", action=action, **self._aim(item)), item)
             self.selected = item.label if res.ok and not item.unnamed else self.selected
+            if res.ok and not item.unnamed:
+                self.proof.pressed.add(item.label)
             did = {"CLICK": "Clicked", "DOUBLECLICK": "Double-clicked", "RIGHTCLICK": "Right-clicked"}[name] + f" {said}"
             say = f"{item.label.rstrip(' .,:;!?…')}." if name == "CLICK" and not item.unnamed and item.kind not in FIELDS and item.kind not in ("shape", "spot") and len(item.label) < 30 and not re.search(r"[@/_]|\d{3}|\w\.\w", item.label) else ""
         elif name == "DRAG":
@@ -1134,8 +1149,8 @@ class ActLoop:
         if any(t.lower() in ("enter", "return") for t in parts):
             risk = guard.step_risk("KEY", "return", None, None, guard.Scene(
                 app=s.app, bundle=s.bundle, window=s.window, goal=self.goal, typed=arg, in_field=s.in_field, labels=[i.label for i in s.items if i.kind == "button"]))
-        if risk is not None and (not guard.asked_for(risk, self.goal) or not await self._permit(risk)):
-            self.declined = guard.asked_for(risk, self.goal)
+        if risk is not None and (not guard.asked_for(risk, self.goal, self.said) or not await self._permit(risk)):
+            self.declined = guard.asked_for(risk, self.goal, self.said)
             return Outcome("Not done: the user did not ask for that.", ok=False, changed=False)
 
         async def press(token: str) -> P.DriveResult:

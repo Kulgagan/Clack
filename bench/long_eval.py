@@ -1038,7 +1038,7 @@ async def run(which: dict, verbose: bool, cap: float = CAP, lag=None) -> list[di
             return None
 
         t0 = time.monotonic()
-        loop = act.ActLoop(goal=intent.order_part(goal) or goal, requests=shell, send=send, say=say, stopped=lambda t0=t0: time.monotonic() > t0 + cap, display_id=1, window=w.title)
+        loop = act.ActLoop(goal=intent.order_part(goal) or goal, said=intent.clean(goal), requests=shell, send=send, say=say, stopped=lambda t0=t0: time.monotonic() > t0 + cap, display_id=1, window=w.title)
         nxt, wrote = loop._next, []
 
         async def spy(*a, nxt=nxt, wrote=wrote, loop=loop):

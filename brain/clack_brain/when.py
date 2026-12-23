@@ -20,7 +20,7 @@ MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augus
 PARTS = {"morning": 9, "noon": 12, "midday": 12, "lunchtime": 12, "lunch": 12, "afternoon": 15, "evening": 18, "night": 20, "tonight": 20, "midnight": 0}
 _ONES = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())}
 _TENS = {w: 10 * n for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
-_ORDINALS = {w: n for n, w in enumerate("first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth".split(), 1)}
+_ORDINALS = {w: n for n, w in enumerate("first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth".split(), 1)} | {"thirtieth": 30}
 
 
 @dataclass(frozen=True)
@@ -43,8 +43,15 @@ def digits(text: str) -> str:
     def tens(m: re.Match) -> str:
         return str(_TENS[m.group(1).lower()] + (_ONES[m.group(2).lower()] if m.group(2) else 0))
 
+    def nth(n: int) -> str:
+        return f"{n}{'th' if 10 < n < 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
     ones = "|".join(w for w in _ONES if w not in ("zero", "one"))
-    t = re.sub(rf"\b({'|'.join(_TENS)})(?:[ -]({'|'.join(list(_ONES)[1:10])}))?\b", tens, text, flags=re.IGNORECASE)
+    # A date said in words. Left to the rules below, "the twenty first of May" was "20 first of May": today at 20:00.
+    nths, months = "|".join(_ORDINALS), "|".join(MONTHS)
+    t = re.sub(rf"\b(twenty|thirty)[ -]({'|'.join(list(_ORDINALS)[:9])})\b", lambda m: nth(_TENS[m.group(1).lower()] + _ORDINALS[m.group(2).lower()]), text, flags=re.IGNORECASE)
+    t = re.sub(rf"\b({nths})(?= of (?:{months})\b)|(?<=\b)(?P<m>(?:{months}) (?:the )?)(?P<n>{nths})\b", lambda m: (m.group("m") or "") + nth(_ORDINALS[(m.group("n") or m.group(1)).lower()]), t, flags=re.IGNORECASE)
+    t = re.sub(rf"\b({'|'.join(_TENS)})(?:[ -]({'|'.join(list(_ONES)[1:10])}))?\b", tens, t, flags=re.IGNORECASE)
     t = re.sub(rf"\b({ones})\b", lambda m: str(_ONES[m.group(1).lower()]), t, flags=re.IGNORECASE)
     t = re.sub(r"\bone(?= (?:hour|minute|second|day|week|percent|o'?clock|am|pm|thirty|fifteen)\b)", "1", t, flags=re.IGNORECASE)
     t = re.sub(r"(?<=\bat )one\b", "1", t, flags=re.IGNORECASE)
@@ -59,7 +66,7 @@ _LENGTH = (rf"(?:half an hour|half a minute|an? hour and (?:a half|a quarter|{_N
            rf"|(?:{_NUM}|an?) (?:more )?{_UNIT}(?:(?:,? and|,)? {_NUM} {_UNIT})?)")
 _CLOCK = (r"(?:(?:half past|quarter past|quarter to|\d{1,2} (?:minutes )?(?:past|to)) \d{1,2}|\d{1,2}[:.]\d{2}|\d{1,2} o'?clock|\d{1,2})"
           r"(?: ?(?:a\.?m\.?|p\.?m\.?)(?![a-z]))?(?: (?:in the (?:morning|afternoon|evening)|at night))?")
-_DAY = (rf"(?:the day after tomorrow|tomorrow|tmrw|today|(?:this |next |coming )?(?:{'|'.join(DAYS)})(?: week)?|next week|next month|(?:the |this |next )?weekend"
+_DAY = (rf"(?:the day after tomorrow|tomorrow|tmrw|today|(?:this coming |this |next |coming )?(?:{'|'.join(DAYS)})(?: week)?|next week|next month|(?:the |this |next )?weekend"
         rf"|(?:the )?\d{{1,2}}(?:st|nd|rd|th)(?: of)?(?: (?:{'|'.join(MONTHS)}))?|(?:{'|'.join(MONTHS)}) (?:the )?\d{{1,2}}(?:st|nd|rd|th)?|\d{{1,2}} (?:{'|'.join(MONTHS)})"
         rf"|the (?:{'|'.join(_ORDINALS)}))(?: (?:morning|afternoon|evening|night))?")
 _PART = r"(?:tonight|(?:this |in the )(?:morning|afternoon|evening)|at night|(?:at |around )?(?:noon|midday|midnight|lunchtime)|at lunch)"

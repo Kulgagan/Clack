@@ -112,7 +112,8 @@ _SHORTER = [(re.compile(a, re.IGNORECASE), b) for a, b in (
     (r"\b(delete|trash|remove) (.+?) and (?:put|move|throw) it (?:in|into|to) the (?:trash|bin)$", r"\1 \2"), (r"^(.+?) and (?:place|put|save) it (on|in|to|into) ", r"\1 \2 "),
     (r"\b(?:over|right|back|straight|directly) (?=(?:to|into|onto|in|on)\b)", ""), (r"\b(?:the|that|this) (?:file|document|pdf) (?:called |named )?(?=[\w -]+\.\w{2,5}\b)", ""), (r"(\.\w{2,5}) (?:file|document)\b", r"\1"),
     (r"\bthe my\b", "my"), (r"\blist of reminders\b", "reminders"), (r"^(?:reposition|transfer|relocate|shift|update) ", "move "), (r"^set ((?:my |the )?reminder (?:about|to|for) .+?) (?:for|to) ", r"move \1 to "),
-    (r"^pop open ", "open "), (r"^(?:the |my )?volume (?:is |should be |be )?(?:set )?(?:to|at) ", "set the volume to "), (r"^an? (e-?mail|message) (?:drafted |written )?(?=(?:to|for) )", r"draft an \1 "), (r"^get (.+?) open$", r"open \1"), (r"^fire up ", "turn on "), (r"^whip (.+?) to ", r"set \1 to "), (r"\b(quit|close|kill|exit|stop) (?:the )?([\w .]+?) (?:program|app|application|process)(?: on (?:the|my) (?:computer|mac))?$", r"\1 \2"),
+    (r"^(?:pop|crack|pull) open |^open up |^launch (?=[\w -]+\.\w{2,5}$)", "open "), (r"(\.\w{2,5}) (?:right |straight |all the way )?(?:up|down|over|out)\b", r"\1"), (r"\b(?:filename|file name|name) (?:for|of) (?=[\w -]+\.\w{2,5}\b)", ""),
+    (r"^(rename .+? (?:to|into|as)) (?:be |become )?(?:(?:a )?(?:new )?name )?(?:called |named )?", r"\1 "), (r"^(quit|exit|close|kill) (?:the |this )?(?:app|application|program) (?=\w)", r"\1 "), (r"\b(?:right here|located|to be made) (?=(?:in|on)\b)", ""), (r"^(?:the |my )?volume (?:is |should be |be )?(?:set )?(?:to|at) ", "set the volume to "), (r"^an? (e-?mail|message) (?:drafted |written )?(?=(?:to|for) )", r"draft an \1 "), (r"^get (.+?) open$", r"open \1"), (r"^fire up ", "turn on "), (r"^whip (.+?) to ", r"set \1 to "), (r"\b(quit|close|kill|exit|stop) (?:the )?([\w .]+?) (?:program|app|application|process)(?: on (?:the|my) (?:computer|mac))?$", r"\1 \2"),
     (r"\b(?:left|right|top|bottom) (?:half )?of (?:my|the) (?:mac )?(?:display|screen|monitor)$", lambda m: m.group(0).split()[0]),
     (r"\b(?:audio|sound) volume\b", "volume"), (r"\b(?:raise|increase|bump|pick|boost) (the |my |that )?volume(?: level)? up\b", r"turn \1volume up"), (r"^(?:switch|move|skip) (?:it )?(?:on )?to the next (?=song|track)", "next "), (r"\b(?:the )?(?:destination )?(?:folder )?(?:called )?my (documents|downloads|pictures|music|movies)(?: folder| directory)?\b", r"my \1 folder"), (r"\b(desktop) (?:folder|directory)\b", r"\1"),
     (r"\b(?:and|then|which|that)?[ ,]*(?:please )?(?:name|call|label|title)(?:s|d|ed)? it |\bthat we(?:'ll| will) call |\b(?:with|by|under) the name(?: of)? |\b(?:labell?ed|titled) ", " called "), (r"\b(?:brand[- ]new|fresh new|fresh)\b", "new"),
@@ -130,12 +131,15 @@ def shorter(said: str) -> str:
 
 
 # A title that begins like this, or still has a time in it, was not taken apart: "me in 30 minutes to move the laundry".
-_LEFTOVER = re.compile(r"^(?:me|us|for|in|on|at|by|about|that|to|now|later|just|regarding|around|this|next|when)\b|\b(?:at|by|on|in|until|before|after) (?:\d|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|an? (?:hour|minute)|mon|tues|wednes|thurs|fri|satur|sun)"
+_LEFTOVER = re.compile(r"^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tonight) (?:to|about|that)\b|^(?:me|us|for|in|on|at|by|about|that|to|now|later|just|regarding|around|this|next|when)\b|\b(?:at|by|on|in|until|before|after) (?:\d|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|an? (?:hour|minute)|mon|tues|wednes|thurs|fri|satur|sun)"
                        r"|\b(?:a\.?m|p\.?m|o'clock|minutes?|hours?|tomorrow|tonight|remind(?:er|ed)?s?|calendar|notification)\b", re.IGNORECASE)
 
 
+# A name with one of these around it was not taken apart either: "report.docx up", "budget.xlsx when you get a sec", "be called ideas", "app Slack".
+_LOOSE = re.compile(r"^(?:up|down|over|out|be|be called|this|that|app|program|application|filename|(?:text )?file|to|into|as|from)\b.|.\b(?:up|down|over|out|right|known|located|sometime|soon|when|if|while|because|so|instead)$"
+                    r"|\b(?:when(?:ever)?|if|while|so) (?:you|i|we|it|that)\b|\b(?:called|named|known as)\b", re.IGNORECASE)
 _COMMAND = re.compile(r"^(?:set|put|add|schedule|create|make|write|copy|jot|send|remind|move|mark|take|give)\b", re.IGNORECASE)
-_POSTS = re.compile(r"^(?:posts?|tweets?|messages?|e-?mails?|sends?|uploads?|deliver\w*|pick-?ups?|it|this|that)\b", re.IGNORECASE)  # "schedule a post": something else's schedule
+_POSTS = re.compile(r"^(?:posts?|tweets?|messages?|e-?mails?|sends?|uploads?|deliver\w*|pick-?ups?|notes?|alerts?|alarms?|timers?|folders?|files?|documents?|it|this|that)\b", re.IGNORECASE)  # "schedule a post": something else's schedule
 
 
 def sure(op: Op, by_model: bool = False) -> bool:
@@ -144,6 +148,9 @@ def sure(op: Op, by_model: bool = False) -> bool:
     text = str(op.args.get("title") or op.args.get("text") or "")
     if op.op == "note.add":
         return not by_model or not re.search(r"\bnotes?\b", text, re.IGNORECASE)
+    if op.op.startswith("file.") or op.op == "app":  # a file name ends where its ending is
+        names = [str(op.args.get(k) or "") for k in ("what", "name", "to")]
+        return not any(_LOOSE.search(n) or (e := _EXT.search(n)) is not None and e.end() < len(n) for n in names if n not in ("this", "latest"))
     if op.op.split(".")[0] not in ("reminder", "event"):
         return True
     return not (_LEFTOVER.search(text) or op.op == "event.add" and _POSTS.match(re.sub(r"^(?:an? |the )", "", text)) or by_model and _COMMAND.match(text) and op.op == "event.add")
@@ -218,7 +225,7 @@ _REM_ADD = re.compile(r"^(?:remind me|(?:please )?(?:set|create|make|add|give me
 _REM_IS = re.compile(r"^(?:an? )?(?:quick )?reminder(?: to)?[:,]? (?=\w)", re.IGNORECASE)  # "just a reminder: call Aunt May"
 _REM_LIST = re.compile(r"^(?:add|put|stick|throw|pop|write) (?P<what>.+?) (?:to|on|onto|in|into) (?:my |the )?(?:reminders?|to[- ]?dos?)(?: list| app)?\b[\s,]*(?P<when>.*)$", re.IGNORECASE)
 _REM_DONE = re.compile(r"^(?:(?:mark|tick|check|cross)(?: off)? (?P<a>.+?)(?: as)?(?: (?:done|complete|completed|finished|off))?(?: (?:in|on|from|off) (?:my )?(?:reminders?|to-?dos?|list|to-?do list|reminders list))?|(?:complete|finish) (?:the |my )?(?P<b>.+?) reminder|i(?:'ve| have)? (?:already )?(?:did|done|finished|completed) (?P<c>.+?),? (?:so )?(?:check|tick|cross|mark) (?:it|that) (?:off|as done|done))$", re.IGNORECASE)
-_REM_MOVE = re.compile(r"^(?:move|push|change|reschedule|postpone|snooze|delay|shift|bump) (?:back )?(?:the |my )?(?:reminder (?:about|to|for) (?P<a>.+?)|(?P<b>.+?) reminder) (?:to|until|till|for|by) (?P<when>.+)$", re.IGNORECASE)
+_REM_MOVE = re.compile(r"^(?:move|push|change|reschedule|postpone|snooze|delay|shift|bump) (?:back )?(?:the |my |that )?(?:(?:reminder|alert|notification) (?:about|to|for) (?P<a>.+?)|(?P<b>.+?) (?:reminder|alert|notification))(?: over)? (?:to|onto|until|till|for|by) (?P<when>.+)$", re.IGNORECASE)
 
 
 def _reminder(s: str, now: datetime, front: str) -> Op | None:
@@ -230,7 +237,7 @@ def _reminder(s: str, now: datetime, front: str) -> Op | None:
     m = _REM_DONE.match(s)
     if m and (m.group("c") or m.group("b") or re.search(r"\b(?:done|complete|completed|finished|off|reminders?|to-?dos?|to-?do list)\b", s, re.IGNORECASE)) and not _ON_PAGE.search(s):
         title = _t(m.group("a") or m.group("b") or m.group("c"))
-        title = re.sub(r"^off\s+", "", title, flags=re.IGNORECASE)
+        title = re.sub(r"^(?:off\s+)?(?:(?:the |my |that )?reminder (?:(?:to|about|for|called) )?)?(?=\w)", "", title, flags=re.IGNORECASE)
         return None if re.fullmatch(r"(?:it|that|this|them|everything|all(?: of (?:them|it))?|both.*|.* and .*)", title, re.IGNORECASE) else Op("reminder.done", {"title": title})
     m = _REM_LIST.match(s)
     if m:

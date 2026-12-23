@@ -220,13 +220,21 @@ def test_cancelling_the_awaiting_task_stops_the_steps():
         finally:
             closed.append(True)
 
+    async def until(true):
+        for _ in range(1000):  # by the event, not by the clock: on a busy Mac the worker gets its turn late
+            if true():
+                return
+            await asyncio.sleep(0.01)
+
     async def go():
         task = asyncio.ensure_future(w.run_steps(steps(), PRIO_PREFILL))
-        await asyncio.sleep(0.1)
+        await until(lambda: len(ran) >= 2)
         task.cancel()
+        at = len(ran)
         with pytest.raises(asyncio.CancelledError):
             await task
-        await asyncio.sleep(0.1)
+        await until(lambda: closed)
+        return at
 
-    asyncio.run(go())
-    assert 1 <= len(ran) <= 8 and closed == [True]  # stopped within a step or two of the cancel, not all 50
+    at = asyncio.run(go())
+    assert len(ran) <= at + 2 and closed == [True]  # stopped within a step or two of the cancel, not all 50

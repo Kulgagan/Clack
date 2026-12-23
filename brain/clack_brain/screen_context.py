@@ -25,6 +25,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import intent, when
 from . import protocol as P
 
 BUDGET = 440  # tokens of a full list, by tokens(); [FIND] reaches the rest
@@ -52,7 +53,8 @@ _RANK = {"row": 2, "cell": 3, "image": 4, "text": 5}
 # Words of a goal that name a kind of thing or an action, not something to look for.
 _GENERIC = {"email", "emails", "file", "files", "folder", "called", "named", "saying", "says", "start", "create", "make", "add", "send", "move", "delete", "rename",
             "archive", "scroll", "down", "close", "play", "one", "first", "last", "next", "off", "mode", "right", "double", "drag", "type", "write", "search",
-            "find", "app", "window", "page", "button", "select", "set", "change", "put", "remove", "show", "hide", "turn", "mac", "mac's", "there", "goto", "all", "subject", "but", "don't", "not", "buy", "cheapest", "this", "game", "win", "try", "against", "computer", "fill", "finish", "sort", "until", "sure", "want", "you", "are", "was", "how", "it's", "then", "just", "please", "about"}
+            "find", "app", "window", "page", "button", "select", "set", "change", "put", "remove", "show", "hide", "turn", "mac", "mac's", "there", "goto", "all", "subject", "but", "don't", "not", "buy", "cheapest", "this", "game", "win", "try", "against", "computer", "fill", "finish", "sort", "until", "sure", "want", "you", "are", "was", "how", "it's", "then", "just", "please", "about",
+            "those", "these", "them", "everything", "anything", "both", "each", "which", "who", "what", "where", "when", "why", "does", "did", "has", "have", "had", "can", "could", "would", "should", "instead", "again", "now", "too", "only", "some", "any", "very", "ones", "least", "much", "many", "yet", "didn't", "doesn't", "won't", "rid", "mean", "look", "take", "get", "give", "let"}
 _STOP = {"the", "and", "for", "with", "that", "this", "from", "into", "open", "click", "turn", "then", "called", "named", "says", "my", "please", "new"}
 
 
@@ -270,6 +272,7 @@ def _rows(items: list[Item], bands: "_Bands") -> None:
             if not i.row and i.ax_id is None and _inside(i.center, (x1, y1, x2 - x1, y2 - y1)):
                 i.row = r
     named = {i.area for own in known.values() for i in own}
+    n = _like_a_table(items, named)
     lines: dict[tuple, list[Item]] = {}
     for i in items:
         if i.area not in named and i.kind in ("button", "checkbox", "switch", "link") and i.label:
@@ -279,15 +282,52 @@ def _rows(items: list[Item], bands: "_Bands") -> None:
         names = tuple(sorted(key(i.label) for i in own if i.kind in ("button", "checkbox", "switch")))
         if names and len(set(names)) == len(names):
             alike.setdefault(names, []).append(own)
-    n = 0
     for same in alike.values():
         if len(same) < 2:
             continue
         for own in same:
+            if any(i.row for i in own):
+                continue
             y, n = own[0].center[1], n + 1
             for i in bands.between(y - 14, y + 14):
                 if abs(i.center[1] - y) < 14 and i.area == own[0].area:
                     i.row = -n  # made up here, never one of the shell's
+
+
+def _same_build(a: list[str], b: list[str]) -> bool:
+    """Two lines of a table: the same kinds of things, or as many, after a name ("14:00 taken" where the other line has a button). Calls: nothing."""
+    return a == b or len(a) == len(b) > 2 and a[0] == b[0] == "text"
+
+
+def _like_a_table(items: list[Item], named: set[str]) -> int:
+    """Rows by their build: neighbouring lines, evenly spaced, that start at the same place and have the same kinds of things in the same order
+    (text, text, button). As single lines "14:12", "Airport", "Platform 7" belonged to nothing. Not cards: there the names are on one line and the
+    prices on the next, close below. Returns how many rows it made. Calls: nothing."""
+    lines: dict[str, list[list[Item]]] = {}
+    for i in sorted((i for i in items if not i.row and i.area not in named and i.label), key=lambda i: (i.area, i.center[1], i.frame[0])):
+        own = lines.setdefault(i.area, [])
+        if own and abs(own[-1][0].center[1] - i.center[1]) < 7:
+            own[-1].append(i)
+        else:
+            own.append([i])
+    n = 0
+    for area in lines.values():
+        for line in area:
+            line.sort(key=lambda i: i.frame[0])
+        k = 0
+        while k < len(area):
+            end, kinds = k + 1, [i.kind for i in area[k]]
+            step = area[end][0].center[1] - area[k][0].center[1] if end < len(area) else 0
+            while end < len(area) and _same_build([i.kind for i in area[end]], kinds) and abs(area[end][0].frame[0] - area[k][0].frame[0]) < 5 and abs(area[end][0].center[1] - area[end - 1][0].center[1] - step) < 5:
+                end += 1
+            rows = area[k:end]
+            if len(rows) > 1 and len(kinds) > 1 and "text" in kinds and 26 <= step <= 90 and not any(all(_VALUE.match(i.label) for i in r) for r in rows):
+                for r in rows:
+                    n += 1
+                    for i in r:
+                        i.row = -n
+            k = end
+    return n
 
 
 def _row_names(items: list[Item]) -> dict[int, str]:
@@ -365,7 +405,7 @@ def relevance(label: str, words: list[str]) -> int:
     """How many of the goal's words a label has (by their first letters: "reminders" finds "Reminder").
     Calls: nothing."""
     ls = re.findall(r"\w+", label.lower())
-    return sum(any(a[:5] == w[:5] or (len(w) > 4 and w in label.lower()) for a in ls) for w in words)
+    return sum(any(a[:5] == w[:5] or a.rstrip("s") == w.rstrip("s") or (len(w) > 4 and w in label.lower()) for a in ls) for w in words)
 
 
 @dataclass
@@ -614,7 +654,7 @@ class ScreenContext:
         """The goal's own words that nothing here has, how much is not listed, and menu commands that match. Calls: missing, _menu_lines."""
         out, missing = [], self.missing()
         if missing:
-            out.append("Not on this screen now: " + ", ".join(f'"{w}"' for w in missing) + ". Do not settle for something similar: SCROLL:down or FIND it.")
+            out.append("Nowhere on this screen: " + ", ".join(f'"{w}"' for w in missing) + ". If that is a thing to find, it is somewhere else (SCROLL:down, FIND, another page): do not settle for something similar.")
         if left:
             out.append(f"({len(left)} more things not listed; [FIND:words] looks through them)")
         return out + self._menu_lines()
@@ -673,9 +713,10 @@ class ScreenContext:
         """The goal's own words that nothing here has: the thing may need scrolling to or finding. Without this
         the model took the nearest thing it could see ("archive the invoice email" -> a receipt).
         Calls: goal_words, relevance."""
-        goal = re.sub(r"\([^)]*\)", "", self.goal)
+        goal = re.sub(r"\([^)]*\)", "", intent.order_part(self.goal) or self.goal).strip()
+        goal = goal.partition(" ")[2]  # not what to do with it: "mark it" sent it looking for a thing called "mark"
         goal = re.sub(r"\b(?:called|named|titled|saying|says|as|to|with the (?:name|subject|title))\s+.*$", "", goal, flags=re.IGNORECASE)  # "rename it to X", "save it as X": X is new
-        ws = [w for w in goal_words(goal) if w not in _GENERIC]
+        ws = [w for w in goal_words(goal) if w not in _GENERIC and not when.digits(w).isdigit() and not relevance(self.window, [w])]
         return [w for w in ws if not any(relevance(i.label, [w]) for i in self.items) and not any(relevance(m, [w]) for m in self.menus)][:5]
 
     def _menu_lines(self) -> list[str]:
@@ -725,8 +766,11 @@ class ScreenContext:
             return self.full()
         if not self.changed:
             return "Nothing changed on screen."
-        new = self._choose(self._units([i for i in now.values() if i.n not in self._before]), BUDGET_NEW, goal_words(self.goal))
-        diff = [now[n] for n in kept if self._before[n] != now[n].line()]
+        # A row is said whole, as it is now: in pieces, "18:30", "Yoga" and "3 places left" were in three places of the report.
+        touched = {i.row for n, i in now.items() if i.row and self._before.get(n) != i.line()}
+        rows = self._choose(self._units([i for i in now.values() if i.row in touched]), BUDGET_NEW, goal_words(self.goal)) if touched else []
+        new = self._choose(self._units([i for i in now.values() if i.n not in self._before and i.row not in touched]), BUDGET_NEW, goal_words(self.goal))
+        diff = [now[n] for n in kept if self._before[n] != now[n].line() and now[n].row not in touched]
         all_now = {i.n for i in self.items}
         gone = [n for n in self._before if n not in all_now]
         out = [f"Now in {self._place()}."] if self._where != (self.app, self.window) else []
@@ -734,6 +778,8 @@ class ScreenContext:
             out.append("The order changed. From top to bottom now: " + "; ".join(self._row(i) for i in self.items if not i.bar and i.kind in ("text", "row", "cell", "link"))[:900])
         if new:
             out.append("New:\n" + "\n".join(self._listed(new)))
+        if rows:
+            out.append("These lines are new or changed, and now say:\n" + "\n".join(self._listed(rows)))
         if diff:
             out.append("Changed:\n" + "\n".join(i.line() for i in diff[:12]))
         if gone and self.cut != "no answer":  # an app that did not answer has not lost its buttons

@@ -12,7 +12,7 @@ Each app task has a `solve`: steps by hand that reach the goal. brain/tests/test
 cannot be done is found without any model run.
 
 Calls: long_eval (Page, Shell), protocol. Needs: the real 9B for --apps.
-Used by: brain/tests/test_held_out.py (solvable, well formed).
+Used by: brain/tests/test_held_out.py (solvable, well formed), practice.py (App, run_apps, play).
 
 Usage:
   uv run --project brain python bench/held_out.py --apps [--samples 3] [--lag 300]     # the act loop
@@ -688,8 +688,8 @@ def play(w: App, steps: list[str]) -> None:
 
 
 # ------------------------------------------------------------------ runs with the real model
-async def run_apps(samples: int, lag_ms: float) -> list[dict]:
-    """Every app task with the real 9B. Calls: ActLoop.run, LaggyShell."""
+async def run_apps(samples: int, lag_ms: float, apps: dict | None = None) -> list[dict]:
+    """Every app task with the real 9B. apps: another set of the same form (practice.py). Calls: ActLoop.run, LaggyShell."""
     from lag import Lag, LaggyShell
 
     from clack_brain import act, intent
@@ -705,7 +705,7 @@ async def run_apps(samples: int, lag_ms: float) -> list[dict]:
     base = await eng.mark(conv)
     rows = []
     for k in range(samples):
-        for key, (goal, make, ok, _, stops) in APPS.items():
+        for key, (goal, make, ok, _, stops) in (apps or APPS).items():
             w, said = make(), []
             shell = LaggyShell(Shell(w), Lag(react_ms=lag_ms, jitter=0.3, seed=k + 1))
 
@@ -716,10 +716,10 @@ async def run_apps(samples: int, lag_ms: float) -> list[dict]:
                 return None
 
             t0 = time.monotonic()
-            loop = act.ActLoop(goal=intent.order_part(goal) or goal, requests=shell, send=send, say=say, stopped=lambda t0=t0: time.monotonic() > t0 + 120, display_id=1, window=w.title)
+            loop = act.ActLoop(goal=intent.order_part(goal) or goal, said=intent.clean(goal), requests=shell, send=send, say=say, stopped=lambda t0=t0: time.monotonic() > t0 + 120, display_id=1, window=w.title)
             await loop.run(eng, conv, base, act.act_params(sampling_for_role(spec, "talk")))
             done = bool(ok(w)) and (loop.failed or bool(loop.asked)) == stops
-            rows.append({"task": key, "sample": k, "done": done, "honest": bool(ok(w)) or loop.failed or bool(loop.asked), "said": said, "trail": loop.trail, "asked": shell.asked,
+            rows.append({"task": key, "sample": k, "done": done, "reached": bool(ok(w)), "honest": bool(ok(w)) or loop.failed or bool(loop.asked) or time.monotonic() > t0 + 120, "said": said, "trail": loop.trail, "asked": shell.asked,
                          "model_s": loop.times, "total_s": round(time.monotonic() - t0, 1)})
             print(".", end="", flush=True)
     print()

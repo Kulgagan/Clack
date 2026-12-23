@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import intent
-from .screen_context import FIELDS, ScreenContext, relevance
+from .screen_context import FIELDS, Item, ScreenContext, relevance
 
 _ADDS = re.compile(r"^(?:add|put|write|create|make|remind|jot|note|enter|new)\b", re.IGNORECASE)
 _PRESSES = re.compile(r"^(?:click|press|tap|hit|push)(?: on)? (?:the )?(?P<what>.+?)(?: (?:button|link|tab|icon))?$", re.IGNORECASE)
@@ -32,6 +32,7 @@ _CLAIMS = {"delete": re.compile(r"\b(?:deleted|removed|erased|trashed|thrown awa
            "send": re.compile(r"\b(?:sent|posted|published|submitted)\b", re.IGNORECASE), "money": re.compile(r"\b(?:bought|paid|purchased|ordered)\b", re.IGNORECASE)}
 # "play the first one": it has no name that could show up in what was done.
 _POINTS = re.compile(r"\b(?:it|this|that|them|these|those|ones?|first|second|third|last|next|top|links?|results?)\b", re.IGNORECASE)
+_NOT_ALL = re.compile(r"\b(?:one|an?|this|that|first|second|third|last|next|latest|newest|oldest|any|some|two|three|four|five|\d+|only|except|but)\b", re.IGNORECASE)
 # Words of a goal that say what to do with the thing, not which thing.
 _PLAIN = {"remind", "reminder", "reminders", "please", "note", "list", "calendar", "that", "says", "with", "called", "named", "create", "make", "write", "todo", "this", "here"}
 
@@ -52,7 +53,10 @@ class Proof:
     typed: str = ""  # typed and not entered yet
     entered: str = ""  # the text that was typed and entered last
     lost: str = ""  # the screen's words for a loss that "done" kept quiet about
+    told_answer: bool = False  # that the answer itself has to be in DONE
     told_enter: bool = False  # that a typed text still has to be entered
+    pressed: set[str] = field(default_factory=set)  # the names of the buttons that were pressed and did something
+    told_rest: set[str] = field(default_factory=set)  # which ones of several it was asked about: once each
 
     def did(self, arg: str, text: str) -> None:
         """A step worked: remember what it was and what was seen after it. Calls: nothing."""
@@ -80,7 +84,10 @@ class Proof:
             return f'The screen says "{lost.group(0)}", so it ended without success. Tell the user that plainly in DONE.'
         if last is not None and not last.ok:
             return "Not done: the last action failed, so the goal is not reached yet. Try another way, or FAIL with the reason."
-        if not worked and not already:
+        if intent.asks_to_know(self.goal) and not self.told_answer and not self._read_off(text, said) and not _ADMITS.search(text):
+            self.told_answer = True  # once: "Parcel KX204 is tracked" is no answer
+            return "The user wants to know something: say in DONE what it is, as the screen shows it. If it is not on the screen yet, find it first."
+        if not worked and not already and not self._read_off(text, said):
             return "Not done: nothing has been done yet. Take the first step."
         here = next((i for i in screen.items if i.focused), None)
         if self.typed and here is not None and here.kind == "field" and words_of(self.typed) == words_of(here.state.removeprefix("now")) and not self.told_enter:
@@ -105,10 +112,32 @@ class Proof:
             ws = [w for w in words_of(part) if len(w) > 2 and w not in _PLAIN]
             if ws and not _POINTS.search(part) and not any(relevance(self.record, [w]) for w in ws):
                 return f'Not done yet: nothing was done for this part of the goal: "{part}". Do it now, and do not undo the rest.'
+        if (rest := self._more_of_them(screen)) is not None:
+            return f'Not all of them yet: {rest.line()} is still there. Do that one too, or say in DONE why it is not one of them.' if (key := f"{rest.label} {rest.near}") not in self.told_rest and not self.told_rest.add(key) else ""
         for name in (x.split()[-1] for x in FILE_NAME.findall(self.goal)):  # "to rome.png": its last word is surely part of the name
             if name.lower() not in self.record.lower() and not screen.shows(name):
                 return f'Not shown: "{name}" is nowhere to be seen. Check what is really there.'
         return ""
+
+    def _read_off(self, text: str, said: str) -> bool:
+        """An answer that only had to be read: the goal asks to know something, the answer says more than the goal did, and its numbers are on
+        the screen, and so are two of its new words if it has no number. "Platform 7" was right, and was refused five times because nothing had been clicked. Calls: intent.asks_to_know."""
+        there, new = set(words_of(said)), [w for w in words_of(text) if w not in words_of(self.goal) and (len(w) > 3 or w.isdigit())]
+        numbers = [w for w in new if w.isdigit()]
+        return intent.asks_to_know(self.goal) and all(w in there for w in numbers) and (bool(numbers) or sum(w in there for w in new) > 1)
+
+    def _more_of_them(self, screen: ScreenContext) -> Item | None:
+        """The goal is about several things ("archive all the newsletters"), and one of them still has the button that was pressed for the others: it
+        said "all are archived" with the third one in front of it. Calls: nothing."""
+        many = {w[:-1] for w in words_of(self.goal) if len(w) > 4 and w.endswith("s") and not w.endswith("ss") and w not in _PLAIN}
+        if not many or _NOT_ALL.search(self.goal):
+            return None
+        for i in screen.items:
+            if not i.bar and i.label in self.pressed:
+                around = {w for x in screen.items if x is i or i.row and x.row == i.row for w in words_of(f"{x.label} {x.near if x is i else ''}")}
+                if any(w in many or w.removesuffix("s") in many for w in around - set(words_of(i.label))):
+                    return i
+        return None
 
     def reached(self, screen: ScreenContext, last: Any, clicked: str) -> str:
         """What to say when the screen shows plainly that the goal is reached; "" when the model has to judge. Only when every word of the

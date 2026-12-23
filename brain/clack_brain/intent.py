@@ -177,6 +177,14 @@ def compares(goal: str) -> bool:
     return bool(_COMPARES.search(goal))
 
 
+_TO_KNOW = re.compile(r"^(?:please )?(?:find (?:me |out|us )|look up\b|check (?:if|whether|when|how|what|which|who|where|the|my|for)\b|see (?:if|whether|when|how|what|which|who)\b|tell me\b|read me\b|track\b|get me the (?:number|time|price|address|name|date)\b)", re.IGNORECASE)
+
+
+def asks_to_know(goal: str) -> bool:
+    """Is it done when the answer is told ("look up what the south sold in February")? Then nothing has to be clicked. Calls: re."""
+    return bool(_TO_KNOW.search(goal))
+
+
 def parts(goal: str) -> list[str]:
     """What a goal asks for, one thing each: "search for a recipe, and put the ingredients in a note" -> two. A greeting or a remark
     ("Jazz would be nice, play it") is not one. Calls: split at the next verb (_CUT), _sentences, is_order."""
