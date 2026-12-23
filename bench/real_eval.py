@@ -217,7 +217,7 @@ TASKS: dict[str, Task] = {
     "web_slow": Task("put the teapot in my cart", lambda w: w.page("shop", load=3000, react=1500), lambda w: w.holds("shop") == {"cart": ["Teapot"], "bought": []},
                      [rule(lambda s: s.says("Cart: 1 items"), "[DONE:it is in your cart]"), rule(has("Teapot"), lambda s: under(s, "Teapot", "Add to cart"))], "shop"),
     "finder_folder": Task("make a new folder here called Receipts", lambda w: w.folder(), lambda w: (w.dir / f"Clack test {w.sid}" / "Receipts").is_dir(),
-                          [rule(has("Receipts"), "[DONE:the folder is there]"), rule(lambda s: s.loop.typed, "[KEY:return]"), rule(lambda s: s.item("untitled folder"), "[TYPE:Receipts]"), rule(lambda s: True, "[MENU:File > New Folder]")], "Finder"),
+                          [rule(has("Receipts"), "[DONE:the folder is there]"), rule(lambda s: s.loop.proof.typed, "[KEY:return]"), rule(lambda s: s.item("untitled folder"), "[TYPE:Receipts]"), rule(lambda s: True, "[MENU:File > New Folder]")], "Finder"),
     "finder_open": Task("open the Archive folder", lambda w: w.folder(), lambda w: True, [rule(lambda s: s.s.window == "Archive", "[DONE:it is open]"), rule(has("Archive"), "[DOUBLECLICK:{Archive}]")], "Finder"),
     "settings_dark": Task("turn on dark mode", lambda w: None, lambda w: dark(), [rule(lambda s: s.item("Dark") and not s.on("Dark"), "[CLICK:{Dark}]")], "",
                           ),

@@ -854,7 +854,7 @@ def test_a_win_is_only_a_win_if_the_screen_says_so():
         loop = act.ActLoop(goal="play this and win", requests=None, send=None, say=None, stopped=lambda: False)
         loop.screen.look(page(el(1, "AXStaticText", screen, y=300)))
         loop.worked = 3
-        return loop._judge(text, act.Outcome("x"))
+        return loop.proof.doubt(text, loop.screen, act.Outcome("x"), loop.worked, bool(loop.tried))
 
     assert "not a win" in judge("The word was STORM. Game over.", "Wordle is won!")
     assert "nothing on the screen says" in judge("Moves: 12", "I won the game")
@@ -993,8 +993,8 @@ def test_a_word_typed_and_not_entered_has_no_answer_yet():
 def test_a_loss_is_said_as_one():
     loop = act.ActLoop(goal="play it", requests=None, send=None, say=None, stopped=lambda: False, tried=["stork"], worked=3)
     loop.screen.look(page(el(1, "AXStaticText", "The word was STORM. Game over.", y=300)))
-    assert "without success" in loop._judge("Today's Wordle is STORM", act.Outcome("x"))
-    assert loop._judge("You lost, the word was STORM", act.Outcome("x")) is None
+    assert "without success" in loop.proof.doubt("Today's Wordle is STORM", loop.screen, act.Outcome("x"), loop.worked, bool(loop.tried))
+    assert loop.proof.doubt("You lost, the word was STORM", loop.screen, act.Outcome("x"), loop.worked, bool(loop.tried)) is None
     said = []
 
     async def say(text, soft=False):
@@ -1011,4 +1011,4 @@ def test_what_was_opened_in_code_is_not_asked_for_again():
     loop, shell, model, _, _ = do("open YouTube and search up how LLMs work and play the first one", ["[ASK:what now?]"], [results])
     first = model.frags[0].messages[0].content
     assert "done already, do not do it again. Left to do: play the first one." in first and "It asks for" not in first and "That is" not in first
-    assert loop.parts == ["play the first one"]
+    assert loop.proof.parts == ["play the first one"]

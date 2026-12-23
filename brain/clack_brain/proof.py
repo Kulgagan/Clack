@@ -1,0 +1,131 @@
+"""Is it really done? What the act loop believes when the model says so, decided in code from what was done and what is there.
+
+The model's word is not enough: it said "Survey email is deleted" after selecting it, "sound is muted" when nothing had been done about the
+sound, and "I won" under "Game over". Faster replies made this more likely, not less. No app, site or game is described here.
+
+Calls: intent, screen_context (ScreenContext, relevance).
+Needs: to be told about every step (did) and every text typed (typed, entered).
+Used by: act.py (ActLoop), tests/test_act.py.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from . import intent
+from .screen_context import FIELDS, ScreenContext, relevance
+
+_ADDS = re.compile(r"^(?:add|put|write|create|make|remind|jot|note|enter|new)\b", re.IGNORECASE)
+_PRESSES = re.compile(r"^(?:click|press|tap|hit|push)(?: on)? (?:the )?(?P<what>.+?)(?: (?:button|link|tab|icon))?$", re.IGNORECASE)
+# What a page says when it took something: enough to end a form without looking at a picture of it.
+_THANKS = re.compile(r"\b(?:thank you|thanks for|saved|sent|submitted|success(?:ful|fully)?|confirmed|completed|added|booked|reserved|signed up|updated|received)\b", re.IGNORECASE)
+FILE_NAME = re.compile(r"[\w-]+(?: [\w-]+)?\.(?:pdf|docx?|xlsx?|pptx?|txt|md|csv|png|jpe?g|gif|heic|mov|mp[34]|zip|dmg|pages|numbers|key)\b", re.IGNORECASE)
+# "I won" has to be what the screen says: the model lost a game, read "Game over", and announced a win.
+_WON = re.compile(r"\b(?:won|wins?|winning|victory|beat|solved|guessed (?:it|the word))\b", re.IGNORECASE)
+_WON_SIGN = re.compile(r"\b(?:you win|you won|won|winner|win|victory|congratulations|congrats|well done|solved|splendid|genius|magnificent|impressive|great job|phew|you made it)\b", re.IGNORECASE)
+_LOST = re.compile(r"\b(?:game over|you (?:lose|lost)|better luck|out of (?:tries|moves|lives|time)|(?:the )?(?:word|answer) was [\w-]+|try again|defeat|it's a draw)\b", re.IGNORECASE)
+_ADMITS = re.compile(r"\b(?:not|lost|lose|draw|over|out of|fail\w*|without)\b|n't\b", re.IGNORECASE)  # says it did not work out
+# What "done" may claim only if it was done (guard.Risk.kind), or if the screen says so.
+_CLAIMS = {"delete": re.compile(r"\b(?:deleted|removed|erased|trashed|thrown away|got rid of|(?:in|to) the (?:trash|bin))\b", re.IGNORECASE),
+           "send": re.compile(r"\b(?:sent|posted|published|submitted)\b", re.IGNORECASE), "money": re.compile(r"\b(?:bought|paid|purchased|ordered)\b", re.IGNORECASE)}
+# "play the first one": it has no name that could show up in what was done.
+_POINTS = re.compile(r"\b(?:it|this|that|them|these|those|ones?|first|second|third|last|next|top|links?|results?)\b", re.IGNORECASE)
+# Words of a goal that say what to do with the thing, not which thing.
+_PLAIN = {"remind", "reminder", "reminders", "please", "note", "list", "calendar", "that", "says", "with", "called", "named", "create", "make", "write", "todo", "this", "here"}
+
+
+def words_of(s: str) -> list[str]:
+    """Lower-case words. Calls: nothing."""
+    return re.findall(r"\w+", s.lower())
+
+
+@dataclass
+class Proof:
+    """The evidence collected during one task. Calls: nothing."""
+
+    goal: str
+    parts: list[str] = field(default_factory=list)  # what the goal asks for, from its words (intent.parts)
+    record: str = ""  # what the steps did and what the screen showed after them
+    kinds: set[str] = field(default_factory=set)  # what was done of the things that need a yes (guard.Risk.kind)
+    typed: str = ""  # typed and not entered yet
+    entered: str = ""  # the text that was typed and entered last
+    lost: str = ""  # the screen's words for a loss that "done" kept quiet about
+    told_enter: bool = False  # that a typed text still has to be entered
+
+    def did(self, arg: str, text: str) -> None:
+        """A step worked: remember what it was and what was seen after it. Calls: nothing."""
+        self.record = f"{self.record}\n{arg} {text}"[-20_000:]
+
+    def admits(self, text: str) -> bool:
+        """Does "done" say itself that it did not work out? Calls: nothing."""
+        return _ADMITS.search(text) is not None
+
+    def doubt(self, text: str, screen: ScreenContext, last: Any, worked: int, tried: bool) -> str | None:
+        """Is "done" true, as far as the screen can tell? None if so, else what to tell the model.
+        Calls: ScreenContext.switch_state."""
+        already = re.search(r"\balready\b", text, re.IGNORECASE)
+        wrong = screen.switch_state(self.goal)
+        if wrong is not None:
+            return f'Not done: {wrong[0].line()} is still {wrong[0].state}, and the goal needs it {wrong[1]}.'
+        said = " ".join(i.label for i in screen.items if not i.bar)
+        if _WON.search(text) and not re.search(r"\b(?:not|n't|lost|lose|draw|didn)", text, re.IGNORECASE) and (_LOST.search(said) or not _WON_SIGN.search(said)):
+            sign = _LOST.search(said)
+            return (f'Not true: the screen says "{sign.group(0)}", which is not a win. ' if sign else "Not shown: nothing on the screen says it was won. ") + (
+                "If it is over, say DONE with how it really ended. If there is another try, take it.")
+        lost = _LOST.search(said)
+        if lost and lost.group(0).lower() != "try again" and tried and not self.lost and not _ADMITS.search(text):
+            self.lost = lost.group(0)
+            return f'The screen says "{lost.group(0)}", so it ended without success. Tell the user that plainly in DONE.'
+        if last is not None and not last.ok:
+            return "Not done: the last action failed, so the goal is not reached yet. Try another way, or FAIL with the reason."
+        if not worked and not already:
+            return "Not done: nothing has been done yet. Take the first step."
+        here = next((i for i in screen.items if i.focused), None)
+        if self.typed and here is not None and here.kind == "field" and words_of(self.typed) == words_of(here.state.removeprefix("now")) and not self.told_enter:
+            self.told_enter = True  # once: a form that is only to be filled in is done like this
+            return f'Not done yet: "{self.typed[:60]}" is only typed into {here.line().split(" (")[0]}, not entered. [KEY:return] enters it, or the button for it.'
+        missing = "" if already else self._unproven(text, screen)
+        if missing:
+            return missing
+        if last is not None and not last.changed and not already:
+            return "Your last action changed nothing on the screen. If the goal is visibly reached, say which thing shows it; otherwise try another way."
+        return None
+
+    def _unproven(self, text: str, screen: ScreenContext) -> str:
+        """What "done" claims without a trace in what was done: something deleted, sent or paid (a mail was only selected, and
+        "deleted"), a part of the goal nothing was done for ("... and the sound is muted"), a file name that never showed up. "" when all
+        is accounted for. Calls: relevance."""
+        for kind, claim in _CLAIMS.items():
+            m = next((m for m in claim.finditer(text) if not re.search(r"\b(?:not|never|nothing|without|before|until|to be|will be|can be|\w+n[’']t)\b(?:\W+\w+){0,3}\W*$", text[: m.start()], re.IGNORECASE)), None)
+            if m and kind not in self.kinds and not claim.search(re.sub(r"recently deleted", "", self.record, flags=re.IGNORECASE)):
+                return f'Not true yet: no step so far did that ("{m.group(0)}"). ' + ("Selecting something is not deleting it. " if kind == "delete" else "") + "Do it now, with the button, menu or key for it."
+        for part in self.parts if len(self.parts) > 1 else []:
+            ws = [w for w in words_of(part) if len(w) > 2 and w not in _PLAIN]
+            if ws and not _POINTS.search(part) and not any(relevance(self.record, [w]) for w in ws):
+                return f'Not done yet: nothing was done for this part of the goal: "{part}". Do it now, and do not undo the rest.'
+        for name in (x.split()[-1] for x in FILE_NAME.findall(self.goal)):  # "to rome.png": its last word is surely part of the name
+            if name.lower() not in self.record.lower() and not screen.shows(name):
+                return f'Not shown: "{name}" is nowhere to be seen. Check what is really there.'
+        return ""
+
+    def reached(self, screen: ScreenContext, last: Any, clicked: str) -> str:
+        """What to say when the screen shows plainly that the goal is reached; "" when the model has to judge. Only when every word of the
+        goal is accounted for: something added ("remind me to buy stamps": it is on the list now), or something clicked. The model went on
+        after both, and ticked off the reminder it had just made. Calls: intent.clean."""
+        if len(self.parts) > 1 or last is None or not last.ok or not last.changed:
+            return ""
+        goal = intent.clean(self.goal).strip(" .!")
+        if self.entered and _ADDS.match(goal):
+            left = [w for w in words_of(goal) if w not in words_of(self.entered) and len(w) > 3 and w not in _PLAIN]
+            there = next((i for i in screen.items if not i.focused and i.kind not in FIELDS and words_of(i.label) == words_of(self.entered)), None)
+            return f"{there.label} is there now." if there is not None and not left else ""
+        m = _PRESSES.match(goal)
+        if m and clicked and words_of(m.group("what")) == words_of(clicked):
+            return f"I clicked {clicked}."
+        return ""
+
+    def thanked(self, screen: ScreenContext) -> bool:
+        """Did the page just say it took it ("Thank you! You are signed up.")? Then nobody has to look at a picture of it. Never for what only a picture shows: "well done" is not a solved puzzle. Calls: intent.needs_eyes."""
+        return not intent.needs_eyes(self.goal) and any(i.n not in screen._before and not i.bar and i.kind == "text" and _THANKS.search(i.label) for i in screen.items)
