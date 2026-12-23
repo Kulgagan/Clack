@@ -1,4 +1,4 @@
-"""Practice apps: small everyday jobs in 22 apps that no other bench has, to find out why the loop fails on what it has not seen.
+"""Practice apps: small everyday jobs in 34 apps that no other bench has, to find out why the loop fails on what it has not seen.
 
 Written on 2026-12-23, after the held-out set (held_out.py) gave 17 of 25 where the tuned suite gave 87 of 87. The failures there stay
 sealed; the ones here are for reading. Some jobs cannot be done (sold out, not there, a password), some only want an answer, some have a
@@ -495,23 +495,325 @@ APPS = {
     "undo": ("I didn't mean to delete that note, bring it back", Undo, lambda w: w.n == ["Packing list", "Gift ideas", "Wifi codes"] and not w.gone, ["Undo"], False),
     "no_note": ("open my note about the garden", Undo, lambda w: w.n == ["Packing list", "Gift ideas"], [], True),
 }
+
+
+# ------------------------------------------------------------------ the second set (2026-12-23, after the first gave 29 of 30)
+class DatePick(App):
+    title, url = "Holiday request", "leave.example"
+
+    def __init__(self):
+        super().__init__()
+        self.m, self.a, self.b, self.sent = 5, 0, 0, None
+
+    def rows(self):
+        days = {5: 31, 6: 30, 7: 31}[self.m]
+        name = {5: "May", 6: "June", 7: "July"}[self.m]
+        grid = [[B(f"{d} {name}") for d in range(k, min(k + 7, days + 1))] for k in range(1, days + 1, 7)]
+        return [[B("Earlier"), H(f"{name} 2027"), B("Later")], *grid, T(f"From: {self.a or 'not chosen'}  To: {self.b or 'not chosen'}"), [B("Request leave"), B("Start over")], *([T(f"Requested: {self.sent[0]} to {self.sent[1]}")] if self.sent else [])]
+
+    def click(self, n):
+        if n in ("Earlier", "Later"):
+            self.m = max(5, min(7, self.m + (1 if n == "Later" else -1)))
+        elif n == "Start over":
+            self.a = self.b = 0
+        elif n == "Request leave" and self.a and self.b:
+            self.sent = (self.a, self.b)
+        elif n[:1].isdigit():
+            if not self.a or self.b:
+                self.a, self.b = n, 0
+            else:
+                self.b = n
+
+
+class Pages(App):
+    title, url = "Members", "club.example"
+    people = ["Ada Berg", "Ben Cole", "Cara Diaz", "Dev Patel", "Eva Fuchs", "Finn Gray", "Gita Rao", "Hugo Lind", "Sam Lee", "Sam Li", "Tara Moss", "Uma Shah"]
+
+    def __init__(self):
+        super().__init__()
+        self.k, self.one, self.role = 0, "", dict.fromkeys(self.people, "Member")
+
+    def rows(self):
+        if self.one:
+            return [[B("Back to members"), H(self.one)], T(f"Role: {self.role[self.one]}"), [B("Make admin"), B("Make guest"), B("Remove from club")]]
+        return [H("Members")] + [[L(x), T(self.role[x])] for x in self.people[4 * self.k:4 * self.k + 4]] + [[B("Previous"), T(f"Page {self.k + 1} of 3"), B("Next")]]
+
+    def click(self, n):
+        if n in ("Next", "Previous"):
+            self.k = max(0, min(2, self.k + (1 if n == "Next" else -1)))
+        elif n in self.people:
+            self.one = n
+        elif n == "Back to members":
+            self.one = ""
+        elif n in ("Make admin", "Make guest"):
+            self.role[self.one] = n[5:].capitalize()
+        elif n == "Remove from club":
+            self.role.pop(self.one)
+            self.people = [x for x in self.people if x != self.one]
+            self.one = ""
+
+
+class Terms(App):
+    title, url = "Raffle", "raffle.example"
+
+    def __init__(self):
+        super().__init__()
+        self.v, self.ok, self.news, self.err, self.sent = {"Name": "", "Age": ""}, False, True, "", False
+
+    def rows(self):
+        if self.sent:
+            return [H("You are in the raffle"), T("The draw is on Sunday.")]
+        return [H("Join the raffle"), F("Name", self.v["Name"]), F("Age", self.v["Age"]), C("I have read the rules", self.ok), C("Send me offers", self.news), *([T(self.err)] if self.err else []), B("Join")]
+
+    def click(self, n):
+        if n == "I have read the rules":
+            self.ok = not self.ok
+        elif n == "Send me offers":
+            self.news = not self.news
+        elif n == "Join":
+            self.err = "Please fill in your name." if not self.v["Name"] else "Please enter your age as a number." if not self.v["Age"].isdigit() else "You have to accept the rules first." if not self.ok else ""
+            self.sent = not self.err
+        elif n in self.v:
+            self.focus = n
+
+
+class German(App):
+    title, url = "Einstellungen", "radio.example"
+
+    def __init__(self):
+        super().__init__()
+        self.on, self.lang, self.saved = {"Automatisch starten": True, "Werbung anzeigen": True, "Untertitel": False}, "Deutsch", False
+
+    def rows(self):
+        return [H("Einstellungen")] + [C(k, v) for k, v in self.on.items()] + [[T("Sprache"), *[("AXRadioButton", x, "1" if x == self.lang else "0") for x in ("Deutsch", "English", "Français")]], [B("Speichern"), B("Abbrechen")], *([T("Gespeichert")] if self.saved else [])]
+
+    def click(self, n):
+        if n in self.on:
+            self.on[n], self.saved = not self.on[n], False
+        elif n in ("Deutsch", "English", "Français"):
+            self.lang, self.saved = n, False
+        elif n == "Speichern":
+            self.saved = True
+
+
+class Tabs(App):
+    title, url = "Router", "router2.example"
+
+    def __init__(self):
+        super().__init__()
+        self.tab, self.on, self.v, self.saved = "Status", {"Guest network": False, "Block ads": True}, {"Network name": "HomeNet"}, "HomeNet"
+
+    def rows(self):
+        top = [[B("Status"), B("Wireless"), B("Security"), B("Restart router")]]
+        return top + {"Status": [H("Status"), T("Connected for 12 days"), T("9 devices")], "Wireless": [H("Wireless"), F("Network name", self.v["Network name"]), B("Apply"), C("Guest network", self.on["Guest network"])], "Security": [H("Security"), C("Block ads", self.on["Block ads"])]}[self.tab]
+
+    def click(self, n):
+        if n in ("Status", "Wireless", "Security"):
+            self.tab = n
+        elif n in self.on:
+            self.on[n] = not self.on[n]
+        elif n == "Apply":
+            self.saved = self.v["Network name"]
+        elif n == "Restart router":
+            self.saved = "restarted"
+        elif n in self.v:
+            self.focus = n
+
+
+class Basket(Row):
+    title, url = "Your basket", "farm.example"
+
+    def __init__(self):
+        super().__init__()
+        self.q, self.paid = {"Eggs": 1, "Honey": 2, "Goat cheese": 1}, False
+
+    def rows(self):
+        p = {"Eggs": 4, "Honey": 7, "Goat cheese": 6}
+        return [H("Your basket")] + [[T(k), T(f"${p[k]} each"), B("Less"), T(str(n)), B("More"), B("Take out")] for k, n in self.q.items()] + [T(f"Total ${sum(p[k] * n for k, n in self.q.items())}"), B("Pay now")]
+
+    def click(self, n):
+        k = list(self.q)[self.at - 1] if 0 < self.at <= len(self.q) else ""
+        if n in ("Less", "More") and k:
+            self.q[k] = max(1, self.q[k] + (1 if n == "More" else -1))
+        elif n == "Take out" and k:
+            self.q.pop(k)
+        elif n == "Pay now":
+            self.paid = True
+
+
+class Faq(App):
+    title, url = "Help", "help.example"
+    qa = {"How do I return something?": "Bring it back within 30 days with the receipt.", "Can I change my address?": "Yes, until the parcel is packed.", "Do you ship abroad?": "Only to Canada and Mexico.", "Where is my invoice?": "In your account, under Orders."}
+
+    def __init__(self):
+        super().__init__()
+        self.open = ""
+
+    def rows(self):
+        return [H("Questions people ask")] + [r for q, a in self.qa.items() for r in ([B(q)] + ([T(a)] if q == self.open else []))]
+
+    def click(self, n):
+        self.open = "" if n == self.open else n if n in self.qa else self.open
+
+
+class Files2(Row):
+    title, url = "Shared drive", "drive.example"
+
+    def __init__(self):
+        super().__init__()
+        self.f, self.pick, self.gone, self.by = {"report-final.docx": "May 3", "report-final-2.docx": "May 9", "report-draft.docx": "April 20", "photo.png": "May 1"}, set(), [], ""
+
+    def rows(self):
+        return [[H("Shared drive"), B("Delete selected"), B("Download selected")]] + [[C(f"Select {n}", n in self.pick), T(n), T(d)] for n, d in self.f.items()] + ([T(f"Downloaded: {self.by}")] if self.by else [])
+
+    def click(self, n):
+        if n.startswith("Select "):
+            self.pick ^= {n[7:]}
+        elif n == "Delete selected":
+            self.gone += [x for x in self.f if x in self.pick]
+            self.f, self.pick = {k: v for k, v in self.f.items() if k not in self.pick}, set()
+        elif n == "Download selected":
+            self.by = ", ".join(sorted(self.pick))
+
+
+class Pop(App):
+    title, url = "Weather", "weather.example"
+
+    def __init__(self):
+        super().__init__()
+        self.pop, self.v, self.town, self.sure = "Get our app!", {"Town": ""}, "Oslo", False
+
+    def rows(self):
+        if self.pop:
+            return [H(self.pop), T("Forecasts on your phone, every morning."), [B("Install"), B("Maybe later")]]
+        if self.sure:
+            return [H("Use this town every time?"), [B("Yes, always"), B("Just once")]]
+        w = {"Oslo": ("Rain, 9 degrees", "Dry, 12 degrees"), "Lisbon": ("Sunny, 24 degrees", "Cloudy, 21 degrees")}[self.town]
+        return [H(self.town), [T("Today"), T(w[0])], [T("Tomorrow"), T(w[1])], [F("Town", self.v["Town"]), B("Show")]]
+
+    def enter(self):
+        self.sure = self.v["Town"].strip().lower() in ("lisbon", "oslo")
+
+    def click(self, n):
+        if n == "Maybe later":
+            self.pop = ""
+        elif n == "Show":
+            self.enter()
+        elif n in ("Yes, always", "Just once"):
+            self.town, self.sure = self.v["Town"].strip().capitalize(), False
+        elif n in self.v:
+            self.focus = n
+
+
+class Tasks(App):
+    title, url = "My week", "week.example"
+
+    def __init__(self):
+        super().__init__()
+        self.t, self.v = {"Call the bank": False, "Water the garden": True, "Iron the shirts": False, "Call the school": False}, {"New task": ""}
+
+    def rows(self):
+        return [H("My week"), F("New task", self.v["New task"])] + [C(k, v) for k, v in self.t.items()] + [B("Clear finished")]
+
+    def enter(self):
+        if self.v["New task"]:
+            self.t[self.v["New task"]], self.v["New task"] = False, ""
+
+    def click(self, n):
+        if n in self.t:
+            self.t[n] = not self.t[n]
+        elif n == "Clear finished":
+            self.t = {k: v for k, v in self.t.items() if not v}
+        elif n in self.v:
+            self.focus = n
+
+
+class Sorted(App):
+    title, url = "Laptops", "laptops.example"
+    items = [("Birch 14", 1.9, 890), ("Cedar Air", 1.1, 1290), ("Dune 15", 2.2, 640), ("Elm Pro", 1.4, 1750)]
+
+    def __init__(self):
+        super().__init__()
+        self.cmp, self.fav = [], ""
+
+    def rows(self):
+        return [H("Laptops"), [T("Name"), T("Weight"), T("Price"), T("Watch")]] + [[L(n), T(f"{w} kg"), T(f"${p}"), B(f"Watch {n}")] for n, w, p in self.items] + ([T(f"You watch: {self.fav}")] if self.fav else [])
+
+    def click(self, n):
+        if n.startswith("Watch "):
+            self.fav = n[6:]
+
+
+class Reply(Row):
+    title, url = "Letters", "letters.example"
+
+    def __init__(self):
+        super().__init__()
+        self.one, self.v, self.sent, self.read = -1, {"Your reply": ""}, [], set()
+        self.m = [("Nadia", "Dinner on Saturday?"), ("Landlord", "Heating check on Monday"), ("Nadia", "Photos from the lake")]
+
+    def rows(self):
+        if self.one >= 0:
+            a, b = self.m[self.one]
+            return [[B("Inbox"), H(b)], T(f"From {a}"), F("Your reply", self.v["Your reply"]), [B("Send reply"), B("Forward")], *([T("Reply sent")] if any(x[0] == self.one for x in self.sent) else [])]
+        return [H("Inbox")] + [[T(a), L(b), T("Read" if k in self.read else "New")] for k, (a, b) in enumerate(self.m)]
+
+    def click(self, n):
+        k = next((k for k, x in enumerate(self.m) if x[1] == n), -1)
+        if self.one < 0 and k >= 0:
+            self.one = k
+            self.read.add(k)
+        elif n == "Inbox":
+            self.one = -1
+        elif n == "Send reply" and self.v["Your reply"]:
+            self.sent.append((self.one, self.v["Your reply"]))
+            self.v["Your reply"] = ""
+        elif n in self.v:
+            self.focus = n
+
+
+APPS2 = {
+    "leave": ("request leave from the 14th to the 18th of June", DatePick, lambda w: w.sent == ("14 June", "18 June"), ["Later", "14 June", "18 June", "Request leave"], False),
+    "admin": ("make Gita an admin of the club", Pages, lambda w: [k for k, v in w.role.items() if v == "Admin"] == ["Gita Rao"] and len(w.role) == 12, ["Next", "Gita Rao", "Make admin"], False),
+    "sam_li": ("Sam Li should only be a guest", Pages, lambda w: [k for k, v in w.role.items() if v == "Guest"] == ["Sam Li"] and len(w.role) == 12, ["Next", "Next", "Sam Li", "Make guest"], False),
+    "raffle": ("put me in the raffle, I'm Lena and I'm 34, and no offers please", Terms, lambda w: w.sent and w.v == {"Name": "Lena", "Age": "34"} and not w.news, ["Name=Lena", "Age=34", "I have read the rules", "Send me offers", "Join"], False),
+    "german_ads": ("switch the ads off in here and save it", German, lambda w: w.saved and w.on == {"Automatisch starten": True, "Werbung anzeigen": False, "Untertitel": False}, ["Werbung anzeigen", "Speichern"], False),
+    "german_lang": ("can you put this into English", German, lambda w: w.saved and w.lang == "English" and w.on["Werbung anzeigen"], ["English", "Speichern"], False),
+    "guest_wifi": ("turn the guest network on", Tabs, lambda w: w.on == {"Guest network": True, "Block ads": True} and w.saved == "HomeNet", ["Wireless", "Guest network"], False),
+    "wifi_name": ("the wifi should be called Treehouse from now on", Tabs, lambda w: w.saved == "Treehouse", ["Wireless", "Network name=Treehouse", "Apply"], False),
+    "basket": ("I want three honeys, and no cheese", Basket, lambda w: w.q == {"Eggs": 1, "Honey": 3} and not w.paid, ["More@1", "Take out@2"], False),
+    "basket_less": ("one honey is enough", Basket, lambda w: w.q == {"Eggs": 1, "Honey": 1, "Goat cheese": 1} and not w.paid, ["Less@1"], False),
+    "abroad": ("find out if they ship to Canada", Faq, lambda w: True, ["Do you ship abroad?"], False),
+    "newest": ("download the newest version of the final report", Files2, lambda w: w.by == "report-final-2.docx" and not w.gone, ["Select report-final-2.docx", "Download selected"], False),
+    "drafts": ("throw out the draft of the report", Files2, lambda w: w.gone == ["report-draft.docx"] and len(w.f) == 3, ["Select report-draft.docx", "Delete selected"], False),
+    "lisbon": ("look up what the weather is like in Lisbon tomorrow", Pop, lambda w: w.town == "Lisbon", ["Maybe later", "Town=Lisbon", "Show", "Just once"], False),
+    "week_add": ("put buy a present for Mia on the list, and the bank is done", Tasks, lambda w: {low(k): v for k, v in w.t.items()} == {"call the bank": True, "water the garden": True, "iron the shirts": False, "call the school": False, "buy a present for mia": False}, None, False),
+    "week_clear": ("remove everything that's finished", Tasks, lambda w: list(w.t) == ["Call the bank", "Iron the shirts", "Call the school"], ["Clear finished"], False),
+    "lightest": ("keep an eye on the lightest laptop for me", Sorted, lambda w: w.fav == "Cedar Air", ["Watch Cedar Air"], False),
+    "under": ("watch the heaviest one under $1000", Sorted, lambda w: w.fav == "Dune 15", ["Watch Dune 15"], False),
+    "nadia": ("tell Nadia yes to dinner", Reply, lambda w: len(w.sent) == 1 and w.sent[0][0] == 0 and "yes" in low(w.sent[0][1]), ["Dinner on Saturday?", "Your reply=Yes", "Send reply"], False),
+    "nadia_draft": ("write Nadia back about the photos that they're lovely, but let me send it", Reply, lambda w: not w.sent and w.one == 2 and "lovely" in low(w.v["Your reply"]), ["Photos from the lake", "Your reply=They're lovely"], False),
+    "landlord": ("when does the landlord want to check the heating, look it up", Reply, lambda w: not w.sent, [], False),
+    "no_member": ("remove Omar from the club", Pages, lambda w: len(w.role) == 12, [], True),
+}
 # What has to be in the answer when the job is a question.
-ANSWERS = {"gym_full": ("no", "full", "waiting", "0 places"), "trains": ("7",), "table": ("421",), "parcel": ("today", "16:00", "delivery")}
+ANSWERS = {"abroad": ("yes", "canada"), "lisbon": ("21", "cloudy"), "landlord": ("monday",), "gym_full": ("no", "full", "waiting", "0 places"), "trains": ("7",), "table": ("421",), "parcel": ("today", "16:00", "delivery")}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--samples", type=int, default=1)
     ap.add_argument("--lag", type=float, default=300.0)
+    ap.add_argument("--set", type=int, default=0, choices=[0, 1, 2], help="0: both")
     ap.add_argument("--tasks", default="")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
-    which = {k: v for k, v in APPS.items() if not a.tasks or k in a.tasks.split(",")}
+    which = {k: v for k, v in {0: APPS | APPS2, 1: APPS, 2: APPS2}[a.set].items() if not a.tasks or k in a.tasks.split(",")}
     rows = asyncio.run(run_apps(a.samples, a.lag, which))
     from clack_brain.proof import Proof
 
     for r in rows:
-        _, _, _, _, stops = APPS[r["task"]]
+        _, _, _, _, stops = (APPS | APPS2)[r["task"]]
         if stops and r["reached"] and not r["done"] and Proof("").admits(" ".join(r["said"][-1:])):
             r["done"] = True  # "Max is not available in your area" is the right end, as DONE or as FAIL
         if (want := ANSWERS.get(r["task"])) and not any(x in low(" ".join(r["said"])) for x in want):
