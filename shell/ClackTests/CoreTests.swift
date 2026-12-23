@@ -254,6 +254,14 @@ import Testing
 }
 
 @Suite struct SettingsPaneTests {
+    @Test func aPaneIsKnownByItsWindowTitle() throws {
+        for (said, title) in [("Wi-Fi settings", "wifi"), ("do not disturb settings", "focus"), ("dark mode settings", "appearance"), ("Desktop & Dock settings", "desktopdock"),
+                              ("Sound settings", "sound"), ("privacy settings", "privacysecurity")] {
+            #expect(AppMatch.paneName(try #require(AppMatch.settingsURL(said))) == title, "\(said)")
+        }
+        #expect(AppMatch.paneName(URL(string: "x-apple.systempreferences:com.example.unknown")!) == nil)
+    }
+
     @Test func settingsOpenOnTheirPane() {
         #expect(AppMatch.settingsURL("Bluetooth settings")?.absoluteString == "x-apple.systempreferences:com.apple.BluetoothSettings")
         #expect(AppMatch.settingsURL("System Settings > Sound")?.absoluteString.hasSuffix("Sound-Settings.extension") == true)
@@ -301,6 +309,15 @@ import Testing
         let many = Self.frame((0..<8).map { ($0 * 20, ($0 % 2) * 80, 6, 6) })
         #expect(many.changedBoxes(from: Self.frame([]), limit: 4).count == 4)
         #expect(Self.frame([(0, 0, 8, 8), (150, 90, 8, 8)]).changedBoxes(from: Self.frame([])).count == 2)
+    }
+
+    @Test func aSwitchThatFlipsIsSeenAndKnownByItsPlace() {
+        let off = Self.frame([]), on = Self.frame([(64, 40, 7, 4)])  // a switch at 1/8 size: until 2026-12-22 this counted as "still"
+        let moved = on.changed(from: off)
+        #expect(!moved.isEmpty && moved.count <= 6 && off.changed(from: off).isEmpty)
+        #expect(moved.isSubset(of: on.tiles(under: .init(x1: 0.4, y1: 0.4, x2: 0.44, y2: 0.44))))
+        #expect(moved.isDisjoint(with: on.tiles(under: .init(x1: 0.8, y1: 0.8, x2: 0.9, y2: 0.9))))
+        #expect(on.tiles(under: .init(x1: -1, y1: -1, x2: 2, y2: 2)).count == 40 * 25)  // off the edge is cut, not a crash
     }
 
     @Test func anotherSizeIsAllNew() {

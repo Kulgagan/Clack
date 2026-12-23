@@ -3,7 +3,7 @@
 //
 // Calls: EventKit (EKEventStore: events with repeats expanded, incomplete reminders), NSWorkspace (open apps
 //     and URLs, the frontmost app), CGWindowList (wait for the app's window), InputSynth.key (Calendar's
-//     view shortcuts), ScreenReader.look,
+//     view shortcuts), ScreenReader.begin / opened,
 //     AppMatch (Core/AppMatch.swift).
 // Needs: Calendars / Reminders full access (asked on first use; Info.plist usage strings), Accessibility
 //     and Screen Recording (the on-screen read after opening an app). Nothing here changes the user's data.
@@ -103,8 +103,9 @@ actor QuickActions {
     // MARK: - opening an app or website
 
     /// Open the target, wait until it is in front with a window, switch Calendar to the asked view and day,
-    /// then read what is on screen now (ScreenReader.look; no image).
-    /// Calls: resolve, NSWorkspace.openApplication / open, waitForFront, waitForWindow, showCalendarDay, ScreenReader.look.
+    /// then read the screen once it shows what was asked for (ScreenReader.opened; no image). That matters most when the app
+    /// was in front already: a look right away used to return the old page.
+    /// Calls: resolve, NSWorkspace.openApplication / open, waitForFront, waitForWindow, showCalendarDay, shows, ScreenReader.
     /// Needs: Accessibility and Screen Recording for the read (it comes back empty without them).
     private func open(_ r: ActionRequest) async -> ScreenLook {
         /// Calls: nothing.
@@ -112,6 +113,11 @@ actor QuickActions {
         let target = (r.target ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard let dest = resolve(target) else { return failed("not_found") }
         let wasFront = await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0 }
+        // The screen before, so that what is there already is not taken for what was asked for.
+        if let display = AppWindow.display(pid: wasFront) ?? Displays.forTurn() {
+            await reader.begin(r.requestId, display: display)
+            await reader.ready(target: nil, at: nil, again: false)
+        }
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.activates = true
         let app: NSRunningApplication
@@ -131,17 +137,32 @@ actor QuickActions {
         let pid = app.processIdentifier
         let alreadyThere = pid == wasFront && Self.hasWindow(pid: pid)
         if !alreadyThere {
-            await waitForFront(pid: pid, timeout: 3.0)
-            await waitForWindow(pid: pid, timeout: 2.0)
+            await waitForFront(pid: pid, timeout: 6.0)
+            await waitForWindow(pid: pid, timeout: 4.0)
         }
         if app.bundleIdentifier == "com.apple.iCal", let view = r.view, !view.isEmpty {
             await showCalendarDay(pid: pid, view: view, day: r.day ?? "")
         }
         var look = r
         look.withText = true
-        // The opening animation, or a page loading: read once it stops moving.
-        if case .web = dest { look.settleMs = max(r.settleMs ?? 0, 2500) } else { look.settleMs = max(r.settleMs ?? 0, 1200) }
-        return await reader.look(look)
+        let want = Self.shows(dest)
+        return await reader.opened(look, newWindow: !alreadyThere || want != nil) { f in
+            guard f.pid == pid, !f.busy, Self.hasWindow(pid: pid) else { return false }
+            return want?(f) ?? true
+        }
+    }
+
+    /// How to tell that the front window shows the page that was asked for, nil for a plain app (being in front is all).
+    /// A settings page has its name as the window's title (in English; in other languages any new title counts, by the
+    /// signs); a website its address. Calls: AppMatch.paneName.
+    private static func shows(_ dest: Target) -> (@Sendable (ScreenReader.Facts) -> Bool?)? {
+        guard case .web(let url) = dest else { return nil }
+        if url.scheme == "x-apple.systempreferences" {
+            guard Locale.preferredLanguages.first?.hasPrefix("en") ?? true, let name = AppMatch.paneName(url) else { return { _ in nil } }
+            return { LabelMatch.key($0.title).filter { $0 != " " }.contains(name) }
+        }
+        let host = (url.host ?? "").replacingOccurrences(of: "www.", with: "")
+        return { f in f.pageAddress.isEmpty ? nil : (URL(string: f.pageAddress)?.host ?? "").contains(host) }
     }
 
     /// An app bundle or a website to open.

@@ -62,6 +62,18 @@ public enum AppMatch {
         return panes[name].flatMap { URL(string: "x-apple.systempreferences:\($0)") }
     }
 
+    /// What a pane's window is called, reduced to letters and digits: "Wi-Fi" -> "wifi". The longest key for its bundle id
+    /// ("donotdisturb" and "focus" both open Focus) would be wrong, so the few with two names are listed. nil for a pane
+    /// that is not known. Calls: nothing.
+    public static func paneName(_ url: URL) -> String? {
+        let id = url.absoluteString.replacingOccurrences(of: "x-apple.systempreferences:", with: "")
+        let known = ["com.apple.Focus-Settings.extension": "focus", "com.apple.Appearance-Settings.extension": "appearance",
+                     "com.apple.Desktop-Settings.extension": "desktopdock", "com.apple.Displays-Settings.extension": "displays",
+                     "com.apple.settings.PrivacySecurity.extension": "privacysecurity", "com.apple.LoginItems-Settings.extension": "loginitems",
+                     "com.apple.Siri-Settings.extension": "siri", "com.apple.Touch-ID-Settings.extension": "touchid"]
+        return known[id] ?? panes.first { $0.value == id }?.key
+    }
+
     /// A name reduced to lowercase letters and digits, without "the", "my", "app" or ".app":
     /// "my System Settings app" -> "systemsettings". Calls: nothing. Needs: nothing.
     public static func key(_ name: String) -> String {

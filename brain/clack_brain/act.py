@@ -102,8 +102,6 @@ _JUST_A_SWITCH = re.compile(r"^(?:please )?(?:turn|switch|enable|disable)\b(?:(?
 STEP_TAGS = {"OPEN", "CLICK", "DOUBLECLICK", "RIGHTCLICK", "DRAG", "SCROLL", "TYPE", "ENTER", "KEY", "KEYS", "MENU", "FIND", "WAIT", "LOOK", "NOTE", "WORDS", "DONE", "ASK", "FAIL"}
 PROMPT = (Path(__file__).parent / "prompt" / "act_prompt.md").read_text().strip()
 ASK_TIMEOUT_S = 90.0  # a permission question nobody answers is a no
-# How long a look may wait for the screen to react and then stop moving (ms). It ends as soon as it has.
-SETTLE = {"CLICK": 900, "DOUBLECLICK": 1500, "RIGHTCLICK": 700, "DRAG": 700, "SCROLL": 350, "TYPE": 350, "ENTER": 2200, "KEY": 900, "KEYS": 1200, "MENU": 1000}
 SCROLL_KEYS = {"top": "cmd+up", "bottom": "cmd+down"}
 
 
@@ -136,6 +134,7 @@ class ActLoop:
     recent: str = ""  # the last exchange, for "that one" and "do it again"
     pointed: tuple[float, float, float, float] | None = None  # what they circled or pointed at, in display points
     screen: ScreenContext = field(default_factory=ScreenContext)
+    acted: str = ""  # the last drive.action's id: what the next look waits for (Core/Reaction.swift)
     done_log: list[str] = field(default_factory=list)
     steps: int = 0
     worked: int = 0  # steps that visibly did something
@@ -236,6 +235,7 @@ class ActLoop:
                 if name and self.screen.app != "Finder" and not self.screen.shows(name.group(0)):
                     last = await self._open("Finder")  # files live there; the model looked through the open app's menus first
                     self._log("OPEN", "Finder", last)
+            self.last = last
             done = await self._switch()
             if done:
                 return done
@@ -244,8 +244,7 @@ class ActLoop:
             await eng.rollback(conv, base)
             if intent.is_long(self.goal):
                 self.want_look = "start"
-            self.last = last
-            frag = await self._start(last)
+            frag = await self._start(self.last)
             read = 0
             replies = 0
             while self.steps - self.fresh < (MAX_STEPS_DEEP if self.deep else MAX_STEPS) and replies < MAX_STEPS_ALL and not self.stopped():
@@ -433,6 +432,8 @@ class ActLoop:
         elif self.trail[-2:] == [f"{name}:{arg}"] * 2 and not (self.last and self.last.changed):
             self.shake = True
             out = Outcome("You did exactly this twice and nothing changed. Do something else.", ok=False, changed=False)
+        elif self.screen.how == "nothing" and self.trail[-1:] == [f"{name}:{arg}"] and await self._came_late():
+            out = Outcome(f"Not done again: the first one worked after all, it only took long. {self.screen.changes()}")
         else:
             self.before_step = self.screen.state()
             self.moved, self.spot = [], ()
@@ -630,7 +631,7 @@ class ActLoop:
             out.append(self._progress())
         if self.done_log:
             out.append("Done so far: " + "; ".join(self.done_log[-12:]) + ".")
-        if last is not None and not last.ok:
+        if last is not None and (not last.ok or not last.changed):
             out.append(last.text.split("\n", 1)[0])
         hit = self._pointed_at()
         if hit is not None:
@@ -653,7 +654,7 @@ class ActLoop:
             return await self._end(f"{what} is already {want}.")
         if item.kind == "option" and want == "off":  # one of several: choosing another is what turns it off
             return ""
-        out = await self._step("CLICK", f"#{item.n}")
+        out = self.last = await self._step("CLICK", f"#{item.n}")
         self._log("CLICK", f"#{item.n}", out)
         now = self.screen.switch_for(self.goal)
         if self.stopped() or not out.ok or now is None or now[0].state != want:
@@ -739,11 +740,12 @@ class ActLoop:
         self.done_log.append(head[0].lower() + head[1:] if head else name)
 
     # ------------------------------------------------------------------ one step
-    async def _look(self, settle_ms: int = 0, menus: bool = False) -> bool:
-        """Look at the screen now. False if the shell could not. Calls: ShellRequests.ask, ScreenContext.look."""
+    async def _look(self, settle_ms: int = 0, menus: bool = False, after: str = "", expect: str = "", text: str = "") -> bool:
+        """Look at the screen. after: the action whose effect to wait for; expect, text: what that should be, which ends the
+        wait at once (protocol.ActionRequest). False if the shell could not. Calls: ShellRequests.ask, ScreenContext.look."""
         res = await self.requests.ask(P.ActionRequest(
             request_id=_id("look"), kind="controls", display_id=self.display_id, with_text=True, settle_ms=settle_ms,
-            with_menus=menus), timeout=6 + settle_ms / 1000)
+            with_menus=menus, after=after, expect=expect, expect_text=text), timeout=14 + settle_ms / 1000)
         if res.ok:
             self.screen.look(res)
             self.moved += self.screen.moved
@@ -759,7 +761,39 @@ class ActLoop:
             return Outcome(f"Could not open {name}: {why}.", ok=False, changed=False,
                            say=f"I couldn't find an app called {name}." if res.error == "not_found" else f"I couldn't open {name}.")
         self.screen.look(res)
-        return Outcome(f"Opened {name}.\n{self.screen.full()}", say="")
+        if self.screen.how == "nothing":
+            return Outcome(f"{name} was opened, but it is not on the screen yet. [WAIT:2], then look again.\n{self.screen.full()}", changed=False)
+        return Outcome(f"Opened {name}.{self._loading()}\n{self.screen.full()}", say="")
+
+    async def _came_late(self) -> bool:
+        """Before doing again what seemed to do nothing: has it had its effect by now, or does it within another full
+        wait? Doing it twice would undo it (a switch), or do it double (a note, a message). Calls: _look."""
+        await self._look(after=self.acted)
+        return self.screen.how in ("changed", "confirmed") and self.screen.changed
+
+    def _loading(self) -> str:
+        """Said when a page was still loading after the full wait, so that half a page is not taken for all of it. Calls: nothing."""
+        return " It is still loading, so this is not all of it yet: [WAIT:3] if what you need is missing." if self.screen.how == "loading" else ""
+
+    @staticmethod
+    def _expected(name: str, item: Item | None) -> str:
+        """The effect that shows an action worked, for the shell to look for; "" when there is no telling. Calls: nothing."""
+        if name == "CLICK" and item is not None:
+            return {"checkbox": "toggled", "switch": "toggled", "option": "chosen", "menu button": "menu", "menu": "menu", "link": "page",
+                    **{k: "focused" for k in FIELDS}}.get(item.kind, "")
+        return {"RIGHTCLICK": "menu", "TYPE": "text", "ENTER": "page"}.get(name, "")
+
+    def _went(self, did: str, expect: str, item: Item | None) -> tuple[str, bool]:
+        """What the model is told about an action, and whether it did anything: it worked, it is still loading, it did
+        something else than expected, or nothing happened. Calls: ScreenContext.changes."""
+        s = self.screen
+        if s.how == "nothing":
+            return f"{did}. Nothing happened: the screen is the same {s.waited_ms / 1000:.0f} seconds later.", False
+        short = ""
+        if s.how == "changed" and expect in ("toggled", "chosen") and item is not None:
+            now = next((i for i in s.items if i.n == item.n), None)
+            short = f" But {now.line()} did not change." if now is not None and now.state == item.state else ""
+        return f"{did}.{short}{self._loading()} {s.changes()}", s.changed or s.how == "confirmed"
 
     async def _step(self, name: str, arg: str) -> Outcome:
         """Do one action: find its target, ask first if it cannot be undone, do it, look again.
@@ -775,8 +809,8 @@ class ActLoop:
         if name == "WAIT":
             m = re.search(r"\d+(?:\.\d+)?", arg)
             await asyncio.sleep(min(5.0, float(m.group(0)) if m else 1.0))
-            await self._look(settle_ms=1000)
-            return Outcome("Waited. " + s.changes(), changed=s.changed)
+            await self._look(after=self.acted)
+            return Outcome(f"Waited.{self._loading()} " + s.changes(), changed=s.changed)
         if name == "TYPE" and re.fullmatch(r"#\d+", arg.strip()):
             name = "CLICK"  # a field and no text: go to it
         item = to = None
@@ -807,8 +841,10 @@ class ActLoop:
                 fields = "; ".join(i.line() for i in s.fields()[:6]) or "none here"
                 return Outcome(f"{num} is {'not on this screen' if f is None else 'no text field: ' + f.line()}. Text fields: {fields}.", ok=False, changed=False)
             if not f.focused:
-                await self._drive(P.DriveAction(request_id="", action="click", **self._aim(f)))
-                await self._look(settle_ms=150)  # it has the keyboard now, not whatever had it before
+                res = await self._drive(P.DriveAction(request_id="", action="click", **self._aim(f)), f)
+                await self._look(after=self.acted, expect="focused")  # it has the keyboard now, not whatever had it before
+                if not res.ok or s.focused is None or s.how == "nothing":
+                    return Outcome(f"Could not type into {f.line()}: {res.error or 'clicking it did not put the keyboard there'}. {s.changes()}", ok=False, changed=False)
             f = s.find(num) or f
             self.typed_into = 0
             if f.kind in ("field", "search field") and f.state.startswith("now"):  # "type X into #14" means X, not what was there plus X
@@ -858,7 +894,7 @@ class ActLoop:
         say = ""
         if name in ("CLICK", "DOUBLECLICK", "RIGHTCLICK"):
             action = {"CLICK": "press" if item.ax_id is not None else "click", "DOUBLECLICK": "double_click", "RIGHTCLICK": "right_click"}[name]
-            res = await self._drive(P.DriveAction(request_id="", action=action, **self._aim(item)))
+            res = await self._drive(P.DriveAction(request_id="", action=action, **self._aim(item)), item)
             self.selected = item.label if res.ok and not item.unnamed else self.selected
             did = {"CLICK": "Clicked", "DOUBLECLICK": "Double-clicked", "RIGHTCLICK": "Right-clicked"}[name] + f" {said}"
             say = f"{item.label.rstrip(' .,:;!?…')}." if name == "CLICK" and not item.unnamed and item.kind not in FIELDS and item.kind not in ("shape", "spot") and len(item.label) < 30 and not re.search(r"[@/_]|\d{3}|\w\.\w", item.label) else ""
@@ -891,6 +927,9 @@ class ActLoop:
             self.typed = arg if res.ok else self.typed
             self.typed_into = here.n if res.ok and here is not None else 0
             if name == "ENTER" and res.ok:
+                await self._look(after=self.acted, expect="text", text=arg)  # return is only pressed on what is really there
+                if s.how == "nothing":
+                    return Outcome(f"{did}, but it does not show anywhere, so return was not pressed. {s.changes()}", ok=False, changed=False)
                 res = await self._drive(P.DriveAction(request_id="", action="key", combo="return"))
                 did += " and pressed return"
                 self.typed = ""
@@ -913,13 +952,14 @@ class ActLoop:
             if name in ("TYPE", "ENTER"):
                 fields = [i.line() for i in s.fields()][:6]
                 why += ". Click one of these first: " + "; ".join(fields) if fields else ". There is no text field here. [KEYS:...] presses keys on the page itself"
-            await self._look(settle_ms=300)
+            await self._look()
             return Outcome(f"{did.replace('Clicked', 'Could not click').replace('Typed', 'Could not type')}: {why}. {s.changes()}"
                            if not did.startswith(("Scrolled", "Pressed", "Chose", "Dragged", "Double", "Right"))
                            else f"That did not work ({did.lower()}): {why}. {s.changes()}", ok=False, changed=False)
-        await self._look(settle_ms=SETTLE.get(name, 600))
-        text, changed = f"{did}. {s.changes()}", s.changed
-        if name == "TYPE" and not s.shows(arg):
+        expect = self._expected(name, item)
+        await self._look(after=self.acted, expect=expect, text=arg if expect == "text" else "")
+        text, changed = self._went(did, expect, item)
+        if name == "TYPE" and s.how != "confirmed" and not s.shows(arg):
             text += "\nThe text does not show on the screen, so it may not have gone in. Click the right field and type again."
             changed = False
         elif not changed and item is not None and item.state in ("on", "off") and name == "CLICK":
@@ -972,21 +1012,21 @@ class ActLoop:
             if not res.ok:
                 return Outcome(f"Could not press {t}: {res.error}.", ok=False, changed=False)
             if n == 0:
-                await self._look(settle_ms=500)
+                await self._look(after=self.acted)
                 if not s.changed and on_screen(parts):  # it only listens to its own keys
                     for i in on_screen(parts):
                         res = await self._drive(P.DriveAction(request_id="", action="press" if i.ax_id is not None else "click", **self._aim(i)))
                         if self.stopped() or not res.ok:
                             return Outcome(f"Could not press {i.label}: {res.error}.", ok=False, changed=False)
                     break
-        await self._look(settle_ms=SETTLE["KEYS"])
+        await self._look(after=self.acted)
         s._before, s._where = before, where  # one report for the whole run of keys
-        return Outcome(f"Pressed {' '.join(parts)} on the {'page' if s.page is not None else 'app'}. {s.changes()}", changed=s.changed)
+        return Outcome(f"Pressed {' '.join(parts)} on the {'page' if s.page is not None else 'app'}.{self._loading()} {s.changes()}", changed=s.changed)
 
     def _aim(self, i: Item) -> dict[str, Any]:
         """A target as the shell needs it to find it again. Calls: nothing."""
         x, y = i.center
-        return {"display_id": self.screen.display_id, "x": x, "y": y, "ax_id": i.ax_id, "role": i.role, "label": i.raw}
+        return {"display_id": self.screen.display_id, "x": x, "y": y, "ax_id": i.ax_id, "role": i.role, "label": i.raw, "was": i.state if i.state in ("on", "off") else None}
 
     async def _scroll(self, direction: str, item: Item | None) -> P.DriveResult:
         """Scroll most of a page (or of the list an item is in). Calls: _drive."""
@@ -1000,15 +1040,28 @@ class ActLoop:
         aim = self._aim(item) if item is not None else {"display_id": s.display_id, "x": w[0] + w[2] * 0.55, "y": w[1] + w[3] * 0.55}
         return await self._drive(P.DriveAction(request_id="", action="scroll", dx=dx, dy=dy, **aim))
 
-    async def _drive(self, msg: P.DriveAction) -> P.DriveResult:
-        """One action in the shell, with the brake armed (moving the mouse or Esc stops everything).
-        Calls: send(DriveSessionMsg), ShellRequests.ask."""
+    async def _drive(self, msg: P.DriveAction, item: Item | None = None) -> P.DriveResult:
+        """One action in the shell, with the brake armed (moving the mouse or Esc stops everything). The shell does nothing
+        when the window, the focus or the target (item) changed after the last look, for instance because the action before
+        took effect late: then Clack looks again, and does it only if all of that is still as the model read it.
+        Calls: send(DriveSessionMsg), ShellRequests.ask, _look."""
         if not self.driving:
             self.driving = True
             await self.send(P.DriveSessionMsg(active=True, job_id=self.turn_id))
         msg.request_id = _id("drv")
         msg.pid = self.screen.pid or None
-        return await self.requests.ask(msg, timeout=12 + len(msg.text or "") * 0.02)
+        res = await self.requests.ask(msg, timeout=12 + len(msg.text or "") * 0.02)
+        if not res.ok and res.error == "changed" and not self.stopped():
+            s = self.screen
+            read = ([i.line() for i in s.items if item is not None and i.n == item.n], s.window, s.focused and s.focused.frame)
+            await self._look()
+            now = ([i.line() for i in s.items if item is not None and i.n == item.n], s.window, s.focused and s.focused.frame)
+            if now != read:
+                return P.DriveResult(request_id=msg.request_id, ok=False, error="the screen changed just before that, so it was not done")
+            msg = msg.model_copy(update={"request_id": _id("drv"), "force": True, "pid": s.pid or None})
+            res = await self.requests.ask(msg, timeout=12 + len(msg.text or "") * 0.02)
+        self.acted = msg.request_id if res.ok else self.acted
+        return res
 
     async def _permit(self, risk: guard.Risk) -> bool:
         """Ask the user before something that cannot be undone. True if they allowed it. Nobody answering is a no.

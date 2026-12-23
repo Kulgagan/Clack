@@ -104,6 +104,31 @@ def _inside(p, f) -> bool:
     return f[0] <= p[0] <= f[0] + f[2] and f[1] <= p[1] <= f[1] + f[3]
 
 
+class _Bands:
+    """Things by height, so that a neighbour is looked for among the few on the same lines instead of among all of them:
+    a page with 900 things took 0.8 s to compare everything with everything, at every look. Calls: nothing."""
+
+    STEP = 40.0
+
+    def __init__(self, items=(), frame=lambda i: i.frame) -> None:
+        self.frame, self.rows, self.n = frame, {}, 0
+        for i in items:
+            self.add(i)
+
+    def add(self, i) -> None:
+        """Put a thing on every band it reaches into. Calls: nothing."""
+        f = self.frame(i)
+        for b in range(int(f[1] // self.STEP), int((f[1] + f[3]) // self.STEP) + 1):
+            self.rows.setdefault(b, []).append((self.n, i))
+        self.n += 1
+
+    def between(self, y1: float, y2: float) -> list:
+        """What reaches into the lines from y1 to y2, each once, in the order added (of two equally near things the first
+        one counts). Calls: nothing."""
+        found = {n: i for b in range(int(y1 // self.STEP), int(y2 // self.STEP) + 1) for n, i in self.rows.get(b, ())}
+        return [found[n] for n in sorted(found)]
+
+
 def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: list[float] | None = None,
           focused: P.FocusInfo | None = None) -> list[Item]:
     """Accessibility elements and lines of text as one list of things, top to bottom, not numbered yet.
@@ -112,6 +137,7 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
     if window:  # other windows, the menu bar and the Dock are not what the steps are about; open menus are elements
         lines = [t for t in lines if _inside((t.frame[0] + t.frame[2] / 2, t.frame[1] + t.frame[3] / 2), window)]
     big = 0.25 * window[2] * window[3] if window else 250_000
+    at = _Bands(lines, lambda t: t.frame)
     items: list[Item] = []
     for e in elements:
         kind = KINDS.get(e.role)
@@ -123,7 +149,7 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
         label, state = raw, ""
         f = tuple(e.frame)
         if not label and f[2] * f[3] < big:  # no name of its own: the words inside it
-            label = " ".join(t.text.strip() for t in lines if _inside((t.frame[0] + t.frame[2] / 2, t.frame[1] + t.frame[3] / 2), f))[:60]
+            label = " ".join(t.text.strip() for t in at.between(f[1], f[1] + f[3]) if _inside((t.frame[0] + t.frame[2] / 2, t.frame[1] + t.frame[3] / 2), f))[:60]
         if kind in ("checkbox", "switch", "option") and e.value in ("0", "1", "2"):
             state = {"0": "off", "1": "on", "2": "partly on"}[e.value]
         elif kind in FIELDS or kind in ("menu button", "slider"):
@@ -140,31 +166,39 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
     # one thing, one line: a row, its cell and its text all say "Appearance"
     items.sort(key=lambda i: _RANK.get(i.kind, 0))
     kept: list[Item] = []
+    bands = _Bands()
     for i in items:
         k = key(i.label)
-        if k and any(_overlap(i.frame, o.frame) and (key(o.label) == k or (i.kind == "text" and k in key(o.label))) for o in kept):
+        if k and any(_overlap(i.frame, o.frame) and (key(o.label) == k or (i.kind == "text" and k in key(o.label))) for o in bands.between(i.frame[1], i.frame[1] + i.frame[3])):
             continue
         kept.append(i)
+        bands.add(i)
     for i in kept:
         if focused is not None and focused.frame and i.kind in FIELDS and all(abs(a - b) < 3 for a, b in zip(i.frame, focused.frame)):
             i.focused = True
             if focused.value and not i.state and focused.value != i.label:
                 i.state = _now(focused.value.strip())
         if i.kind in FIELDS and not i.label:
-            i.near = _near(i, kept)
+            i.near = _near(i, _around(bands, i))
             i.label = i.kind
     names: dict[tuple[str, str], int] = {}
     for i in kept:
         names[(i.kind, key(i.label))] = names.get((i.kind, key(i.label)), 0) + 1
+    repeated = {k for (_, k), n in names.items() if n > 1}
     for i in kept:
         if i.unnamed or names[(i.kind, key(i.label))] > 1:
-            i.near = i.near or _near(i, kept, {k for (_, k), n in names.items() if n > 1})
+            i.near = i.near or _near(i, _around(bands, i), repeated)
     values = [i for i in kept if i.kind in ("text", "cell") and _VALUE.match(i.label)]
     if len(values) > 1:  # several prices or counts: a list read line by line gives all the names, then all the prices
         for i in values:
-            i.near = _owner(i, [o for o in kept if o.label and not o.unnamed and re.search(r"[^\W\d]{2}", o.label) and not _VALUE.match(o.label)]) or i.near
+            i.near = _owner(i, [o for o in _around(bands, i, 260) if o.label and not o.unnamed and re.search(r"[^\W\d]{2}", o.label) and not _VALUE.match(o.label)]) or i.near
     kept.sort(key=lambda i: (round(i.center[1] / 10), i.frame[0]))
     return kept
+
+
+def _around(bands: _Bands, i: Item, above: float = 80) -> list[Item]:
+    """What is on the same lines as a thing or up to `above` points over it, in the order of the list. Calls: _Bands.between."""
+    return bands.between(i.frame[1] - above, i.frame[1] + i.frame[3] + 20)
 
 
 _VALUE = re.compile(r"^\W*(?:from |now |usd |us)?[$€£¥₹]?\s*\d[\d.,:]*\s*(?:[%$€£¥₹]|stars?|kr|usd|eur)?\W*$", re.IGNORECASE)
@@ -246,6 +280,9 @@ class ScreenContext:
     below: list[str] = field(default_factory=list)  # further down, out of sight
     page: tuple | None = None  # where the web page is, in a browser
     focused: P.FocusInfo | None = None
+    how: str = ""  # how the last action went (protocol.ActionResult.outcome)
+    waited_ms: int = 0
+    cut: str = ""  # why the controls are not all of them, "" when they are
     _numbers: dict[tuple, int] = field(default_factory=dict)
     _before: dict[int, str] = field(default_factory=dict)
     _where: tuple = ()
@@ -263,6 +300,7 @@ class ScreenContext:
         self.window, self.window_frame = res.window_title, res.window_frame
         self.display_id = res.display_id if res.display_id is not None else self.display_id
         self.focused = res.focused
+        self.how, self.waited_ms, self.cut = res.outcome, res.waited_ms or 0, res.cut
         if res.menus or self._where[0] != self.app:
             self.menus = res.menus
         self.items = merge(res.elements, res.screen_text, res.window_frame, res.focused)

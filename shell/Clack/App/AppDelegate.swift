@@ -80,8 +80,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Permissions.allGranted || !UserDefaults.standard.bool(forKey: "onboarded") { showOnboarding() }
     }
 
-    /// Stop the brain process on quit. Calls: BrainProcess.stop. Needs: nothing.
+    /// Stop the brain process on quit, and put back what was set in other apps. Calls: BrainProcess.stop,
+    /// WebAccessibility.restore. Needs: nothing.
     func applicationWillTerminate(_ notification: Notification) {
+        WebAccessibility.restore()
         brain.stop()
     }
 

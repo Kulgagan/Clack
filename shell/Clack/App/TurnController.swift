@@ -214,10 +214,10 @@ final class TurnController {
     private func captureScreen(for t: ShellTurn, shot started: Task<ScreenCapture.Shot, Error>? = nil) {
         let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
         axQueue.async { [weak self] in
-            let (els, refs) = AXSnapshot.capture(pid: pid, display: t.display)
+            let tree = AXSnapshot.capture(pid: pid, display: t.display)
             DispatchQueue.main.async {
-                self?.lastAXRefs = refs
-                self?.client.send(TurnAXSnapshot(turnId: t.id, elements: els))
+                self?.lastAXRefs = tree.refs
+                self?.client.send(TurnAXSnapshot(turnId: t.id, elements: tree.elements))
             }
         }
         let client = self.client, reader = self.reader

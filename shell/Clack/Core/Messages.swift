@@ -358,9 +358,14 @@ public struct ActionResult: ShellMessage, Codable, Sendable { public static let 
     public var moved: [[Double]]?
     /// Named things further down the window, out of sight ("AXButton Send"): reached by scrolling.
     public var below: [String]?
+    /// How the action asked about (ActionRequest.after) went (Core/Reaction.swift), how long that took, and what reacted.
+    public var outcome: ReactionOutcome?; public var waitedMs: Int?; public var signs: [String]?
+    /// Why `elements` is not all there is ("count", "time", "depth", "no answer"); nil when it is.
+    public var cut: String?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", ok, items, app, windowTitle = "window_title", elements, screenText = "screen_text", error
         case windowFrame = "window_frame", menus, focused, readMs = "read_ms", displayId = "display_id", image, imageFrame = "image_frame", moved, below
+        case outcome, waitedMs = "waited_ms", signs, cut
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, ok: Bool = true, items: [DataItem] = [], app: FrontApp = FrontApp(), windowTitle: String = "",
@@ -483,8 +488,11 @@ public struct DriveAction: Codable, Sendable { public var requestId: String; pub
     public var toX: Double?; public var toY: Double?; public var toAxId: Int?; public var toRole: String?; public var toLabel: String?
     public var text: String?; public var combo: String?; public var path: String?
     public var dx: Double?; public var dy: Double?; public var pid: Int32?
+    /// The target's state as the brain saw it ("on", "off"): another one by now means nothing is done ("changed"),
+    /// unless `force` (the brain has looked again).
+    public var was: String?; public var force: Bool?
     enum CodingKeys: String, CodingKey { case requestId = "request_id", action, displayId = "display_id", x, y, axId = "ax_id", role, label
-        case toX = "to_x", toY = "to_y", toAxId = "to_ax_id", toRole = "to_role", toLabel = "to_label", text, combo, path, dx, dy, pid }
+        case toX = "to_x", toY = "to_y", toAxId = "to_ax_id", toRole = "to_role", toLabel = "to_label", text, combo, path, dx, dy, pid, was, force }
 }
 /// Brain -> shell: a quick action inside a talk turn (brain/clack_brain/actions.py): open an app or website,
 /// read the calendar or reminders (Control/QuickActions.swift), or read the front window's controls for a reply
@@ -495,9 +503,13 @@ public struct ActionRequest: Codable, Sendable {
     public var displayId: UInt32?; public var withText: Bool?
     /// open: the browser to open a website in. Looks at the screen: wait this long for it to settle; menus too.
     public var withApp: String?; public var settleMs: Int?; public var withMenus: Bool?; public var withImage: Bool?
+    /// The drive.action whose effect to wait for, and what that should be: toggled, chosen, focused, text (expectText in
+    /// the focused field), menu, page. See brain/clack_brain/protocol.py.
+    public var after: String?; public var expect: String?; public var expectText: String?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", kind, target, start, end, view, day, displayId = "display_id", withText = "with_text"
         case withApp = "with_app", settleMs = "settle_ms", withMenus = "with_menus", withImage = "with_image"
+        case after, expect, expectText = "expect_text"
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, kind: String, target: String? = nil, start: String? = nil, end: String? = nil,

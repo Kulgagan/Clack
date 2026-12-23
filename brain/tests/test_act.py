@@ -256,6 +256,22 @@ def test_a_missing_thing_is_said_to_be_missing():
     assert "is not on this screen" in s.search("invoice")
 
 
+def test_a_crowded_page_is_not_compared_with_itself(monkeypatch):
+    """900 things took 0.8 s to merge at every look, each compared with all others. Counted, not timed."""
+    import clack_brain.screen_context as S
+
+    n, calls, real = 1200, [0], S._overlap
+
+    def counted(a, b):
+        calls[0] += 1
+        return real(a, b)
+
+    monkeypatch.setattr(S, "_overlap", counted)
+    els = [el(i, "AXLink", f"Thing {i}", y=20 * (i // 4), x=200 * (i % 4)) for i in range(n)]
+    items = merge(els, [line(f"Line {i}", 200 * (i % 4), 20 * (i // 4) + 2) for i in range(n)], [0, 0, 1000, 20 * n])
+    assert len(items) == 2 * n and calls[0] < 40 * n
+
+
 # ------------------------------------------------------------------ the loop
 class Model:
     """Writes the scripted actions, one per call. Calls: nothing."""
@@ -409,6 +425,50 @@ def test_passwords_are_never_typed():
     loop, shell, model, said, _ = do("click continue", ["[TYPE:hunter2]", "[ASK:please type your password]"], [s])
     assert not shell.did and "password field" in model.frags[1].messages[1].content
     assert said[-1] == "Please type your password." and loop.asked
+
+
+def went(outcome, *els, **kw):
+    """A look that says how the action before it went. Calls: look."""
+    r = look(list(els) or [el(1, "AXButton", "Blue"), el(2, "AXCheckBox", "Sync", y=200, value="0")], "Notes", "Notes")
+    r.outcome, r.waited_ms = outcome, kw.get("waited", 2200)
+    return r
+
+
+def test_the_model_is_told_which_of_the_four_ways_an_action_went():
+    blue, sync = el(1, "AXButton", "Blue"), el(2, "AXCheckBox", "Sync", y=200, value="0")
+    new = el(3, "AXStaticText", "Saved", y=300)
+    for steps, screen, told, changed in (
+            ("[CLICK:#1]", went("nothing"), "Nothing happened: the screen is the same 2 seconds later", False),
+            ("[CLICK:#1]", went("loading", blue, sync, new), "still loading, so this is not all of it yet", True),
+            ("[CLICK:#2]", went("changed", blue, sync, new), 'But #2 checkbox "Sync" (off) did not change', True),
+            ("[CLICK:#2]", went("confirmed", blue, el(2, "AXCheckBox", "Sync", y=200, value="1")), '#2 checkbox "Sync" (on)', True)):
+        loop, shell, model, _, _ = do("click sync", [steps, "[ASK:what now?]"], [went(""), screen])
+        assert told in model.frags[1].messages[1].content, told
+        assert loop.last.changed is changed
+        assert shell.looks[-1].after == shell.did[-1].request_id  # it waits for the effect of exactly this action
+    assert shell.looks[-1].expect == "toggled" and shell.did[-1].was == "off"
+
+
+def test_what_took_effect_late_is_not_done_a_second_time():
+    on = went("changed", el(1, "AXButton", "Blue"), el(2, "AXCheckBox", "Sync", y=200, value="1"))
+    loop, shell, model, _, _ = do("click sync", ["[CLICK:#2]", "[CLICK:#2]", "[ASK:what now?]"], [went(""), went("nothing"), on])
+    assert len(shell.did) == 1 and "it only took long" in model.frags[2].messages[1].content
+
+
+def test_a_screen_that_changed_since_the_look_is_looked_at_again():
+    """The shell refuses ("changed"); it is done after a new look only if the target is still as the model read it."""
+    loop, shell, model, _, _ = do("click sync", ["[CLICK:#2]", "[ASK:what now?]"], [went("")], errors=["changed", None])
+    assert [d.force for d in shell.did] == [False, True]
+    on = went("", el(1, "AXButton", "Blue"), el(2, "AXCheckBox", "Sync", y=200, value="1"))
+    loop, shell, model, _, _ = do("click sync", ["[CLICK:#2]", "[ASK:what now?]"], [went(""), on], errors=["changed"])
+    assert len(shell.did) == 1 and "changed just before that, so it was not done" in model.frags[1].messages[1].content
+
+
+def test_return_is_only_pressed_on_text_that_is_there():
+    f = P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20])
+    s = [look([el(1, "AXTextField", "Search")], "Safari", "Start", focused=f), went("nothing", el(1, "AXTextField", "Search"))]
+    loop, shell, model, _, _ = do("look for mugs", ["[ENTER:mugs]", "[ASK:what now?]"], s)
+    assert [d.action for d in shell.did] == ["type_text"] and "return was not pressed" in model.frags[1].messages[1].content
 
 
 def test_drag_scroll_right_click_and_menus_reach_the_shell():

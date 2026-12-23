@@ -85,7 +85,7 @@ enum EvalCapture {
         }()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let (els, _) = AXSnapshot.capture(pid: pid, display: d, budget: 1.0, maxElements: 800)
+        let els = AXSnapshot.capture(pid: pid, display: d, budget: 1.0, maxElements: 800).elements
         Task {
             guard let shot = try? await ScreenCapture.capture(displayId: d.id, quality: 0.92) else { return }
             try? shot.jpeg.write(to: dir.appendingPathComponent("\(stamp).jpg"))
