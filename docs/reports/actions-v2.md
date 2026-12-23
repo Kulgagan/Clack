@@ -312,6 +312,26 @@ The last five of the table are written and built, but their events were not caus
   learned is not in them any more. Everything Clack writes is readable for its user only.
 - **Errors:** no exception text reaches the user; each says what happened and what to do.
 
+## Talking, pointing, dictation: no worse
+
+The same commands on `67cf757` and on 130b168, nothing else running (2026-12-23):
+
+| | Before | Now |
+|---|---|---|
+| Dictation: word errors after cleanup, added words, time | 1.9%, 1, 304 ms | 1.3%, 0, 306 ms |
+| Key released to words known, in a talk turn | 501 ms | 130 ms |
+| Key released to first sound (6 questions, a new screen each) | 4.28 s | 4.24 s |
+| First token once the picture is read; writing | 0.24 s; 17.6 tokens/s | 0.24 s; the same |
+| Reading a whole prompt from nothing (cold) | 17.2 to 18.1 s | 17.7 to 19.1 s: the price of the smaller pieces |
+| Pointing: on target, and with the zoom (24 questions) | 62%, 67% | 71%, 75% |
+| Explaining: points per reply, sentences pointed at, hits (70 replies) | 5.0, 55%, 15% | 5.0, 51%, 15% |
+| Pointing in diagrams, with the zoom (40 parts) | 45%, 3.87 s | 45%, 3.69 s |
+| Diagram ready, median of 7 | 6.6 s | 6.0 s |
+| Do it or talk about it | 69 of 69, 304 ms | 69 of 69, 297 ms |
+| Memory in use, highest | 8.92, 9.90 GB | 8.91, 9.63 GB |
+
+Differences of a few points in the pointing rows are chance: the samples are small.
+
 ## Where this stands (2026-12-23, after 9af8c55), and what is next
 
 **Open, known:**
