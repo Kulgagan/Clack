@@ -71,7 +71,7 @@ curl -fsSL https://raw.githubusercontent.com/Kulgagan/Clack/main/scripts/install
         <li><b>Build a 3D model</b> you can turn and click, then answer questions about the part you clicked.</li>
         <li><b>Draft a reply</b> straight into the app you're in: "reply saying I can make Thursday".</li>
         <li><b>Open apps and check your day:</b> "what do I have today?" opens Calendar, reads your events and points at each one as it says it.</li>
-        <li><b>Do things for you:</b> "turn on dark mode", "rename this to March invoice", "search up how LLMs work on YouTube and play the first one". The buddy clicks, types, scrolls, drags and uses menus while you watch. It asks before deleting, buying or sending; move the mouse to take over.</li>
+        <li><b>Do things for you:</b> "turn on dark mode", "remind me at five to call mom", "rename this to March invoice", "search up how LLMs work on YouTube and play the first one". What macOS can do itself happens at once; for the rest the buddy clicks, types, scrolls and uses menus while you watch. It asks before deleting, buying or sending; move the mouse to take over.</li>
         <li><b>Remember you</b> in plain markdown files you can read and edit.</li>
       </ul>
     </td>
@@ -339,27 +339,24 @@ nothing else: it never reads the screen again, which would cost it 6 to 9 s. Whi
 each event in Calendar, found by its title in the text on screen. "Open Safari." just opens Safari.
 
 **Doing things for you.** An order like "turn on dark mode" never goes to the talking model, which could only
-say it did it. It goes to a loop that really does it, one checked step at a time:
-1. **Start without the model when the words are enough.** A web search is a link, a setting opens on its own page,
-   and a switch in plain view is just clicked, or left alone if it is already right.
-2. **Read the screen as text, not as a picture.** A screenshot costs the 9B 5 to 6 s. Instead Clack captures the
-   screen (about 35 ms), finds what changed since the last look, and reads only that with Apple's on-device
-   Vision (10 to 45 ms). It merges that with the Accessibility tree: names for icons that have none, clickable text
-   on web pages, which "Delete" belongs to which row, and the app's menu commands.
-3. **Pick one action.** Click, double-click, right-click, drag, scroll, type, a key, or a menu command. Things keep
-   their number for the whole task, and after each step the model reads only what changed, about 50 to 90 tokens.
-4. **Check before touching anything.** Right before the click, the app must still be in front and the control must still
-   be there with the same name. If it moved, Clack follows it. If it is gone or covered, nothing is clicked.
-5. **Check before saying "done".** If nothing changed, or the switch is still the wrong way round, the model is told
-   so and goes on. If it cannot be confirmed, Clack says that.
+say it did it. It is really done, in the first of these ways that fits:
+1. **Directly.** What macOS can do itself is not clicked: reminders, events, notes, files, volume, dark mode, Wi-Fi, music, timers,
+   screenshots, windows, tabs, quitting apps, e-mail drafts. Code takes the words apart ("hey, could you maybe remind me at five to
+   call mom" too), the model only helps with odd phrasings, and what was done is read back before Clack says so. "Undo that" takes it back.
+2. **The way it worked last time.** A finished task is kept as steps by meaning (the button "Archive" in the toolbar), and the same words are
+   done again without the model. Nothing you typed is ever kept. The file is `routines.json` in Clack's folder; delete it if you like.
+3. **On the screen, step by step.** Clack captures the screen (about 35 ms), reads what changed with Apple's on-device Vision, and merges it
+   with the Accessibility tree into a short text: areas, rows with their buttons, numbers to refer to. The model picks an action from what
+   is really there; it cannot press a button that does not exist. While you are still speaking, Clack notices that an order is coming and
+   reads the screen ahead.
 
-**Longer or unfamiliar tasks** ("fill in this form", "play this") get a second gear. Clack takes one small picture of the window,
-writes itself a plan (how this screen is used, what to do, what will show it is done), and thinks before moves that matter.
-Things without a name, like the squares of a board, get numbers drawn on the picture so it can click them. It notices when it
-is getting nowhere, looks again, and checks the picture before saying it is done. Nothing about any site or app is built in.
-The plan ends in a short list of steps. Each message then carries a compact status: the step it is on, what is done, what is
-left, how the last action went, and notes it took along from other pages. So "search up Wordle and play it" goes on after the search.
-This takes 2 to 8 s per action.
+After every action it waits for the reaction and then for quiet, however slow the app is, and tells the model which it was: it worked,
+something else happened, it is still loading, or nothing happened. Right before a click the control must still be there with the same name.
+"Done" is checked in code where it can be: something is only "deleted" or "sent" if a step did that, and every part of what you asked for
+must have left a trace. If it cannot be confirmed, Clack says that.
+
+**Games, drawings and tasks that get stuck** get a second gear: a small picture of the window, a plan, and a thought before moves that matter.
+Things without a name, like the squares of a board, get numbers drawn on the picture. Nothing about any site or app is built in.
 
 **What it asks about.** Opening, clicking, typing, scrolling, settings and closing windows just happen. Clack asks first
 before deleting, paying, sending or posting, shutting down, logging out or installing, and before running a terminal

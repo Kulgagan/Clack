@@ -172,6 +172,7 @@ class ActLoop:
     record: str = ""  # what the steps did and what the screen showed after them, for checking "done" (_unproven)
     kinds: set[str] = field(default_factory=set)  # what was done of the things that need a yes (guard.Risk.kind)
     entered: str = ""  # the text that was typed and entered last
+    left: str = ""  # after the first thing was opened in code: that it is done, and what is still to do
     told_enter: bool = False  # that a typed text still has to be entered
     ahead: str = ""  # the text of self.screen, if the model has read it already (turn.TurnOrchestrator._read_ahead)
     routines: routines.Routines | None = None  # what worked before (_replay, _learn)
@@ -245,6 +246,8 @@ class ActLoop:
                 self._log("OPEN", first.target, last)
                 if self.stopped():
                     return ""
+                if last.ok and first.rest:  # the model searched a second time for what was open already
+                    self.left, self.parts = f"{first.say.rstrip('.')}: done already, do not do it again. Left to do: {first.rest.strip(' .')}.", intent.parts(first.rest)
                 if last.ok and not first.rest:
                     return first.say  # that was all of it, and it is said ("On it. Opening krillion.io.")
                 if not last.ok and (first.target.startswith("http") or not first.rest):
@@ -774,8 +777,10 @@ class ActLoop:
             scene = self.screen.scene()
         self.ahead = ""
         out = [f"Goal: {self.goal}", self.screen.aside()]
+        if self.left:
+            out.append(self.left)
         if len(self.parts) > 1 and not self.deep:
-            out.append("It asks for: " + " ".join(f"{n}. {x}." for n, x in enumerate(self.parts, 1)))
+            out.append(("That is: " if self.left else "It asks for: ") + " ".join(f"{n}. {x}." for n, x in enumerate(self.parts, 1)))
         if self.recent:
             out.append(f"Said just before: {self.recent}")
         if self.plan:

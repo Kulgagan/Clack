@@ -275,7 +275,7 @@ class Soak:
         import urllib.request
 
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/settings", data=json.dumps({"key": kv[0], "value": kv[1]}).encode(), method="POST",
-                                     headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"})
+                                     headers={"X-Clack-Token": self.token, "Content-Type": "application/json"})
         try:
             urllib.request.urlopen(req, timeout=10).read()
         except Exception as e:  # noqa: BLE001

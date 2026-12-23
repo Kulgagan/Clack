@@ -1003,3 +1003,12 @@ def test_a_loss_is_said_as_one():
     loop.say = say
     asyncio.run(loop._handle("DONE", "Today's Wordle is STORM"))  # told once, and still not said: the code says it
     assert said == ["I didn't manage it. Today's Wordle is STORM."]
+
+
+def test_what_was_opened_in_code_is_not_asked_for_again():
+    """bench/act_eval.py, youtube: the results were open, and it typed the search again, twice."""
+    results = page(el(1, "AXLink", "How LLMs work, explained", y=300))
+    loop, shell, model, _, _ = do("open YouTube and search up how LLMs work and play the first one", ["[ASK:what now?]"], [results])
+    first = model.frags[0].messages[0].content
+    assert "done already, do not do it again. Left to do: play the first one." in first and "It asks for" not in first and "That is" not in first
+    assert loop.parts == ["play the first one"]
