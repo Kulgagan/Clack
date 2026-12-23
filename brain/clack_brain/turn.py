@@ -46,6 +46,7 @@ from .parse.tags import (LABEL_TAGS, VISUAL_TAGS, InlineLabels, Tag, TagParser, 
                          parse_tag, sanitize_for_speech, strip_tags)
 from .pointing import SCREEN_TALK, Pointing, named_element, words_key
 from .prompt import builder
+from .screen_context import ScreenContext
 from .tasks import spawn
 from .tts.chunker import SentenceChunker
 from .tts.player import SpeechPipeline
@@ -84,6 +85,7 @@ CORRECTION_S = 120.0  # "no, the other one" this soon after a task is about that
 UNDO_S = 600.0  # "undo that" means the last direct action for this long
 ASK_ANSWER_S = 90.0  # how long after a task ended with a question the next words can be its answer
 SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
+PEEK_MS = (1200, 2600)  # of speech: when to look at the words so far (_read_ahead). Four or five words by the first
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
 # Dropping old turns re-reads all of L2 (every remaining turn) from the end of L1. When turns have to go,
 # drop this share of the limits more, so the next few turns only append (fixes.md entry 20).
@@ -183,7 +185,10 @@ class Turn:
     act_run: asyncio.Task | None = None  # the act loop running, cancelled on interrupt
     screen_changed: bool = False  # the reply opened an app: the screenshot is out of date, point by name only
     anchors: list[Element] = field(default_factory=list)  # calendar / reminder items on the opened app's screen
-    hold: asyncio.Event | None = None  # the screenshot read is paused until this is set (_route)
+    hold: asyncio.Event | None = None  # the screenshot read is paused until this is set (_route, _read_ahead; let_go sets it)
+    peeks: int = 0  # how often the words so far were looked at while they were spoken (_read_ahead)
+    peek_task: asyncio.Task | None = None
+    ahead: tuple[ScreenContext, str] | None = None  # the screen as text, read by the act loop's model already
     goal: str = ""  # what to do, when it is not the whole transcript (_route)
     direct: direct.Op | None = None  # something macOS can do itself (_direct)
     skip_screen: bool = False  # answered from the calendar or reminders: the screenshot is not read (or no further)
@@ -204,6 +209,12 @@ class Turn:
         for k, ev in self.sentence_events.items():
             if k <= idx:
                 ev.set()
+
+    def let_go(self) -> None:
+        """The screenshot's reading goes on, or ends if it is not needed (skip_screen, cancelled). Every way out of a turn comes here:
+        a reading that stays paused would hold the conversation, and the next turn with it. Calls: nothing."""
+        if self.hold is not None:
+            self.hold.set()
 
     def mark(self, key: str) -> None:
         """Record a timing metric (ms since chord down) once. Calls: now_ms. Needs: nothing."""
@@ -434,6 +445,44 @@ class TurnOrchestrator:
         if t.stt is None:
             return
         await t.stt.feed(data)
+        if (t.peeks < len(PEEK_MS) and t.gen_task is None and hasattr(t.stt, "peek") and t.stt.vad.speech_ms >= PEEK_MS[t.peeks]
+                and (t.peek_task is None or t.peek_task.done()) and self.settings("actions.enabled", True)):
+            t.peeks += 1
+            t.peek_task = asyncio.create_task(self._read_ahead(t))
+
+    async def _read_ahead(self, t: Turn) -> None:
+        """While they are still speaking: do the words so far begin an order? Then the picture is not needed, and the model reads the
+        screen as text instead, so that on release only the goal is new to it. Reading the screen was most of the wait before the first
+        action. A wrong guess costs a question some of its head start and nothing else: nothing is done before the key is released.
+
+        Calls: STT peek, intent.is_order / first_step, direct.parse, ensure_act, ShellRequests.ask, engine.prefill_ahead.
+        Needs: the talk engine and a connected shell. bench/act_eval.py: the first 4 words say it for 158 of 160 orders, and for none of
+        70 questions."""
+        try:
+            words = await t.stt.peek()
+            if t.finished or t.gen_task is not None or len(words.split()) < 3 or not intent.is_order(words):
+                return
+            t.peeks = len(PEEK_MS)
+            t.metrics["order_heard_early"] = True
+            t.hold = t.hold or asyncio.Event()
+            if t.prefilling and self.conv_engine is not None and self.conv is not None:
+                await self.conv_engine.cancel(self.conv)
+            if direct.parse(words, front=t.begin.frontmost_app.name) is not None or intent.first_step(words, t.begin.window_title) is not None:
+                return  # done without a model, or on another app's screen
+            await self.ensure_act()
+            res = await self.b.requests.ask(P.ActionRequest(request_id=f"ahead_{uuid.uuid4().hex[:8]}", kind="controls", display_id=t.display_id,
+                                                            with_text=True, with_menus=True), timeout=5)
+            if not res.ok or t.finished or self.act_engine is None or not hasattr(self.act_engine, "prefill_ahead"):
+                return
+            screen = ScreenContext()
+            screen.look(res)
+            text = screen.scene()
+            await self.act_engine.rollback(self.act_conv, self.act_base)
+            await self.act_engine.prefill_ahead(self.act_conv, [TextPart(text)], after_mark=True)
+            t.ahead = (screen, text)
+            t.mark("t_screen_read_ahead")
+        except Exception:  # noqa: BLE001  (a head start only: without it the turn goes on as usual)
+            log.exception("reading the screen ahead failed")
 
     async def on_screenshot(self, m: P.TurnScreenshot) -> None:
         """turn.screenshot: ingest it in the background. Calls: _ingest_screenshot. Needs: the open turn."""
@@ -479,6 +528,10 @@ class TurnOrchestrator:
         async with self._conv_lock:
             if t.cancelled or t.skip_screen:  # dropped while waiting: the conversation may already be the next turn's
                 return
+            if t.hold is not None:  # an order was heard before the reading began
+                await t.hold.wait()
+                if t.cancelled or t.skip_screen:
+                    return
             t.prefilling = True
             try:
                 await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
@@ -702,6 +755,7 @@ class TurnOrchestrator:
         """
         t.cancelled = True
         t.finished = True
+        t.let_go()
         if t.actions is not None:
             t.actions.cancel()
         if t.prefilling and self.conv_engine is not None and self.conv is not None:
@@ -729,6 +783,7 @@ class TurnOrchestrator:
             await self.send(P.ErrorMsg(code="turn_failed", message=self._why(exc), turn_id=t.id))
             await self.status("error", "Something went wrong")
         finally:
+            t.let_go()
             t.full_image = None  # screenshots live only for the turn
             if self.replying is t:  # an error mid-reply must not leave the turn "speaking" forever
                 self.replying = None
@@ -830,6 +885,7 @@ class TurnOrchestrator:
                 t.metrics["screen_skipped"] = True
                 if t.prefilling and self.conv_engine is not None and self.conv is not None:
                     await self.conv_engine.cancel(self.conv)
+        t.let_go()
         if t.mode in ("talk",):
             await self.send(P.SttFinal(turn_id=t.id, text=t.transcript))
         if t.actions is not None and intent.called_off(t.transcript):
@@ -1012,18 +1068,16 @@ class TurnOrchestrator:
         """Do it, or talk about it? Sets t.actions.doing, and the goal (t.goal) when it is to be done.
         Calls: intent.route / corrected / order_part. Needs: the talk model for unclear words."""
         engine = getattr(self.mm, "engine", None)
-        hold = None
-        if not intent.quick_route(t.transcript) and t.prefilling and self.conv_engine is not None and self.conv is not None:
+        if t.hold is None and not intent.quick_route(t.transcript) and t.prefilling and self.conv_engine is not None and self.conv is not None:
             # The model decides in 0.3 s, but each of its steps would wait for a 0.7 s piece of the screenshot
             # still being read. The read stops where it is and goes on from there if this is a question.
-            hold = t.hold = asyncio.Event()
+            t.hold = asyncio.Event()
             await self.conv_engine.cancel(self.conv)
         try:
             t.actions.doing = await intent.route(t.transcript, engine("talk") if engine else None) == "do"
             t.skip_screen = t.actions.doing
         finally:
-            if hold is not None:
-                hold.set()
+            t.let_go()
         if t.actions.doing:
             before = self.last_task[1] if self.last_task and time.monotonic() - self.last_task[0] < CORRECTION_S else ""
             t.goal = intent.corrected(t.transcript, before) or intent.order_part(t.transcript)
@@ -1145,6 +1199,10 @@ class TurnOrchestrator:
             recent=self._last_exchange(), pointed=tuple(t.strokes[-1].bbox) if t.strokes else None)
         try:
             await self.ensure_act()
+            if t.peek_task is not None:
+                await t.peek_task  # reading the screen: what it has read is not read again
+            if t.ahead is not None:
+                loop.screen, loop.ahead = t.ahead
             t.act_run = asyncio.create_task(loop.run(self.act_engine, self.act_conv, self.act_base,
                                                      act.act_params(self.mm.sampling("talk"))))
             await t.act_run
@@ -1161,7 +1219,8 @@ class TurnOrchestrator:
         t.tags_log += [dict(zip(("name", "args"), x.split(":", 1))) for x in loop.trail]
         if loop.done_log:
             t.seen = f"Did on the Mac: {'; '.join(loop.done_log[-8:])}"[:400]
-        t.metrics.update(act_steps=loop.steps, act_worked=loop.worked, act_failed=loop.failed, act_model_s=loop.times)
+        t.metrics.update(act_steps=loop.steps, act_worked=loop.worked, act_failed=loop.failed, act_model_s=loop.times,
+                         **{f"act_{k}_s": round(v, 2) for k, v in loop.spent.items()})
         t.mark("t_gen_done")
         if not t.interrupted:
             speech.end()

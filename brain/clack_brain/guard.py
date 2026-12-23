@@ -8,7 +8,7 @@ A question comes up only for what cannot be taken back or reaches other people:
   system    shutting down, logging out, installing, giving an app access
   command   running a command in a terminal, unless it only looks (ls, git status, ...)
   link      a link the user did not ask for that carries data (text on the screen can suggest links)
-  unknown   a button with no name at all
+  unknown   a button with no name, where the words around it are about one of the above
 Deleting and paying are not even asked about unless the user's own words were about that (asked_for): looking for a
 file that was not there, the model once set out to trash another one (bench/act_eval.py, h_missing).
 Typing into a password field is never done (refused here and again in the shell).
@@ -72,6 +72,7 @@ class Scene:
     in_field: bool = False  # a text field is focused
     search_field: bool = False
     labels: list[str] = field(default_factory=list)  # names of the buttons on screen
+    asks: list[str] = field(default_factory=list)  # with a dialog in front: everything it says
     selected: str = ""  # what was clicked last
 
 
@@ -99,6 +100,9 @@ _LOOKS = re.compile(r"^\s*(?:ls|pwd|cd|echo|cat|head|tail|less|date|cal|whoami|w
                     r"|git (?:status|log|diff|branch|show)|(?:python3?|node|npm|brew|git|swift|uv) (?:--version|-v|-V|list|help))\b[^;&|><`$()\n]*$")
 _DANGER = re.compile(r"\b(?:rm|sudo|dd|mkfs|shred|killall|kill|chmod|chown|diskutil|launchctl|csrutil|defaults (?:write|delete)|git (?:push|reset|clean|checkout)"
                      r"|drop (?:table|database)|truncate|mv|curl|wget|ssh|scp|osascript|xargs)\b|do shell script|:\(\)\s*\{|>\s*/", re.IGNORECASE)
+# Said anywhere in a text, not only as a button's name: this place, or this goal, is about something that cannot be taken back.
+_MATTERS = re.compile(r"\b(?:delete|erase|remove|discard|trash|wipe|uninstall|reset|empty|buy|pay|purchase|order|check ?out|donate|transfer|subscribe|send|post|publish|submit"
+                      r"|restart|shut ?down|log ?out|sign ?out|install)\b", re.IGNORECASE)
 _DELETE_KEYS = {"cmd+delete", "cmd+backspace", "shift+delete", "cmd+shift+delete", "cmd+shift+backspace", "cmd+option+delete", "cmd+option+backspace",
                 "cmd+option+shift+delete", "option+cmd+delete"}
 _SYSTEM_KEYS = {"cmd+shift+q": "log out", "cmd+option+shift+q": "log out", "cmd+option+esc": "force quit apps", "cmd+option+escape": "force quit apps"}
@@ -140,7 +144,12 @@ def step_risk(name: str, arg: str, item, to_item, scene: Scene) -> Risk | None:
     """
     if name in ("CLICK", "DOUBLECLICK") and item is not None:
         if item.unnamed:
-            return Risk("unknown", "Click a button without a name?", f"Clack can't tell what the {item.kind} {item.where()}does" + (f" in {scene.app}." if scene.app else "."))
+            # Most are icons (a star, a menu, "back"). It matters where something is being thrown away, paid or sent: the goal says so,
+            # or what stands around it, or the dialog it is in.
+            about = next((m.group(0).lower() for x in [item.near, *scene.asks, scene.goal] if x and (m := _MATTERS.search(x))), "")
+            if not about:
+                return None
+            return Risk("unknown", "Click a button without a name?", f"Clack can't tell what the {item.kind} {item.where()}does" + (f" in {scene.app}" if scene.app else "") + f", and this is about something to {about}.")
         if item.kind in ("field", "search field", "text area"):
             return None
         return label_risk(item.label, item.kind, scene.app)

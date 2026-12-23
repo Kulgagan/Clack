@@ -123,15 +123,16 @@ def scene(**kw):
     return guard.Scene(**{"app": "Finder", "bundle": "com.apple.finder", **kw})
 
 
-def btn(label, kind="button", unnamed=False):
-    return Item(kind, label, (0, 0, 80, 20), unnamed=unnamed)
+def btn(label, kind="button", unnamed=False, near=""):
+    return Item(kind, label, (0, 0, 80, 20), unnamed=unnamed, near=near)
 
 
 @pytest.mark.parametrize("name, arg, item, kw, kind", [
     ("CLICK", "#1", btn("Delete"), {}, "delete"), ("CLICK", "#1", btn("Move to Trash", "menu item"), {}, "delete"),
     ("CLICK", "#1", btn("Don’t Save"), {}, "delete"), ("CLICK", "#1", btn("Buy now with 1-Click"), {}, "money"), ("CLICK", "#1", btn("Place your order"), {}, "money"),
     ("CLICK", "#1", btn("Send"), {}, "send"), ("CLICK", "#1", btn("Post"), {}, "send"), ("CLICK", "#1", btn("Restart…"), {}, "system"),
-    ("CLICK", "#1", btn("", unnamed=True), {}, "unknown"), ("MENU", "File > Move to Trash (cmd+delete)", None, {}, "delete"),
+    ("CLICK", "#1", btn("", unnamed=True), {"asks": ["Are you sure you want to delete these three files from your Mac for good?"]}, "unknown"),
+    ("CLICK", "#1", btn("", unnamed=True), {"goal": "send this to Priya"}, "unknown"), ("CLICK", "#1", btn("", unnamed=True, near="Pay with card"), {}, "unknown"), ("MENU", "File > Move to Trash (cmd+delete)", None, {}, "delete"),
     ("MENU", "Finder > Empty Trash…", None, {}, "delete"), ("KEY", "Command+Backspace", None, {}, "delete"), ("KEY", "delete", None, {}, "delete"),
     ("KEY", "cmd+shift+q", None, {}, "system"), ("KEY", "cmd+enter", None, {}, "send"),
     ("ENTER", "rm -rf ~/Documents", None, {"app": "Terminal", "bundle": "com.apple.Terminal"}, "command"),
@@ -430,8 +431,137 @@ def test_passwords_are_never_typed():
 def went(outcome, *els, **kw):
     """A look that says how the action before it went. Calls: look."""
     r = look(list(els) or [el(1, "AXButton", "Blue"), el(2, "AXCheckBox", "Sync", y=200, value="0")], "Notes", "Notes")
-    r.outcome, r.waited_ms = outcome, kw.get("waited", 2200)
+    r.outcome, r.waited_ms, r.signs = outcome, kw.get("waited", 2200), ["picture"] if outcome == "changed" else []
     return r
+
+
+def test_a_button_without_a_name_is_just_clicked_where_nothing_can_go_wrong():
+    for near in ("", "Jazz for the evening", "Search mail"):
+        assert guard.step_risk("CLICK", "#1", btn("", unnamed=True, near=near), None, scene(goal="play some jazz")) is None
+
+
+def filled(first="", last="", sat="0", at=0, **kw):
+    r = look([el(1, "AXTextField", "First name", y=120, value=first), el(2, "AXTextField", "Last name", y=160, value=last), el(3, "AXCheckBox", "Saturdays", y=200, value=sat), el(4, "AXButton", "Sign up", y=240)], "Safari", "Join",
+             focused=P.FocusInfo(role="AXTextField", frame=[220, 80 + 40 * at, 160, 20]) if at else None)
+    r.outcome, r.waited_ms = kw.get("outcome", "confirmed"), 100
+    return r
+
+
+def test_a_whole_form_goes_in_with_one_reply_and_every_field_is_checked():
+    loop, shell, model, _, _ = do("fill this in for Ada Lovelace, Saturdays", ["[TYPE:#1 Ada] [TYPE:#2 Lovelace] [CLICK:#3]", "[ASK:what now?]"],
+                                  [filled(), filled(at=1), filled("Ada", at=1), filled("Ada", at=2), filled("Ada", "Lovelace", at=2), filled("Ada", "Lovelace", "1")])
+    texts = [d.text for d in shell.did if d.action == "type_text"]
+    assert texts == ["Ada", "Lovelace"] and shell.did[-1].label == "Saturdays" and len(model.frags) == 2
+    told = model.frags[1].messages[1].content
+    assert "1. " in told and "2. " in told and "3. " in told and "Stopped there" not in told
+
+
+def test_a_field_without_a_text_is_left_alone():
+    """"[TYPE:#2 ]" for an optional field clicked it, and the model wrote it again, three times."""
+    loop, shell, model, _, _ = do("fill this in for Ada, Saturdays", ["[TYPE:#1 Ada] [TYPE:#2 ] [CLICK:#3]", "[ASK:what now?]"], [filled(), filled(at=1), filled("Ada", at=1), filled("Ada", sat="1")])
+    assert [d.text for d in shell.did if d.action == "type_text"] == ["Ada"] and shell.did[-1].label == "Saturdays"
+    assert 'field "Last name" stays as it is' in model.frags[1].messages[1].content
+
+
+def test_what_was_not_done_may_be_said():
+    on = went("changed", el(1, "AXButton", "Blue"), el(3, "AXStaticText", "Cart: 1 mug", y=300))
+    for claim, believed in (("The mug is in your cart, not bought.", True), ("It is in the cart and hasn't been ordered", True), ("The mug is ready to be paid", True), ("I bought the mug", False)):
+        loop, shell, model, said, _ = do("put the mug in my cart", ["[CLICK:#1]", f"[DONE:{claim}]", "[ASK:what now?]"], [went(""), on])
+        assert (len(model.frags) == 2) == believed, claim
+
+
+def test_only_actions_that_exist_are_offered():
+    from clack_brain.llm.guide import FREE
+    loop = act.ActLoop(goal="x", requests=None, send=None, say=None, stopped=lambda: False)
+    loop.screen.look(page(el(1, "AXTextField", "Name", y=300), el(2, "AXButton", "Send", y=340)))
+    loop.screen.menus = ["File", "File > New Window (cmd+n)", "View > Zoom In (cmd++)"]
+    ways = {p[0]: p[1] for p in loop._allowed().patterns}
+    name = str(next(i.n for i in loop.screen.items if i.label == "Name")).encode()
+    assert ways[b"[TYPE:#"] == [name]  # not the address bar
+    assert set(ways[b"[CLICK:#"]) == {str(i.n).encode() for i in loop.screen.items} and b"[CLICK:" not in ways
+    assert ways[b"[MENU:"] == [b"File > New Window", b"View > Zoom In"] and ways[b"[DONE:"] is FREE
+    loop.looks = 1  # it has seen a picture: a place in it can be clicked
+    assert (b"[CLICK:", FREE, b"]") in loop._allowed().patterns
+
+
+def test_the_first_surprise_ends_a_chain_and_the_rest_is_not_done():
+    other = look([el(9, "AXButton", "Back")], "Safari", "Sign in first")
+    other.outcome, other.waited_ms = "changed", 300
+    loop, shell, model, _, _ = do("fill this in for Ada Lovelace", ["[CLICK:#3] [TYPE:#1 Ada] [TYPE:#2 Lovelace]", "[ASK:what now?]"], [filled(), other])
+    assert len(shell.did) == 1 and "Stopped there. Not done: [TYPE:#1 Ada] [TYPE:#2 Lovelace]" in model.frags[1].messages[1].content
+
+
+def test_only_what_leaves_the_page_as_it_is_may_be_followed_by_more():
+    """A button, a link, return or a menu ends the reply: what comes after it has to be decided on what it shows."""
+    for first in ("[CLICK:#4]", "[ENTER:Ada]", "[KEY:tab]", "[MENU:File > Save]", "[TYPE:Ada]"):
+        loop, shell, model, _, _ = do("fill this in for Ada Lovelace", [first + " [CLICK:#3]", "[ASK:what now?]"], [filled(), filled("Ada")])
+        assert "Saturdays" not in [d.label for d in shell.did], first
+        assert model.frags[1].messages[0].content.count("[") == first.count("[") or first not in model.frags[1].messages[0].content
+
+
+def test_a_reminder_that_is_on_the_list_is_not_touched_again():
+    """The model added it, went on, and ticked it off (bench/act_eval.py, h_stamps)."""
+    field = P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20])
+    s = [look([el(1, "AXTextField", "New reminder")], "Reminders", "Today", focused=field),
+         look([el(1, "AXTextField", "New reminder", value="Buy stamps")], "Reminders", "Today", focused=field),
+         look([el(1, "AXTextField", "New reminder"), el(2, "AXStaticText", "Buy stamps", y=200)], "Reminders", "Today", focused=field)]
+    loop, shell, model, said, _ = do("remind me to buy stamps", ["[ENTER:Buy stamps]"], s)
+    assert said[-1] == "Buy stamps is there now." and len(model.frags) == 1 and not loop.failed
+    # A word that is not accounted for is the model's to judge.
+    loop, shell, model, said, _ = do("remind me to buy stamps tomorrow", ["[ENTER:Buy stamps]", "[ASK:what now?]"], s)
+    assert len(model.frags) == 2
+
+
+def test_what_was_searched_for_was_not_added():
+    field = P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20])
+    s = [look([el(1, "AXTextField", "Search products")], "Safari", "Shop", focused=field), look([el(1, "AXTextField", "Search products", value="Milk")], "Safari", "Shop", focused=field),
+         look([el(1, "AXTextField", "Search products"), el(2, "AXLink", "Milk", y=200)], "Safari", "Shop")]
+    loop, shell, model, _, _ = do("add milk to my list", ["[ENTER:Milk]", "[ASK:what now?]"], s)
+    assert len(model.frags) == 2
+
+
+def test_done_is_not_believed_when_a_part_of_the_goal_left_no_trace():
+    """bench/act_eval.py, h_two_apps: "Groceries note created and sound is muted", and nothing was ever done about the sound."""
+    on = went("confirmed", el(1, "AXButton", "Blue"), el(2, "AXCheckBox", "Sync", y=200, value="1"))
+    loop, shell, model, said, _ = do("click sync and mute the sound", ["[CLICK:#2]", "[DONE:sync is on and the sound is muted]", "[ASK:how?]"], [went(""), on])
+    assert 'nothing was done for this part of the goal: "mute the sound"' in model.frags[2].messages[1].content and said[-1] == "How?"
+    # Both left one: believed at once, without another reply.
+    loop, shell, model, said, _ = do("click sync and open the blue one", ["[CLICK:#2]", "[CLICK:#1]", "[DONE:both are done]"], [went(""), on, went("changed", el(3, "AXStaticText", "Blue page"))])
+    assert len(model.frags) == 3 and said[-1] == "Both are done."
+
+
+def test_selecting_a_mail_is_not_deleting_it():
+    """bench/act_eval.py, h_survey."""
+    listed = [el(1, "AXButton", "Delete"), el(2, "AXCell", "Survey: how did we do?", y=200)]
+    s = [went("", *listed), went("changed", *listed, el(3, "AXStaticText", "Please see the attached file.", y=300)), went("changed", el(1, "AXButton", "Delete"))]
+    loop, shell, model, said, _ = do("get rid of that survey email", ["[CLICK:#2]", "[DONE:Survey email is deleted]", "[CLICK:#1]", "[DONE:Survey email is deleted]"], s)
+    assert "Selecting something is not deleting it" in model.frags[2].messages[1].content
+    assert [a.kind if hasattr(a, "kind") else a for a in shell.asked] and len(shell.did) == 2 and said[-1] == "Survey email is deleted." and not loop.failed
+
+
+def test_after_several_steps_the_whole_screen_is_compared_with_the_goal_once():
+    """bench/long_eval.py, tickets: "selected", with the button that takes them never pressed."""
+    counts = [went("changed", el(1, "AXButton", "More"), el(2, "AXButton", "Continue", y=200), el(9, "AXStaticText", f"Tickets: {n}", y=300)) for n in range(1, 5)]
+    paying = went("changed", el(20, "AXStaticText", "To pay: 4 day passes", y=300))
+    loop, shell, model, said, _ = do("get four day passes, but stop before paying", ["[CLICK:#1]"] * 3 + ["[DONE:Four are selected]", "[CLICK:#2]", "[DONE:Four day passes are ready to be paid]"], [*counts, paying])
+    told = model.frags[4].messages[1].content
+    assert '#2 "Continue" has not been pressed' in told and '"Tickets: 4"' in told and "On screen:" in told
+    assert shell.did[-1].label == "Continue" and len(model.frags) == 6 and said[-1] == "Four day passes are ready to be paid."
+
+
+def test_a_file_name_that_never_showed_up_is_not_there():
+    """"rome" and then ".png" were typed into the same field: the file was called ".png", and "renamed to rome.png" it said."""
+    s = [look([el(1, "AXCell", "Photo.png")], "Finder", "Trip"), went("changed", el(2, "AXCell", ".png"))]
+    loop, shell, model, said, _ = do("rename Photo.png to rome.png", ["[CLICK:#1]", "[DONE:it is called rome.png now]", "[ASK:how?]"], s)
+    assert '"rome.png" is nowhere to be seen' in model.frags[2].messages[1].content
+
+
+def test_enter_with_the_text_that_is_in_the_field_already_presses_return():
+    field = P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20])
+    empty, typed = look([el(1, "AXTextField", "New reminder")], "Reminders", "Today", focused=field), look([el(1, "AXTextField", "New reminder", value="call mom")], "Reminders", "Today", focused=field)
+    there = look([el(1, "AXTextField", "New reminder"), el(2, "AXStaticText", "call mom", y=200)], "Reminders", "Today", focused=field)
+    loop, shell, model, said, _ = do("Add call mom to my reminders", ["[TYPE:call mom]", "[ENTER:call mom]"], [empty, typed, there])
+    assert [(d.action, d.text or d.combo) for d in shell.did] == [("type_text", "call mom"), ("key", "return")] and said[-1] == "Call mom is there now."
 
 
 def test_the_model_is_told_which_of_the_four_ways_an_action_went():
@@ -442,7 +572,7 @@ def test_the_model_is_told_which_of_the_four_ways_an_action_went():
             ("[CLICK:#1]", went("loading", blue, sync, new), "still loading, so this is not all of it yet", True),
             ("[CLICK:#2]", went("changed", blue, sync, new), 'But #2 checkbox "Sync" (off) did not change', True),
             ("[CLICK:#2]", went("confirmed", blue, el(2, "AXCheckBox", "Sync", y=200, value="1")), '#2 checkbox "Sync" (on)', True)):
-        loop, shell, model, _, _ = do("click sync", [steps, "[ASK:what now?]"], [went(""), screen])
+        loop, shell, model, _, _ = do("keep my files in step", [steps, "[ASK:what now?]"], [went(""), screen])
         assert told in model.frags[1].messages[1].content, told
         assert loop.last.changed is changed
         assert shell.looks[-1].after == shell.did[-1].request_id  # it waits for the effect of exactly this action
@@ -451,7 +581,7 @@ def test_the_model_is_told_which_of_the_four_ways_an_action_went():
 
 def test_what_took_effect_late_is_not_done_a_second_time():
     on = went("changed", el(1, "AXButton", "Blue"), el(2, "AXCheckBox", "Sync", y=200, value="1"))
-    loop, shell, model, _, _ = do("click sync", ["[CLICK:#2]", "[CLICK:#2]", "[ASK:what now?]"], [went(""), went("nothing"), on])
+    loop, shell, model, _, _ = do("keep my files in step", ["[CLICK:#2]", "[CLICK:#2]", "[ASK:what now?]"], [went(""), went("nothing"), on])
     assert len(shell.did) == 1 and "it only took long" in model.frags[2].messages[1].content
 
 
@@ -497,7 +627,7 @@ def test_an_app_that_is_not_there_may_be_a_website():
     results = page(el(1, "AXLink", "Wordle", y=300))
     loop, shell, model, said, _ = do("open Photoshop and crop this", ["[FAIL:Photoshop is not installed]"], ["not_found", results])
     assert said == ["On it. Opening Photoshop.", "Photoshop is not installed."] and loop.failed and len(model.frags) == 1
-    loop, shell, model, said, _ = do("go to Wordle and click play", ["[CLICK:Wordle]", "[DONE:it is open]"], ["not_found", results, page(el(2, "AXButton", "Play", y=300))])
+    loop, shell, model, said, _ = do("go to Wordle and click play", ["[CLICK:Wordle]", "[DONE:it is open]", "[DONE:it is open]"], ["not_found", results, page(el(2, "AXButton", "Play", y=300))])
     assert shell.looks[1].target.endswith("search?q=Wordle") and "no app called Wordle" in model.frags[0].messages[0].content and not loop.failed
     loop, _, model, said, _ = do("open Photoshop and crop this", [], ["not_found", "timeout"])
     assert loop.failed and "couldn't find" in said[-1] and not model.frags
@@ -557,8 +687,9 @@ def test_a_claimed_action_is_really_done_instead():
     s = look([el(1, "AXButton", "Play")], "Music", "Jazz")
     playing = look([el(1, "AXButton", "Pause")], "Music", "Jazz")
     q = "Jazz would be nice, play it"  # not a plain order, but the talk model answers as if it did it
+    assert intent.parts(q) == ["play it"]
     assert not intent.is_order(q) and intent.may_be_order(q)
-    b, shell, t, said = turn(q, ["Got it. I'm playing some jazz now."], ["[CLICK:Play]", "[DONE:jazz is playing]", "[DONE:jazz is playing]"], [s, s, playing])
+    b, shell, t, said = turn(q, ["Got it. I'm playing some jazz now."], ["[CLICK:Play]", "[DONE:jazz is playing]"], [s, playing])
     assert not any("I'm playing" in x for x in said)
     assert [d.action for d in shell.did] == ["press"] and said[-1] == "Jazz is playing." and t.metrics["claimed"]
 
@@ -617,7 +748,7 @@ def page(*els, focused=None, title="Game", **kw):
 def test_a_word_for_a_game_is_pressed_on_the_page_not_typed_in_the_address_bar():
     """2026-12-21, for real: "crate" was typed at Wordle, refused for want of a text field, and the address bar was named instead."""
     empty, row = page(el(1, "AXStaticText", "Guess the word", y=200)), page(el(1, "AXStaticText", "Guess the word", y=200), el(2, "AXStaticText", "CRATE", y=300))
-    loop, shell, model, said, _ = do("click start", ["[TYPE:crate]", "[DONE:typed it]"], [empty, row])
+    loop, shell, model, said, _ = do("click start", ["[TYPE:crate]", "[DONE:typed it]"], [empty, empty, row])  # looked at twice: there is nothing to press
     assert [(d.action, d.text) for d in shell.did] == [("keys", "crate")]
     assert "CRATE" in model.frags[1].messages[1].content and "Address" not in model.frags[1].messages[1].content
 
@@ -681,8 +812,21 @@ def test_what_is_out_of_sight_is_known_and_not_forgotten():
 
 @pytest.mark.parametrize("q, deep", [("play this game of Wordle, make sure I win", True), ("fill in this form for Ada", True), ("book us a table for four", True),
                                      ("turn on dark mode", False), ("play some jazz", False), ("open Notes", False), ("rename this file to test", False)])
-def test_which_tasks_are_thought_about_first(q, deep):
+def test_which_tasks_are_long(q, deep):
     assert intent.is_long(q) == deep
+
+
+@pytest.mark.parametrize("q, clean", [("click play", "click play"), ("click open file", "click open file"), ("Click sign out", "Click sign out"),
+                                      ("click, open Notes", "open Notes"), ("Click play some jazz", "play some jazz"), ("clack open Notes", "open Notes"), ("Click, can you turn on dark mode", "turn on dark mode")])
+def test_click_is_an_order_and_only_sometimes_the_name_heard_wrong(q, clean):
+    """"click play" was read as "Clack, play": the media key instead of the button on the page."""
+    assert intent.clean(q) == clean
+
+
+@pytest.mark.parametrize("q, eyes", [("play this game and win", True), ("solve the puzzle", True), ("draw a house", True), ("click all the blue shapes", True), ("remind me to buy stamps", False),
+                                     ("fill in this form for Ada", False), ("open the email called Contract draft", False), ("play some jazz", False), ("turn on dark mode", False)])
+def test_only_what_a_picture_shows_starts_with_one(q, eyes):
+    assert intent.needs_eyes(q) == eyes
 
 
 def test_a_win_is_only_a_win_if_the_screen_says_so():

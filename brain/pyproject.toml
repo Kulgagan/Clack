@@ -48,7 +48,7 @@ line-length = 200
 select = ["F", "E9", "B", "RUF006"]
 ignore = ["B905", "B008", "B009"]  # zip() of equal lists; FastAPI's Body(...) defaults; getattr with a constant for optional fields
 [tool.ruff.lint.per-file-ignores]
-"bench/*" = ["B023"]  # helpers defined in a loop and used in the same turn of it
+"**/bench/*" = ["B023"]  # helpers defined in a loop and used in the same turn of it
 
 [tool.uv]
 # Everything runs on MLX. PyTorch (about 600 MB on disk, 0.3 GB of memory) only came along for spaCy's transformer models, which are not used:

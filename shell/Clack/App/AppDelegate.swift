@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let startup = StartupStatus()
     private let system = SystemWatcher()
     private var permTimer: Timer?
-    static let version = "0.1.0"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
 
     /// Create the overlay, turn controller and menu; hook up brain/client callbacks; start the
     /// brain and the event tap; show onboarding if permissions are missing.

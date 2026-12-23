@@ -179,6 +179,15 @@ class ParakeetSession:
             self._partial_task = asyncio.create_task(self._commit_in_background())
         return None
 
+    async def peek(self) -> str:
+        """What was said so far, once (a talk turn asks whether it is becoming an order). About 0.15 s of the GPU. "" when something else
+        is being transcribed. finalize() waits for it like for a partial. Calls: _transcribe_sync via the runner."""
+        if self._cancelled or self._closed or self._partial_task is not None and not self._partial_task.done():
+            return ""
+        audio = self._audio(self.committed_n)
+        self._partial_task = asyncio.create_task(self.stt.runner(lambda: self.stt._transcribe_sync(audio)))
+        return (await asyncio.shield(self._partial_task)) or ""
+
     async def _commit_in_background(self) -> None:
         """Commit long audio without producing a partial (sessions without on_partial).
         Calls: _commit_long. Needs: nothing else; finalize redoes anything left uncommitted."""

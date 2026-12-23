@@ -382,6 +382,7 @@ class ScreenContext:
     window_frame: list[float] | None = None
     items: list[Item] = field(default_factory=list)
     menus: list[str] = field(default_factory=list)
+    _unlisted: set[int] = field(default_factory=set)  # the numbers scene() left out
     moved: list = field(default_factory=list)  # where the picture changed, on the page (display points)
     shapes: list[Item] = field(default_factory=list)  # numbered on the last picture only
     below: list[str] = field(default_factory=list)  # further down, out of sight
@@ -444,7 +445,8 @@ class ScreenContext:
     @property
     def no_effect(self) -> bool:
         """Did the last action do nothing, as far as can be seen? A button that only looks pressed felt the click; what it does may still
-        be on its way. Calls: nothing."""
+        be on its way. That holds even if the list has something new: with a slow app that is the effect of the action before (tried
+        2026-12-22: believing the list led to doubled clicks and false "done" at 3 s of lag). Calls: nothing."""
         return self.how == "nothing" or self.how == "changed" and set(self.signs) <= {"target"}
 
     @property
@@ -530,12 +532,12 @@ class ScreenContext:
 
         return ", ".join(words) + (": " if words and does else "") + ", ".join(control(i) for i in does)
 
-    def _choose(self, units: list[list[Item]], budget: int) -> list[list[Item]]:
+    def _choose(self, units: list[list[Item]], budget: int, words: list[str]) -> list[list[Item]]:
         """The rows and things most worth listing within a budget of tokens, in their order: open menus, where the keyboard is, what
-        the goal names, controls, then text. Of equals the higher one: "the first" is on the list. Calls: relevance, _write."""
+        the goal's words name, controls, then text. Of equals the higher one: "the first" is on the list. Calls: relevance, _write."""
         said = [" ".join(i.label for i in u) for u in units]
         # "archive" is on every row of a mailbox: a word most of them have does not tell them apart
-        words = [w for w in goal_words(self.goal) if len(units) < 8 or sum(relevance(x, [w]) for x in said) <= len(units) / 2]
+        words = [w for w in words if len(units) < 8 or sum(relevance(x, [w]) for x in said) <= len(units) / 2]
 
         def score(n: int, u: list[Item]) -> float:
             one = max(6 * (i.kind == "menu item") + 5 * i.focused + 2 * (i.kind not in ("text", "image")) + (i.kind in FIELDS) - 1.5 * i.unnamed for i in u)
@@ -580,11 +582,41 @@ class ScreenContext:
         return out
 
     def full(self) -> str:
-        """The whole screen: the app and window, the numbered things, and the menu commands that look useful.
-        Calls: _pick, _menu_lines."""
+        """The whole screen, with the goal known: what to list is chosen for it. Calls: _scene, _for_goal."""
+        text, left = self._scene(goal_words(self.goal))
+        return "\n".join([text, *self._for_goal(left)])
+
+    def scene(self) -> str:
+        """The whole screen without a goal: read while the user is still saying it (turn.TurnOrchestrator._read_ahead). aside() then adds
+        what the goal makes important. Calls: _scene."""
+        text, left = self._scene([])
+        self._unlisted = {i.n for i in left}
+        return text
+
+    def aside(self) -> str:
+        """After scene(), with the goal known: what it names and the list left out, what it names and is not there, and menu commands.
+        Calls: _choose, _for_goal."""
+        words = goal_words(self.goal)
+        left = [i for i in self.items if i.n in self._unlisted]  # by number: there may have been another look since
+        named = [u for u in self._units(left) if relevance(" ".join(i.label for i in u), words)]
+        more = self._listed(self._choose(named, BUDGET_NEW // 2, words), heads=False) if named else []
+        return "\n".join((["Also on this screen:", *more] if more else []) + self._for_goal(left))
+
+    def _for_goal(self, left: list[Item]) -> list[str]:
+        """The goal's own words that nothing here has, how much is not listed, and menu commands that match. Calls: missing, _menu_lines."""
+        out, missing = [], self.missing()
+        if missing:
+            out.append("Not on this screen now: " + ", ".join(f'"{w}"' for w in missing) + ". Do not settle for something similar: SCROLL:down or FIND it.")
+        if left:
+            out.append(f"({len(left)} more things not listed; [FIND:words] looks through them)")
+        return out + self._menu_lines()
+
+    def _scene(self, words: list[str]) -> tuple[str, list[Item]]:
+        """The app and window and the numbered things most worth listing, given the goal's words; and what was left out.
+        Calls: _choose, _listed."""
         keys = {id(i) for i in self.keys().values()}
         rest = [i for i in self.items if id(i) not in keys]
-        units = self._choose(self._units([i for i in rest if not i.bar]), BUDGET)
+        units = self._choose(self._units([i for i in rest if not i.bar]), BUDGET, words)
         shown = [i for u in units for i in u]
         bar = [i for i in rest if i.bar and (i.kind in FIELDS or key(i.label) in _BAR)][:5]
         out = [f"On screen: {self._place()}"]
@@ -598,14 +630,9 @@ class ScreenContext:
             out.append("Further down, reached with [SCROLL:down]: " + "; ".join(self.below[:10]))
         if bar:
             out.append("The browser around the page: " + "; ".join(i.line() for i in bar))
-        shown = shown + bar + [i for i in self.items if id(i) in keys or i.bar]
-        missing = self.missing()
-        if missing:
-            out.append("Not on this screen now: " + ", ".join(f'"{w}"' for w in missing) + ". Do not settle for something similar: SCROLL:down or FIND it.")
-        if len(self.items) > len(shown):
-            out.append(f"({len(self.items) - len(shown)} more things not listed; [FIND:words] looks through them)")
+        listed = {id(i) for i in shown + bar}
         self._told_below = self.below
-        return "\n".join(out + self._menu_lines())
+        return "\n".join(out), [i for i in self.items if id(i) not in listed and id(i) not in keys and not i.bar]
 
     @staticmethod
     def _lines(items: list[Item]) -> list[str]:
@@ -659,6 +686,12 @@ class ScreenContext:
         return self._where != (self.app, self.window) or self._before != {i.n: i.line() for i in self.items} or self.reordered
 
     @property
+    def same_place(self) -> bool:
+        """The same app and window as at the look before, with most of it still there? Calls: nothing."""
+        now = {i.n for i in self.items}
+        return self._where == (self.app, self.window) and len(now & set(self._before)) >= 0.6 * max(1, len(now))
+
+    @property
     def reordered(self) -> bool:
         """The same things in another order: a row moved up a list. Calls: nothing."""
         now = [i.n for i in self.items if not i.bar]
@@ -684,7 +717,7 @@ class ScreenContext:
             return self.full()
         if not self.changed:
             return "Nothing changed on screen."
-        new = self._choose(self._units([i for i in now.values() if i.n not in self._before]), BUDGET_NEW)
+        new = self._choose(self._units([i for i in now.values() if i.n not in self._before]), BUDGET_NEW, goal_words(self.goal))
         diff = [now[n] for n in kept if self._before[n] != now[n].line()]
         all_now = {i.n for i in self.items}
         gone = [n for n in self._before if n not in all_now]

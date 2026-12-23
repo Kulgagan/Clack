@@ -138,6 +138,12 @@ final class BrainProcess {
         return env
     }
 
+    /// Where the brain keeps settings, memory and numbers (settings.app_support_dir). Calls: nothing.
+    static var dataFolder: URL {
+        if let own = ProcessInfo.processInfo.environment["CLACK_HOME"], !own.isEmpty { return URL(fileURLWithPath: own) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Clack")
+    }
+
     /// ~/Library/Logs/Clack, readable for this user only. The brain keeps brain.log there itself, at most 4 files of 2 MB.
     static let logFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Clack")
 

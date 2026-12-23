@@ -1043,7 +1043,7 @@ async def run(which: dict, verbose: bool, cap: float = CAP, lag=None) -> list[di
 
         async def spy(*a, nxt=nxt, wrote=wrote, loop=loop):
             r = await nxt(*a)
-            wrote.append((r[2], conv.last_stats.prefill_tokens_new))
+            wrote.append((r[-1], conv.last_stats.prefill_tokens_new))
             if verbose:
                 print(f"   [{conv.last_stats.prefill_tokens_new:4}] {r[2][:900]}", flush=True)
             return r

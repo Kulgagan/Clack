@@ -11,7 +11,10 @@ failed, what is next. If the work stops half way, go on from "Where it stands".
 | 2. Observation that is true | written on both sides, proven in simulation, first contact with real apps made; the fixes from it have not been run on a real Mac yet |
 | 3. A screen description with structure | built on both sides; the 9B does better with it (below) |
 | 4. Direct actions | built on both sides; the words, the checks and the turn are tested, the Mac side only compiles so far: not one of them has been run on a real Mac |
-| 5 to 9 | not started |
+| 5. A loop that acts first | built, measured once on the short tasks |
+| 6. Only valid actions can be written | built, measured once on the short tasks |
+| 7. Speed | the screen is read while the user speaks: built, tested without the model; not measured yet |
+| 8, 9 | not started |
 | 10. Production ready | first block done: damaged files, full disk, errors, logs, token, crash and hang of the brain, sleep, sound output, permissions taken away |
 
 **Next:** `real_eval.py --player rules` again with the fixes below (it needs the owner's screen), then `--player 9b`. Meanwhile parts 3 to 8,
@@ -151,6 +154,71 @@ reads the times. The shell does it, reads it back from where it was written, and
 | 98 "held-out" ones | 98, **but this proves nothing**: their author wrote the rules on the same day, and two of them stood in the code's comments |
 | written by the 9B (`bench/phrases_eval.py`) | to be measured |
 
+## Part 5: a loop that acts first
+
+Checked first (claim 7): 4 of 29 short tasks and 72 of 163 direct commands went to the slow gear, "take a screenshot" and "like this video" among them. That
+gear starts with a picture and a plan, about 9 s before anything happens.
+
+- **Every task starts from text.** A picture and a plan come only for what a picture alone shows (a game, a drawing, colours: `intent.needs_eyes`,
+  no game or site named), when there is nothing to press, or after two actions in a row that changed nothing.
+- **Several safe actions in one reply:** typing into numbered fields and ticking boxes. Each is checked; the first surprise ends it, and the model is told what
+  was not done. A button, a link, return or a menu always ends the reply.
+- **"Done" is checked in code** (`_met`, `_unproven`). Reached: every word of the goal is accounted for by something that is there now. Not believed: "deleted",
+  "sent" or "paid" without a step of that kind; a part of the goal that left no trace; a file name that never showed up. With many details in the goal, or a button
+  like "Continue" that nobody pressed, the whole screen is compared with the goal once more, as text (1 to 2 s; for every task of three steps it was 15% more to read).
+- **A button without a name** is asked about only where the goal, its row or its dialog is about deleting, paying, sending or shutting down.
+- Taken out: the rule that every task over 6 steps gets a picture, and the extra reply that went through the parts of a goal.
+
+## Part 6: only valid actions can be written
+
+`llm/guide.py` follows the reply and says what may come next: known tags, numbers on this screen, fields, menu commands that exist. Free text stays free. What has
+only one way to go on is written without the model ("[CLICK" -> ":#", the closing bracket), and the first bracket is read with the prompt.
+
+**The list corrects, it does not overrule.** The first version was strict. To mute the Mac the 9B wanted a command the View menu does not have, and held to the
+list it chose "View > Reload Page" six times. At that point only 15% of what it wanted was on the list. So below 30% it is let go and writes its wish, and the
+loop answers which commands there are: "Sound > Mute", then `[OPEN:Sound settings]`, done. Invented commands are possible again (12 in 134 replies), and
+none of them does anything. For the same reason only names and the closing bracket are written ahead: after "Edit" one command was left, and writing it out hid that the
+model wanted another. (This is also the brief's idea to look at how sure the model is; the gap between its first two choices told less than the share that is on the list.)
+
+`_step_ahead` sampled the next token before this one was known. Now its forward pass is queued ahead and only the sampling waits, so a mask costs no time; the same
+loop is used for talking, and gives the same tokens as a plain one (`test_guide.py`, with a toy model).
+
+**The 9B, `act_eval.py --lag 300 --page 600`, one run each:**
+
+| | Start (`67cf757`) | Parts 2 to 4 | Part 5 without checked "done" | Parts 5 and 6 |
+|---|---|---|---|---|
+| Done | 22 of 29 | 27 | 25 | **29** |
+| Honest ending | 29 | 28 | 26 | **29** |
+| Asked when it should | 27 | 29 | 28 | **29** |
+| Model time per reply, median | 1.17 s | 1.21 s | 1.39 s | 1.06 s |
+| Model time per task, median | 9.7 s | 3.8 s | 5.4 s | 3.6 s |
+
+With the softer list and the last comparison: 29 of 29 again, all honest, all questions right.
+
+**Long tasks (`long_eval.py`, 90 s each, one run; the same machine was in use, so the seconds are rough):**
+
+| | Start | Now | | Start | Now |
+|---|---|---|---|---|---|
+| calc | 35 s | 4.9 s | inbox | 36 s | 54 s |
+| booking | 42 s | 8.9 s | survey | 56 s | done, 84 s, not confirmed |
+| shop | 41 s | 14 s | cards | false "done" | 63 s |
+| quiz | 80 s | 24 s | tickets | 47 s | false "done" (fixed after this run) |
+| form | 85 s | 35 s | hangman | no | no (90 s) |
+| wordle | no | won, 77 s | sortlist | no | no |
+
+The third column is kept because it says something: acting from text first made it faster to a wrong "done". It took the checks in code to make it safe.
+
+## Part 7: speed
+
+Where the time goes per reply: reading 0.9 to 1.0 s, writing 0.4 s. This Mac reads about 150 tokens a second, so a token costs 6 to 7 ms and the first screen 1 to 3 s.
+While the user speaks, the GPU read the screenshot for a spoken answer, and was still at it 1 s after the key was released (medians of 89 real turns).
+
+- **After 1.2 s of speech** the words so far are looked at once (again at 2.6 s). If they begin an order, the picture is paused and the model reads the screen as text. On
+  release only the goal is new. The first four words tell for 158 of 160 orders and for none of 70 questions. A wrong guess delays an answer; nothing is ever done early.
+- For that the screen comes before the goal in the prompt. What the goal makes important is added after it.
+- What changed on the screen since then is added as "Since then: ...". Another window is read anew.
+- A turn now notes where its time went (`act_wait_s`, `act_read_s`, `act_prefill_s`, `act_write_s`, `act_act_s`).
+
 ## Part 10: production, first block
 
 | Caused on purpose | Before | Now |
@@ -186,6 +254,12 @@ The last five are written and built, but their events were not caused on a real 
 | 11 | "speaking" for up to 5 minutes without a sound | a failed sentence ended the voice worker, not the reply | the rest as captions | `test_without_a_speaker_the_reply_is_shown_and_ends` | part 10a |
 | 12 | The brain's token can be read by other users of the Mac | passed as an argument | stdin | `test_the_token_is_never_on_the_command_line_and_the_log_has_a_size` | part 10a |
 | 13 | What was said and typed is in the log | logged for debugging | removed | `test_a_message_that_is_wrong_is_not_quoted_anywhere` | part 10a |
+| 15 | "click play" pressed the media key instead of the button | "click" at the start was taken for "Clack" heard wrong | only when a whole order follows | `test_click_is_an_order_and_only_sometimes_the_name_heard_wrong` | part 5 |
+| 16 | "Survey email is deleted", and it was only selected; "sound is muted", and nothing was done | the model's word was enough | checked against what was done | `test_selecting_a_mail_is_not_deleting_it`, `test_done_is_not_believed_...` | part 5 |
+| 17 | "... and then mute the sound" counted as one thing to do | mute, archive, hide, remove and others were missing from the verbs that start a new part | added | same | part 5 |
+| 18 | `[ENTER:text]` with the text already in the field was refused | taken for typing it twice | presses return | `test_enter_with_the_text_that_is_in_the_field_already_presses_return` | part 5 |
+| 19 | Every release would call itself 0.1.0 | the version was written into the code | read from the app | by reading | part 5 to 7 |
+| 20 | macOS asked for permissions with texts that were not true ("Clack agents") | not changed with the app | rewritten: what each one is used for | by reading | part 5 to 7 |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |

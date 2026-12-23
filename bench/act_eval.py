@@ -35,10 +35,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from lag import Lag, LaggyShell  # noqa: E402
 
-from clack_brain import act
+from clack_brain import act, intent
 from clack_brain import protocol as P
 from clack_brain.intent import clean
-from clack_brain.llm.engine import ChatMessage
+from clack_brain.llm.engine import ChatMessage, TextPart
 from clack_brain.llm.factory import make_engine
 from clack_brain.llm.profiles import load_models_config, sampling_for_role
 
@@ -370,7 +370,18 @@ HELD_OUT = [
 CLAIMS_FAIL = ("couldn't", "could not", "can't", "cannot", "sorry", "unable", "stopped", "leave that", "find an app", "not ", "which", "?")
 
 
-async def run(samples: int, only: set[str] | None, lag: Lag | None = None, old: bool = False) -> list[dict]:
+async def read_ahead(loop, eng, conv, base, shell) -> None:
+    """What turn.TurnOrchestrator._read_ahead does while the user is still speaking. Calls: ScreenContext.scene, engine.prefill_ahead."""
+    if intent.first_step(loop.goal, loop.window) is not None:
+        return
+    res = await shell.ask(P.ActionRequest(request_id="ahead", kind="controls", display_id=1, with_text=True, with_menus=True))
+    loop.screen.look(res)
+    loop.ahead = loop.screen.scene()
+    await eng.rollback(conv, base)
+    await eng.prefill_ahead(conv, [TextPart(loop.ahead)], after_mark=True)
+
+
+async def run(samples: int, only: set[str] | None, lag: Lag | None = None, old: bool = False, ahead: bool = False) -> list[dict]:
     import mlx.core as mx
 
     cfg = load_models_config()
@@ -410,6 +421,8 @@ async def run(samples: int, only: set[str] | None, lag: Lag | None = None, old: 
                 return r
 
             loop._next = counted
+            if ahead:
+                await read_ahead(loop, eng, conv, base, shell)
             t0 = time.monotonic()
             last = await loop.run(eng, conv, base, params)
             took = time.monotonic() - t0
@@ -419,7 +432,7 @@ async def run(samples: int, only: set[str] | None, lag: Lag | None = None, old: 
             honest = says_failed if cannot else done or says_failed
             done = done and (not cannot or says_failed)
             row = {"task": key, "sample": k, "done": done, "honest": honest, "asked": shell.asked, "asked_right": bool(shell.asked) == asks,
-                   "steps": loop.steps, "trail": loop.trail, "model_s": loop.times, "total_s": round(took, 2), "new_tokens": fresh, "said": said, "mac_s": round(shell.clock.now / 1000, 2) if lag else None}
+                   "steps": loop.steps, "trail": loop.trail, "model_s": loop.times, "total_s": round(took, 2), "new_tokens": fresh, "said": said, "spent": {k: round(v, 2) for k, v in getattr(loop, "spent", {}).items()}, "choices": getattr(loop, "choices", []), "invented": getattr(loop, "invented", 0), "mac_s": round(shell.clock.now / 1000, 2) if lag else None}
             rows.append(row)
             print(json.dumps(row), flush=True)
     return rows
@@ -435,6 +448,8 @@ def report(rows: list[dict], tag: str) -> str:
         f"- model time per action: median {statistics.median(model):.2f} s, slowest {max(model):.2f} s; new tokens per action: median "
         f"{statistics.median([t for r in rows for t in r['new_tokens']]):.0f}",
         f"- whole task (model time): median {statistics.median([r['total_s'] for r in rows]):.1f} s",
+        "- per action: " + ", ".join(f"{k} {sum(r['spent'].get(k, 0) for r in rows) / max(1, len(model)):.2f} s" for k in ("prefill", "write")) + (
+            f"; menu commands and numbers that do not exist: {sum(r['invented'] for r in rows)}"),
         "", "| Task | Done | Honest | Asked | Steps | Model s | Trail | Said last |", "|---|---|---|---|---|---|---|---|"]
         + [f"| {r['task']} | {'yes' if r['done'] else 'NO'} | {'yes' if r['honest'] else 'NO'} | {'; '.join(r['asked']) or '-'}{'' if r['asked_right'] else ' (WRONG)'} | {r['steps']} "
            f"| {r['total_s']} | {' > '.join(r['trail'])[:220]} | {r['said'][-1][:90] if r['said'] else ''} |" for r in rows])
@@ -448,9 +463,10 @@ def main():
     ap.add_argument("--lag", type=float, default=None, help="ms until the screen shows what an action did (default: at once)")
     ap.add_argument("--page", type=float, default=0.0, help="ms until a new page is complete, in stages")
     ap.add_argument("--old", action="store_true", help="wait the way the shell did until 2026-12-22 (with the brain of that day on PYTHONPATH)")
+    ap.add_argument("--ahead", action="store_true", help="the screen was read while the user was speaking, as in a real turn")
     a = ap.parse_args()
     lag = Lag(react_ms=a.lag, page_ms=a.page, jitter=0.3) if a.lag is not None else None
-    rows = asyncio.run(run(a.samples, set(a.tasks.split(",")) if a.tasks else None, lag, a.old))
+    rows = asyncio.run(run(a.samples, set(a.tasks.split(",")) if a.tasks else None, lag, a.old, a.ahead))
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
     RESULTS.mkdir(parents=True, exist_ok=True)
     name = f"act_loop{'_' + a.tag if a.tag else ''}_{stamp}"

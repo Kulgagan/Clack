@@ -61,6 +61,7 @@ from .engine import (
     apply_fragment,
     full_messages,
 )
+from .guide import WISH, Next, Vocab
 from .prompt_cache import Prefix, is_kv
 
 log = logging.getLogger(__name__)
@@ -225,6 +226,8 @@ class MLXEngine:
         self._vision_cache: OrderedDict[str, Any] = OrderedDict()
         self._vision_split = False  # the vision tower runs in pieces (set at load by _vision_split_check)
         self._image_info: OrderedDict[str, tuple[Any, tuple[int, int, int]]] = OrderedDict()
+        self._vocab = None  # the tokens as bytes, for llm/guide.py (_guide_vocab)
+        self._masks: dict[Any, Any] = {}  # what may come next in free text, as arrays (_mask)
         self._complete_state: _ConvState | None = None
         self._complete_lock = asyncio.Lock()
         self.load_s: float | None = None
@@ -291,6 +294,8 @@ class MLXEngine:
         self._vision_split = False
         self._vision_cache.clear()
         self._image_info.clear()
+        self._vocab = None
+        self._masks.clear()
         self._complete_state = None
         self._prefixes.clear()
         gc.collect()
@@ -777,6 +782,8 @@ class MLXEngine:
         Needs: L1 from prompt/builder.build_l1 (turn.py) and, optionally, builder.stable_prefix.
         """
         conv = ConvHandle(id=uuid.uuid4().hex[:12], messages=list(l1))
+        if not keep:
+            await asyncio.to_thread(self._guide_vocab)
         r = await self.worker.run(lambda: self._render_warm(conv), PRIO_PREFILL)
         split = None
         if stable_prefix and l1 and l1[0].role == "system":
@@ -894,19 +901,20 @@ class MLXEngine:
         except GenerationCancelled:
             log.debug("extend cancelled")
 
-    async def prefill_ahead(self, conv: ConvHandle, parts: list[Any]) -> None:
+    async def prefill_ahead(self, conv: ConvHandle, parts: list[Any], after_mark: bool = False) -> None:
         """Prefill text that the next generate() will add right after the open parts, without adding
         it to the conversation: the turn's screen line, known as soon as the screenshot is in, so on
         release only the transcript is new. Tokens at the end that could merge with whatever follows
         are left out. If the final prompt turns out different (a stroke crop goes in first), the token
         diff rolls back to the screenshot mark as usual, so this never changes what the model reads.
+        after_mark: the conversation was rolled back to a mark (the act loop's, after its last task), and the cache may follow now.
 
         Calls: _render_ahead, _prefill. Needs: open parts that end with an image (the screenshot).
         """
         st: _ConvState = conv.private
         async with st.lock:
             st.cancel.clear()
-            r = await self.worker.run(lambda: self._render_ahead(st, conv, parts), PRIO_PREFILL)
+            r = await self.worker.run(lambda: self._render_ahead(st, conv, parts, after_mark), PRIO_PREFILL)
             if r is None:
                 return
             try:
@@ -914,10 +922,10 @@ class MLXEngine:
             except GenerationCancelled:
                 log.debug("prefill ahead cancelled")
 
-    def _render_ahead(self, st: _ConvState, conv: ConvHandle, parts: list[Any]) -> _Rendered | None:
+    def _render_ahead(self, st: _ConvState, conv: ConvHandle, parts: list[Any], after_mark: bool = False) -> _Rendered | None:
         """The conversation's tokens with `parts` appended to the open message, cut where the tokens no
         longer depend on what comes next (the common prefix of three different continuations). None
-        unless the cache is exactly a prefix of it (nothing to roll back here).
+        unless the cache is exactly a prefix of it (nothing to roll back here), or the cache is to follow a mark.
         Calls: _render_text, _tokenize, _images_in, _common_prefix. Needs: runs on the MLX worker."""
         base = list(conv.open_parts) + list(parts)
         images = self._images_in(list(conv.messages)) + [p for p in base if isinstance(p, ImagePart)]
@@ -929,7 +937,7 @@ class MLXEngine:
             rs.append(self._tokenize(head, images[: head.count(IMAGE_PAD)]))
         n = min(self._common_prefix(rs[0].keys, r.keys) for r in rs[1:])
         r0 = rs[0]
-        if n <= len(st.keys) or self._common_prefix(st.keys, r0.keys) < len(st.keys):
+        if not after_mark and (n <= len(st.keys) or self._common_prefix(st.keys, r0.keys) < len(st.keys)):
             return None
         if any(s < n < e for s, e, _ in r0.image_runs):
             return None
@@ -1013,7 +1021,9 @@ class MLXEngine:
                         tools: list[dict] | None = None) -> AsyncIterator[str]:
         """Prefill what is new, checkpoint the prompt end, then sample token by token and yield text.
 
-        Calls: _render_full, _prefill, _add_checkpoint, _make_sampler, _step_ahead, tokenizer.decode.
+        With params.guide, only what it allows is sampled, and what is certain is written without the model.
+
+        Calls: _render_full, _prefill, _add_checkpoint, _make_sampler, _step, _feed, Guide, tokenizer.decode.
         Needs: nothing else; stops on end-of-turn tokens, stop strings, max_tokens or cancel.
         """
         stats = GenStats()
@@ -1022,7 +1032,14 @@ class MLXEngine:
         t0 = time.monotonic()
         async with st.lock:
             st.cancel.clear()
-            r = await self.worker.run(lambda: self._render_full(msgs, params.enable_thinking, tools, params.answer_prefix), prio)
+            guide, sure = params.guide, ""
+            if guide is not None:
+                vocab = await asyncio.to_thread(self._guide_vocab)
+                guide.feed(params.answer_prefix.encode())
+                while (n := guide.next(vocab)).kind == "force":  # certain before anything is written: read with the prompt
+                    sure += n.text.decode()
+                    guide.feed(n.text)
+            r = await self.worker.run(lambda: self._render_full(msgs, params.enable_thinking, tools, params.answer_prefix + sure), prio)
             logits = await self._prefill(st, r, stats, min(prio + 1, PRIO_BACKGROUND), need_logits=True)
             if logits is None:
                 raise RuntimeError("no logits after prefill")
@@ -1034,13 +1051,32 @@ class MLXEngine:
             emitted = ""
             t_first = None
             stop_strs = list(params.stop)
-            ahead = None  # the next token, sampled on the GPU while this one is handed out (_step_ahead)
+            seen = None  # the tokens written so far, for the presence penalty
+            if sure:
+                yield sure
             for _ in range(params.max_tokens):
                 if st.cancel.is_set():
                     break
-                tok, ahead = await self.worker.run(
-                    lambda ahead=ahead: self._step_ahead(st, logits, ahead, sampler, params), prio
+                rule = None
+                if guide is not None:
+                    while (rule := guide.next(vocab)).kind == "force":
+                        guide.feed(rule.text)
+                        ids = self.tokenizer.encode(rule.text.decode(), add_special_tokens=False)
+                        generated += ids
+                        text = self.tokenizer.decode(generated)
+                        new, emitted = text[len(emitted) :], text
+                        yield new  # the one who asked stops here when the action is complete: nothing more is computed
+                        logits, seen = await self.worker.run(lambda ids=ids, seen=seen: self._feed(st, ids, seen, params), prio)
+                tok, logits, seen = await self.worker.run(
+                    lambda rule=rule, logits=logits, seen=seen, free=guide is not None and guide.inside: self._step(
+                        st, logits, seen, sampler, params, rule, stats, free), prio
                 )
+                if guide is not None:
+                    if rule.kind == "only":
+                        stats.choices[-1] += (guide.tag.decode(errors="replace"),)
+                        if guide.inside and stats.choices[-1][0] < WISH:
+                            guide.release()
+                    guide.feed(vocab.of.get(tok, b""))
                 if t_first is None:
                     t_first = time.monotonic()
                     stats.t_first_token_ms = (t_first - t0) * 1000
@@ -1074,53 +1110,98 @@ class MLXEngine:
             min_p=params.min_p, top_k=params.top_k,
         )
 
-    @staticmethod
-    def _sample_lazy(logits, seen, sampler, params):
-        """The sampled token as a lazy array: presence penalty on the tokens marked in `seen`, then
-        the sampler. Same arithmetic as the earlier per-token .at[].add penalty (x - pp where seen, x - 0 elsewhere, in the
-        logits' dtype), so greedy output is the same as the unpipelined loop it replaced. Calls: sampler, mlx.core."""
+    def _guide_vocab(self):
+        """This model's tokens for llm/guide.py, built the first time: about 0.5 s, so open_conversation does it for the act loop
+        before anything is asked. Calls: guide.Vocab."""
+        if self._vocab is None:
+            t = self.tokenizer
+            self._vocab = Vocab(t.get_vocab(), self.eos_ids, [*t.all_special_ids, *getattr(t, "added_tokens_decoder", {})])
+        return self._vocab
+
+    def _mask(self, rule, like):
+        """What a guide allows, as numbers to add to the log-probabilities: 0 where a token may come, minus infinity elsewhere. The
+        big ones are the same all the time and kept. Calls: mlx.core."""
         import mlx.core as mx
 
-        lg = logits if seen is None else logits - params.presence_penalty * seen
-        return sampler(lg - mx.logsumexp(lg, axis=-1, keepdims=True))
+        vocab = self._guide_vocab()
+        name = rule.ban or rule.start
+        if name not in self._masks:
+            some = mx.array(vocab.ban[rule.ban] if rule.ban else vocab.starting(rule.start) if rule.start else [], dtype=mx.int32)
+            m = mx.full((like.shape[-1],), 0 if rule.ban else -mx.inf, dtype=like.dtype)
+            if some.size:
+                m[some] = -mx.inf if rule.ban else 0
+            mx.eval(m)
+            self._masks[name] = m
+        m = self._masks[name]
+        if rule.ids:
+            m = m + 0  # a copy: the kept one stays as it is
+            m[mx.array(rule.ids, dtype=mx.int32)] = 0
+        return m
 
-    def _step_ahead(self, st: _ConvState, logits, ahead, sampler, params: GenParams):
-        """One pipelined decode step (the mlx_lm pattern): feed the token sampled by the previous step,
-        queue the forward pass and the next token's sampling on the GPU with async_eval, and only then
-        wait for this token's value. The GPU computes the next token while Python hands this one out,
-        decodes it and builds the next graph, instead of idling between steps.
+    def _step(self, st: _ConvState, logits, seen, sampler, params: GenParams, rule, stats: GenStats, free: bool = False):
+        """One pipelined decode step. `logits` may still be on their way: the token is sampled from them and its forward pass is
+        queued behind it, and only then does this wait for the token's value. So the GPU is never idle while Python hands the token out,
+        decodes it and works out what may follow (rule, from llm/guide.py), which needs to know the token before.
 
-        The cache ends up exactly as with the unpipelined loop: every returned token has been fed (an end-of-turn
-        token too), nothing past it. `ahead` is (lazy token, presence mask) from the previous call,
-        or None on the first step, which samples from the prompt's `logits`.
+        The cache ends up exactly as with an unpipelined loop: every returned token has been fed (an end-of-turn token too), nothing
+        past it. free: when less than guide.WISH of what the model wants is in the rule's list, it writes what it wants instead.
+        Returns (token, the lazy logits after it, the presence mask).
 
-        Calls: _sample_lazy, the language model, mlx.core.async_eval. Needs: runs on the MLX worker.
+        Calls: _mask, the sampler, _queue. Needs: runs on the MLX worker.
         """
         import mlx.core as mx
 
-        tok_i = None
-        if ahead is None:
-            seen = mx.zeros(logits.shape, dtype=logits.dtype) if params.presence_penalty else None
-            y = self._sample_lazy(logits, seen, sampler, params)
-            tok_i = int(y.item())  # the prompt's logits are ready: the first token costs only the sampling
-        else:
-            y, seen = ahead
-        out = self.lm(
-            y.reshape(1, 1),
-            cache=st.cache,
-            position_ids=mx.full((3, 1, 1), st.next_pos, dtype=mx.int32),
-        )
-        new_logits = out.logits[:, -1, :]
-        if seen is not None:  # the token just fed now counts as generated for the next one's penalty
-            seen = mx.where(mx.arange(seen.shape[-1]) == y, 1, seen)
-        nxt = self._sample_lazy(new_logits, seen, sampler, params)
-        mx.async_eval(nxt)
-        if tok_i is None:
-            tok_i = int(y.item())
-        st.keys.append(tok_i)
+        if seen is None and params.presence_penalty:
+            seen = mx.zeros(logits.shape, dtype=logits.dtype)
+        # x - penalty where seen, x elsewhere, in the logits' own type: the greedy choice is that of a plain loop.
+        lg = logits if seen is None else logits - params.presence_penalty * seen
+        lp = lg - mx.logsumexp(lg, axis=-1, keepdims=True)
+        told = None
+        if rule is not None:
+            own = lp + self._mask(Next("ban", ban="arg"), lp) if free and rule.kind == "only" else None
+            lp = lp + self._mask(rule, lp)
+            kept = mx.logsumexp(lp, axis=-1, keepdims=True)
+            if own is not None:
+                lp = mx.where(mx.exp(kept) < WISH, own, lp)
+            lp = lp - mx.logsumexp(lp, axis=-1, keepdims=True)
+            if rule.kind == "only":
+                told = mx.concatenate([mx.exp(kept).reshape(-1), mx.sort(mx.exp(mx.topk(lp, 2, axis=-1)).reshape(-1))])
+        y = sampler(lp)
+        mx.async_eval(y, *([] if told is None else [told]))
+        new_logits, seen = self._queue(st, y.reshape(1, 1), seen, params)
+        tok = int(y.item())
+        if told is not None:
+            kept, second, first = told.tolist()
+            stats.choices.append((round(kept, 3), round(first, 3), round(second, 3)))
+        st.keys.append(tok)
         st.next_pos += 1
-        st.last_logits = new_logits
-        return tok_i, (nxt, seen)
+        return tok, new_logits, seen
+
+    def _feed(self, st: _ConvState, ids: list[int], seen, params: GenParams):
+        """Read tokens that were certain (llm/guide.py), all in one pass. Calls: _queue. Needs: runs on the MLX worker."""
+        import mlx.core as mx
+
+        if seen is None and params.presence_penalty:
+            seen = mx.zeros((1, st.last_logits.shape[-1]), dtype=st.last_logits.dtype)
+        out = self._queue(st, mx.array(ids, dtype=mx.int32).reshape(1, -1), seen, params)
+        st.keys.extend(ids)
+        st.next_pos += len(ids)
+        return out
+
+    def _queue(self, st: _ConvState, ids, seen, params: GenParams):
+        """Queue the forward pass of these tokens (1, n) on the GPU, without waiting. Returns the lazy logits after the last one and the
+        presence mask with them in it. Calls: the language model, mlx.core.async_eval."""
+        import mlx.core as mx
+
+        n = ids.shape[1]
+        pos = mx.broadcast_to(mx.arange(st.next_pos, st.next_pos + n, dtype=mx.int32), (3, 1, n))
+        logits = self.lm(ids, cache=st.cache, position_ids=pos).logits[:, -1, :]
+        if seen is not None:
+            for k in range(n):
+                seen = mx.where(mx.arange(seen.shape[-1]) == ids[0, k], 1, seen)
+        mx.async_eval(logits)
+        st.last_logits = logits
+        return logits, seen
 
     async def _side_state(self) -> _ConvState:
         """The side cache that complete() and prewarm() share, created on first use, with

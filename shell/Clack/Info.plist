@@ -25,11 +25,11 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Clack listens while you hold the talk or dictation hotkey. Audio stays on this Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Clack reads your calendar when you ask what you have on. It stays on this Mac.</string>
+	<string>Clack reads your calendar when you ask what you have on, and adds or changes events when you tell it to. It stays on this Mac.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Clack reads your reminders when you ask about them. It stays on this Mac.</string>
+	<string>Clack reads your reminders when you ask about them, and adds or completes them when you tell it to. It stays on this Mac.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Clack agents can create notes, reminders and calendar entries when you allow it.</string>
+	<string>Clack uses this when you tell it to write a note, to do something with the file you selected in Finder, or to switch dark mode.</string>
 	<key>ClackBrainProject</key>
 	<string>__BRAIN_PROJECT__</string>
 </dict>
