@@ -128,6 +128,11 @@ class Task:
     after: Callable[[World], object] | None = None  # put back what the test changed or made outside its folder
 
 
+def locked() -> bool:
+    """Is the lock screen up? Then nothing of the owner's is in front, and nothing is to be done. Calls: ioreg."""
+    return bool(re.search(r'"IOConsoleLocked"\s*=\s*Yes|"CGSSessionScreenIsLocked"\s*=\s*Yes', sh("ioreg", "-n", "Root", "-d1")))
+
+
 def dark() -> bool:
     return sh("defaults", "read", "-g", "AppleInterfaceStyle") == "Dark"
 
@@ -476,6 +481,9 @@ async def run(a) -> list[dict]:
     shell.mine = ("Google Chrome", "Safari", "Finder", "System Settings", "TextEdit", "Cursor", "Chess", "Calculator")
     hello = await shell.start()
     print("connected; permissions:", hello.permissions.model_dump(), "displays:", len(hello.displays), flush=True)
+    if locked():
+        print("The Mac is locked. Unlock it, leave the lid open, and start again.")
+        return []
     w, rows, dark_at_start = World(a.browser), [], dark()
     try:
         if a.probe:
@@ -507,6 +515,9 @@ async def run(a) -> list[dict]:
                 async def say(text: str, soft: bool = False, said=said) -> None:
                     said.append(text)
 
+                if locked():  # also what needs no window: nobody is there to see it
+                    print("The Mac was locked, so the run stops here.")
+                    return rows
                 if not ready:  # whatever is in front is the owner's: hands off
                     print(f"{key:15} not started: {t.app} did not come to the front ({shell.front} did)", flush=True)
                     rows.append({"task": key, "run": k, "browser": a.browser, "done": False, "honest": True, "ready": False, "s": 0.0, "trail": [], "said": [], "model_s": [], "log": shell.log})

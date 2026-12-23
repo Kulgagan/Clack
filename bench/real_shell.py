@@ -111,7 +111,8 @@ class RealShell:
             self.log.append({"look": msg.kind, "expect": msg.expect, "after": bool(msg.after), "how": res.outcome, "signs": res.signs, "waited_ms": res.waited_ms, "read_ms": res.read_ms, "ms": ms,
                              "elements": len(res.elements), "text": len(res.screen_text), "cut": res.cut, "app": res.app.name, "ok": res.ok, "error": res.error})
         else:
-            self.log.append({"do": msg.action, "label": (msg.label or msg.combo or msg.path or "")[:40], "ok": res.ok, "error": res.error, "ms": ms})
+            what = {"do": msg.op, "args": msg.args} if isinstance(msg, P.DirectRequest) else {"do": msg.action, "label": (msg.label or msg.combo or msg.path or "")[:40]}
+            self.log.append({**what, "ok": res.ok, "error": res.error, "ms": ms})
         return res
 
     def dump(self) -> str:
