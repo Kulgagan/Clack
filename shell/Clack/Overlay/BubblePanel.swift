@@ -1,10 +1,11 @@
 // BubblePanel.swift: the Liquid Glass bubble by the caret (dictation's live words and short notices).
 //
-// Calls: LiquidGlassView (Overlay/LiquidGlass.swift), NSAnimationContext, Displays.primaryHeight.
+// Calls: BubblePlace, NSAccessibility, LiquidGlassView (Overlay/LiquidGlass.swift), NSAnimationContext, Displays.primaryHeight.
 // Needs: nothing.
 // Used by: Overlay/OverlayManager.swift (owns it), App/TurnController.swift (notices, live transcript, errors).
 
 import AppKit
+import ClackCore
 
 // MARK: - Bubble (live transcript, short notices)
 
@@ -49,10 +50,12 @@ final class BubblePanel: NSPanel {
 
     /// Show near a global point (caret or mouse), above it when possible; grow or shrink smoothly while
     /// shown. Calls: NSAnimationContext, DispatchQueue (auto-hide). Needs: a global point.
-    func show(_ text: String, nearGlobal p: CGPoint, autoHide: TimeInterval? = nil) {
-        // wrapped at the bubble's width, three lines at most: live words keep the newest
+    /// whole: a message to read, all of it, and VoiceOver says it (a floating panel never gets its attention by itself).
+    func show(_ text: String, nearGlobal p: CGPoint, autoHide: TimeInterval? = nil, whole: Bool = false) {
+        // wrapped at the bubble's width; live words keep the newest three lines, a message is never cut
         let room = Self.maxWidth - 2 * Self.padX
-        label.stringValue = Self.newest(text, width: room, lines: 3)
+        label.stringValue = whole ? text : Self.newest(text, width: room, lines: 3)
+        if whole { Self.announce(text) }
         label.preferredMaxLayoutWidth = room
         let size = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: room, height: 400)) ?? label.intrinsicContentSize
         let textW = min(room, ceil(size.width)), textH = ceil(size.height)
@@ -60,9 +63,9 @@ final class BubblePanel: NSPanel {
         glass.cornerRadius = min(h / 2, 20)  // a capsule for one line
         label.frame = NSRect(x: Self.padX, y: Self.padY, width: w - 2 * Self.padX, height: textH)
         let primaryH = Displays.primaryHeight
-        var gy = p.y - h - 10
-        if gy < 30 { gy = p.y + 28 }
-        let target = NSRect(x: p.x, y: primaryH - gy - h, width: w, height: h)
+        let d = Displays.geometry().first { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height).contains(p) } ?? Displays.geometry().first
+        let at = d.map { BubblePlace.origin(point: p, size: CGSize(width: w, height: h), display: CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height)) } ?? p
+        let target = NSRect(x: at.x, y: primaryH - at.y - h, width: w, height: h)
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if isVisible && alphaValue > 0 {
             NSAnimationContext.runAnimationGroup { ctx in
@@ -85,6 +88,12 @@ final class BubblePanel: NSPanel {
             hideWork = w
             DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: w)
         }
+    }
+
+    /// Have VoiceOver say a text now, if it is on. Calls: NSAccessibility.post. Needs: the main thread.
+    static func announce(_ text: String) {
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     /// The end of `text` that fits in `lines` wrapped lines, with "…" where older words were dropped

@@ -132,8 +132,9 @@ don't need Python, Homebrew or anything else installed.
 | **Internet** | Only for the first launch (about 11 GB to download) |
 
 Intel Macs, Windows and Linux are not supported: the models run on MLX, which needs Apple
-Silicon. Clack was built and measured on a MacBook Air M3 with 24 GB. On 16 GB it works,
-but it's tight next to a browser and other big apps (the memory figures here are from the 24 GB Mac).
+Silicon. Clack was built and measured on a MacBook Air M3 with 24 GB, and that is the only Mac it
+has been tested on. Its brain takes 9 to 10 GB, so a 16 GB Mac should run it with little else open, but
+nobody has checked that yet. When macOS says memory is short, Clack gives back what it can.
 
 ## Install
 
@@ -183,7 +184,8 @@ The welcome window asks for these. You grant each one in **System Settings > Pri
 | Screen Recording ("Screen & System Audio Recording" on macOS 15+) | Seeing the display under your cursor |
 | Accessibility | Reading on-screen controls, pointing at them, clicking and typing when you ask it to do something |
 | Input Monitoring | Global hotkeys (<kbd>⌃</kbd> <kbd>⌥</kbd>, <kbd>fn</kbd> <kbd>⌃</kbd>) |
-| Calendars, Reminders | Reading them when you ask about your schedule or your reminders. Adding one is done in the app itself, on screen |
+| Calendars, Reminders | Reading them when you ask about your schedule or your reminders, and adding or changing one when you tell it to |
+| Automation (Notes, Finder, System Events) | Writing a note, working with the file you selected, switching dark mode. macOS asks the first time you say one of these |
 
 If a switch is on but Clack still shows that permission as missing, quit Clack from the
 menu bar and open it again.
@@ -206,7 +208,7 @@ select Clack in that list, remove it with the **–** button, and grant it again
 free the space (about 13 GB):
 
 - `~/Library/Application Support/Clack`: settings, memory, engine
-- `~/Library/Caches/Clack`
+- `~/Library/Caches/Clack` and `~/Library/Logs/Clack`
 - the `models--mlx-community--*` folders in `~/.cache/huggingface/hub`: the models
 
 </details>

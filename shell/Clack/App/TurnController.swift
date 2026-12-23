@@ -535,7 +535,7 @@ final class TurnController {
     func showError(_ message: String, action: (() -> Void)? = nil) {
         overlay.buddy.view.apply(.error)
         let p = Displays.mouseGlobal()
-        overlay.bubble.show(message, nearGlobal: CGPoint(x: p.x + 20, y: p.y + 40), autoHide: 4)
+        overlay.bubble.show(message, nearGlobal: CGPoint(x: p.x + 20, y: p.y + 40), autoHide: BubblePlace.seconds(toRead: message), whole: true)
         action?()
     }
 }

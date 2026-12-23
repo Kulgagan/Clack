@@ -556,6 +556,26 @@ def test_a_file_name_that_never_showed_up_is_not_there():
     assert '"rome.png" is nowhere to be seen' in model.frags[2].messages[1].content
 
 
+def test_a_text_that_was_typed_but_not_entered_is_not_added():
+    """bench/act_eval.py, h_stamps: "Reminder to buy stamps has been added", and it stood in the field."""
+    field = P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20])
+    empty, typed = look([el(1, "AXTextField", "New reminder")], "Reminders", "Today", focused=field), look([el(1, "AXTextField", "New reminder", value="buy stamps")], "Reminders", "Today", focused=field)
+    there = look([el(1, "AXTextField", "New reminder"), el(2, "AXStaticText", "buy stamps", y=200)], "Reminders", "Today", focused=field)
+    loop, shell, model, said, _ = do("remind me to buy stamps", ["[TYPE:buy stamps]", "[DONE:The reminder has been added]", "[KEY:return]"], [empty, typed, there])
+    assert "only typed into" in model.frags[2].messages[1].content and "[KEY:return]" in model.frags[2].messages[1].content and said[-1] == "Buy stamps is there now."
+    # Only typing was asked for: said once, then believed.
+    loop, shell, model, said, _ = do("type buy stamps in the box", ["[TYPE:buy stamps]", "[DONE:It is typed]", "[DONE:It is typed]"], [empty, typed])
+    assert said[-1] == "It is typed." and not loop.failed
+
+
+def test_a_menu_command_that_does_not_exist_is_answered_with_what_there_is():
+    s = ScreenContext(goal="make a copy of the photo")
+    s.menus = ["File", "Edit", "File > New Folder (cmd+shift+n)", "File > Open", "Edit > Copy (cmd+c)", "View > Zoom In"]
+    assert s.instead("File > Copy photo") == "There is: Edit > Copy."
+    assert s.instead("File > Duplicate").startswith("File has only: New Folder; Open. ") and "[RIGHTCLICK:#n]" in s.instead("File > Duplicate")
+    assert s.instead("Tools > Shrink") == "What can be done with a thing is often in its own menu: [RIGHTCLICK:#n]."
+
+
 def test_enter_with_the_text_that_is_in_the_field_already_presses_return():
     field = P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20])
     empty, typed = look([el(1, "AXTextField", "New reminder")], "Reminders", "Today", focused=field), look([el(1, "AXTextField", "New reminder", value="call mom")], "Reminders", "Today", focused=field)

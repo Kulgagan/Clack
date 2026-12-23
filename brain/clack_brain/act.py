@@ -46,7 +46,7 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from PIL import ImageDraw
 
-from . import guard, intent, words
+from . import guard, intent, routines, words
 from .actions import permission, tool_message
 from . import protocol as P
 from .llm.engine import ChatMessage, Fragment, GenerationCancelled, GenParams, ImagePart, TextPart
@@ -172,7 +172,11 @@ class ActLoop:
     record: str = ""  # what the steps did and what the screen showed after them, for checking "done" (_unproven)
     kinds: set[str] = field(default_factory=set)  # what was done of the things that need a yes (guard.Risk.kind)
     entered: str = ""  # the text that was typed and entered last
+    told_enter: bool = False  # that a typed text still has to be entered
     ahead: str = ""  # the text of self.screen, if the model has read it already (turn.TurnOrchestrator._read_ahead)
+    routines: routines.Routines | None = None  # what worked before (_replay, _learn)
+    way: list[routines.Step | None] = field(default_factory=list)  # the steps that did something, by meaning; None: one that is not kept
+    began: str = ""  # the app the task's own steps began in
     invented: int = 0  # menu commands and numbers it wrote that are not there, for the benchmarks
     # Where the time went, in seconds: waiting for the screen to react, reading it, the model reading that, writing, acting.
     spent: dict[str, float] = field(default_factory=lambda: dict.fromkeys(("wait", "read", "prefill", "write", "act"), 0.0))
@@ -266,6 +270,9 @@ class ActLoop:
                 return done
             if self.stopped():
                 return ""
+            done = await self._replay()
+            if done or self.stopped():
+                return done
             await eng.rollback(conv, base)
             if intent.needs_eyes(self.goal) or not any(i.kind not in ("text", "image") and not i.bar for i in self.screen.items):
                 self.want_look = "start"
@@ -303,6 +310,7 @@ class ActLoop:
                 else:
                     result = await self._chain(acts) if len(acts) > 1 else await self._handle(name, arg)
                     if not self.over and acts and self._met():
+                        self._learn(self._met())
                         self.over = await self._end(self._met())
                 if self.stopped():
                     return ""
@@ -386,6 +394,58 @@ class ActLoop:
         """For the user, when it ends early: which part it got to. Calls: nothing."""
         return f"I got to step {self.at} of {len(self.todo)}: {self.todo[self.at - 1].rstrip('.')}." if len(self.todo) > 1 else ""
 
+    def _meaning(self, name: str, arg: str) -> routines.Step | None:
+        """A step without its place on the screen: what it was aimed at. None for one that is not kept: typing, dragging, a place in a
+        picture, a name that several things have. Calls: ScreenContext.find."""
+        if name in ("MENU", "KEY", "OPEN", "SCROLL") and "#" not in arg:
+            return routines.Step(name, arg=re.sub(r"\s*\([^()]*\+[^()]*\)$", "", arg))
+        i = self.screen.find(arg) if name in ("CLICK", "DOUBLECLICK", "RIGHTCLICK") else None
+        if i is None or i.unnamed or not i.label or i.kind in ("shape", "spot"):
+            return None
+        step = routines.Step(name, name=i.label, kind=i.kind, area=i.area, near=i.near, state=i.state if i.state in ("on", "off") else "")
+        return step if self._same(step) is i else None
+
+    def _same(self, step: routines.Step) -> Item | None:
+        """The one thing on this screen that a step was aimed at, None without or with several. Calls: nothing."""
+        hits = [i for i in self.screen.items if (i.label, i.kind, i.area, i.near) == (step.name, step.kind, step.area, step.near) and not i.unnamed]
+        return hits[0] if len(hits) == 1 and (not step.state or hits[0].state == step.state) else None
+
+    def _learn(self, said: str) -> None:
+        """The task is finished and checked: keep how. Calls: Routines.learn."""
+        if self.routines is not None and not self.asked:
+            s = self.screen
+            signs = [i.label for i in s.items if i.n not in s._before and not i.bar and i.kind in routines.CONTROLS and i.kind != "row" and not i.unnamed]
+            self.routines.learn(self.goal, self.began, self.way, said, signs)
+
+    async def _replay(self) -> str:
+        """These words, in this app, were done before: do it the same way, without the model. Every step is an ordinary one, with the guard's
+        question and the check. "" when there is no such routine, or when something is not as it was: then the model goes on from there, and
+        the routine is forgotten. Calls: Routines.find / used / forget, _step, _end."""
+        self.began = self.screen.app
+        r = self.routines.find(self.goal, self.began) if self.routines is not None else None
+        for step in r.steps if r is not None else []:
+            item = self._same(step) if step.name else None
+            if step.name and item is None:
+                break
+            arg = f"#{item.n}" if item is not None else step.arg
+            out = self.last = await self._step(step.do, arg)
+            self._log(step.do, arg, out)
+            if self.stopped():
+                return ""
+            if self.declined:
+                return await self._end("Okay, I won't.", failed=True)
+            if not out.ok or not out.changed:
+                break
+            self.way.append(step)  # if the model has to go on from here, the whole way is kept in the end
+        else:
+            if r is not None and (not r.signs or any(i.label in r.signs for i in self.screen.items)) and self._judge(r.said, self.last) is None:
+                self.routines.used(r)
+                return await self._end(r.said)
+        if r is not None:
+            log.info("act: a remembered way did not work any more")
+            self.routines.forget(r)
+        return ""
+
     async def _chain(self, acts: list[tuple[str, str]]) -> str:
         """Several actions of one reply, in order, each checked as if it were alone. The first surprise ends it: one that failed or did not
         do what it should, another page, or something that opened on top. Returns what the model is told. Calls: _handle."""
@@ -447,6 +507,8 @@ class ActLoop:
                 self.want_look = "check"
                 return "Before you say so, check it in the picture."
             if doubt is None:
+                if not self.lost:
+                    self._learn(arg)
                 self.over = await self._end(arg if not self.lost or _ADMITS.search(arg) else f"I didn't manage it. {self._sentence(arg)}")
                 return ""
             self.doubts += 1
@@ -510,7 +572,10 @@ class ActLoop:
         else:
             self.before_step = self.screen.state()
             self.moved, self.spot = [], ()
+            step = self._meaning(name, arg)
             out = await self._step(name, arg)
+            if out.ok and out.changed and name not in ("FIND", "WAIT", "LOOK", "NOTE", "WORDS"):
+                self.way.append(step)
             if self.spot and out.ok and not out.changed and not self.moved:
                 out.text += f" There is nothing to click at that place. Nearest: {self.screen.around(*self.spot)}."
             hit = eye if not self.spot else None
@@ -830,6 +895,10 @@ class ActLoop:
             return "Not done: the last action failed, so the goal is not reached yet. Try another way, or FAIL with the reason."
         if not self.worked and not already:
             return "Not done: nothing has been done yet. Take the first step."
+        here = next((i for i in self.screen.items if i.focused), None)
+        if self.typed and here is not None and here.kind == "field" and _words(self.typed) == _words(here.state.removeprefix("now")) and not self.told_enter:
+            self.told_enter = True  # once: a form that is only to be filled in is done like this
+            return f'Not done yet: "{self.typed[:60]}" is only typed into {here.line().split(" (")[0]}, not entered. [KEY:return] enters it, or the button for it.'
         missing = "" if already else self._unproven(text)
         if missing:
             return missing
@@ -1027,7 +1096,7 @@ class ActLoop:
             path = s.menu(arg)
             if path is None:
                 self.invented += 1
-                return Outcome(f'There is no menu command "{arg}" here. ' + s.search(arg.split(">")[-1]), ok=False, changed=False)
+                return Outcome(f'There is no menu command "{arg}". {s.instead(arg)}', ok=False, changed=False)
             arg = path
         if name in ("TYPE", "ENTER") and len(arg.split()) > 3 and _words(arg) == _words(self.goal):
             self.want_look = "stuck"  # it had no idea what to type: look, and work out how this is used

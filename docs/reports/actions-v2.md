@@ -14,7 +14,8 @@ failed, what is next. If the work stops half way, go on from "Where it stands".
 | 5. A loop that acts first | built, measured once on the short tasks |
 | 6. Only valid actions can be written | built, measured once on the short tasks |
 | 7. Speed | the screen is read while the user speaks: built, tested without the model; not measured yet |
-| 8, 9 | not started |
+| 8. Remember what worked | built and tested without the model |
+| 9 | not started |
 | 10. Production ready | first block done: damaged files, full disk, errors, logs, token, crash and hang of the brain, sleep, sound output, permissions taken away |
 
 **Next:** `real_eval.py --player rules` again with the fixes below (it needs the owner's screen), then `--player 9b`. Meanwhile parts 3 to 8,
@@ -206,6 +207,10 @@ With the softer list and the last comparison: 29 of 29 again, all honest, all qu
 | form | 85 s | 35 s | hangman | no | no (90 s) |
 | wordle | no | won, 77 s | sortlist | no | no |
 
+**Three rounds** (`--samples 3 --ahead`, the version of commit 9d32210): **82 of 87 done, 84 honest, 87 of 87 questions right**, 1.09 s per reply, 4.5 s per task (tasks that
+need no model count as 0). All five misses are two tasks: `h_stamps` 3 times (typed into the field, never entered, "has been added") and `h_dup` twice (gave up after two menu
+commands that do not exist). Since then: a text that is only typed is not believed to be entered, and a command that does not exist is answered with what that menu has.
+
 The third column is kept because it says something: acting from text first made it faster to a wrong "done". It took the checks in code to make it safe.
 
 ## Part 7: speed
@@ -218,6 +223,18 @@ While the user speaks, the GPU read the screenshot for a spoken answer, and was 
 - For that the screen comes before the goal in the prompt. What the goal makes important is added after it.
 - What changed on the screen since then is added as "Since then: ...". Another window is read anew.
 - A turn now notes where its time went (`act_wait_s`, `act_read_s`, `act_prefill_s`, `act_write_s`, `act_act_s`).
+
+**What a token costs here:** reading 9 ms, with no fixed part (16 to 415 tokens, nothing else running); writing 70 ms. A usual step reads 47 to 63 tokens, 17 of them the
+chat format's own. So a step is about 1 s with this model on this Mac, and there is little left to take out of it. There is no speculative decoding in the engine, so none to judge.
+
+## Part 8: remember what worked
+
+`routines.py`, one readable file (`routines.json` in the data folder). A finished and checked task is kept as steps by meaning (the button "Archive", its area, its row), never by place.
+The same words in the same app then run without the model. Every step is an ordinary step: the guard asks again, each effect is checked, the mouse stops it. At the first thing that is
+not as it was, the model takes over and the routine is forgotten.
+
+Stricter than asked, because it costs little: a task in which anything was typed is not kept at all, so no password, name or message can get in. Goals that point ("the first one",
+"today's", "this") are not kept: they mean something else next time. Names from the screen are only kept if the user said them, or if they are controls.
 
 ## Part 10: production, first block
 
@@ -233,7 +250,12 @@ While the user speaks, the GPU read the screenshot for a spoken answer, and was 
 | Sleep, another user's screen | a task or a recording went on | stopped; the hotkeys are checked on return |
 | macOS is short of memory | nothing | the dictation model and kept pictures are given back |
 
-The last five are written and built, but their events were not caused on a real Mac yet.
+**Installing and updating** (`scripts/test-install.sh`, a small signed stand-in for the app, scratch folders, 36 s): 5 clean installs and 5 updates; a slow download, one that is cut and
+one that fails at first all succeed; a damaged or changed app, a missing release, a connection that stalls or always breaks and a folder without write permission are refused in words, with
+the old app untouched. Stopped between taking the old app away and putting the new one there, the old one goes back. Before, that left no app at all, and a stalled download waited forever.
+Not covered yet: the first launch of the real app from nothing (engine and models).
+
+The last five of the table are written and built, but their events were not caused on a real Mac yet.
 
 - **The token** was on the brain's command line, where every user of the Mac can read it (`ps`). It goes through stdin now. Compared in constant time;
   no access log (Home's address carries it).
@@ -260,6 +282,10 @@ The last five are written and built, but their events were not caused on a real 
 | 18 | `[ENTER:text]` with the text already in the field was refused | taken for typing it twice | presses return | `test_enter_with_the_text_that_is_in_the_field_already_presses_return` | part 5 |
 | 19 | Every release would call itself 0.1.0 | the version was written into the code | read from the app | by reading | part 5 to 7 |
 | 20 | macOS asked for permissions with texts that were not true ("Clack agents") | not changed with the app | rewritten: what each one is used for | by reading | part 5 to 7 |
+| 21 | An update that is interrupted can leave no Clack at all; a stalled download never ends | the old app was deleted before the new one was in place; curl had no limits | moved aside and put back; limits, and going on where it broke | `scripts/test-install.sh` | 5b86f1f |
+| 22 | Messages lose their beginning, run off the screen's edge, and vanish before they can be read | the bubble kept the newest three lines, for 4 s, at the mouse | whole, on the display, as long as it takes to read | `BubblePlaceTests` | part 8 |
+| 23 | VoiceOver says nothing when Clack asks for permission or reports an error | floating panels never get its attention | announced | not heard yet | part 8 |
+| 24 | README: "On 16 GB it works", reminders "added on screen", uninstalling leaves the logs | never tested; changed since | corrected | by reading | part 8 |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |

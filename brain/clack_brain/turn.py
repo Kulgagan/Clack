@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from . import act, direct, intent
+from . import act, direct, intent, routines
 from . import actions as A
 from . import protocol as P
 from .llm.engine import ChatMessage, ConvHandle, Fragment, GenerationCancelled, GenParams, ImagePart, MarkId, TextPart
@@ -47,6 +47,7 @@ from .parse.tags import (LABEL_TAGS, VISUAL_TAGS, InlineLabels, Tag, TagParser, 
 from .pointing import SCREEN_TALK, Pointing, named_element, words_key
 from .prompt import builder
 from .screen_context import ScreenContext
+from .settings import app_support_dir
 from .tasks import spawn
 from .tts.chunker import SentenceChunker
 from .tts.player import SpeechPipeline
@@ -253,6 +254,7 @@ class TurnOrchestrator:
         self.act_base: MarkId | None = None  # its end of the system prompt: every task starts here
         self.act_engine = None
         self._act_lock = asyncio.Lock()
+        self.routines: routines.Routines | None = None  # what worked before, read at the first task
         self.last_task: tuple[float, str] | None = None  # (when, goal) of the last thing done, for "no, not that one"
         self.asked: tuple[float, str, str] | None = None  # (when, goal, question) of a task that ended with a question
         self.which: tuple[float, direct.Done] | None = None  # (when, question) of a direct action that fits several things
@@ -1196,7 +1198,7 @@ class TurnOrchestrator:
         loop = t.act = act.ActLoop(
             goal=t.goal or intent.clean(t.transcript) or t.transcript, requests=self.b.requests, send=self.send, say=say,
             stopped=lambda: t.interrupted, turn_id=t.id, display_id=t.display_id, window=t.begin.window_title,
-            recent=self._last_exchange(), pointed=tuple(t.strokes[-1].bbox) if t.strokes else None)
+            routines=self._routines(), recent=self._last_exchange(), pointed=tuple(t.strokes[-1].bbox) if t.strokes else None)
         try:
             await self.ensure_act()
             if t.peek_task is not None:
@@ -1229,6 +1231,12 @@ class TurnOrchestrator:
             except asyncio.TimeoutError:
                 pass
         await self._finish(t, None, self.mm.spec("talk"))
+
+    def _routines(self) -> routines.Routines:
+        """What worked before, from the data folder. Calls: routines.Routines."""
+        if self.routines is None:
+            self.routines = routines.Routines(app_support_dir() / "routines.json")
+        return self.routines
 
     def _last_exchange(self) -> str:
         """The last thing said to and by Clack, short, so "that one" and "do it again" mean something to the act

@@ -796,6 +796,17 @@ class ScreenContext:
             same = [m for m in bare if ">" in m and key(m.split(">")[-1]) == want[-1]]
         return same[0] if same else None
 
+    def instead(self, path: str) -> str:
+        """After a menu command that does not exist: those with the same words, or else what that menu has. Calls: goal_words, relevance."""
+        bare = [re.sub(r"\s*\([^()]*\+[^()]*\)$", "", m) for m in self.menus if ">" in m]
+        *tops, last = [p.strip() for p in path.split(">")]
+        ws = goal_words(last) or [last.lower()]
+        like = sorted((m for m in bare if relevance(m, ws)), key=lambda m: -relevance(m, ws))[:8]
+        if like:
+            return "There is: " + "; ".join(like) + "."
+        own = [m.split(">", 1)[1].strip() for m in bare if tops and key(m.split(">")[0]) == key(tops[0])]
+        return (f"{tops[0]} has only: {'; '.join(own[:14])}. " if own else "") + "What can be done with a thing is often in its own menu: [RIGHTCLICK:#n]."
+
     def search(self, words: str) -> str:
         """[FIND:words]: everything on this screen and in the menus with these words. Calls: relevance."""
         ws = goal_words(words) or [words.lower().strip()]
