@@ -219,16 +219,18 @@ import numpy as _np  # noqa: E402
 import pytest  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _no_hardware(monkeypatch):
+    """Every speaker process here gets an output that keeps time without a speaker (tests/no_hardware), also one that is started again."""
+    import os
+
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(x for x in (os.path.join(os.path.dirname(__file__), "no_hardware"), os.environ.get("PYTHONPATH")) if x))
+
+
 def _speaker():
-    """A real AudioPlayer (it plays silence), or skip where there is no output device."""
+    """The real AudioPlayer and the real speaker process. Calls: AudioPlayer.open."""
     from clack_brain.tts.player import AudioPlayer
 
-    try:
-        import sounddevice as sd
-
-        sd.query_devices(kind="output")
-    except Exception:  # noqa: BLE001
-        pytest.skip("no audio output device")
     p = AudioPlayer()
     p.open()
     return p
