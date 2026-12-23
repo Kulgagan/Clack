@@ -332,6 +332,26 @@ The same commands on `67cf757` and on 130b168, nothing else running (2026-12-23)
 
 Differences of a few points in the pointing rows are chance: the samples are small.
 
+## What the tuned suites hid (2026-12-23)
+
+On a055b83 the suites the work was tuned on gave 87 of 87 (`act_eval`, three rounds with lag) and 15 of 18 (`long_eval`). What nothing had been tuned on gave much less, each measured once:
+
+| | Tuned on | Never seen |
+|---|---|---|
+| Apps with a task (`held_out.py --apps`, 300 ms lag) | 29 of 29 per round | **17 of 25**, 18 honest (that count takes running out of time for a false claim) |
+| Phrases by another author (`phrases_eval.py --set b --fill`) | 95.5% (set a) | **76.0%**, 18.5% left to the screen, 5.5% wrong |
+
+The failures of the held-out apps stay sealed. Instead `bench/practice.py` was written: 30 everyday jobs in 22 other apps, each with a solution by hand. Its first run gave 17 of 30, the same gap, and these may be read.
+What was behind it was mostly not the model:
+
+1. **The model did not get what the user said.** `intent.order_part` finds the order in a sentence, and its result was used as the goal: "I took my pill this morning, mark it" became "mark it". No suite could see it, because
+   `act_eval` passed the whole sentence and the app did not. The guard and the evidence still use the order, the model, the choice of what to list and the remembered routines the whole sentence.
+2. **A table was a heap of words.** "14:12", "Airport", "Platform 7" on three lines. Rows are now also found by their build (neighbouring lines, evenly spaced, the same kinds of things), and a changed row is reported whole.
+3. **True answers were refused.** "It leaves from platform 7" was right and was answered five times with "nothing has been done yet".
+4. **False hints.** "Not on this screen: mark, those" (verbs), "Next day has not been pressed" (it only turns the page), "do not give up yet" after it had looked for a note that does not exist (it then made one).
+5. **It acted before it had picked.** One thought before the first action: 26 of 30, against 22, 21 and 21 without; a thought before every action: 24, and slow. It costs 1.7 s, so it is only done when the words of the goal do
+   not point to exactly one thing that is there (`ScreenContext.names_one`).
+
 ## Where this stands (2026-12-23, after 9af8c55), and what is next
 
 **Open, known:**
@@ -384,6 +404,11 @@ Differences of a few points in the pointing rows are chance: the samples are sma
 | 38 | To "stop before paying" Clack presses Cancel and loses all it had chosen | nothing told it what Cancel does | asked back once | `test_cancel_after_its_own_work_is_questioned_once` | after 5b2398b |
 | 39 | A dictionary request without entries empties the dictionary; incomplete requests are an "internal error" | taken as they came | refused before anything is changed | `test_an_incomplete_request_changes_nothing`, `bench/fuzz.py` | after 7675ebb |
 | 40 | The release build fails now and then, a development build is signed ad-hoc now and then | `... \| grep -q` under pipefail: grep stops early, and that counts as a failure | compared as text | by reading (shellcheck) | 5841b56, 7675ebb |
+| 41 | "The typo is fixed, close that issue" closes the first issue on the list | only the order reached the model | the whole sentence does | `test_the_whole_sentence_reaches_the_model_and_the_guard_gets_the_order` | 8dff8ad |
+| 42 | "The twenty first of May" is today at 20:00; "June third" is not a date | "twenty" was read as a number of its own | dates in words | `test_a_date_said_in_words` | 8dff8ad |
+| 43 | "All newsletters are archived", with one still there; a file named "be ideas"; a search for "report.docx up" | no check for the rest; names were not checked for words left over | `Proof._more_of_them`, `direct.sure` | `test_all_of_them_means_the_third_one_too`, `phrases_eval.py` | 8dff8ad |
+| 44 | "I'll order it myself later" leads to "Place order?" | the word "order" was taken for a request | `guard.theirs` | `test_what_the_user_does_themselves_is_not_asked_for` | 8dff8ad |
+| 45 | "Open my note about the garden" makes one when there is none | an honest no was refused twice | accepted when it looked, or the screen says why | `test_a_new_one_is_not_made_when_the_one_meant_is_not_there` | 1ff4eb6 |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |
