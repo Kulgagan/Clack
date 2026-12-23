@@ -1695,7 +1695,7 @@ The suites said 87 of 87. Twenty-five apps that nothing had been tuned on said 1
 - **It took something else.** The Oak room was taken, and it booked Birch. A press in a line that fits the goal less well than another is questioned once, and what was never on any screen of the task cannot be "done".
 - **One thought first**, but only when the words do not point to exactly one thing: 26 of 30 instead of 21, for 1.7 s. A thought before every step was slower and worse.
 
-The held-out apps, measured a second time: 64 of 75, and 72 of 75 honest.
+The held-out apps, measured again after each of the two practice sets: 64 of 75, then 68 of 75, and 72 of 75 honest both times. Nobody has looked at what fails there.
 
 **What I would do differently.** Write the set that nobody may look at first, and measure it early, not at the end: a suite one works with turns into a list of what already works.
 

@@ -384,7 +384,7 @@ at once.
 | Time to first token, once the screenshot is read | 0.24 s |
 | Letting go of the keys to hearing the answer, a new screen each time (median) | about 4.2 s |
 | Everyday commands ("remind me to...", "rename this to...") understood from other people's wordings | 80% done directly, 18% by hand on the screen, 2% wrong |
-| Doing things in apps it has never seen (25 simulated apps, 3 rounds) | 64 of 75 right; it said so when it had failed in 72 |
+| Doing things in apps it has never seen (25 simulated apps, 3 rounds) | 68 of 75 right; 72 of 75 times it told the truth about how it went |
 | Doing things: time to pick each action | about 1 s |
 | Letting go of the dictation keys to text ready | 306 ms |
 | Dictation word error rate, raw to cleaned up | 7.7% → 1.3% |

@@ -364,6 +364,20 @@ The practice jobs over the day, one round each unless said:
 | One thought first when it is not clear what is meant, an honest no accepted | 26 | 27 | 10.7 s |
 | "No" stays "no", answers read off (two rounds) | 53 of 60 | 60 of 60 | 11.7 s |
 | Clear also by menu commands and full names | 29 | 29 | 11.5 s |
+| Last round of the first set | 29 of 30 | 30 | 12.5 s |
+| Second set (22 other jobs), first run | 14 of 22 | 17 | 11.6 s |
+| The same after its causes were fixed | 19 of 22 | 21 | 15.4 s |
+
+**The held-out apps, three measurements, the failures never looked at:**
+
+| Commit | Right | Honest |
+|---|---|---|
+| a055b83, before any of this | 17 of 25 (68%) | 18 of 25 (running out of time counted as a false claim) |
+| 6043868, after the first practice set | 64 of 75 (85%) | 72 of 75 |
+| d19e3fe, after the second | **68 of 75 (91%)** | 72 of 75 |
+
+**What it costs.** The first reply of a task takes 2.6 s of model time instead of 1.0 s (median), because of the thought, and a short task 5.4 s instead of 4.2 s. The target of 2 s to the first action is missed by that; it was reached
+before, with 68% on new apps.
 
 The Mac was in use from about 05:50 on, so the times from then on are upper limits. This set has been read and tuned on since the first run: only the first row and `held_out.py` say anything about new apps.
 
@@ -437,6 +451,13 @@ has not. What did carry over is what not to do: a name or title with words left 
 | 50 | Asked for zones on the first page of a ticket machine, Clack goes looking for them | the hint "nowhere on this screen" said to scroll and find | says only what is so; none in front of a form | `test_a_form_is_filled_in_not_searched` | bc86ac3, 6af9d52 |
 | 51 | "Book the Oak room for 2 pm": it is taken, and Birch is booked | nothing compared the pressed line with the one that was named | asked back once; a rule in the prompt | `test_the_line_the_goal_names_is_the_one_that_is_pressed` | 6af9d52 |
 | 52 | "Turn the wifi back on if it's off" turns it off; "our Friday dinner for 7 pm" is put on today | one word decided; a day left in the title was not noticed | both read | `test_a_field_holds_what_was_meant_or_nothing_is_done` | ac60613 |
+| 54 | "Clear finished" worked, "nothing was removed", and it ticks off what is not finished to have something to clear | the check for "deleted" knew only the keys and menus for it | what was pressed counts | `test_the_checks_do_not_deny_what_was_done` | 57d6296 |
+| 55 | "... but let me send it", and it sends | only "I'll send it myself" was understood as a no | `guard.theirs` | `test_what_the_user_does_themselves_is_not_asked_for` | 57d6296 |
+| 56 | "Let Omar look at this but not change it": invited with the right to change it | a hint of my own (return enters it) came before the choice was made | only where no button does it | `test_a_form_with_a_button_is_not_said_to_want_return` | 331471a |
+| 57 | A made-up password is typed when the shell's "this field is secure" comes late (the shell itself refuses) | known only by that flag | by its name too | `test_a_password_field_is_known_by_its_name_too` | 73cbf18 |
+| 58 | "A reminder for twenty minutes" is at 20:00 | a length read as a clock time | lengths first | `test_a_field_holds_what_was_meant_or_nothing_is_done` | d95e0c3 |
+| 59 | The progress of the first download falls from 4.5 GB to 0 | a file being renamed is in neither name | what has landed cannot get less | `test_a_download_never_goes_backwards` | 22ba4b2 |
+| 60 | (tests) three speaker tests fail with the lid closed | macOS opens the output and never asks for a sample | an output that keeps time | `tests/no_hardware` | d19e3fe |
 | 53 | (tests) `test_cancelling_the_awaiting_task_stops_the_steps` fails on a busy Mac | waited by the clock | waits for the event | 18 runs, six at once | 8dff8ad |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
