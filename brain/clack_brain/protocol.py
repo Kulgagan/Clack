@@ -319,10 +319,18 @@ class ActionResult(Msg):
     moved: list[list[float]] = []  # where the picture changed since the last look: up to 4 boxes [x, y, w, h]
     image: ScreenImage | None = None  # the front window, at most 832 px, when asked for (with_image)
     image_frame: list[float] | None = None  # what it covers: [x, y, w, h] in display points
+    # How the action asked about (ActionRequest.after) went. confirmed: the expected effect is there. changed: something
+    # reacted and came to rest, not the expected effect if one was named. loading: still loading after the full wait.
+    # nothing: no reaction in the full wait. "": not after an action.
+    outcome: Literal["", "confirmed", "changed", "loading", "nothing"] = ""
+    waited_ms: int | None = None
+    signs: list[str] = []  # what reacted: value, focus, title, window, menu, layout, app, picture, target
+    cut: Literal["", "count", "time", "depth", "no answer"] = ""  # the elements are not all of them, and why
 
 
 class DriveResult(Msg):
-    """The outcome of a drive.action; error says why nothing was done.
+    """The outcome of a drive.action; error says why nothing was done. "changed": the window, the focus or the target is
+    not as it was at the brain's last look, so it was not done (DriveAction.force does it anyway).
 
     Shell -> brain (from DriveSession.swift). Resolved by actions.ShellRequests.
     """
@@ -598,7 +606,9 @@ class DriveAction(Msg):
     Brain -> shell (DriveSession.swift); answered with drive.result.
     x, y, ax_id, role, label: the target as the brain saw it (ax_id absent: a line of text read off the screen,
     label is that text). keys: text pressed key by key on whatever has the focus, no text field needed. to_*: where a drag ends. path: a menu command ("File > Export"). pid: the app that must
-    be in front, or nothing is done.
+    be in front, or nothing is done. was: the target's state as the brain saw it ("on", "off"). If that, the window or
+    the focus is another by now, nothing is done and the error is "changed", so a slow effect of the last action is never
+    answered with a second click. force: do it all the same (the brain has looked again).
     """
 
     type: Literal["drive.action"] = "drive.action"
@@ -621,6 +631,8 @@ class DriveAction(Msg):
     dx: float | None = None
     dy: float | None = None
     pid: int | None = None
+    was: str | None = None
+    force: bool = False
 
 
 class ActionRequest(Msg):
@@ -634,8 +646,13 @@ class ActionRequest(Msg):
     calendar: start and end ("YYYY-MM-DDTHH:MM", local). reminders: the open ones.
     with_app: the browser to open a website in.
     controls: a look at the front app for the act loop (act.py): its Accessibility elements, whose ids
-    drive.action can press, with with_text the text on its display, with with_menus its menu commands. It is
-    taken once the screen stops moving, or after settle_ms (shell/Clack/Capture/ScreenReader.swift).
+    drive.action can press, with with_text the text on its display, with with_menus its menu commands.
+    after: the request_id of the drive.action whose effect to wait for. The shell compares with the screen just before it,
+    waits for a real reaction and then for quiet, and says how it went (ActionResult.outcome). expect: the effect to look
+    for, which ends the wait the moment it is there: toggled (the target's state is another one), chosen (the target is
+    on), focused (the keyboard is in it), text (the focused field holds expect_text), menu (one is open), page (another
+    page, loaded). Without after, it is taken as it is now, at most settle_ms after the screen stops moving
+    (shell/Clack/Capture/ScreenReader.swift, Core/Reaction.swift).
     """
 
     type: Literal["action.request"] = "action.request"
@@ -652,6 +669,9 @@ class ActionRequest(Msg):
     settle_ms: int = 0
     with_menus: bool = False
     with_image: bool = False  # also a small picture of the front window (only when the act loop needs to see)
+    after: str = ""
+    expect: Literal["", "toggled", "chosen", "focused", "text", "menu", "page"] = ""
+    expect_text: str = ""
 
 
 class DriveSessionMsg(Msg):

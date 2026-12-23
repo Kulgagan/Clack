@@ -1,0 +1,892 @@
+{
+ "note": "Written by hand from what should happen. Played by brain/tests/test_lag.py (bench/reaction.py) and shell/ClackTests/ReactionTests.swift (Core/Reaction.swift): both have to give these answers.",
+ "judge": [
+  {
+   "name": "a switch that flips is confirmed at once, without waiting for quiet",
+   "limits": {},
+   "samples": [
+    {
+     "t": 35,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": false
+    },
+    {
+     "t": 120,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": false
+    },
+    {
+     "t": 205,
+     "tiles": 0,
+     "near": true,
+     "moving": 4,
+     "signs": [],
+     "loading": false,
+     "met": true
+    }
+   ],
+   "outcome": "confirmed",
+   "at": 205
+  },
+  {
+   "name": "matching pictures before anything reacted do not end the wait",
+   "limits": {},
+   "samples": [
+    {
+     "t": 35,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 120,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 205,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 290,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 375,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 460,
+     "tiles": 30,
+     "near": false,
+     "moving": 30,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 545,
+     "tiles": 30,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 630,
+     "tiles": 30,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    }
+   ],
+   "outcome": "changed",
+   "at": 630
+  },
+  {
+   "name": "nothing at all in the full wait",
+   "limits": {},
+   "samples": [
+    {
+     "t": 100,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 300,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 500,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 700,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 900,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1100,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1300,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1500,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1700,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1900,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 2100,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 2300,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    }
+   ],
+   "outcome": "nothing",
+   "at": 2300
+  },
+  {
+   "name": "only the button itself looks different: said after the full wait, not before",
+   "limits": {},
+   "samples": [
+    {
+     "t": 100,
+     "tiles": 0,
+     "near": true,
+     "moving": 3,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 300,
+     "tiles": 0,
+     "near": true,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 700,
+     "tiles": 0,
+     "near": true,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1100,
+     "tiles": 0,
+     "near": true,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1500,
+     "tiles": 0,
+     "near": true,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1900,
+     "tiles": 0,
+     "near": true,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 2300,
+     "tiles": 0,
+     "near": true,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    }
+   ],
+   "outcome": "changed",
+   "at": 2300
+  },
+  {
+   "name": "it reacted but the expected effect never came",
+   "limits": {},
+   "samples": [
+    {
+     "t": 100,
+     "tiles": 50,
+     "near": false,
+     "moving": 50,
+     "signs": [
+      "layout"
+     ],
+     "loading": false,
+     "met": false
+    },
+    {
+     "t": 300,
+     "tiles": 50,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "layout"
+     ],
+     "loading": false,
+     "met": false
+    },
+    {
+     "t": 500,
+     "tiles": 50,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "layout"
+     ],
+     "loading": false,
+     "met": false
+    },
+    {
+     "t": 720,
+     "tiles": 50,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "layout"
+     ],
+     "loading": false,
+     "met": false
+    }
+   ],
+   "outcome": "changed",
+   "at": 720
+  },
+  {
+   "name": "the expected effect after another reaction still counts",
+   "limits": {},
+   "samples": [
+    {
+     "t": 100,
+     "tiles": 50,
+     "near": false,
+     "moving": 50,
+     "signs": [],
+     "loading": false,
+     "met": false
+    },
+    {
+     "t": 300,
+     "tiles": 50,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": false
+    },
+    {
+     "t": 500,
+     "tiles": 50,
+     "near": false,
+     "moving": 4,
+     "signs": [],
+     "loading": false,
+     "met": true
+    }
+   ],
+   "outcome": "confirmed",
+   "at": 500
+  },
+  {
+   "name": "a page that says it is loading is waited for, however still it is",
+   "limits": {
+    "rest": true
+   },
+   "samples": [
+    {
+     "t": 100,
+     "tiles": 400,
+     "near": false,
+     "moving": 400,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": false
+    },
+    {
+     "t": 1100,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": true
+    },
+    {
+     "t": 2100,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": true
+    },
+    {
+     "t": 3100,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": true
+    },
+    {
+     "t": 4100,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": true
+    },
+    {
+     "t": 4200,
+     "tiles": 700,
+     "near": false,
+     "moving": 300,
+     "signs": [
+      "title"
+     ],
+     "loading": false,
+     "met": true
+    },
+    {
+     "t": 4400,
+     "tiles": 700,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": false,
+     "met": true
+    },
+    {
+     "t": 4600,
+     "tiles": 700,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": false,
+     "met": true
+    }
+   ],
+   "outcome": "confirmed",
+   "at": 4600
+  },
+  {
+   "name": "still loading after the longest wait",
+   "limits": {},
+   "samples": [
+    {
+     "t": 1000,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": null
+    },
+    {
+     "t": 2000,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": null
+    },
+    {
+     "t": 3000,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": null
+    },
+    {
+     "t": 4000,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": null
+    },
+    {
+     "t": 5000,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": null
+    },
+    {
+     "t": 6000,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": null
+    },
+    {
+     "t": 7000,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": null
+    },
+    {
+     "t": 8000,
+     "tiles": 400,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": true,
+     "met": null
+    }
+   ],
+   "outcome": "loading",
+   "at": 8000
+  },
+  {
+   "name": "a new window fills in piece by piece: a short pause is not the end",
+   "limits": {},
+   "samples": [
+    {
+     "t": 100,
+     "tiles": 300,
+     "near": false,
+     "moving": 300,
+     "signs": [
+      "title"
+     ],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 250,
+     "tiles": 300,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 400,
+     "tiles": 500,
+     "near": false,
+     "moving": 200,
+     "signs": [
+      "title"
+     ],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 600,
+     "tiles": 500,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 760,
+     "tiles": 500,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "title"
+     ],
+     "loading": false,
+     "met": null
+    }
+   ],
+   "outcome": "changed",
+   "at": 760
+  },
+  {
+   "name": "it reacted and never comes to rest",
+   "limits": {},
+   "samples": [
+    {
+     "t": 100,
+     "tiles": 60,
+     "near": false,
+     "moving": 20,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 600,
+     "tiles": 60,
+     "near": false,
+     "moving": 20,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1100,
+     "tiles": 60,
+     "near": false,
+     "moving": 20,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 1600,
+     "tiles": 60,
+     "near": false,
+     "moving": 20,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 2100,
+     "tiles": 60,
+     "near": false,
+     "moving": 20,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 2600,
+     "tiles": 60,
+     "near": false,
+     "moving": 20,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 3100,
+     "tiles": 60,
+     "near": false,
+     "moving": 20,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 3600,
+     "tiles": 60,
+     "near": false,
+     "moving": 20,
+     "signs": [],
+     "loading": false,
+     "met": null
+    }
+   ],
+   "outcome": "changed",
+   "at": 3600
+  },
+  {
+   "name": "a notification alone is a reaction",
+   "limits": {},
+   "samples": [
+    {
+     "t": 35,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 120,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "value"
+     ],
+     "loading": false,
+     "met": null
+    },
+    {
+     "t": 230,
+     "tiles": 0,
+     "near": false,
+     "moving": 0,
+     "signs": [
+      "value"
+     ],
+     "loading": false,
+     "met": null
+    }
+   ],
+   "outcome": "changed",
+   "at": 230
+  }
+ ],
+ "restless": [
+  {
+   "name": "what moved before the action is never movement",
+   "before": [
+    7
+   ],
+   "samples": [
+    {
+     "t": 50,
+     "changed": [
+      7
+     ]
+    },
+    {
+     "t": 100,
+     "changed": [
+      7,
+      8
+     ]
+    }
+   ],
+   "moving": [
+    [],
+    [
+     8
+    ]
+   ]
+  },
+  {
+   "name": "a spinner stops counting after a while",
+   "before": [],
+   "samples": [
+    {
+     "t": 100,
+     "changed": [
+      3
+     ]
+    },
+    {
+     "t": 300,
+     "changed": [
+      3
+     ]
+    },
+    {
+     "t": 500,
+     "changed": [
+      3
+     ]
+    },
+    {
+     "t": 700,
+     "changed": [
+      3
+     ]
+    },
+    {
+     "t": 800,
+     "changed": [
+      3
+     ]
+    },
+    {
+     "t": 900,
+     "changed": [
+      3
+     ]
+    }
+   ],
+   "moving": [
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [],
+    []
+   ]
+  },
+  {
+   "name": "two changes with a rest between them are not a spinner",
+   "before": [],
+   "samples": [
+    {
+     "t": 100,
+     "changed": [
+      3
+     ]
+    },
+    {
+     "t": 900,
+     "changed": [
+      3
+     ]
+    },
+    {
+     "t": 1700,
+     "changed": [
+      3
+     ]
+    }
+   ],
+   "moving": [
+    [
+     3
+    ],
+    [
+     3
+    ],
+    [
+     3
+    ]
+   ]
+  }
+ ]
+}

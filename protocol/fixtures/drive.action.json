@@ -12,5 +12,7 @@
   "to_y": 310,
   "to_role": "AXStaticText",
   "to_label": "Archive",
-  "pid": 812
+  "pid": 812,
+  "was": "off",
+  "force": false
 }

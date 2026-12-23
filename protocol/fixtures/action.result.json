@@ -88,6 +88,13 @@
       90
     ]
   ],
+  "outcome": "confirmed",
+  "waited_ms": 210,
+  "signs": [
+    "value",
+    "picture"
+  ],
+  "cut": "time",
   "image": {
     "jpeg_b64": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==",
     "w_px": 1,
