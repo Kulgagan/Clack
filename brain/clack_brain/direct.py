@@ -66,6 +66,7 @@ _ASKS = re.compile(r"^(?:how|what|what's|why|where's|when|which|who|is|are|does|
 # (bench/phrases_eval.py) named the same things as the rules here, and 60% were not understood, for the words around them.
 _YOU = r"(?:you|we|someone|somebody|anybody|anyone)"
 _BEFORE = re.compile("^(?:" + "|".join((
+    r"(?:excuse me|pardon me|y'know|you know|wait a (?:second|sec|minute|moment)|one (?:second|sec|moment))\b", r"(?:could|can|may|might) i ask you to\b", r"handle(?= \w+ing\b)", r"(?:here's |this is )?my request (?:is )?to\b", r"perform the action\b", r"d'ya mind\b",
     r"(?:sorry to bother you|(?:tell|ask) (?:my|the) (?:mac|computer|machine)(?: to)?)\b", r"(?:hey|hi|hello|yo|okay|ok)[\s,]+(?!open|close|turn|set|make|take|add|put|mark\b(?!,))[a-z]+,", r"(?:um+|uh+|uhm|er|ah|oh|hm+|mhm|hey|hi|hello|yo|okay|ok|alright|all right|so|well|now|sorry|whoa|whoops|oops|sheesh|listen|look|actually|honestly|absolutely|like|just|please"
     r"|kindly|maybe|possibly|perhaps|quickly|also|then|and|but|siri|buddy|man|friend|dude|sir|there|here|guys|quick one|real quick|alrighty|sure|literally|wait|hold on|assistant|helper|computer|what's up)\b(?! (?:mode|is|are)\b)", r"[a-z]+,(?= (?:please|can|could|would|will|i|just|listen)\b)",
     rf"{_YOU}(?: else)?(?: please| just)?\b(?= \w+ (?:the|this|my|that|a|an|it|[\w-]+\.\w+)\b)", rf"why don't {_YOU}\b|you (?:better|should|need to|have to)\b|{_YOU} should\b|d'you mind\b",
@@ -80,6 +81,7 @@ _BEFORE = re.compile("^(?:" + "|".join((
 _AFTER = re.compile(r"[\s,.!?]+(?:" + "|".join((
     r"for now", r"please", r"for (?:me|us)", r"thanks|thank you|thx|cheers", r"okay|ok|alright", r"real quick|quickly", r"(?:right |just )?(?:now|away|this (?:second|minute|instant))", r"(?:over |right |around )?here|(?:right |over )?there", r"already|actually|then|too|as well",
     r"(?:would|will|could|can|won't) (?:you|ya)(?: please)?", r"when(?:ever)? you(?:'re| are)? (?:can|free|ready|get (?:a|the) (?:chance|moment|second|minute)|have (?:time|a (?:chance|moment|minute|second)))",
+    r"when(?:ever)? you (?:get|have|find) a (?:sec|chance|moment|minute|second)|if you (?:get a chance|please|have a (?:sec|minute|moment))|sometime(?: soon)?|i guess|like now|so i can leave(?: this place)?|or something",
     r"if (?:you (?:can|could|don't mind|would|want|please|wouldn't mind)|possible|that's (?:ok|okay|alright|possible))", r"(?:would|will) be (?:great|nice|awesome|perfect|good|lovely)", r"(?:is )?what i need", r"as soon as (?:you can|possible)|at your convenience",
     r"babe|buddy|dude|siri|(?<=, )(?:man|friend|sir|mate)", r"topic")) + r")$", re.IGNORECASE)
 _ING = {"putting": "put", "setting": "set", "getting": "get", "cutting": "cut", "shutting": "shut", "dropping": "drop", "stopping": "stop", "skipping": "skip", "quitting": "quit", "taking": "take", "making": "make", "closing": "close", "moving": "move", "renaming": "rename",
@@ -108,7 +110,8 @@ def bare(said: str, end: re.Pattern = _AFTER) -> str:
 
 
 _SHORTER = [(re.compile(a, re.IGNORECASE), b) for a, b in (
-    (r"^(?:take|get|grab|pick) (.+?) and (move|put|set|copy|place|transfer|drag|open|delete|rename) (?:it|that)\b", r"\2 \1"),  # "take X and move it to Y"
+    (r"^(?:take|get|grab|pick) (.+?) and (move|put|set|copy|place|transfer|drag|open|delete|rename|throw|drop|toss) (?:it|that)\b", r"\2 \1"),
+    (r"^drop (?=.+ (?:in|into|to) the (?:trash|bin)$)", "move "), (r"^(?:take |get |grab |snap |capture )?a (?:quick )?(screen ?shot)(?: taken)?(?= of|$)", r"take a \1"), (r"^(?:terminate|get out of|close out of) (?=[A-Z])", "quit "), (r"^exit this (?=[A-Z])", "quit "),  # "take X and move it to Y"
     (r"\b(delete|trash|remove) (.+?) and (?:put|move|throw) it (?:in|into|to) the (?:trash|bin)$", r"\1 \2"), (r"^(.+?) and (?:place|put|save) it (on|in|to|into) ", r"\1 \2 "),
     (r"\b(?:over|right|back|straight|directly) (?=(?:to|into|onto|in|on)\b)", ""), (r"\b(?:the|that|this) (?:file|document|pdf) (?:called |named )?(?=[\w -]+\.\w{2,5}\b)", ""), (r"(\.\w{2,5}) (?:file|document)\b", r"\1"),
     (r"\bthe my\b", "my"), (r"\blist of reminders\b", "reminders"), (r"^(?:reposition|transfer|relocate|shift|update) ", "move "), (r"^set ((?:my |the )?reminder (?:about|to|for) .+?) (?:for|to) ", r"move \1 to "),

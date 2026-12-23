@@ -723,10 +723,17 @@ class ScreenContext:
         return [w for w in goal_words(goal.strip().partition(" ")[2]) if w not in _GENERIC]
 
     def names_one(self) -> bool:
-        """Do the goal's words point to exactly one thing here that can be pressed or typed into, and are they all here? Then there is nothing to
-        think about. Calls: missing, _units, relevance."""
-        words = self._things(self.goal)
-        hits = sorted((relevance(" ".join(i.label for i in u), words) for u in self._units([i for i in self.items if not i.bar]) if any(i.kind not in ("text", "image") for i in u)), reverse=True)
+        """Do the goal's words point to exactly one thing here that can be pressed or typed into, or to one menu command, and are they all here? Then
+        there is nothing to think about. A name that is said in full ("click next recipe") counts more than a word of it. Calls: missing, _units, relevance."""
+        things, said = self._things(self.goal), set(key(self.goal).split())
+
+        def points(label: str, words: list[str]) -> int:
+            own = key(label).split()
+            return relevance(label, words) + 2 * (bool(own) and set(own) <= said)
+
+        here = [max(points(i.label, things) for i in u) + relevance(" ".join(i.label for i in u), things) for u in self._units([i for i in self.items if not i.bar]) if any(i.kind not in ("text", "image") for i in u)]
+        menus = [points(m.rsplit(">", 1)[1], goal_words(self.goal)) for m in self.menus if ">" in m]
+        hits = sorted(here if any(here) else menus, reverse=True)
         return bool(hits) and hits[0] > 0 and (len(hits) == 1 or hits[0] > hits[1]) and not self.missing()
 
     def _menu_lines(self) -> list[str]:

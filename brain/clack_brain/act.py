@@ -325,10 +325,10 @@ class ActLoop:
     def _weighs(self) -> bool:
         """Outside the deep gear: is there something to weigh up before acting? At the start, when the words do not point to exactly one thing here:
         on 30 jobs it had never seen (bench/practice.py) a thought first gave 26 right instead of 21 and 22, for 1.7 s; before every action it gave 24.
-        Later, when the last step failed, and when things have to be compared and there are new ones. Calls: intent.compares, ScreenContext.names_one."""
+        Later, when the first step failed, and when things have to be compared and there are new ones. Calls: intent.compares, ScreenContext.names_one."""
         if not self.trail:
             return intent.compares(self.said) or not self.screen.names_one()
-        return self.last is not None and not self.last.ok or intent.compares(self.said) and self.screen.news() >= 5
+        return not self.worked and len(self.trail) == 1 and not self.last.ok or intent.compares(self.said) and self.screen.news() >= 5
 
     def _fair_to_give_up(self, why: str) -> bool:
         """Is "it can't be done" already shown? It looked for what is not here, or the screen itself gives the reason ("Not available in your area", "needs
@@ -1014,7 +1014,7 @@ class ActLoop:
                 fields = "; ".join(i.line() for i in s.fields()[:6]) or "none here"
                 return Outcome(f"{num} is {'not on this screen' if f is None else 'no text field: ' + f.line()}. Text fields: {fields}.", ok=False, changed=False)
             if f.kind == "field" and re.sub(r"^now:? ", "", f.state) == arg:
-                return Outcome(f'{f.line().split(" (")[0]} says exactly that already. Go on with what comes next.', changed=False)
+                return Outcome(f'{f.line().split(" (")[0]} says exactly that already. {"If it still has to be entered, [KEY:return] does that. " if self.proof.typed else ""}Go on with what comes next.', changed=False)
             if not f.focused:
                 res = await self._drive(P.DriveAction(request_id="", action="click", **self._aim(f)), f)
                 await self._look(after=self.acted, expect="focused")  # it has the keyboard now, not whatever had it before
@@ -1055,7 +1055,7 @@ class ActLoop:
         if risk is not None and not guard.asked_for(risk, self.goal, self.said):
             if guard.theirs(risk, self.said):  # "don't order yet", "I'll order it myself"
                 self.done_on = self.screen.state()  # nothing more has to change for DONE to be true
-                return Outcome('Not pressed: the user keeps that for themselves. If the rest of the goal is there, write DONE.', ok=True, changed=False)
+                return Outcome('Not pressed: the user keeps that for themselves. If the rest of the goal is there, write DONE with what is ready now, and that this last step is theirs.', ok=True, changed=False)
             return Outcome(f"Not done: the user did not ask to {({'delete': 'delete anything', 'money': 'spend money'}.get(risk.kind, 'send it'))}. "
                            "Go back to the goal; if it cannot be reached, say FAIL with why.", ok=False, changed=False)
         if risk is not None and risk.kind == "delete" and name in ("KEY", "MENU") and not self.selected and not re.search(r"\bempty\b|\ball\b", arg, re.IGNORECASE):
