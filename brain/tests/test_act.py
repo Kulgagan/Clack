@@ -1085,6 +1085,29 @@ def test_what_the_user_does_themselves_is_not_asked_for():
     assert not guard.asked_for(money, "order the blue one", said="don't pay yet, just put the blue one in the basket") and guard.asked_for(money, "order it for me, I'll pick it up later")
 
 
+@pytest.mark.parametrize("goal, thinks", [("open the harbour one", False), ("mark it", True), ("open the lunch one", False), ("open the dog", True), ("open the oldest one", True), ("open the harbour in Norway", True)])
+def test_a_thought_comes_first_only_when_the_words_do_not_point_to_one_thing(goal, thinks):
+    s = page(el(1, "AXLink", "Harbour at dusk"), el(2, "AXLink", "Lunch in Rome", y=340), el(3, "AXLink", "Dog, morning", y=380), el(4, "AXLink", "Dog, evening", y=420))
+    loop, _, model, _, _ = do(goal, ["It is that one. Action: [ASK:ok?]" if thinks else "[ASK:ok?]"], [s])
+    assert (loop.prefix == "Thought:") == thinks and not loop.deep
+
+
+def test_a_new_one_is_not_made_when_the_one_meant_is_not_there():
+    """bench/practice.py, no_note: "open my note about the garden", there was none, so it made one and typed "garden" into it."""
+    notes = went("", el(1, "AXButton", "New note"), el(2, "AXLink", "Packing list", y=340), el(3, "AXLink", "Gift ideas", y=380))
+    loop, shell, model, _, _ = do("open my note about the garden", ["None. Action: [FIND:garden]", "[CLICK:#1]", "[FAIL:There is no note about the garden]", "[FAIL:There is no note about the garden]"], [notes])
+    assert not shell.did and loop.failed and "makes a new one" in model.frags[2].messages[-1].content
+    loop, shell, model, _, _ = do("make a note about the garden", ["New one. Action: [CLICK:#1]"] + ["[ASK:ok?]"] * 2, [notes])
+    assert [d.label for d in shell.did] == ["New note"]
+
+
+def test_a_question_needs_its_answer():
+    """bench/practice.py, parcel: "Parcel KX204 is tracked" is not where it is."""
+    s = [went("", el(1, "AXTextField", "Tracking number"), el(2, "AXButton", "Track", y=340)), went("changed", el(2, "AXButton", "Track", y=340), el(3, "AXStaticText", "Out for delivery", y=380), el(4, "AXStaticText", "Expected today", y=420))]
+    loop, shell, model, said, _ = do("track my parcel, the number is KX204", ["Press it. Action: [CLICK:#2]", "[DONE:Parcel KX204 is tracked]", "[DONE:It is out for delivery, expected today]"], s)
+    assert said[-1] == "It is out for delivery, expected today." and "say in DONE what it is" in model.frags[2].messages[-1].content
+
+
 def test_all_of_them_means_the_third_one_too():
     """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
     def inbox(*who):

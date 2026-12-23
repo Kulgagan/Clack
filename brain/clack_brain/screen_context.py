@@ -713,11 +713,21 @@ class ScreenContext:
         """The goal's own words that nothing here has: the thing may need scrolling to or finding. Without this
         the model took the nearest thing it could see ("archive the invoice email" -> a receipt).
         Calls: goal_words, relevance."""
-        goal = re.sub(r"\([^)]*\)", "", intent.order_part(self.goal) or self.goal).strip()
-        goal = goal.partition(" ")[2]  # not what to do with it: "mark it" sent it looking for a thing called "mark"
+        goal = re.sub(r"\([^)]*\)", "", intent.order_part(self.goal) or self.goal)
         goal = re.sub(r"\b(?:called|named|titled|saying|says|as|to|with the (?:name|subject|title))\s+.*$", "", goal, flags=re.IGNORECASE)  # "rename it to X", "save it as X": X is new
-        ws = [w for w in goal_words(goal) if w not in _GENERIC and not when.digits(w).isdigit() and not relevance(self.window, [w])]
-        return [w for w in ws if not any(relevance(i.label, [w]) for i in self.items) and not any(relevance(m, [w]) for m in self.menus)][:5]
+        return [w for w in self._things(goal) if not when.digits(w).isdigit() and not relevance(self.window, [w]) and not any(relevance(i.label, [w]) for i in self.items) and not any(relevance(m, [w]) for m in self.menus)][:5]
+
+    @staticmethod
+    def _things(goal: str) -> list[str]:
+        """The words of a goal that name something: not what to do with it ("mark it" sent it looking for a thing called "mark"). Calls: goal_words."""
+        return [w for w in goal_words(goal.strip().partition(" ")[2]) if w not in _GENERIC]
+
+    def names_one(self) -> bool:
+        """Do the goal's words point to exactly one thing here that can be pressed or typed into, and are they all here? Then there is nothing to
+        think about. Calls: missing, _units, relevance."""
+        words = self._things(self.goal)
+        hits = sorted((relevance(" ".join(i.label for i in u), words) for u in self._units([i for i in self.items if not i.bar]) if any(i.kind not in ("text", "image") for i in u)), reverse=True)
+        return bool(hits) and hits[0] > 0 and (len(hits) == 1 or hits[0] > hits[1]) and not self.missing()
 
     def _menu_lines(self) -> list[str]:
         """The menu bar's titles, and up to 8 commands that match the goal. Calls: relevance."""

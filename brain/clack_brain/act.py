@@ -84,6 +84,9 @@ _ASK_PLAN = ("The picture is the window now. This may take several steps, so fir
              "each one something the screen will show), then the first action.")
 _ASK_REPLAN = "The picture is the window now. In 1 or 2 short sentences: what did you get wrong about how this works, and what will you do instead? If your list of steps was wrong, write the steps still to do again, 1. ... 2. ... Then the action. If the screen shows the goal is reached already, the action is DONE."
 CHAIN = 8  # actions one reply may carry
+# "Open my note about the garden", there is none: it made one and typed "garden" into it.
+_MAKES_ONE = re.compile(r"(?:new|create|add)\b", re.IGNORECASE)
+_MAKING = re.compile(r"\b(?:new|creat\w+|make|add|write|start|compose|another|draft|record|schedule|book|plan|send|post|put|save|note down|remind|set|reply|type|enter|jot|order|buy|upload|import|invite|share)\b", re.IGNORECASE)
 # To "stop before paying" it went to the payment page and pressed Cancel, which emptied what it had chosen.
 _TAKES_BACK = re.compile(r"\b(?:cancel|discard|start over|start again|clear all|reset)\b", re.IGNORECASE)
 DETAILS = 7  # words that matter in a goal, from which on it is compared with the whole screen before "done"
@@ -154,7 +157,7 @@ class ActLoop:
     deep: bool = False
     plan: str = ""  # how this works, what to do, what shows it is done: kept for the whole task
     planning: bool = False
-    warned_back: bool = False  # that "Cancel" would take back its own work
+    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists)
     left: str = ""  # after the first thing was opened in code: that it is done, and what is still to do
     ahead: str = ""  # the text of self.screen, if the model has read it already (turn.TurnOrchestrator._read_ahead)
     routines: routines.Routines | None = None  # what worked before (_replay, _learn)
@@ -320,8 +323,20 @@ class ActLoop:
             await self.stop_driving()
 
     def _weighs(self) -> bool:
-        """Outside the deep gear: does the goal compare things, and is there something new to compare? Calls: intent.compares."""
-        return intent.compares(self.said) and (not self.trail or self.screen.news() >= 5)
+        """Outside the deep gear: is there something to weigh up before acting? At the start, when the words do not point to exactly one thing here:
+        on 30 jobs it had never seen (bench/practice.py) a thought first gave 26 right instead of 21 and 22, for 1.7 s; before every action it gave 24.
+        Later, when things have to be compared and there are new ones. Calls: intent.compares, ScreenContext.names_one."""
+        if not self.trail:
+            return intent.compares(self.said) or not self.screen.names_one()
+        return intent.compares(self.said) and self.screen.news() >= 5
+
+    def _fair_to_give_up(self, why: str) -> bool:
+        """Is "it can't be done" already shown? It looked for what is not here, or the screen itself gives the reason ("Not available in your area", "needs
+        a password"). Told "do not give up yet", it made a new note for the one that did not exist. Calls: ScreenContext.missing."""
+        if any(t.startswith(("FIND:", "SCROLL:")) for t in self.trail) and self.screen.missing():
+            return True
+        there = {w for i in self.screen.items if not i.bar for w in words_of(i.label)}
+        return len({w for w in words_of(why) if len(w) > 3 and w in there and w not in words_of(self.said)}) > 1
 
     def _finish_button(self) -> Item | None:
         """The button that takes what was filled in or chosen ("Continue", "Save changes"). It is the only one of its kind: "Save Mill Lane" beside
@@ -499,10 +514,11 @@ class ActLoop:
                 self.over = await self._end("Sorry, I couldn't do that." if not self.worked else "I tried, but I can't confirm it worked. Have a look.", failed=True)
             return doubt
         if name == "FAIL":
-            if not self.worked and not self.doubts:  # giving up before trying
+            fair = self._fair_to_give_up(arg)
+            if not fair and not self.worked and not self.doubts:  # giving up before trying
                 self.doubts += 1
                 return "You have not tried anything yet. You can open any app and use it. Take the first step."
-            if not self.deep and not self.gave_up:  # before giving up on what the text says, look at it
+            if not fair and not self.deep and not self.gave_up:  # before giving up on what the text says, look at it
                 self.gave_up = True
                 self.want_look = "stuck"
                 return "Do not give up yet."
@@ -546,8 +562,11 @@ class ActLoop:
         elif self.deep and name == "KEYS" and (no := self.guesses.not_looked_up(arg)):
             self.act_now = True
             out = Outcome(no, ok=False, changed=False)
-        elif name == "CLICK" and self.worked and (back := self.screen.find(arg)) is not None and back.area != "dialog" and _TAKES_BACK.match(back.label) and not self.warned_back and not _TAKES_BACK.search(self.goal):
-            self.warned_back = True  # once: it may be what is needed. Not a failure: DONE is a good answer to it
+        elif name == "CLICK" and (new := self.screen.find(arg)) is not None and _MAKES_ONE.match(new.label) and "new" not in self.warned and not _MAKING.search(self.said) and self.screen.missing():
+            self.warned.add("new")
+            out = Outcome(f'Not pressed: "{new.label}" makes a new one, and the goal is about one that exists. If it is nowhere to be found, FAIL and say that. Press it again only if a new one is really wanted.', changed=False)
+        elif name == "CLICK" and self.worked and (back := self.screen.find(arg)) is not None and back.area != "dialog" and _TAKES_BACK.match(back.label) and "back" not in self.warned and not _TAKES_BACK.search(self.goal):
+            self.warned.add("back")  # once: it may be what is needed. Not a failure: DONE is a good answer to it
             out = Outcome(f'Not pressed: "{back.label}" would take back what you did so far. To stop here, just write DONE. Press it again only if it really has to be undone.')
         elif self.trail[-2:] == [f"{name}:{arg}"] * 2 and not (self.last and self.last.changed):
             self.shake = True
@@ -739,7 +758,7 @@ class ActLoop:
         else:
             scene = self.screen.scene()
         self.ahead = ""
-        out = [f"Goal: {self.said}", self.screen.aside()]
+        out = [f"Goal: {self.said}", self.screen.aside()] + (["This asks for an answer, not for a click: once the screen shows it, write it into DONE."] if intent.asks_to_know(self.goal) else [])
         if self.left:
             out.append(self.left)
         if len(self.proof.parts) > 1 and not self.deep:
@@ -1030,6 +1049,7 @@ class ActLoop:
         risk = guard.step_risk(name, arg, item, to, scene)
         if risk is not None and not guard.asked_for(risk, self.goal, self.said):
             if guard.theirs(risk, self.said):  # "don't order yet", "I'll order it myself"
+                self.done_on = self.screen.state()  # nothing more has to change for DONE to be true
                 return Outcome('Not pressed: the user keeps that for themselves. If the rest of the goal is there, write DONE.', ok=True, changed=False)
             return Outcome(f"Not done: the user did not ask to {({'delete': 'delete anything', 'money': 'spend money'}.get(risk.kind, 'send it'))}. "
                            "Go back to the goal; if it cannot be reached, say FAIL with why.", ok=False, changed=False)
