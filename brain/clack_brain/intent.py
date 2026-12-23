@@ -35,8 +35,11 @@ _MISHEARD = re.compile(r"^(?:(?:yo|hey|hi|ok|okay|no|so|and|um)[\s,]+)*(?:clock|
 _CLICK_NAME = re.compile(r"^(?:(?:yo|hey|hi|ok|okay|no|so|and|um)[\s,]+)*click(?:\s*,\s*|\s+(?=(?:can|could|would|will) you\b|(?:please\s+)?(?:go|open|close|search|look up|turn|play|pause|scroll|type|find"
                          r"|show|start|stop|launch|switch|pull up|delete|send|rename|move|make|google|mute|put|get|take)\s+\S+\s+\S))", re.IGNORECASE)
 _LEAD = re.compile(
-    r"^(?:" + _NAME + r"|no|nope|nah|yes|yeah|yep|i mean(?: like)?|i meant(?: like)?|i said|you should|you can|go on and|go and|go(?= (?:open|search|turn|click|find|play|close|look|get|to open)\b)|yo|hey|hi|hello|okay|ok|so|well|alright|all right|right|um+|uh+|uhm+|er|like|please|just|now"
-    r"|actually|also|then|and|wait|go ahead and|go ahead|try to|try and|let's|lets|let us|i want to|i wanna|i need to"
+    r"^(?:" + _NAME + r"|yes|yeah|yep|i mean(?: like)?|i meant(?: like)?|i said|you should|you can|go on and|go and|go(?= (?:open|search|turn|click|find|play|close|look|get|to open)\b)|yo|hey|hi|hello|okay|ok|so|alright|all right|um+|uh+|uhm+|er|please|just"
+    # These also mean something. "No more notifications" was "more notifications", "right click the file" was "click the file", "like this video" was "this video".
+    r"|(?:no|nope|nah|like|right|wait|well|now)(?=\s*[,.!?:;-]|\s+(?:no|yeah|yes|so|please|just|actually|um+|uh+|like|i (?:mean|meant|said|want|need)|(?:can|could|would|will) (?:you|we)|do(?:n[’']?t| not)|let[’']?s|go|open|close|search|look up|turn|play|pause|scroll|type|find|show"
+    r"|start|stop|launch|switch|pull up|delete|send|rename|move|make|google|mute|unmute|put|get|take|set|add|remind|write|press|select|choose|quit|minimi[sz]e|archive|copy|save|undo)\b(?!\s+(?:button|tab|key|link|icon|bar)\b)|\s*$)"
+    r"|actually|also|then|and|go ahead and|go ahead|try to|try and|let's|lets|let us|i want to|i wanna|i need to"
     r"|(?:can|could|would|will) (?:you|we)|(?:i want|i need|i'd like|i would like|i'd love) you to|help me"
     r"|do me a favou?r and|quickly|real quick|maybe|kindly)\b[\s,.!?:;-]*", re.IGNORECASE)
 _FILLER = re.compile(r"(?:,\s*)?\b(?:um+|uh+|uhm+|erm+)\b,?", re.IGNORECASE)

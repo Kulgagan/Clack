@@ -325,10 +325,10 @@ class ActLoop:
     def _weighs(self) -> bool:
         """Outside the deep gear: is there something to weigh up before acting? At the start, when the words do not point to exactly one thing here:
         on 30 jobs it had never seen (bench/practice.py) a thought first gave 26 right instead of 21 and 22, for 1.7 s; before every action it gave 24.
-        Later, when things have to be compared and there are new ones. Calls: intent.compares, ScreenContext.names_one."""
+        Later, when the last step failed, and when things have to be compared and there are new ones. Calls: intent.compares, ScreenContext.names_one."""
         if not self.trail:
             return intent.compares(self.said) or not self.screen.names_one()
-        return intent.compares(self.said) and self.screen.news() >= 5
+        return self.last is not None and not self.last.ok or intent.compares(self.said) and self.screen.news() >= 5
 
     def _fair_to_give_up(self, why: str) -> bool:
         """Is "it can't be done" already shown? It looked for what is not here, or the screen itself gives the reason ("Not available in your area", "needs
@@ -514,6 +514,9 @@ class ActLoop:
                 self.over = await self._end("Sorry, I couldn't do that." if not self.worked else "I tried, but I can't confirm it worked. Have a look.", failed=True)
             return doubt
         if name == "FAIL":
+            if not arg.strip(" .") and "why" not in self.warned:
+                self.warned.add("why")
+                return "Say why in FAIL, in one short sentence: what is missing, or what the screen says. If the goal can be reached after all, go on."
             fair = self._fair_to_give_up(arg)
             if not fair and not self.worked and not self.doubts:  # giving up before trying
                 self.doubts += 1
@@ -1010,6 +1013,8 @@ class ActLoop:
             if f is None or f.kind not in FIELDS:
                 fields = "; ".join(i.line() for i in s.fields()[:6]) or "none here"
                 return Outcome(f"{num} is {'not on this screen' if f is None else 'no text field: ' + f.line()}. Text fields: {fields}.", ok=False, changed=False)
+            if f.kind == "field" and re.sub(r"^now:? ", "", f.state) == arg:
+                return Outcome(f'{f.line().split(" (")[0]} says exactly that already. Go on with what comes next.', changed=False)
             if not f.focused:
                 res = await self._drive(P.DriveAction(request_id="", action="click", **self._aim(f)), f)
                 await self._look(after=self.acted, expect="focused")  # it has the keyboard now, not whatever had it before
@@ -1145,7 +1150,7 @@ class ActLoop:
         elif not changed and item is not None and item.state in ("on", "off") and name == "CLICK":
             text += " It may need another way: a menu, or the keyboard."
         elif not changed and name == "KEY" and "+" in arg:
-            text += f" {arg} does nothing here."
+            text = f"{did}: all of its text is selected now, and typing or [KEY:delete] replaces it." if arg == "cmd+a" and s.in_field else f"{text} {arg} does nothing here."
         return Outcome(text, changed=changed, say=say)
 
     async def _keys(self, arg: str) -> Outcome:

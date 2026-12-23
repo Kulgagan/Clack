@@ -1108,6 +1108,39 @@ def test_a_question_needs_its_answer():
     assert said[-1] == "It is out for delivery, expected today." and "say in DONE what it is" in model.frags[2].messages[-1].content
 
 
+@pytest.mark.parametrize("said, kept", [("no more notifications from Podcasts at all", "no more notifications from Podcasts at all"), ("no sound please", "no sound please"), ("no, click the other one", "click the other one"), ("no open the other one", "open the other one"),
+                                        ("right click the file", "right click the file"), ("right, open mail", "open mail"), ("like this video", "like this video"), ("like open the second one", "open the second one"), ("wait for the page and click next", "wait for the page and click next"),
+                                        ("wait no close it", "close it"), ("yeah no don't do that", "don't do that"), ("now playing", "now playing"), ("now open mail", "open mail")])
+def test_small_words_are_only_cut_when_they_mean_nothing(said, kept):
+    """"No more notifications" reached the model as "more notifications", and "right click the file" as "click the file"."""
+    assert intent.clean(said) == kept
+
+
+def test_nothing_is_ordered_that_was_not():
+    """bench/practice.py, address: "Order placed for office address", after the button had been refused."""
+    s = [went("", el(1, "AXRadioButton", "Home", value="1"), el(2, "AXRadioButton", "Work", y=340, value="0"), el(3, "AXButton", "Place order", y=380)), went("changed", el(1, "AXRadioButton", "Home", value="0"), el(2, "AXRadioButton", "Work", y=340, value="1"), el(3, "AXButton", "Place order", y=380))]
+    loop, shell, model, said, _ = do("send it to work instead, I'll order it myself later", ["Work. Action: [CLICK:#2]", "[CLICK:#3]", "[DONE:Order placed for the work address]", "[DONE:It goes to work now]"], s)
+    assert [d.label for d in shell.did] == ["Work"] and said[-1] == "It goes to work now." and not shell.asked
+
+
+def test_a_find_says_the_whole_line_and_a_selection_is_said():
+    board = went("", *(el(4 * r + c, "AXStaticText", t, x=60 + 150 * c, y=300 + 40 * r) for r, row in enumerate((("14:05", "Harbour", "Platform 3"), ("14:12", "Airport", "Platform 7"), ("14:20", "Harbour", "Platform 2"))) for c, t in enumerate(row, 1)))
+    s = ScreenContext(goal="x")
+    s.look(board)
+    assert any(all(w in x for w in ("14:12", "Airport", "Platform 7")) for x in s.search("airport").split("\n"))
+    field = page(el(1, "AXTextField", "Title", value="My trip"), focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20], value="My trip"))
+    loop, _, model, _, _ = do("call it Two days", ["Select. Action: [KEY:cmd+a]", "[ASK:ok?]"], [field])
+    assert "all of its text is selected" in model.frags[1].messages[-1].content and "does nothing" not in model.frags[1].messages[-1].content
+    loop, shell, model, _, _ = do("call it My trip", ["Type. Action: [TYPE:#2 My trip]", "[ASK:ok?]"], [field])
+    assert not shell.did and "says exactly that already" in model.frags[1].messages[-1].content
+
+
+def test_giving_up_has_a_reason():
+    s = [went("", el(1, "AXButton", "Basic"), el(2, "AXStaticText", "Max is not available in your area", y=340))]
+    loop, _, model, said, _ = do("put me on the Max plan", ["No. Action: [FAIL:]", "[FAIL:Max is not available in your area]"], s)
+    assert loop.failed and said[-1] == "Max is not available in your area." and len(model.frags) == 2
+
+
 def test_all_of_them_means_the_third_one_too():
     """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
     def inbox(*who):

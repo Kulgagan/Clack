@@ -880,7 +880,8 @@ class ScreenContext:
         menus = sorted((m for m in self.menus if ">" in m and relevance(m, ws)), key=lambda m: -relevance(m, ws))[:8]
         if not hits and not menus:
             return f"\"{words}\" is not on this screen or in the menus. Scroll, or look somewhere else."
-        return "\n".join([f"Found for \"{words}\":"] + [i.line() for i in hits] + (["Menu commands: " + "; ".join(menus)] if menus else []))
+        rows = self._units([i for i in self.items if i.row and any(i.row == h.row for h in hits)] + [h for h in hits if not h.row])
+        return "\n".join([f"Found for \"{words}\":"] + [self._write(u) for u in rows[:12]] + (["Menu commands: " + "; ".join(menus)] if menus else []))
 
     def switch_state(self, goal: str) -> tuple[Item, str] | None:
         """The switch the goal names if it is NOT how they want it, with the state they asked for; None if it is right

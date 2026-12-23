@@ -152,6 +152,10 @@ class Page:
         elif a == "key":
             if m.combo == "cmd+a":
                 self.all = True
+            elif m.combo in ("delete", "backspace") and getattr(self, "all", False):
+                self.all = False
+                for _ in range(60):
+                    self.press_key("backspace")
             elif m.combo == "cmd+l":
                 self.focus = "Address and search bar"
             elif m.combo == "cmd+[":

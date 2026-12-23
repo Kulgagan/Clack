@@ -29,7 +29,7 @@ _LOST = re.compile(r"\b(?:game over|you (?:lose|lost)|better luck|out of (?:trie
 _ADMITS = re.compile(r"\b(?:not|lost|lose|draw|over|out of|fail\w*|without)\b|n't\b", re.IGNORECASE)  # says it did not work out
 # What "done" may claim only if it was done (guard.Risk.kind), or if the screen says so.
 _CLAIMS = {"delete": re.compile(r"\b(?:deleted|removed|erased|trashed|thrown away|got rid of|(?:in|to) the (?:trash|bin))\b", re.IGNORECASE),
-           "send": re.compile(r"\b(?:sent|posted|published|submitted)\b", re.IGNORECASE), "money": re.compile(r"\b(?:bought|paid|purchased|ordered)\b", re.IGNORECASE)}
+           "send": re.compile(r"\b(?:sent|posted|published|submitted)\b", re.IGNORECASE), "money": re.compile(r"\b(?:bought|paid|purchased|ordered|order (?:is |was |has been )?placed|placed (?:the|your|an|my) order)\b", re.IGNORECASE)}
 # "play the first one": it has no name that could show up in what was done.
 _POINTS = re.compile(r"\b(?:it|this|that|them|these|those|ones?|first|second|third|last|next|top|links?|results?)\b", re.IGNORECASE)
 _NOT_ALL = re.compile(r"\b(?:one|an?|this|that|first|second|third|last|next|latest|newest|oldest|any|some|two|three|four|five|\d+|only|except|but)\b", re.IGNORECASE)
@@ -70,6 +70,8 @@ class Proof:
         """Is "done" true, as far as the screen can tell? None if so, else what to tell the model.
         Calls: ScreenContext.switch_state."""
         already = re.search(r"\balready\b", text, re.IGNORECASE)
+        if self._read_off(text, " ".join(i.label for i in screen.items if not i.bar)):
+            return None  # the last step need not have changed anything: it was only looked up
         wrong = screen.switch_state(self.goal)
         if wrong is not None:
             return f'Not done: {wrong[0].line()} is still {wrong[0].state}, and the goal needs it {wrong[1]}.'
@@ -84,10 +86,10 @@ class Proof:
             return f'The screen says "{lost.group(0)}", so it ended without success. Tell the user that plainly in DONE.'
         if last is not None and not last.ok:
             return "Not done: the last action failed, so the goal is not reached yet. Try another way, or FAIL with the reason."
-        if intent.asks_to_know(self.goal) and not self.told_answer and not self._read_off(text, said) and not _ADMITS.search(text):
+        if intent.asks_to_know(self.goal) and not self.told_answer and not _ADMITS.search(text):
             self.told_answer = True  # once: "Parcel KX204 is tracked" is no answer
             return "The user wants to know something: say in DONE what it is, as the screen shows it. If it is not on the screen yet, find it first."
-        if not worked and not already and not self._read_off(text, said):
+        if not worked and not already:
             return "Not done: nothing has been done yet. Take the first step."
         here = next((i for i in screen.items if i.focused), None)
         if self.typed and here is not None and here.kind == "field" and words_of(self.typed) == words_of(here.state.removeprefix("now")) and not self.told_enter:
