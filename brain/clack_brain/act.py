@@ -95,6 +95,7 @@ STUCK = 3  # actions in a row that change nothing: say so to the model; twice th
 FOLD_TOKENS = 6000  # the task's own tokens before it is folded up (the context is 16K)
 _ADDRESS = re.compile(r"^(?:https?://\S+|[\w-]+(?:\.[\w-]+)+(?:/\S*)?)$", re.IGNORECASE)
 _FINISH = re.compile(r"^button .*\b(?:send|submit|save|finish|next|continue|done|apply|confirm|complete|check)\b", re.IGNORECASE)
+_TAKES = re.compile(r"(?:add|create|post|publish|register|sign up|book|reserve|invite|ok|update|log|enter|set)\b", re.IGNORECASE)  # so does this, where a form is
 # What a screen says when something is over (not "correct" or "complete": single answers are that too).
 _OVER = re.compile(r"\b(?:you (?:win|won|lose|lost|made it)|game over|congratulations|congrats|well done|splendid|genius|magnificent|impressive|phew|solved|finished|(?:the )?(?:word|answer) was [\w-]+)\b", re.IGNORECASE)
 _JUST_A_SWITCH = re.compile(r"^(?:please )?(?:turn|switch|enable|disable)\b(?:(?!\b(?:and|then)\b).)*$", re.IGNORECASE)
@@ -157,7 +158,7 @@ class ActLoop:
     deep: bool = False
     plan: str = ""  # how this works, what to do, what shows it is done: kept for the whole task
     planning: bool = False
-    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists)
+    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists), "line 3" (another line of the list than the goal names)
     left: str = ""  # after the first thing was opened in code: that it is done, and what is still to do
     ahead: str = ""  # the text of self.screen, if the model has read it already (turn.TurnOrchestrator._read_ahead)
     routines: routines.Routines | None = None  # what worked before (_replay, _learn)
@@ -333,10 +334,20 @@ class ActLoop:
     def _fair_to_give_up(self, why: str) -> bool:
         """Is "it can't be done" already shown? It looked for what is not here, or the screen itself gives the reason ("Not available in your area", "needs
         a password"). Told "do not give up yet", it made a new note for the one that did not exist. Calls: ScreenContext.missing."""
-        if any(t.startswith(("FIND:", "SCROLL:")) for t in self.trail) and self.screen.missing():
+        if any(t.startswith(("FIND:", "SCROLL:")) for t in self.trail) and self.screen.missing() or any(w == "new" or w.startswith("line ") for w in self.warned):
             return True
         there = {w for i in self.screen.items if not i.bar for w in words_of(i.label)}
         return len({w for w in words_of(why) if len(w) > 3 and w in there and w not in words_of(self.said)}) > 1
+
+    def _untaken_form(self) -> Item | None:
+        """The button that would take a form which still holds what was typed: a form that was taken is empty or gone. "Taxi expense added", with the
+        taxi still in its field. Not when they said to stop before that. Calls: _finish_button."""
+        held = [f for f in self.screen.fields() if f.kind == "field" and f.state.startswith("now") and words_of(f.state)[1:] and " ".join(words_of(f.state)[1:]) in " ".join(words_of(self.proof.record))]
+        if not held or re.search(r"\b(?:don[’']?t|do not|without|before|only fill|just fill|draft)\b", self.said, re.IGNORECASE):
+            return None
+        buttons = [i for i in self.screen.items if not i.bar and i.kind == "button" and i.label]
+        takes = [i for i in buttons if _TAKES.match(i.label)]
+        return self._finish_button() or (takes[0] if len(takes) == 1 else None)
 
     def _finish_button(self) -> Item | None:
         """The button that takes what was filled in or chosen ("Continue", "Save changes"). It is the only one of its kind: "Save Mill Lane" beside
@@ -493,6 +504,9 @@ class ActLoop:
                 self.told_more = True
                 return f"Not done yet: the page goes on further down, with {'; '.join(more[:3])}. [SCROLL:down] and finish it."
             left = self._finish_button()
+            if doubt is None and "form" not in self.warned and (b := self._untaken_form()) is not None:
+                self.warned.add("form")
+                return f'Not done yet: the form still holds what you typed, so nothing has taken it. #{b.n} "{b.label}" does. Press it now, or say DONE again if it is only to be filled in.'
             if (doubt is None and not self.deep and self.checked_at < 0 and self.steps >= 3 and not thanked
                     and (left is not None or len(goal_words(self.goal)) >= DETAILS)):
                 # Several steps in, it has only read what changed since the start: the whole screen once more. 1 to 2 s, so only where
@@ -568,6 +582,9 @@ class ActLoop:
         elif name == "CLICK" and (new := self.screen.find(arg)) is not None and new.kind not in FIELDS and _MAKES_ONE.match(new.label) and "new" not in self.warned and _EXISTS.match(self.goal) and self.screen.missing():
             self.warned.add("new")
             out = Outcome(f'Not pressed: "{new.label}" makes a new one, and the goal is about one that exists. If it is nowhere to be found, FAIL and say that. Press it again only if a new one is really wanted.', changed=False)
+        elif name in ("CLICK", "MENU", "RIGHTCLICK") and (own := self.screen.find(arg)) is not None and f"line {own.row}" not in self.warned and (better := self.screen.better_line(own)):
+            self.warned.add(f"line {own.row}")  # "Book the Oak room", Oak was taken, and it booked Birch
+            out = Outcome(f'Not pressed: {own.line()} is in another line than what the goal names. That is: {better}. If that one cannot be had, FAIL and say so. Press this one again only if it is really meant.', changed=False)
         elif name == "CLICK" and self.worked and (back := self.screen.find(arg)) is not None and back.area != "dialog" and _TAKES_BACK.match(back.label) and "back" not in self.warned and not _TAKES_BACK.search(self.goal):
             self.warned.add("back")  # once: it may be what is needed. Not a failure: DONE is a good answer to it
             out = Outcome(f'Not pressed: "{back.label}" would take back what you did so far. To stop here, just write DONE. Press it again only if it really has to be undone.')

@@ -401,11 +401,16 @@ def goal_words(goal: str) -> list[str]:
     return [w for w in re.findall(r"[\w'-]{3,}", goal.lower()) if w not in _STOP]
 
 
+def _one(word: str) -> str:
+    """"passes" -> "pass", "rooms" -> "room". Calls: nothing."""
+    return re.sub(r"(?:(?<=ss|sh|ch)es|(?<=x)es|(?<!s)s)$", "", word)
+
+
 def relevance(label: str, words: list[str]) -> int:
     """How many of the goal's words a label has (by their first letters: "reminders" finds "Reminder").
     Calls: nothing."""
     ls = re.findall(r"\w+", label.lower())
-    return sum(any(a[:5] == w[:5] or a.rstrip("s") == w.rstrip("s") or (len(w) > 4 and w in label.lower()) for a in ls) for w in words)
+    return sum(any(a[:5] == w[:5] or _one(a) == _one(w) or (len(w) > 4 and w in label.lower()) for a in ls) for w in words)
 
 
 @dataclass
@@ -654,7 +659,7 @@ class ScreenContext:
         """The goal's own words that nothing here has, how much is not listed, and menu commands that match. Calls: missing, _menu_lines."""
         out, missing = [], [] if any(i.kind == "field" and not i.bar for i in self.items) else self.missing()  # with a form in front of it, the word may be what to type
         if missing:
-            out.append("Nowhere on this screen: " + ", ".join(f'"{w}"' for w in missing) + ". If that is a thing to find, it is somewhere else (SCROLL:down, FIND, another page): do not settle for something similar.")
+            out.append("Nowhere on this screen: " + ", ".join(f'"{w}"' for w in missing) + ". It may come on a later page, or be further down or somewhere else; something similar is not it.")
         if left:
             out.append(f"({len(left)} more things not listed; [FIND:words] looks through them)")
         return out + self._menu_lines()
@@ -714,6 +719,7 @@ class ScreenContext:
         the model took the nearest thing it could see ("archive the invoice email" -> a receipt).
         Calls: goal_words, relevance."""
         goal = re.sub(r"\([^)]*\)", "", intent.order_part(self.goal) or self.goal)
+        goal = re.sub(r"[\s,]+(?:but|without|before|until|so that)\b.*$", "", goal, flags=re.IGNORECASE)  # "... but stop before paying"
         goal = re.sub(r"\b(?:called|named|titled|saying|says|as|to|with the (?:name|subject|title))\s+.*$", "", goal, flags=re.IGNORECASE)  # "rename it to X", "save it as X": X is new
         return [w for w in self._things(goal) if not when.digits(w).isdigit() and not relevance(self.window, [w]) and not any(relevance(i.label, [w]) for i in self.items) and not any(relevance(m, [w]) for m in self.menus)][:5]
 
@@ -735,6 +741,21 @@ class ScreenContext:
         menus = [points(m.rsplit(">", 1)[1], goal_words(self.goal)) for m in self.menus if ">" in m]
         hits = sorted(here if any(here) else menus, reverse=True)
         return bool(hits) and hits[0] > 0 and (len(hits) == 1 or hits[0] > hits[1]) and not self.missing()
+
+    def better_line(self, item: Item) -> str:
+        """The line of the list that the goal's words fit better than the one this is in: "Oak" for a button in the line of "Birch". "" when there is none, or
+        when the goal is about all of them, or the others. Calls: _things, relevance."""
+        if not item.row or re.search(r"\b(?:all|every\w*|each|both|except|but|others?|rest|not|any)\b", self.goal, re.IGNORECASE):
+            return ""
+        lines: dict[int, list[Item]] = {}
+        for i in self.items:
+            if i.row and i.area == item.area:
+                lines.setdefault(i.row, []).append(i)
+        words = self._things(self.goal)
+        fits = {r: relevance(" ".join(i.label for i in own), words) for r, own in lines.items()}
+        best = max(fits.values())
+        top = [r for r, n in fits.items() if n == best]
+        return "" if fits[item.row] == best or len(top) > max(1, len(fits) // 3) else self._write(lines[top[0]])
 
     def _menu_lines(self) -> list[str]:
         """The menu bar's titles, and up to 8 commands that match the goal. Calls: relevance."""

@@ -1166,6 +1166,27 @@ def test_a_cursor_that_left_the_field_is_no_effect():
     assert "what was typed is still there" in model.frags[1].messages[-1].content and said[-1] == "Which category?"
 
 
+def test_a_form_that_still_holds_the_text_was_not_taken():
+    def form(value, extra=()):
+        return went("changed", el(1, "AXTextField", "What", value=value), el(2, "AXButton", "Add expense", y=380), *extra)
+
+    screens = [form(""), form("taxi"), form("", [el(3, "AXStaticText", "taxi", y=420)])]
+    for goal, asks in (("log the taxi", True), ("fill in taxi but don't add it", False)):
+        loop, shell, model, said, _ = do(goal, ["Form. Action: [TYPE:#1 taxi]", "[DONE:The taxi is in]"] + (["[CLICK:#2]", "[DONE:The taxi is added]"] if asks else ["[DONE:The taxi is in]"]) + ["[ASK:ok?]"], [form("")] + screens)
+        told = [str(f.messages[-1].content) for f in model.frags if "still holds what you typed" in str(f.messages[-1].content)]
+        assert len(told) == asks, (goal, loop.trail, said, [str(f.messages[-1].content)[:200] for f in model.frags])
+
+
+def test_the_line_the_goal_names_is_the_one_that_is_pressed():
+    """bench/practice.py, rooms_oak: the Oak room was taken at 2, and it booked Birch. With Delete in the line that would be somebody's file."""
+    rooms = went("", *(x for r, (n, *cells) in enumerate((("Oak", "taken"), ("Birch", "Book"), ("Cedar", "Book"))) for x in (el(2 * r + 1, "AXStaticText", n, x=100, y=300 + 40 * r, row=r + 1), el(2 * r + 2, "AXButton" if cells[0] == "Book" else "AXStaticText", cells[0], x=400, y=300 + 40 * r, row=r + 1))))
+    loop, shell, model, _, _ = do("book the Oak room for 2 pm", ["Taken. Action: [CLICK:#4]"] + ["[FAIL:The Oak room is taken at 2]"] * 2, [rooms])
+    assert not shell.did and loop.failed and "Oak" in model.frags[1].messages[-1].content
+    for goal in ("book the Birch room", "book all rooms except Oak", "book a room"):
+        loop, shell, model, _, _ = do(goal, ["That. Action: [CLICK:#4]" if goal != "book the Birch room" else "[CLICK:#4]"] + ["[ASK:ok?]"] * 2, [rooms])
+        assert len(shell.did) == 1, (goal, [str(f.messages[-1].content)[:300] for f in model.frags])
+
+
 def test_all_of_them_means_the_third_one_too():
     """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
     def inbox(*who):
