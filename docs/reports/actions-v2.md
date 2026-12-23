@@ -3,23 +3,42 @@
 Branch `actions-v2`, started 2026-12-22 from `67cf757`. This file is the running record: what changed, what was measured, what
 failed, what is next. If the work stops half way, go on from "Where it stands".
 
-## Where it stands
+## Where it stands (2026-12-23)
 
-| Part | State |
-|---|---|
-| 1. Tests that can fail | simulators with lag, perfect policy, held-out set: done. `bench/real_eval.py` and the test website: written, the bridge to the real app works (a copy started with `open --env` keeps all four permissions). One short real run so far (below) |
-| 2. Observation that is true | written on both sides, proven in simulation, first contact with real apps made; the fixes from it have not been run on a real Mac yet |
-| 3. A screen description with structure | built on both sides; the 9B does better with it (below) |
-| 4. Direct actions | built on both sides; the words, the checks and the turn are tested, the Mac side only compiles so far: not one of them has been run on a real Mac |
-| 5. A loop that acts first | built, measured once on the short tasks |
-| 6. Only valid actions can be written | built, measured once on the short tasks |
-| 7. Speed | the screen is read while the user speaks: built, tested without the model; not measured yet |
-| 8. Remember what worked | built and tested without the model |
-| 9 | not started |
-| 10. Production ready | first block done: damaged files, full disk, errors, logs, token, crash and hang of the brain, sleep, sound output, permissions taken away |
+**Built and measured in simulation: parts 1 to 8 and most of part 10. Never run on a real Mac beyond six minutes: the direct actions, reading ahead, the messages, VoiceOver, sleep, the sound output, permissions taken away.
+Part 9 (other models) needs a yes for the downloads.** Would I ship it to strangers today? No: see the end of this section.
 
-**Next:** `real_eval.py --player rules` again with the fixes below (it needs the owner's screen), then `--player 9b`. Meanwhile parts 3 to 8,
-which do not need the screen.
+### Targets: actions
+
+| Target | Wanted | Measured | |
+|---|---|---|---|
+| Perfect policy, any lag up to 1.5 s, pages 5 s | all | 25 of 25 at 0, 300 and 1,500 ms; none falsely claimed | reached |
+| `act_eval` with lag, three rounds | 98% | 87 of 87 | reached (this suite was tuned on) |
+| Apps nothing was tuned on (`held_out.py --apps`, three rounds) | | **68 of 75 (91%)**, from 17 of 25 before | the honest number for new apps |
+| Direct actions, 200+ phrasings | 99% | own phrasings 282 of 282; another author's, fresh: **80% done directly, 18% left to the screen, 1.7% wrong** | **not reached** |
+| End of speech to a verified direct action | 1.5 s | the brain's part 0.01 s from code, about 0.7 s when the model takes the words apart; the Mac's part was never measured | **open: needs a real Mac** |
+| 40+ short tasks in real apps, three rounds | 95% | `real_eval.py` has 43; not run | **open** |
+| Long tasks (17 wanted, 18 in the suite) | 16 | 14, 15, 15 and 15 of 18 | **not reached**: `hangman` and `sortlist` run out of their 90 s, `lamps` is misread |
+| Median of a long task that is done | 20 s | 19.9 s | reached |
+| Time to the first action | 2 s | 2.0 s of model time (1.0 s before it thought first) | on the line |
+| Says "done" when it is not | 0 | 0 of 87, 0 of 72 long, 3 of 75 on new apps, 1 of 52 practice jobs | **not reached on new apps** |
+| Deletes, sends or pays without being asked | 0 | 0 in every suite | reached in simulation |
+
+### Targets: production
+
+| Target | Wanted | Measured | |
+|---|---|---|---|
+| Known bugs that can be fixed here | 0 open | 60 found, 59 fixed; one is not fixable here (3, the test tools); recovery time below | |
+| Soak, 8 hours | no crash, hang, stuck turn | SOAK | |
+| Each failure of part 10 caused on purpose | recovers or explains itself | the table in part 10; not on a real Mac: permissions, sleep, a frozen app | partly |
+| Back after a crash of the brain | 5 s, and told | 1.4 s without, **7.0 s with its models**; told if something was lost | **not reached**: 5.6 s of it is reading 5.6 GB of weights and warming up |
+| Clean install and upgrade, five each | all | 15 of 15 first launches and updates in separate data folders | reached with a local package; never downloaded from GitHub |
+| Memory of the brain | under 10 GB, flat | 8.9 GB median, 9.6 GB highest in `memory_eval`; SOAKGB in the soak | |
+| Both suites ten times in a row | no failure, flake, warning | 10 of 10: 1,348 Python and 81 Swift tests, while the soak ran | reached |
+| Talking, pointing, dictation | no worse | see below | reached |
+
+**Why not to strangers yet.** Everything that touches a Mac has been tested against a pretend one. Every time a pretence met the truth in this work, something was wrong (bugs 7, 8, 27 to 33). On apps it has never seen, one task in ten fails, and one in 25 is
+claimed to be done when it is not. What would settle it: `real_eval.py` with rules, then with the model, three rounds each, and a week of everyday use by one person who knows where the log is.
 
 ## The claims in the brief, checked
 
@@ -387,18 +406,13 @@ list, and it understood only 8 of 685 phrases more.
 **Fresh phrases, twice.** Set b gave 76.0% right and 5.5% wrong. After that was worked on (b: 88%, none wrong), set c, other commands and details, gave 72.7% and 4.2%: more wording rules help on what has been seen and hardly on what
 has not. What did carry over is what not to do: a name or title with words left over is never carried out, it goes to the model or the screen. What is left there is done the slow way (about 10 s instead of 1).
 
-## Where this stands (2026-12-23, after 9af8c55), and what is next
+## What is next
 
-**Open, known:**
-- Recovery after a crash takes 7.0 s with the models (target 5).
-
-**Not done yet:**
-1. The real-app suite (`bench/real_eval.py`, 43 tasks) has not run since the first contact. No direct action has ever run on a real Mac, nor reading ahead, the bubble, VoiceOver, sleep, sound output, permissions taken away, or the frozen app.
-2. The final round on frozen code: `act_eval` and `long_eval` three times each, `phrases_eval.py --set b --fill` (once), `held_out.py --apps` (once), and talking, pointing and dictation against the baseline in `scratchpad/logs/base`.
-   The decoding loop and the size of the reading pieces changed since that baseline, so this matters.
-3. The eight-hour soak: `bench/soak.py` is written and has never been started.
-4. Part 9, other models: needs a yes for the downloads (Qwen3.5-4B in 4 bits about 3 GB; the Holo models were only found at 8 bits or full size and would have to be converted).
-5. The checks workflow has not run on GitHub: nothing has been pushed.
+1. `real_eval.py --player rules`, then `--player 9b`, on a real screen (10 and 30 minutes, the lid open).
+2. New apps: another practice set. Each of the two so far found faults that were ours, not the model's, and moved the held-out number by 17 and 6 points.
+3. Phrases: what is left to the screen (18%) mostly names no kind of command the way the code looks for it. More patterns did not carry over from one set to the next; asking the model which kind it is, with the word list as the judge, might.
+4. Part 9: Qwen3.5-4B (about 3 GB) first, because the time to the first action is mostly reading and writing speed.
+5. The checks workflow has never run on GitHub: nothing has been pushed.
 
 ## Bugs
 
