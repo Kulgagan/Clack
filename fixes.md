@@ -1661,3 +1661,22 @@ And the other way round: 146 phrases that only sound like commands. The wider ne
 - **The screen is read while you speak**, once the first words sound like an order (158 of 160 orders, 0 of 70 questions).
 - **What worked is remembered** by meaning (`routines.py`) and done again without the model. Tasks with typed text are never kept.
 - A token read costs 9 ms here and a token written 70, so what is certain is not written by the model, and the steps are as short as the chat format allows.
+
+## 32. Things that go wrong around Clack
+
+*2026-12-22, commits 9b79b27 to e3c17d6. Each was caused on purpose; the table is in `docs/reports/actions-v2.md`, part 10.*
+
+- **Files.** One damaged byte in the settings or the memory kept Clack from ever starting again (10 of 14 kinds of damage). They are read tolerantly now, written in one step, and what nobody can read is kept as `.damaged`.
+  Checked on a disk that is really full: it says so, stays up, and starts again.
+- **The brain** is asked every 5 s whether it is there. If it crashes it is back after 1.4 s without its models; if it hangs it is ended with everything it started. The user hears if an answer or a task was lost.
+- **No sound output** used to mean "speaking" for up to five minutes, without a word or a caption. Now the words are shown.
+- **Clack itself disappeared** from the menu bar when a process it had just started was gone already (SIGPIPE).
+- **The clipboard** came back 250 ms after a paste; a slower app pasted the old one. It is lent until it was read.
+- **Permissions** that are missing or taken away are named, with where to turn them on. Before, a turn without the microphone recorded silence and ended without a word.
+- **Installing**: a stalled download never ended, and an update that was interrupted could leave no app at all.
+- **Privacy**: the brain's token was on its command line, readable for every user of the Mac; what was said and typed was in the log. Neither is any more. "Save a bug report" collects versions, numbers and logs with names, files, addresses and
+  quoted text taken out.
+- **Messages** are sentences, whole, on the screen, as long as it takes to read them, and VoiceOver says them.
+
+**What I would do differently.** Two sides that talk to each other were tested against a pretend other side, and the pretence was kinder than the truth: opening a file would always have been reported as
+failed. What one side really sends now lies in a file that the other is tested against.
