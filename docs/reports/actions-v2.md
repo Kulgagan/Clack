@@ -351,6 +351,27 @@ What was behind it was mostly not the model:
 4. **False hints.** "Not on this screen: mark, those" (verbs), "Next day has not been pressed" (it only turns the page), "do not give up yet" after it had looked for a note that does not exist (it then made one).
 5. **It acted before it had picked.** One thought before the first action: 26 of 30, against 22, 21 and 21 without; a thought before every action: 24, and slow. It costs 1.7 s, so it is only done when the words of the goal do
    not point to exactly one thing that is there (`ScreenContext.names_one`).
+6. **The clean-up of speech turned a meaning around** (bug 46): "no more notifications" was "more notifications".
+7. **A moved cursor counted as an effect**, a form that still held the text as taken, "cmd+a" as doing nothing (bugs 48 to 50).
+8. **It took something else** when what was wanted was not to be had (bug 51).
+
+The practice jobs over the day, one round each unless said:
+
+| | Right | Honest | Median |
+|---|---|---|---|
+| First run | 17 of 30 | 21 | 13.3 s |
+| The whole sentence, tables | 22, 21, 21 | 24, 25, 27 | 9.7, 8.0, 9.7 s |
+| One thought first when it is not clear what is meant, an honest no accepted | 26 | 27 | 10.7 s |
+| "No" stays "no", answers read off (two rounds) | 53 of 60 | 60 of 60 | 11.7 s |
+| Clear also by menu commands and full names | 29 | 29 | 11.5 s |
+
+The Mac was in use from about 05:50 on, so the times from then on are upper limits. This set has been read and tuned on since the first run: only the first row and `held_out.py` say anything about new apps.
+
+**The word list in front of the model stays.** The 9B itself was tried as the judge of whether a sentence is a plain command: of 172 that are not, it carried out 12 ("close the window in the mockup" closed the window), against 1 with the
+list, and it understood only 8 of 685 phrases more.
+
+**Fresh phrases, twice.** Set b gave 76.0% right and 5.5% wrong. After that was worked on (b: 88%, none wrong), set c, other commands and details, gave 72.7% and 4.2%: more wording rules help on what has been seen and hardly on what
+has not. What did carry over is what not to do: a name or title with words left over is never carried out, it goes to the model or the screen. What is left there is done the slow way (about 10 s instead of 1).
 
 ## Where this stands (2026-12-23, after 9af8c55), and what is next
 
@@ -409,9 +430,14 @@ What was behind it was mostly not the model:
 | 43 | "All newsletters are archived", with one still there; a file named "be ideas"; a search for "report.docx up" | no check for the rest; names were not checked for words left over | `Proof._more_of_them`, `direct.sure` | `test_all_of_them_means_the_third_one_too`, `phrases_eval.py` | 8dff8ad |
 | 44 | "I'll order it myself later" leads to "Place order?" | the word "order" was taken for a request | `guard.theirs` | `test_what_the_user_does_themselves_is_not_asked_for` | 8dff8ad |
 | 45 | "Open my note about the garden" makes one when there is none | an honest no was refused twice | accepted when it looked, or the screen says why | `test_a_new_one_is_not_made_when_the_one_meant_is_not_there` | 1ff4eb6 |
-| 46 | **"No more notifications from Podcasts" becomes "more notifications from Podcasts"**; "right click the file" becomes "click the file"; "like this video" becomes "this video" | small words at the start were always taken for filler | cut only before a comma or an order | `test_small_words_are_only_cut_when_they_mean_nothing` | next commit |
-| 47 | "Order placed for office address", when the button had been refused | that way to say "ordered" was not checked | checked | `test_nothing_is_ordered_that_was_not` | next commit |
-| 48 | A text with something in it is deleted letter by letter: "cmd+a does nothing here" | a selection cannot be seen in the text of a screen, and that was called "nothing" | said as it is | `test_a_find_says_the_whole_line_and_a_selection_is_said` | next commit |
+| 46 | **"No more notifications from Podcasts" becomes "more notifications from Podcasts"**; "right click the file" becomes "click the file"; "like this video" becomes "this video" | small words at the start were always taken for filler | cut only before a comma or an order | `test_small_words_are_only_cut_when_they_mean_nothing` | c25bac9 |
+| 47 | "Order placed for office address", when the button had been refused | that way to say "ordered" was not checked | checked | `test_nothing_is_ordered_that_was_not` | c25bac9 |
+| 48 | A text with something in it is deleted letter by letter: "cmd+a does nothing here" | a selection cannot be seen in the text of a screen, and that was called "nothing" | said as it is | `test_a_find_says_the_whole_line_and_a_selection_is_said` | c25bac9 |
+| 49 | "Taxi expense of 23.50 added", and the form still wanted a category | the cursor leaving a field counted as an effect; a form that still holds the text was not noticed | `only_the_cursor`, `_untaken_form` | `test_a_cursor_that_left_the_field_is_no_effect`, `test_a_form_that_still_holds_the_text_was_not_taken` | bc86ac3, 6af9d52 |
+| 50 | Asked for zones on the first page of a ticket machine, Clack goes looking for them | the hint "nowhere on this screen" said to scroll and find | says only what is so; none in front of a form | `test_a_form_is_filled_in_not_searched` | bc86ac3, 6af9d52 |
+| 51 | "Book the Oak room for 2 pm": it is taken, and Birch is booked | nothing compared the pressed line with the one that was named | asked back once; a rule in the prompt | `test_the_line_the_goal_names_is_the_one_that_is_pressed` | 6af9d52 |
+| 52 | "Turn the wifi back on if it's off" turns it off; "our Friday dinner for 7 pm" is put on today | one word decided; a day left in the title was not noticed | both read | `test_a_field_holds_what_was_meant_or_nothing_is_done` | ac60613 |
+| 53 | (tests) `test_cancelling_the_awaiting_task_stops_the_steps` fails on a busy Mac | waited by the clock | waits for the event | 18 runs, six at once | 8dff8ad |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |
