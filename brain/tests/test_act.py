@@ -1223,8 +1223,8 @@ def test_what_was_never_there_was_not_archived():
         return [x for k, w in enumerate(who) for x in (el(10 + 2 * k, "AXCell", w, x=100, y=300 + 60 * k, row=k + 1), el(11 + 2 * k, "AXButton", "Archive", x=600, y=300 + 60 * k, row=k + 1))]
 
     s = [went("", *mails("Your receipt from Apple", "Lunch on Friday", "Photos from Ana")), went("changed", *mails("Lunch on Friday", "Photos from Ana"))]
-    loop, shell, model, said, _ = do("archive the invoice email", ["The receipt. Action: [CLICK:#2]", "[DONE:The receipt is archived]", "[FAIL:There was no invoice, only a receipt]"] + ["[FAIL:There was no invoice, only a receipt]"], s)
-    assert "SCROLL:down or FIND" in model.frags[0].messages[-1].content and 'nothing with "invoice"' in model.frags[2].messages[-1].content and loop.failed and "undo" not in model.frags[2].messages[-1].content
+    loop, shell, model, said, _ = do("archive the invoice email", ["The receipt. Action: [CLICK:#2]"] + ["[FAIL:There is no invoice here, only a receipt]"] * 3, s)
+    assert "SCROLL:down or FIND" in model.frags[0].messages[-1].content and 'nothing with "invoice"' in model.frags[1].messages[-1].content and loop.failed and not shell.did
     loop, shell, model, said, _ = do("archive the receipt email", ["[CLICK:#2]", "[DONE:The receipt is archived]"], s)
     assert said[-1] == "The receipt is archived." and len(model.frags) == 2
 
@@ -1252,6 +1252,13 @@ def test_what_is_left_to_the_user_ends_the_task():
     s = [went("", el(1, "AXRadioButton", "Work", value="0"), el(2, "AXButton", "Place order", y=380)), went("changed", el(1, "AXRadioButton", "Work", value="1"), el(2, "AXButton", "Place order", y=380))]
     loop, shell, model, said, _ = do("send it to work, I'll order it myself later", ["Work. Action: [CLICK:#1]", "[CLICK:#2]", "[CLICK:#2]"], s)
     assert [d.label for d in shell.did] == ["Work"] and said[-1] == "It's ready. I left the last step to you." and not loop.failed and not shell.asked
+
+
+def test_a_form_with_a_button_is_not_said_to_want_return():
+    """bench/practice.py, share: told "[KEY:return] does that" after the address, it invited before it had chosen "Viewer", with the right to change everything."""
+    form = [look([el(1, "AXTextField", "Add people", value=v), el(2, "AXButton", "Invite", y=380)], "Docs", "Share", focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20], value=v)) for v in ("", "omar@example.com")]
+    loop, shell, model, _, _ = do("add omar@example.com", ["Form. Action: [TYPE:#1 omar@example.com]"] + ["[ASK:ok?]"] * 2, form)
+    assert "Typed" in model.frags[1].messages[-1].content and "KEY:return" not in model.frags[1].messages[-1].content
 
 
 def test_all_of_them_means_the_third_one_too():

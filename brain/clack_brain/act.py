@@ -52,7 +52,7 @@ from . import protocol as P
 from .llm.engine import ChatMessage, Fragment, GenerationCancelled, GenParams, ImagePart, TextPart
 from .llm.guide import FREE, Guide
 from .parse.tags import Tag, TagParser
-from .proof import FILE_NAME, Proof, words_of
+from .proof import ACTS_ON, FILE_NAME, Proof, words_of
 from .screen_context import FIELDS, Item, ScreenContext, goal_words
 from .vision import shapes
 from .vision.images import decode_jpeg_b64
@@ -158,7 +158,7 @@ class ActLoop:
     deep: bool = False
     plan: str = ""  # how this works, what to do, what shows it is done: kept for the whole task
     planning: bool = False
-    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists), "line 3" (another line of the list than the goal names)
+    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists), "line 3" (another line of the list than the goal names), "unseen"
     left: str = ""  # after the first thing was opened in code: that it is done, and what is still to do
     ahead: str = ""  # the text of self.screen, if the model has read it already (turn.TurnOrchestrator._read_ahead)
     routines: routines.Routines | None = None  # what worked before (_replay, _learn)
@@ -339,13 +339,23 @@ class ActLoop:
         there = {w for i in self.screen.items if not i.bar for w in words_of(i.label)}
         return len({w for w in words_of(why) if len(w) > 3 and w in there and w not in words_of(self.said)}) > 1
 
+    def _does_it(self, name: str, arg: str) -> bool:
+        """Does this press do what the goal says, to something that has to be there already: "Archive" for "archive the invoice email"? Calls: nothing."""
+        verb = (words_of(self.goal) or [""])[0]
+        item = self.screen.find(arg) if name == "CLICK" else None
+        label = item.label if item is not None else arg.rsplit(">", 1)[-1]
+        return ACTS_ON.match(self.goal) is not None and any(w[:5] == verb[:5] for w in words_of(label))
+
     def _untaken_form(self) -> Item | None:
         """The button that would take a form which still holds what was typed: a form that was taken is empty or gone. "Taxi expense added", with the
         taxi still in its field. Not when they said to stop before that. Calls: _finish_button."""
         if not self._held() or re.search(r"\b(?:don[’']?t|do not|without|before|only fill|just fill|draft)\b", self.said, re.IGNORECASE):
             return None
-        buttons = [i for i in self.screen.items if not i.bar and i.kind == "button" and i.label]
-        takes = [i for i in buttons if _TAKES.match(i.label)]
+        return self._takes_it()
+
+    def _takes_it(self) -> Item | None:
+        """The button that takes what is in a form: "Save", or the only "Add ...", "Invite". Calls: _finish_button."""
+        takes = [i for i in self.screen.items if not i.bar and i.kind == "button" and _TAKES.match(i.label)]
         return self._finish_button() or (takes[0] if len(takes) == 1 else None)
 
     def _held(self) -> list[Item]:
@@ -588,6 +598,9 @@ class ActLoop:
         elif name == "CLICK" and (new := self.screen.find(arg)) is not None and new.kind not in FIELDS and _MAKES_ONE.match(new.label) and "new" not in self.warned and _EXISTS.match(self.goal) and self.screen.missing():
             self.warned.add("new")
             out = Outcome(f'Not pressed: "{new.label}" makes a new one, and the goal is about one that exists. If it is nowhere to be found, FAIL and say that. Press it again only if a new one is really wanted.', changed=False)
+        elif name in ("CLICK", "MENU") and "unseen" not in self.warned and self._does_it(name, arg) and (unseen := self.screen.never_seen()):
+            self.warned.add("unseen")  # "archive the invoice email": no invoice in sight, and it archived a receipt
+            out = Outcome(f'Not pressed: nothing with "{unseen[0]}" has been on the screen yet, so this would be done to something else. SCROLL:down or FIND it. If it is nowhere, FAIL and say so. Press it again only if this is the right one under another name.', changed=False)
         elif name in ("CLICK", "MENU", "RIGHTCLICK") and (own := self.screen.find(arg)) is not None and f"line {own.row}" not in self.warned and (better := self.screen.better_line(own)):
             self.warned.add(f"line {own.row}")  # "Book the Oak room", Oak was taken, and it booked Birch
             out = Outcome(f'Not pressed: {own.line()} is in another line than what the goal names. That is: {better}. If that one cannot be had, FAIL and say so. Press this one again only if it is really meant.', changed=False)
@@ -1167,7 +1180,7 @@ class ActLoop:
             say = f"{path.split('>')[-1].strip().rstrip('.…')}."
         else:  # KEY
             combo, searching = guard.combo_key(arg), s.search_field
-            if combo == "return" and not s.in_field and len(held := self._held()) == 1:  # it had clicked something else since
+            if combo == "return" and not any(i.focused for i in s.items) and len(held := self._held()) == 1:  # it had clicked something else since
                 await self._drive(P.DriveAction(request_id="", action="click", **self._aim(held[0])), held[0])
                 await self._look(after=self.acted, expect="focused")
             res = await self._drive(P.DriveAction(request_id="", action="key", combo=combo))
@@ -1192,7 +1205,7 @@ class ActLoop:
         if name == "TYPE" and s.how != "confirmed" and not s.shows(arg):
             text += "\nThe text does not show on the screen, so it may not have gone in. Click the right field and type again."
             changed = False
-        elif name == "TYPE" and res.ok and [i.kind for i in s.fields()] == ["field"] and self._finish_button() is None and not s.search_field:
+        elif name == "TYPE" and res.ok and [i.kind for i in s.fields()] == ["field"] and self._takes_it() is None and not s.search_field:
             text += "\nIt is typed, not entered yet: [KEY:return] does that."  # the only field, and no button for it: a new entry in a list
         elif not changed and item is not None and item.state in ("on", "off") and name == "CLICK":
             text += " It may need another way: a menu, or the keyboard."

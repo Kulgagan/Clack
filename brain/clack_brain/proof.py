@@ -33,7 +33,8 @@ _CLAIMS = {"delete": re.compile(r"\b(?:deleted|removed|erased|trashed|thrown awa
 # "play the first one": it has no name that could show up in what was done.
 _POINTS = re.compile(r"\b(?:it|this|that|them|these|those|ones?|first|second|third|last|next|top|links?|results?)\b", re.IGNORECASE)
 _TAKES_AWAY = re.compile(r"\b(?:clear|delete|remove|take out|empty|trash|discard|erase|dismiss|archive|less|-)(?:\b|$)", re.IGNORECASE)
-_ACTS_ON = re.compile(r"^(?:please )?(?:archive|delete|remove|open|star|flag|pin|mute|move|copy|duplicate|rename|print|forward|cancel|close|play|book|reserve|buy|order|get rid of)\b", re.IGNORECASE)
+_SAYS_NOTHING = set("here this that these those with from have there page screen shows says your found looked done been what when which where want wants".split())
+ACTS_ON = re.compile(r"^(?:please )?(?:archive|delete|remove|open|star|flag|pin|mute|move|copy|duplicate|rename|print|forward|cancel|close|play|book|reserve|buy|order|get rid of)\b", re.IGNORECASE)
 _NOT_ALL = re.compile(r"\b(?:one|an?|this|that|first|second|third|last|next|latest|newest|oldest|any|some|two|three|four|five|\d+|only|except|but)\b", re.IGNORECASE)
 # Words of a goal that say what to do with the thing, not which thing.
 _PLAIN = {"remind", "reminder", "reminders", "please", "note", "list", "calendar", "that", "says", "with", "called", "named", "create", "make", "write", "todo", "this", "here"}
@@ -120,7 +121,7 @@ class Proof:
             ws = [w for w in words_of(part) if len(w) > 2 and w not in _PLAIN]
             if ws and not _POINTS.search(part) and not any(relevance(self.record, [w]) for w in ws):
                 return f'Not done yet: nothing was done for this part of the goal: "{part}". Do it now, and do not undo the rest.'
-        if _ACTS_ON.match(self.goal) and not self.told_unseen and (unseen := screen.never_seen()):
+        if ACTS_ON.match(self.goal) and not self.told_unseen and (unseen := screen.never_seen()):
             self.told_unseen = True  # once: it may go by another name
             return f'Not shown: nothing with "{unseen[0]}" has been on the screen in this task. If it is the right one all the same, write DONE and say what it is called here. If it was something else, say that plainly in FAIL.'
         if (rest := self._more_of_them(screen)) is not None:
@@ -132,10 +133,10 @@ class Proof:
 
     def _read_off(self, text: str, said: str) -> bool:
         """An answer that only had to be read: the goal asks to know something, the answer says more than the goal did, and its numbers are on
-        the screen, and so are two of its new words if it has no number. "Platform 7" was right, and was refused five times because nothing had been clicked. Calls: intent.asks_to_know."""
+        the screen, or one of its new words if it has none ("Monday"). "Platform 7" was right, and was refused five times because nothing had been clicked. Calls: intent.asks_to_know."""
         there, new = set(words_of(said)), [w for w in words_of(text) if w not in words_of(self.goal) and (len(w) > 3 or w.isdigit())]
         numbers = [w for w in new if w.isdigit()]
-        return intent.asks_to_know(self.goal) and all(w in there for w in numbers) and (bool(numbers) or sum(w in there for w in new) > 1)
+        return intent.asks_to_know(self.goal) and all(w in there for w in numbers) and (bool(numbers) or any(w in there and w not in _SAYS_NOTHING for w in new))
 
     def _more_of_them(self, screen: ScreenContext) -> Item | None:
         """The goal is about several things ("archive all the newsletters"), and one of them still has the button that was pressed for the others: it

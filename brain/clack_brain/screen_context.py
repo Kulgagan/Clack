@@ -762,8 +762,8 @@ class ScreenContext:
 
     def never_seen(self) -> list[str]:
         """The things the goal names that have not been on any screen of this task, nor in a menu or a title. Calls: _things, relevance."""
-        goal = re.sub(r"[\s,]+(?:but|without|before|until|so that|to|as|called|named)\b.*$", "", intent.order_part(self.goal) or self.goal, flags=re.IGNORECASE)
-        return [w for w in self._things(goal) if not when.digits(w).isdigit() and w not in _SORTS and not relevance(" ".join(self.seen), [w])]
+        goal = re.sub(r"[\s,]+(?:but|except|other than|instead|without|before|until|so that|to|as|called|named|if|when|because|for)\b.*$", "", intent.order_part(self.goal) or self.goal, flags=re.IGNORECASE)
+        return [w for w in self._things(goal) if not when.digits(w).isdigit() and w not in _SORTS and _one(w) not in _SORTS and not relevance(" ".join(self.seen), [w])]
 
     def names_one(self) -> bool:
         """Do the goal's words point to exactly one thing here that can be pressed or typed into, or to one menu command, and are they all here? Then
