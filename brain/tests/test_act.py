@@ -1008,6 +1008,13 @@ def test_a_loss_is_said_as_one():
     assert said == ["I didn't manage it. Today's Wordle is STORM."]
 
 
+def test_typing_an_answer_into_the_answer_chooses_it():
+    """bench/long_eval.py, survey: "[TYPE:#14 Sometimes]" for the radio button "Sometimes", twice in a row."""
+    q = [el(1, "AXRadioButton", "Sometimes", value="0"), el(2, "AXRadioButton", "Never", y=140, value="0")]
+    loop, shell, model, _, _ = do("I eat here sometimes", ["[TYPE:#1 Sometimes]", "[TYPE:#2 hello]", "[ASK:what now?]"], [went("", *q), went("confirmed", el(1, "AXRadioButton", "Sometimes", value="1"), q[1])])
+    assert [(d.action, d.label) for d in shell.did] == [("press", "Sometimes")] and "no text field" in model.frags[2].messages[1].content
+
+
 def test_what_was_opened_in_code_is_not_asked_for_again():
     """bench/act_eval.py, youtube: the results were open, and it typed the search again, twice."""
     results = page(el(1, "AXLink", "How LLMs work, explained", y=300))

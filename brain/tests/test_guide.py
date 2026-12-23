@@ -39,7 +39,7 @@ def may(text: str, patterns=PATTERNS) -> set[str]:
 
 @pytest.mark.parametrize("written, sure", [
     ("Action:", " ["), ("Thought: it is on.\nAction:", " ["), ("Action: [DOUBLE", "CLICK"), ("Action: [SC", "ROLL"), ("Action: [DR", "AG"), ("Action: [KEY", ""), ("Action: [CLICK", ""),
-    ("Action: [CLICK:#123", "]"), ("Action: [CLICK:#2", "]"), ("Action: [MENU:Edit", ""), ("Action: [MENU:File > New Window", "]"), ("Action: [DRAG:#2 > #123", "]")])
+    ("Action: [CLICK:#123", ""), ("Action: [CLICK:#2", ""), ("Action: [MENU:Edit", ""), ("Action: [MENU:File > New Window", "]"), ("Action: [DRAG:#2 > #123", "")])
 def test_what_is_certain_is_written_without_the_model(written, sure):
     n = after(written)
     assert (n.text.decode() if n.kind == "force" else "") == sure
@@ -297,6 +297,7 @@ def test_a_wish_that_is_not_on_the_list_is_not_turned_into_something_else():
     assert written(" [MENU:File > Hello]") == " [MENU:File > Hello]"  # the act loop says there is no such command, and what there is
     assert written(" [MENU:Edit > Tab]") == " [MENU:Edit > Tab]"  # only one way was left there, and it was not this one
     assert written(" [CLICK:Hello]") == " [CLICK:Hello]"
+    assert written(" [CLICK:#23]") == " [CLICK:#23]"  # not button 2: the bracket after it was added without asking, and that was pressed
     assert written("Hello", second=" [CLICK:#2]") == " [CLICK:#2]"  # but an action it is, whatever it wants
 
 

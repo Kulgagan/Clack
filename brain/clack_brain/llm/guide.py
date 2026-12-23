@@ -9,7 +9,7 @@ The lists put slips right; they do not overrule the model. When most of what it 
 the list it chose "View > Reload Page" six times to mute the Mac: it had wanted a command that menu does not have.
 
 An action is a pattern of parts: a text, a list of texts, or FREE. At every token there are three cases (Guide.next):
-  force   only one way to go on, and no choice in it (the rest of a name, the closing bracket): written without asking the model
+  force   only one way to go on, and no choice in it (the rest of a name, the bracket after a whole menu command): written without asking
   only    a few ways: every token that begins one of them (and where free text starts, every token that goes on into it)
   ban     free text: every token but a few (a bracket in the wrong place, ending the reply inside a tag)
 
@@ -129,10 +129,10 @@ class Guide:
         names = {w.split(b":")[0] for w in ways}
         if not self.inside and len(names) == 1:
             return Next("force", names.pop())
-        if all(w == b"]" for w in ways):
+        # Nothing is written ahead even when there is one way left: only then does it show that the model wanted something else (WISH).
+        # A bracket after "#2" that was simply added pressed button 2 when it was about to write "#23", which was not there.
+        if all(w == b"]" for w in ways) and not self.tag[-1:].isdigit():
             return Next("force", b"]")
-        # Longer texts are not written ahead even when there is one way left: only word by word does it show that the model
-        # wanted something else (guide.WISH).
         return Next("only", ids=tuple(vocab.beginning(ways)), start=next((w.text for w in found if w.free), b""))
 
 

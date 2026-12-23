@@ -990,6 +990,8 @@ class ActLoop:
         elif name == "TYPE" and re.match(r"^#\d+\s*[:|,]?\s+\S", arg):  # "[TYPE:#4 buy eggs]": the field, then the text
             num, arg = re.match(r"^(#\d+)\s*[:|,]?\s+(.*)$", arg).groups()
             f = s.find(num)
+            if f is not None and f.kind not in FIELDS and words_of(arg) == words_of(f.label):
+                return await self._step("CLICK", num)  # "[TYPE:#14 Sometimes]" for the answer "Sometimes": that one
             if f is None or f.kind not in FIELDS:
                 fields = "; ".join(i.line() for i in s.fields()[:6]) or "none here"
                 return Outcome(f"{num} is {'not on this screen' if f is None else 'no text field: ' + f.line()}. Text fields: {fields}.", ok=False, changed=False)
