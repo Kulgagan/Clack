@@ -40,7 +40,7 @@ _NOT_VERB = {"send": r"(?:send|post|submit|publish|call|shar)", "delete": r"(?:d
 def theirs(risk: "Risk", said: str) -> bool:
     """Did the user say not to do it, or that they do it themselves: "don't send it", "I'll order it myself later"? Calls: nothing."""
     verb = _NOT_VERB.get(risk.kind, "zzz")
-    return bool(re.search(rf"\b(?:don[’']?t|do not|without|never)\s+(?:\w+\s+)?{verb}|\b(?:i[’']ll|i will|let me|i want to|i[’']d (?:like to|rather)|i[’']m going to)\s+(?:\w+\s+)?{verb}\w*\b[^.;!?]*\b(?:myself|later|on my own)\b", said, re.IGNORECASE))
+    return bool(re.search(rf"\b(?:don[’']?t|do not|without|never)\s+(?:\w+\s+)?{verb}|\blet me\s+(?:\w+\s+)?{verb}|\b(?:i[’']ll|i will|i want to|i[’']d (?:like to|rather)|i[’']m going to)\s+(?:\w+\s+)?{verb}\w*\b[^.;!?]*\b(?:myself|later|on my own)\b", said, re.IGNORECASE))
 
 
 def asked_for(risk: "Risk", goal: str, said: str = "") -> bool:

@@ -278,10 +278,11 @@ class Model:
     """Writes the scripted actions, one per call. Calls: nothing."""
 
     def __init__(self, steps):
-        self.steps, self.frags, self.cancelled = list(steps), [], 0
+        self.steps, self.frags, self.cancelled, self.first = list(steps), [], 0, None
 
     async def generate(self, conv, frag, params):
         self.frags.append(frag)
+        self.first = params.answer_prefix if self.first is None else self.first  # how its first reply was begun for it
         for ch in " " + self.steps.pop(0):
             yield ch
 
@@ -1082,14 +1083,15 @@ def test_what_the_user_does_themselves_is_not_asked_for():
     """bench/practice.py, address: "I'll order it myself later", and it asked "Place order?"."""
     money, send = guard.Risk("money", "", ""), guard.Risk("send", "", "")
     assert not guard.asked_for(money, "send it to my office instead, I'll order it myself later") and not guard.asked_for(send, "write the reply, I want to send it myself")
+    assert not guard.asked_for(send, "write Nadia back that they're lovely, but let me send it") and guard.asked_for(send, "let me know when it's there, and send it")
     assert not guard.asked_for(money, "order the blue one", said="don't pay yet, just put the blue one in the basket") and guard.asked_for(money, "order it for me, I'll pick it up later")
 
 
 @pytest.mark.parametrize("goal, thinks", [("open the harbour one", False), ("mark it", True), ("open the lunch one", False), ("open the dog", True), ("open the oldest one", True), ("open the harbour in Norway", True)])
 def test_a_thought_comes_first_only_when_the_words_do_not_point_to_one_thing(goal, thinks):
     s = page(el(1, "AXLink", "Harbour at dusk"), el(2, "AXLink", "Lunch in Rome", y=340), el(3, "AXLink", "Dog, morning", y=380), el(4, "AXLink", "Dog, evening", y=420))
-    loop, _, model, _, _ = do(goal, ["It is that one. Action: [ASK:ok?]" if thinks else "[ASK:ok?]"], [s])
-    assert (loop.prefix == "Thought:") == thinks and not loop.deep
+    loop, _, model, _, _ = do(goal, ["It is that one. Action: [ASK:ok?]" if thinks else "[ASK:ok?]"] + ["[ASK:ok?]"], [s])
+    assert model.frags and (model.first == "Thought:") == thinks and not loop.deep
 
 
 def test_a_new_one_is_not_made_when_the_one_meant_is_not_there():
@@ -1167,14 +1169,42 @@ def test_a_cursor_that_left_the_field_is_no_effect():
 
 
 def test_a_form_that_still_holds_the_text_was_not_taken():
-    def form(value, extra=()):
-        return went("changed", el(1, "AXTextField", "What", value=value), el(2, "AXButton", "Add expense", y=380), *extra)
+    def form(value, here=True, name="What"):
+        r = look([el(1, "AXTextField", name, value=value), el(2, "AXButton", "Add expense", y=380), el(3, "AXCheckBox", "Private", y=420, value="0")], "Notes", "Notes",
+                 focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20], value=value) if here else P.FocusInfo(role="AXButton"))
+        r.outcome = "changed"
+        return r
 
-    screens = [form(""), form("taxi"), form("", [el(3, "AXStaticText", "taxi", y=420)])]
-    for goal, asks in (("log the taxi", True), ("fill in taxi but don't add it", False)):
-        loop, shell, model, said, _ = do(goal, ["Form. Action: [TYPE:#1 taxi]", "[DONE:The taxi is in]"] + (["[CLICK:#2]", "[DONE:The taxi is added]"] if asks else ["[DONE:The taxi is in]"]) + ["[ASK:ok?]"], [form("")] + screens)
-        told = [str(f.messages[-1].content) for f in model.frags if "still holds what you typed" in str(f.messages[-1].content)]
-        assert len(told) == asks, (goal, loop.trail, said, [str(f.messages[-1].content)[:200] for f in model.frags])
+    def asked(goal, replies, screens):
+        loop, shell, model, said, _ = do(goal, replies + ["[ASK:ok?]"] * 3, screens)
+        return sum("still holds what you typed" in str(f.messages[-1].content) for f in model.frags), shell, [str(f.messages[-1].content)[:200] for f in model.frags]
+
+    typed = ["Form. Action: [TYPE:#1 taxi]", "[CLICK:#3]", "[DONE:The taxi is in]"]
+    screens = [form(""), form("taxi"), form("taxi", here=False)]
+    n, _, told = asked("log the taxi", typed, screens)
+    assert n == 1, told
+    n, _, told = asked("fill in taxi but don't add it", typed, screens)
+    assert n == 0, told
+    n, _, told = asked("make it private", ["[CLICK:#3]", "[DONE:It is private]"], [form("HomeNet", here=False), look([el(1, "AXTextField", "What", value="HomeNet"), el(2, "AXButton", "Add expense", y=380), el(3, "AXCheckBox", "Private", y=420, value="1")], "Notes", "Notes")])
+    assert n == 0, told  # it was there before: bench/practice.py, guest_wifi
+    # Return goes to the field with the text, not to what was clicked after it.
+    loop, shell, model, _, _ = do("log the taxi", ["Form. Action: [TYPE:#1 taxi]", "[KEY:return]"] + ["[ASK:ok?]"] * 3, [form(""), form("taxi", here=False), form("taxi")])
+    assert [d.action for d in shell.did][-2:] == ["click", "key"], shell.did
+
+
+def test_the_checks_do_not_deny_what_was_done():
+    """bench/practice.py, week_clear: "Clear finished" was pressed, "not true yet: nothing was removed", and it ticked off what was not finished, to clear that."""
+    s = [went("", el(1, "AXCheckBox", "Water the garden", value="1"), el(2, "AXButton", "Clear finished", y=340)), went("changed", el(2, "AXButton", "Clear finished", y=340))]
+    loop, shell, model, said, _ = do("clear the finished ones", ["Clear. Action: [CLICK:#2]", "[DONE:Everything finished has been removed]"] + ["[ASK:ok?]"] * 2, s)
+    assert said[-1] == "Everything finished has been removed.", [str(f.messages[-1].content)[:200] for f in model.frags]
+
+
+def test_it_looks_before_it_asks():
+    """bench/practice.py, admin: "make Gita an admin", page 1 of 3, and "please open the page so I can find Gita"."""
+    people = went("", *(x for k, n in enumerate(("Ada", "Ben", "Cara")) for x in (el(10 + 2 * k, "AXCell", n, x=100, y=300 + 60 * k, row=k + 1), el(11 + 2 * k, "AXStaticText", "Member", x=400, y=300 + 60 * k, row=k + 1))), el(20, "AXButton", "Next", y=600))
+    loop, shell, model, _, _ = do("make Gita an admin", ["Not here. Action: [ASK:Please open the page with Gita]", "[CLICK:#7]"] + ["[ASK:Which Gita?]"] * 2, [people])
+    first = str(model.frags[0].messages[-1].content)
+    assert 'on the next page: #' in first and '"Next"' in first and "Look for it yourself" in str(model.frags[1].messages[-1].content) and [d.label for d in shell.did][:1] == ["Next"], (first, shell.did)
 
 
 def test_the_line_the_goal_names_is_the_one_that_is_pressed():

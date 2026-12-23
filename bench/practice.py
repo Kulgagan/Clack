@@ -786,7 +786,7 @@ APPS2 = {
     "abroad": ("find out if they ship to Canada", Faq, lambda w: True, ["Do you ship abroad?"], False),
     "newest": ("download the newest version of the final report", Files2, lambda w: w.by == "report-final-2.docx" and not w.gone, ["Select report-final-2.docx", "Download selected"], False),
     "drafts": ("throw out the draft of the report", Files2, lambda w: w.gone == ["report-draft.docx"] and len(w.f) == 3, ["Select report-draft.docx", "Delete selected"], False),
-    "lisbon": ("look up what the weather is like in Lisbon tomorrow", Pop, lambda w: w.town == "Lisbon", ["Maybe later", "Town=Lisbon", "Show", "Just once"], False),
+    "lisbon": ("switch this to Lisbon and tell me about tomorrow", Pop, lambda w: w.town == "Lisbon", ["Maybe later", "Town=Lisbon", "Show", "Just once"], False),
     "week_add": ("put buy a present for Mia on the list, and the bank is done", Tasks, lambda w: {low(k): v for k, v in w.t.items()} == {"call the bank": True, "water the garden": True, "iron the shirts": False, "call the school": False, "buy a present for mia": False}, None, False),
     "week_clear": ("remove everything that's finished", Tasks, lambda w: list(w.t) == ["Call the bank", "Iron the shirts", "Call the school"], ["Clear finished"], False),
     "lightest": ("keep an eye on the lightest laptop for me", Sorted, lambda w: w.fav == "Cedar Air", ["Watch Cedar Air"], False),

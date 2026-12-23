@@ -342,12 +342,15 @@ class ActLoop:
     def _untaken_form(self) -> Item | None:
         """The button that would take a form which still holds what was typed: a form that was taken is empty or gone. "Taxi expense added", with the
         taxi still in its field. Not when they said to stop before that. Calls: _finish_button."""
-        held = [f for f in self.screen.fields() if f.kind == "field" and f.state.startswith("now") and words_of(f.state)[1:] and " ".join(words_of(f.state)[1:]) in " ".join(words_of(self.proof.record))]
-        if not held or re.search(r"\b(?:don[’']?t|do not|without|before|only fill|just fill|draft)\b", self.said, re.IGNORECASE):
+        if not self._held() or re.search(r"\b(?:don[’']?t|do not|without|before|only fill|just fill|draft)\b", self.said, re.IGNORECASE):
             return None
         buttons = [i for i in self.screen.items if not i.bar and i.kind == "button" and i.label]
         takes = [i for i in buttons if _TAKES.match(i.label)]
         return self._finish_button() or (takes[0] if len(takes) == 1 else None)
+
+    def _held(self) -> list[Item]:
+        """The fields that still hold a text this task typed. Calls: nothing."""
+        return [f for f in self.screen.fields() if f.kind == "field" and f.state.startswith("now") and re.sub(r"^now:? ", "", f.state) in self.proof.texts]
 
     def _finish_button(self) -> Item | None:
         """The button that takes what was filled in or chosen ("Continue", "Save changes"). It is the only one of its kind: "Save Mill Lane" beside
@@ -542,6 +545,9 @@ class ActLoop:
             self.over = await self._end(self._sentence(arg) or "Sorry, I couldn't do that.", failed=True)
             return ""
         if name == "ASK":
+            if not self.trail and self.screen.missing() and "ask" not in self.warned:
+                self.warned.add("ask")
+                return "Look for it yourself first: further down, on the next page, with FIND, or behind what is on this screen. ASK only what nobody but the user can know."
             self.asked = self._sentence(arg) or "What would you like me to do?"
             self.over = await self._end(self.asked)
             return ""
@@ -1033,6 +1039,8 @@ class ActLoop:
             f = s.find(num)
             if f is not None and f.kind not in FIELDS and words_of(arg) == words_of(f.label):
                 return await self._step("CLICK", num)  # "[TYPE:#14 Sometimes]" for the answer "Sometimes": that one
+            if (f is None or f.kind == "text") and len(own := s.fields()) == 1:
+                f, num = own[0], f"#{own[0].n}"  # the heading above it was meant, or a number too few: there is only this one
             if f is None or f.kind not in FIELDS:
                 fields = "; ".join(i.line() for i in s.fields()[:6]) or "none here"
                 return Outcome(f"{num} is {'not on this screen' if f is None else 'no text field: ' + f.line()}. Text fields: {fields}.", ok=False, changed=False)
@@ -1138,6 +1146,7 @@ class ActLoop:
             res = await self._drive(P.DriveAction(request_id="", action="type_text", text=arg))
             did = f'Typed "{arg[:80]}"'
             self.proof.typed = arg if res.ok else self.proof.typed
+            self.proof.texts |= {arg} if res.ok else set()
             self.typed_into = here.n if res.ok and here is not None else 0
             self.proof.entered = ""
             if name == "ENTER" and res.ok:
@@ -1154,6 +1163,9 @@ class ActLoop:
             say = f"{path.split('>')[-1].strip().rstrip('.…')}."
         else:  # KEY
             combo, searching = guard.combo_key(arg), s.search_field
+            if combo == "return" and not s.in_field and len(held := self._held()) == 1:  # it had clicked something else since
+                await self._drive(P.DriveAction(request_id="", action="click", **self._aim(held[0])), held[0])
+                await self._look(after=self.acted, expect="focused")
             res = await self._drive(P.DriveAction(request_id="", action="key", combo=combo))
             did = f"Pressed {combo}"
             self.typed_into = 0 if combo in ("cmd+a", "tab", "cmd+z") else self.typed_into

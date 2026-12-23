@@ -667,7 +667,7 @@ class ScreenContext:
         if missing:
             listed = self.below or sum(not i.bar and (i.kind in ("cell", "row") or i.row != 0) for i in self.items) > 2
             out.append("Nowhere on this screen: " + ", ".join(f'"{w}"' for w in missing) + (  # in a list it took the receipt for the invoice; on the first page of a form it went looking for what the third one asks
-                ". Do not settle for something similar: SCROLL:down or FIND it." if listed else ". It may come on a later page, or be somewhere else; something similar is not it."))
+                f". Do not settle for something similar: SCROLL:down or FIND it{self._next_page()}." if listed else ". It may come on a later page, or be somewhere else; something similar is not it."))
         out += self._clock()
         if left:
             out.append(f"({len(left)} more things not listed; [FIND:words] looks through them)")
@@ -736,6 +736,11 @@ class ScreenContext:
     def _things(goal: str) -> list[str]:
         """The words of a goal that name something: not what to do with it ("mark it" sent it looking for a thing called "mark"). Calls: goal_words."""
         return [w for w in goal_words(goal.strip().partition(" ")[2]) if w not in _GENERIC]
+
+    def _next_page(self) -> str:
+        """", or go on to the next page: #23 "Next"", when the list goes on there. Calls: nothing."""
+        hit = next((i for i in self.items if not i.bar and i.kind in ("button", "link") and re.match(r"(?:next|older|more|load more|show more)\b", i.label, re.IGNORECASE)), None)
+        return f', or look on the next page: #{hit.n} "{hit.label}"' if hit else ""
 
     def _clock(self) -> list[str]:
         """"Two o'clock" where the screen writes 14:00: said, not left to the model. It booked 15:00 for two o'clock. Calls: when.digits."""

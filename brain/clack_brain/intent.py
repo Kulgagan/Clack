@@ -180,7 +180,7 @@ def compares(goal: str) -> bool:
     return bool(_COMPARES.search(goal))
 
 
-_TO_KNOW = re.compile(r"^(?:please )?(?:find (?:me |out|us )|look up\b|check (?:if|whether|when|how|what|which|who|where|the|my|for)\b|see (?:if|whether|when|how|what|which|who)\b|tell me\b|read me\b|track\b|get me the (?:number|time|price|address|name|date)\b)", re.IGNORECASE)
+_TO_KNOW = re.compile(r"^(?:please )?(?:find (?:me |out|us )|look up\b|check (?:if|whether|when|how|what|which|who|where|the|my|for)\b|see (?:if|whether|when|how|what|which|who)\b|tell me\b|read me\b|track\b|get me the (?:number|time|price|address|name|date)\b|(?:when|where|who|what|which|how (?:much|many|long|far|old))\b)|\b(?:look it up|find (?:that|it) out|find out|check that for me)$", re.IGNORECASE)
 
 
 def asks_to_know(goal: str) -> bool:

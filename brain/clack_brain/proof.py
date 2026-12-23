@@ -32,6 +32,7 @@ _CLAIMS = {"delete": re.compile(r"\b(?:deleted|removed|erased|trashed|thrown awa
            "send": re.compile(r"\b(?:sent|posted|published|submitted)\b", re.IGNORECASE), "money": re.compile(r"\b(?:bought|paid|purchased|ordered|order (?:is |was |has been )?placed|placed (?:the|your|an|my) order)\b", re.IGNORECASE)}
 # "play the first one": it has no name that could show up in what was done.
 _POINTS = re.compile(r"\b(?:it|this|that|them|these|those|ones?|first|second|third|last|next|top|links?|results?)\b", re.IGNORECASE)
+_TAKES_AWAY = re.compile(r"\b(?:clear|delete|remove|take out|empty|trash|discard|erase|dismiss|archive|less|-)(?:\b|$)", re.IGNORECASE)
 _ACTS_ON = re.compile(r"^(?:please )?(?:archive|delete|remove|open|star|flag|pin|mute|move|copy|duplicate|rename|print|forward|cancel|close|play|book|reserve|buy|order|get rid of)\b", re.IGNORECASE)
 _NOT_ALL = re.compile(r"\b(?:one|an?|this|that|first|second|third|last|next|latest|newest|oldest|any|some|two|three|four|five|\d+|only|except|but)\b", re.IGNORECASE)
 # Words of a goal that say what to do with the thing, not which thing.
@@ -53,6 +54,7 @@ class Proof:
     kinds: set[str] = field(default_factory=set)  # what was done of the things that need a yes (guard.Risk.kind)
     typed: str = ""  # typed and not entered yet
     entered: str = ""  # the text that was typed and entered last
+    texts: set[str] = field(default_factory=set)  # every text this task typed
     lost: str = ""  # the screen's words for a loss that "done" kept quiet about
     told_unseen: bool = False  # that what the goal names was never there
     told_answer: bool = False  # that the answer itself has to be in DONE
@@ -110,6 +112,8 @@ class Proof:
         is accounted for. Calls: relevance."""
         for kind, claim in _CLAIMS.items():
             m = next((m for m in claim.finditer(text) if not re.search(r"\b(?:not|never|nothing|without|before|until|to be|will be|can be|\w+n[’']t)\b(?:\W+\w+){0,3}\W*$", text[: m.start()], re.IGNORECASE)), None)
+            if m and kind == "delete" and any(_TAKES_AWAY.search(p) for p in self.pressed):
+                continue  # "Clear finished" was pressed. Told "not true yet", it ticked off what was not finished, to have something to clear
             if m and kind not in self.kinds and not claim.search(re.sub(r"recently deleted", "", self.record, flags=re.IGNORECASE)):
                 return f'Not true yet: no step so far did that ("{m.group(0)}"). ' + ("Selecting something is not deleting it. " if kind == "delete" else "") + "Do it now, with the button, menu or key for it."
         for part in self.parts if len(self.parts) > 1 else []:
