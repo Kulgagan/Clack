@@ -1206,6 +1206,17 @@ def test_two_o_clock_is_said_the_way_the_screen_writes_it(goal, says):
     assert (says in s.full()) if says else "On this screen \"" not in s.full()
 
 
+def test_a_typed_text_is_said_to_be_typed_not_entered():
+    """bench/act_eval.py, h_stamps: typed, clicked the same field ("nothing changed"), and began again with another new reminder, eight times."""
+    def lists(value, here=True):
+        return look([el(1, "AXTextField", "New reminder", value=value), el(2, "AXCheckBox", "Pay rent", y=340, value="0")], "Reminders", "Reminders", focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20], value=value) if here else P.FocusInfo())
+
+    loop, shell, model, _, _ = do("add buy stamps", ["Type. Action: [TYPE:buy stamps]", "[CLICK:#1]"] + ["[ASK:ok?]"] * 2, [lists(""), lists("buy stamps")])
+    told = [str(f.messages[-1].content) for f in model.frags]
+    assert any("typed, not entered yet: [KEY:return]" in t for t in told) and "is not entered yet: [KEY:return]" in told[-1], told
+    assert not any(d.action in ("click", "press") for d in shell.did)
+
+
 def test_all_of_them_means_the_third_one_too():
     """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
     def inbox(*who):

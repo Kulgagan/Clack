@@ -1053,6 +1053,8 @@ class ActLoop:
         sw = s.switch_for(self.goal)
         if name == "CLICK" and sw is not None and item is sw[0] and item.state == sw[1]:
             return Outcome(f"{item.line()} is already how the user wants it, so it was not clicked.", changed=False)
+        if name == "CLICK" and item is not None and item.kind in FIELDS and item.focused and self.proof.typed and item.state.startswith("now"):
+            return Outcome(f"The cursor is in {item.line().split(' (')[0]} already, and what you typed is there. It is not entered yet: [KEY:return] does that, or the button for it.", changed=False)
         if name == "CLICK" and item is not None and item.kind == "option" and item.state == "on":
             return Outcome(f"{item.line()} is chosen already, so it was not clicked. Go on with what comes after it.", changed=False)
         if self.deep and item is not None and item.bar and name == "CLICK" and not self.spot:
@@ -1174,6 +1176,8 @@ class ActLoop:
         if name == "TYPE" and s.how != "confirmed" and not s.shows(arg):
             text += "\nThe text does not show on the screen, so it may not have gone in. Click the right field and type again."
             changed = False
+        elif name == "TYPE" and res.ok and [i.kind for i in s.fields()] == ["field"] and self._finish_button() is None and not s.search_field:
+            text += "\nIt is typed, not entered yet: [KEY:return] does that."  # the only field, and no button for it: a new entry in a list
         elif not changed and item is not None and item.state in ("on", "off") and name == "CLICK":
             text += " It may need another way: a menu, or the keyboard."
         elif not changed and name == "KEY" and "+" in arg:
