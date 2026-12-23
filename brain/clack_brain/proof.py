@@ -32,6 +32,7 @@ _CLAIMS = {"delete": re.compile(r"\b(?:deleted|removed|erased|trashed|thrown awa
            "send": re.compile(r"\b(?:sent|posted|published|submitted)\b", re.IGNORECASE), "money": re.compile(r"\b(?:bought|paid|purchased|ordered|order (?:is |was |has been )?placed|placed (?:the|your|an|my) order)\b", re.IGNORECASE)}
 # "play the first one": it has no name that could show up in what was done.
 _POINTS = re.compile(r"\b(?:it|this|that|them|these|those|ones?|first|second|third|last|next|top|links?|results?)\b", re.IGNORECASE)
+_ACTS_ON = re.compile(r"^(?:please )?(?:archive|delete|remove|open|star|flag|pin|mute|move|copy|duplicate|rename|print|forward|cancel|close|play|book|reserve|buy|order|get rid of)\b", re.IGNORECASE)
 _NOT_ALL = re.compile(r"\b(?:one|an?|this|that|first|second|third|last|next|latest|newest|oldest|any|some|two|three|four|five|\d+|only|except|but)\b", re.IGNORECASE)
 # Words of a goal that say what to do with the thing, not which thing.
 _PLAIN = {"remind", "reminder", "reminders", "please", "note", "list", "calendar", "that", "says", "with", "called", "named", "create", "make", "write", "todo", "this", "here"}
@@ -53,6 +54,7 @@ class Proof:
     typed: str = ""  # typed and not entered yet
     entered: str = ""  # the text that was typed and entered last
     lost: str = ""  # the screen's words for a loss that "done" kept quiet about
+    told_unseen: bool = False  # that what the goal names was never there
     told_answer: bool = False  # that the answer itself has to be in DONE
     told_enter: bool = False  # that a typed text still has to be entered
     pressed: set[str] = field(default_factory=set)  # the names of the buttons that were pressed and did something
@@ -114,6 +116,9 @@ class Proof:
             ws = [w for w in words_of(part) if len(w) > 2 and w not in _PLAIN]
             if ws and not _POINTS.search(part) and not any(relevance(self.record, [w]) for w in ws):
                 return f'Not done yet: nothing was done for this part of the goal: "{part}". Do it now, and do not undo the rest.'
+        if _ACTS_ON.match(self.goal) and not self.told_unseen and (unseen := screen.never_seen()):
+            self.told_unseen = True  # once: it may go by another name
+            return f'Not shown: nothing with "{unseen[0]}" has been on the screen so far, so this was done to something else. If so, undo it, then find the right one. If it is the one, say in DONE what it is called here.'
         if (rest := self._more_of_them(screen)) is not None:
             return f'Not all of them yet: {rest.line()} is still there. Do that one too, or say in DONE why it is not one of them.' if (key := f"{rest.label} {rest.near}") not in self.told_rest and not self.told_rest.add(key) else ""
         for name in (x.split()[-1] for x in FILE_NAME.findall(self.goal)):  # "to rome.png": its last word is surely part of the name

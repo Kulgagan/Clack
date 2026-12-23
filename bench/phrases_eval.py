@@ -27,7 +27,8 @@ from pathlib import Path
 
 from clack_brain import direct
 
-FILES = {"a": Path(__file__).parent / "phrases_9b.json", "b": Path(__file__).parent / "phrases_9b_fresh.json", "c": Path(__file__).parent / "phrases_9b_third.json"}  # a and b: tuned on (b after it was measured fresh, 76%); c: fresh
+FILES = {"a": Path(__file__).parent / "phrases_9b.json", "b": Path(__file__).parent / "phrases_9b_fresh.json", "c": Path(__file__).parent / "phrases_9b_third.json", "d": Path(__file__).parent / "phrases_9b_fourth.json"}
+# a, b and c were tuned on, b and c after they were measured fresh (76.0% and 72.7% right, 5.5% and 4.2% wrong); d: fresh
 NOW = datetime(2027, 5, 11, 13, 5)  # a Tuesday
 
 # (a plain way to say it, what it means, words a paraphrase has to keep: a list means one of these)
@@ -89,7 +90,7 @@ async def write(which: str) -> None:
     from clack_brain.llm.engine import ChatMessage, GenParams
 
     e, out, dropped = await engine(), [], 0
-    for said, meaning, want in {"a": SEEDS, "b": SEEDS_B, "c": SEEDS_C}[which]:
+    for said, meaning, want in {"a": SEEDS, "b": SEEDS_B, "c": SEEDS_C, "d": SEEDS_D}[which]:
         text = await e.complete([ChatMessage("system", PROMPT), ChatMessage("user", said)], GenParams(max_tokens=420, temperature=1.0, top_p=0.95, top_k=0, presence_penalty=0.8))
         lines = {re.sub(r"^[\d\-.*)\s]+", "", x).strip().strip('"“”') for x in text.splitlines()}
         good = [x for x in lines if len(x.split()) > 1 and x.lower() != said.lower() and kept(x, want)]
@@ -150,8 +151,27 @@ SEEDS_C: list[tuple[str, dict, list]] = [
     ("maximize this window", {"op": "window", "do": "fill"}, ["window"]), ("put the window on the left side", {"op": "window", "do": "left"}, ["window", "left"]), ("open another tab", {"op": "tab", "do": "new"}, ["tab"]), ("go back to the previous tab", {"op": "tab", "do": "previous"}, ["tab"]),
     ("quit Discord", {"op": "app", "do": "quit", "name": "Discord"}, ["discord"]), ("write an email to lena@example.com about the rehearsal", {"op": "mail.draft", "to": "lena@example.com", "subject": ["the rehearsal", "rehearsal"]}, ["lena@example.com", "rehearsal"]),
 ]
+SEEDS_D: list[tuple[str, dict, list]] = [
+    ("remind me to defrost the soup tomorrow at 5 pm", {"op": "reminder.add", "title": "defrost the soup", "due": "2027-05-12T17:00"}, ["soup", "tomorrow", ["5", "five"]]),
+    ("remind me on Monday at 8 am to send the invoice", {"op": "reminder.add", "title": "send the invoice", "due": "2027-05-17T08:00"}, ["invoice", "monday", ["8", "eight"]]),
+    ("remind me in 20 minutes to check the laundry", {"op": "reminder.add", "title": "check the laundry", "due": "2027-05-11T13:25"}, ["laundry", ["20", "twenty"]]),
+    ("add book a hotel to my reminders", {"op": "reminder.add", "title": "book a hotel", "due": ""}, ["hotel"]), ("mark book a hotel as done in my reminders", {"op": "reminder.done", "title": "book a hotel"}, ["hotel"]),
+    ("move the reminder about the invoice to Thursday at noon", {"op": "reminder.move", "title": "the invoice", "due": "2027-05-13T12:00"}, ["invoice", "thursday", ["noon", "12", "midday"]]),
+    ("put yoga in my calendar on Tuesday at 6 pm", {"op": "event.add", "title": "yoga", "start": "2027-05-18T18:00"}, ["yoga", "tuesday", ["6", "six"], ["calendar", "schedule", "agenda"]]),
+    ("schedule a meeting with Karim tomorrow at 2 pm", {"op": "event.add", "title": "meeting with Karim", "start": "2027-05-12T14:00"}, ["karim", "tomorrow", ["2", "two"]]),
+    ("move the yoga class to Wednesday at 7 pm", {"op": "event.move", "title": "yoga class", "start": "2027-05-12T19:00"}, ["yoga", "wednesday", ["7", "seven"]]),
+    ("make a note that the locker number is 214", {"op": "note.add", "text": "the locker number is 214"}, ["locker", "214"]), ("rename draft.txt to final speech", {"op": "file.rename", "what": "draft.txt", "to": "final speech"}, ["draft.txt", "final speech"]),
+    ("move recipe.pdf to my downloads folder", {"op": "file.move", "what": "recipe.pdf", "to": "Downloads"}, ["recipe.pdf", "downloads"]), ("copy logo.png to my pictures", {"op": "file.copy", "what": "logo.png", "to": "Pictures"}, ["logo.png", "pictures", ["copy", "duplicate"]]),
+    ("make a new folder called Garden on my desktop", {"op": "file.folder", "name": "Garden", "folder": "Desktop"}, ["garden", "desktop", "folder"]), ("throw old-list.txt in the trash", {"op": "file.trash", "what": "old-list.txt"}, ["old-list.txt"]),
+    ("find the file passport.jpg", {"op": "file.find", "what": "passport.jpg"}, ["passport.jpg"]), ("open report.pages", {"op": "file.open", "what": "report.pages"}, ["report.pages"]),
+    ("make it louder", {"op": "volume", "by": "+"}, [["loud", "volume", "sound"]]), ("set the volume to 75 percent", {"op": "volume", "to": 75}, [["75", "seventy"]]), ("mute the computer", {"op": "volume", "mute": True}, [["mute", "silen"]]),
+    ("switch the wifi off", {"op": "wifi", "on": False}, [["wifi", "wi-fi"]]), ("turn on dark mode", {"op": "dark", "on": True}, ["dark"]), ("stop the music", {"op": "media", "do": "pause"}, ["music"]), ("skip this song", {"op": "media", "do": "next"}, [["skip", "next"]]),
+    ("set a 40 minute timer", {"op": "timer", "seconds": 2400}, [["40", "forty"]]), ("cancel my timer", {"op": "timer", "cancel": True}, ["timer"]), ("take a screenshot of the screen", {"op": "screenshot", "what": "screen"}, [["screenshot", "screen shot"]]),
+    ("minimize the window", {"op": "window", "do": "minimise"}, ["window"]), ("move the window to the right half", {"op": "window", "do": "right"}, ["window", "right"]), ("close this tab", {"op": "tab", "do": "close"}, ["tab"]), ("open a new tab", {"op": "tab", "do": "new"}, ["new", "tab"]),
+    ("quit Zoom", {"op": "app", "do": "quit", "name": "Zoom"}, ["zoom"]), ("draft an email to karim@example.com about the budget", {"op": "mail.draft", "to": "karim@example.com", "subject": ["the budget", "budget"]}, ["karim@example.com", "budget"]),
+]
 FREE_TEXT = ("title", "text", "subject", "body")
-WANTED = {said: words for said, _, words in SEEDS + SEEDS_B + SEEDS_C}
+WANTED = {said: words for said, _, words in SEEDS + SEEDS_B + SEEDS_C + SEEDS_D}
 _TIME = re.compile(r"\d|noon|tomorrow|day$|^(?:ten|seven|two|three|four|nine|half)|min|hour", re.IGNORECASE)
 
 
@@ -193,7 +213,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--fill", action="store_true")
-    ap.add_argument("--set", default="a", choices=["a", "b", "c"], help="a and b were tuned on; c is the fresh one, to be measured once")
+    ap.add_argument("--set", default="a", choices=["a", "b", "c", "d"], help="a to c were tuned on; d is the fresh one, to be measured once")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     asyncio.run(write(a.set) if a.write else measure(a.set, a.fill, a.v))

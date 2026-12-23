@@ -1187,6 +1187,25 @@ def test_the_line_the_goal_names_is_the_one_that_is_pressed():
         assert len(shell.did) == 1, (goal, [str(f.messages[-1].content)[:300] for f in model.frags])
 
 
+def test_what_was_never_there_was_not_archived():
+    """bench/act_eval.py, archive: no invoice in sight, and "The receipt email has been archived"."""
+    def mails(*who):
+        return [x for k, w in enumerate(who) for x in (el(10 + 2 * k, "AXCell", w, x=100, y=300 + 60 * k, row=k + 1), el(11 + 2 * k, "AXButton", "Archive", x=600, y=300 + 60 * k, row=k + 1))]
+
+    s = [went("", *mails("Your receipt from Apple", "Lunch on Friday", "Photos from Ana")), went("changed", *mails("Lunch on Friday", "Photos from Ana"))]
+    loop, shell, model, said, _ = do("archive the invoice email", ["The receipt. Action: [CLICK:#2]", "[DONE:The receipt is archived]", "[DONE:It is called receipt here, and it is archived]"], s)
+    assert "SCROLL:down or FIND" in model.frags[0].messages[-1].content and 'nothing with "invoice"' in model.frags[2].messages[-1].content and len(model.frags) == 3
+    loop, shell, model, said, _ = do("archive the receipt email", ["[CLICK:#2]", "[DONE:The receipt is archived]"], s)
+    assert said[-1] == "The receipt is archived." and len(model.frags) == 2
+
+
+@pytest.mark.parametrize("goal, says", [("get us a room at two o'clock", '"2 o\'clock" is 14:00'), ("book it for 3 pm", '"3 pm" is 15:00'), ("wake me at 9", '"9" is 09:00'), ("a table for 4", ""), ("book the 14:00 one", ""), ("the 3 photos", ""), ("book it for 5 pm", '"5 pm" is 17:00')])
+def test_two_o_clock_is_said_the_way_the_screen_writes_it(goal, says):
+    s = ScreenContext(goal=goal)
+    s.look(page(*(el(k, "AXButton", t, y=200 + 40 * k) for k, t in enumerate(("Oak 09:00", "Oak 13:00", "Oak 14:00", "Cedar 15:00"), 1))))
+    assert (says in s.full()) if says else "On this screen \"" not in s.full()
+
+
 def test_all_of_them_means_the_third_one_too():
     """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
     def inbox(*who):

@@ -58,6 +58,10 @@ _GENERIC = {"email", "emails", "file", "files", "folder", "called", "named", "sa
 _STOP = {"the", "and", "for", "with", "that", "this", "from", "into", "open", "click", "turn", "then", "called", "named", "says", "my", "please", "new"}
 
 
+# What sort of thing it is, not which one: a mail list does not say "message" anywhere.
+_SORTS = set("result results video videos picture photo image item items post article song track message messages conversation thread mail link website site document entry row line thing things note notes event reminder".split())
+
+
 def key(s: str) -> str:
     """Lower-case words of a label. Calls: nothing."""
     return " ".join(re.findall(r"\w+", s.lower()))
@@ -440,6 +444,7 @@ class ScreenContext:
     _numbers: dict[tuple, int] = field(default_factory=dict)
     _before: dict[int, str] = field(default_factory=dict)
     _where: tuple = ()
+    seen: set[str] = field(default_factory=set)  # every word that was on a screen of this task
     _told_below: list = field(default_factory=list)
     _old: list = field(default_factory=list)
     _order: list = field(default_factory=list)
@@ -466,6 +471,7 @@ class ScreenContext:
         area = self.page or self.window_frame
         self.moved = [m for m in res.moved if len(m) == 4 and (area is None or _inside((m[0] + m[2] / 2, m[1] + m[3] / 2), area))]
         self._number()
+        self.seen.update(re.findall(r"\w+", " ".join([self.app, self.window, *self.menus, *self.below, *(f"{i.label} {i.state}" for i in self.items)]).lower()))
 
     def _number(self) -> None:
         """Give each thing its number: the one it had, or the next free one. Calls: nothing."""
@@ -659,7 +665,10 @@ class ScreenContext:
         """The goal's own words that nothing here has, how much is not listed, and menu commands that match. Calls: missing, _menu_lines."""
         out, missing = [], [] if any(i.kind == "field" and not i.bar for i in self.items) else self.missing()  # with a form in front of it, the word may be what to type
         if missing:
-            out.append("Nowhere on this screen: " + ", ".join(f'"{w}"' for w in missing) + ". It may come on a later page, or be further down or somewhere else; something similar is not it.")
+            listed = self.below or sum(not i.bar and (i.kind in ("cell", "row") or i.row != 0) for i in self.items) > 2
+            out.append("Nowhere on this screen: " + ", ".join(f'"{w}"' for w in missing) + (  # in a list it took the receipt for the invoice; on the first page of a form it went looking for what the third one asks
+                ". Do not settle for something similar: SCROLL:down or FIND it." if listed else ". It may come on a later page, or be somewhere else; something similar is not it."))
+        out += self._clock()
         if left:
             out.append(f"({len(left)} more things not listed; [FIND:words] looks through them)")
         return out + self._menu_lines()
@@ -727,6 +736,28 @@ class ScreenContext:
     def _things(goal: str) -> list[str]:
         """The words of a goal that name something: not what to do with it ("mark it" sent it looking for a thing called "mark"). Calls: goal_words."""
         return [w for w in goal_words(goal.strip().partition(" ")[2]) if w not in _GENERIC]
+
+    def _clock(self) -> list[str]:
+        """"Two o'clock" where the screen writes 14:00: said, not left to the model. It booked 15:00 for two o'clock. Calls: when.digits."""
+        there = {x for i in self.items if not i.bar for x in re.findall(r"\b\d{2}:\d{2}\b", i.label)}
+        if not any(x >= "13:00" for x in there):
+            return []
+        out = []
+        for m in re.finditer(r"\b(?:(at|for|by|around) )?(\d{1,2})(?::(\d{2}))?(?: ?([ap])\.?m\b\.?| (o'?clock))?(?![\d:])", when.digits(self.goal.lower())):
+            before, h, mins, half, oclock = m.groups()
+            if not (before or half or oclock or mins) or not 1 <= int(h) <= 12:
+                continue
+            ways = [f"{int(h) % 12 + 12 * k:02}:{mins or '00'}" for k in ((0,) if half == "a" else (1,) if half == "p" else (0, 1))]
+            fits = [w for w in ways if w in there] or (ways if half else [])
+            if len(fits) == 1 and fits[0] not in self.goal:
+                said = m.group(0).strip()
+                out.append(f'On this screen "{said.removeprefix(before or "").strip()}" is {fits[0]}.')
+        return out[:2]
+
+    def never_seen(self) -> list[str]:
+        """The things the goal names that have not been on any screen of this task, nor in a menu or a title. Calls: _things, relevance."""
+        goal = re.sub(r"[\s,]+(?:but|without|before|until|so that|to|as|called|named)\b.*$", "", intent.order_part(self.goal) or self.goal, flags=re.IGNORECASE)
+        return [w for w in self._things(goal) if not when.digits(w).isdigit() and w not in _SORTS and not relevance(" ".join(self.seen), [w])]
 
     def names_one(self) -> bool:
         """Do the goal's words point to exactly one thing here that can be pressed or typed into, or to one menu command, and are they all here? Then
