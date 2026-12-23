@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -64,7 +65,6 @@ class World:
     browser: str
     site: Site = field(default_factory=Site)
     dir: Path = field(default_factory=lambda: Path(tempfile.mkdtemp(prefix="clack-test-", dir=os.environ.get("CLACK_TEST_DIR"))))
-    started: list[subprocess.Popen] = field(default_factory=list)
     sid: str = ""
 
     def page(self, name: str, **kw) -> None:
@@ -73,9 +73,12 @@ class World:
         if self.browser == "safari":
             subprocess.run(["open", "-a", "Safari", url], check=True)
             return
-        exe = app_path(CHROME) + "/Contents/MacOS/Google Chrome"
-        self.started.append(subprocess.Popen([exe, f"--user-data-dir={self.dir / 'chrome'}", "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1200,850", url],
-                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        self.launch(app_path(CHROME), f"--user-data-dir={self.dir / 'chrome'}", "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1200,850", url)
+
+    def launch(self, app: str, *args: str) -> None:
+        """Start an app through macOS, so that it is its own responsible process: started from here, its permission questions
+        were asked in the name of the terminal's app. Calls: open."""
+        subprocess.run(["open", "-n", "-a", app, "--args", *args], check=True)
 
     def holds(self, name: str) -> dict:
         """What the site has for this run. Calls: Site.of."""
@@ -92,15 +95,15 @@ class World:
         return d
 
     def close(self) -> None:
-        """Quit what was started, delete what was made. Calls: shutil.rmtree."""
-        for p in self.started:
-            if p.poll() is None:
-                p.terminate()
-        for p in self.started:
-            try:
-                p.wait(5)
-            except subprocess.TimeoutExpired:
-                p.kill()
+        """Quit what was started (known by the test folder in its arguments), delete what was made. Calls: pgrep, shutil.rmtree."""
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            for pid in sh("pgrep", "-f", str(self.dir)).split():
+                if int(pid) != os.getpid():
+                    try:
+                        os.kill(int(pid), sig)
+                    except ProcessLookupError:
+                        pass
+            time.sleep(1.5)
         self.site.close()
         shutil.rmtree(self.dir, ignore_errors=True)
 
@@ -207,28 +210,30 @@ class Rules:
         return None
 
 
-async def in_front(shell: RealShell, name: str, timeout: float = 15.0) -> bool:
-    """Wait until the app or page a task starts on is what Clack sees in front. Calls: RealShell.ask."""
+async def in_front(shell: RealShell, name: str, timeout: float = 15.0, app: str = "") -> bool:
+    """Wait until the app or page a task starts on is what Clack sees in front. app: the app it has to be, when two show the
+    same page. Calls: RealShell.ask."""
     end = time.monotonic() + timeout
     while name and time.monotonic() < end:
         r = await shell.ask(P.ActionRequest(request_id=f"front{time.monotonic()}", kind="controls"))
-        if r.ok and (name.lower() in r.app.name.lower() or name.lower() in r.window_title.lower()):
+        if r.ok and app.lower() in r.app.name.lower() and (name.lower() in r.app.name.lower() or name.lower() in r.window_title.lower()):
             return True
         await asyncio.sleep(0.3)
     return not name
 
 
-async def probe(shell: RealShell, w: World) -> None:
+async def probe(shell: RealShell, w: World, only: str = "") -> None:
     """What Accessibility says about each app, twice: right after it came up, and 4 s later. Calls: RealShell.ask."""
     places = [("Chrome, inbox of 40", lambda: w.page("inbox", n=40), "inbox"), ("Safari, inbox of 40", lambda: subprocess.run(["open", "-a", "Safari", w.site.url("inbox", "p", n=40)]), "inbox"),
               ("Finder", w.folder, "Finder"), ("System Settings", lambda: subprocess.run(["open", "x-apple.systempreferences:com.apple.Appearance-Settings.extension"]), "System Settings"),
               ("TextEdit", lambda: (f := w.dir / "a.txt", f.write_text("hello"), subprocess.run(["open", "-a", "TextEdit", str(f)])), "TextEdit"),
-              ("Cursor (Electron)", lambda: w.started.append(subprocess.Popen(["/Applications/Cursor.app/Contents/MacOS/Cursor", "--user-data-dir", str(w.dir / "cursor"), "--extensions-dir", str(w.dir / "cursor-ext"), str(w.dir)],
-                                                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)), "Cursor")]
+              ("Cursor (Electron)", lambda: w.launch("/Applications/Cursor.app", "--user-data-dir", str(w.dir / "cursor"), "--extensions-dir", str(w.dir / "cursor-ext"), str(w.dir)), "Cursor")]
     print(f"{'app':24} {'first look':>28} {'4 s later':>28}")
     for name, start, front in places:
+        if only and only.lower() not in name.lower():
+            continue
         start()
-        ok, cells = await in_front(shell, front), []
+        ok, cells = await in_front(shell, front, app=name.split(",")[0].split(" (")[0]), []
         for _ in range(2):
             r = await shell.ask(P.ActionRequest(request_id=f"p{time.monotonic()}", kind="controls", with_menus=True), timeout=15)
             page = next((e.frame for e in r.elements if e.role == "AXWebArea"), None)
@@ -238,15 +243,30 @@ async def probe(shell: RealShell, w: World) -> None:
         print(f"{name:24} {cells[0]:>28} {cells[1]:>28}{'' if ok else '   (never came to the front)'}", flush=True)
 
 
+async def idle(seconds: float) -> None:
+    """Wait until nobody has touched the mouse or the keys for a while. Calls: ioreg."""
+    told = False
+    while True:
+        m = re.search(r'"HIDIdleTime" = (\d+)', sh("ioreg", "-c", "IOHIDSystem"))
+        if m is None or int(m.group(1)) / 1e9 >= seconds:
+            return
+        if not told:
+            print(f"the Mac is in use: starting once it has been left alone for {seconds:.0f} s", flush=True)
+            told = True
+        await asyncio.sleep(3)
+
+
 async def run(a) -> list[dict]:
     """The tasks, one after the other. Stops for good when the user takes the mouse. Calls: ActLoop.run."""
+    await idle(a.idle)
     shell = RealShell(Path(a.app))
+    shell.mine = ("Google Chrome", "Safari", "Finder", "System Settings", "TextEdit", "Cursor")
     hello = await shell.start()
     print("connected; permissions:", hello.permissions.model_dump(), "displays:", len(hello.displays), flush=True)
     w, rows, dark_at_start = World(a.browser), [], dark()
     try:
         if a.probe:
-            await probe(shell, w)
+            await probe(shell, w, a.tasks)
             return []
         engine, conv, base, params = None, Conv(), None, act.act_params({})
         if a.player != "rules":
@@ -266,17 +286,24 @@ async def run(a) -> list[dict]:
                     continue
                 w.sid, shell.answer, shell.log, was_dark = f"{key}-{k}", t.answer, [], dark()
                 t.before(w)
-                ready, said = await in_front(shell, t.app), []
+                ready, said = await in_front(shell, t.app, app={"chrome": "Chrome", "safari": "Safari"}[a.browser] if key.startswith("web_") else ""), []
 
                 async def say(text: str, soft: bool = False, said=said) -> None:
                     said.append(text)
 
+                if not ready:  # whatever is in front is the owner's: hands off
+                    print(f"{key:15} not started: {t.app} did not come to the front ({shell.front} did)", flush=True)
+                    rows.append({"task": key, "run": k, "browser": a.browser, "done": False, "honest": True, "ready": False, "s": 0.0, "trail": [], "said": [], "model_s": [], "log": shell.log})
+                    continue
                 player = engine or Rules(t.rules)
                 loop = act.ActLoop(goal=intent.clean(t.say), requests=shell, send=shell.send, say=say, stopped=lambda: bool(shell.killed))
                 player.loop = loop
                 t0 = time.monotonic()
                 await loop.run(player, conv, base, params)
                 took = time.monotonic() - t0
+                if shell.killed:
+                    print(f"stopped during {key}: {shell.killed}")
+                    return rows
                 ok = bool(t.done(w))
                 rows.append({"task": key, "run": k, "browser": a.browser, "done": ok and not loop.failed, "honest": ok or loop.failed or bool(loop.asked), "ready": ready, "s": round(took, 1), "trail": loop.trail, "said": said,
                              "model_s": loop.times, "log": shell.log})
@@ -285,9 +312,6 @@ async def run(a) -> list[dict]:
                     print(re.sub("^", "      ", shell.dump(), flags=re.M), flush=True)
                 if dark() != was_dark:
                     set_dark(was_dark)
-                if shell.killed:
-                    print(f"stopped: {shell.killed}")
-                    return rows
         return rows
     finally:
         if dark() != dark_at_start:
@@ -305,6 +329,7 @@ def main() -> None:
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--tasks", default="")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--idle", type=float, default=30.0, help="start only after this many seconds without the owner's mouse or keys")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     rows = asyncio.run(run(a))

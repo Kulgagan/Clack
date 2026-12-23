@@ -31,6 +31,7 @@ STILL = 0.004  # until 2026-12-22: up to this share of tiles may differ and the 
 AX_LIMIT, AX_BUDGET_MS = 1500, 700.0  # AXSnapshot.capture, as ScreenReader.look calls it
 OLD_AX_LIMIT, OLD_AX_BUDGET_MS = 600, 350.0
 AX_ITEM_MS = 0.4  # reading one element
+PRESSED_MS = 30.0  # a button looks pressed and takes the keyboard this soon, long before what it does shows (seen in Chrome, 2026-12-22)
 AX_TRIES = 4  # an app that does not answer is asked again
 AX_BEHIND_MS = 700.0  # the picture changed and the elements did not: wait this long for them to follow
 NATIVE_FILL_MS = 600.0  # a native window is complete this long after it appears, however slow web pages are
@@ -75,7 +76,7 @@ class Frame:
 def things(r: P.ActionResult) -> list[tuple]:
     """Everything a look shows, comparable; the frame comes last. Calls: nothing."""
     return [(e.role, e.title, e.description, e.value, e.enabled, tuple(e.frame)) for e in r.elements if e.role != "AXWebArea"] + [
-        (t.text, tuple(t.frame)) for t in r.screen_text]
+        (t.text, tuple(t.frame)) for t in r.screen_text] + [("looks pressed", tuple(f)) for f in r.moved if len(f) == 5]
 
 
 def tiles(a: P.ActionResult, b: P.ActionResult) -> set[int]:
@@ -95,7 +96,8 @@ def tiles(a: P.ActionResult, b: P.ActionResult) -> set[int]:
 def under(frame) -> set[int]:
     """The tiles of one frame, as tiles() numbers them. Calls: nothing."""
     k = zlib.crc32(repr(tuple(frame)).encode()) % 900_000
-    return {k, k + 1, k + 2, k + 3}
+    p = zlib.crc32(repr((*frame, 1.0)).encode()) % 900_000
+    return {k, k + 1, k + 2, k + 3, p, p + 1, p + 2, p + 3}
 
 
 @dataclass
@@ -123,6 +125,7 @@ class LaggyShell:
         self.before: Before | None = None
         self.waited: list[tuple[str, float]] = []  # (outcome, virtual ms) of each look
         self._diffs: dict[tuple[int, int], set[int]] = {}
+        self.reacted: list[str] = []
 
     @property
     def w(self):
@@ -250,8 +253,20 @@ class LaggyShell:
                 return fail("changed")
         res = await self.inner.ask(msg)
         self.before.t0 = self.clock.now
+        if msg.action in ("press", "click") and msg.ax_id and self.lag.react_ms > PRESSED_MS:
+            self._pressed(msg)
         self._changed()
         return res
+
+    def _pressed(self, msg: P.DriveAction) -> None:
+        """The control answers to the click itself at once: it looks pressed and has the keyboard. Calls: nothing."""
+        now = self.frames[-1].look
+        hit = next((e for e in now.elements if e.role == msg.role and msg.label in (e.title, e.description) and abs(e.frame[1] + e.frame[3] / 2 - (msg.y or 0)) < 4), None)
+        if hit is None or self.frames[-1].at > self.clock.now:
+            return
+        # only the picture shows it: a frame of five numbers in `moved` is this simulator's mark for "looks pressed"
+        look = now.model_copy(update={"focused": P.FocusInfo(role=hit.role, frame=hit.frame), "moved": [[*hit.frame, 1.0]]})
+        self.frames.append(Frame(self.clock.now + PRESSED_MS, look, self.frames[-1].ids))
 
     @staticmethod
     def _value(look: P.ActionResult, m: P.DriveAction | None) -> str | None:
@@ -283,16 +298,24 @@ class LaggyShell:
     def _signs(self, b: Before) -> list[str]:
         """What Accessibility has reported since the action. Calls: ax."""
         now, was = self.ax().look, b.ax
-        asked = [n for n, differs in (("app", now.app.name != was.app.name), ("title", now.window_title != was.window_title), ("focus", _at(now) != _at(was))) if differs]
+        asked = [n for n, differs in (("app", now.app.name != was.app.name), ("title", now.window_title != was.window_title),
+                                      ("focus", _at(now) != _at(was) and not self._felt(b))) if differs]
         return asked if self.lag.mute else asked + [n for n, differs in (  # the first three are asked for, these are notifications
             ("value", sorted(e.value for e in now.elements) != sorted(e.value for e in was.elements)), ("layout", len(now.elements) != len(was.elements))) if differs]
+
+    def _felt(self, b: Before) -> bool:
+        """The keyboard went to the very thing that was clicked: it felt the click, no more. Calls: ax."""
+        f = self.ax().look.focused
+        return (b.target is not None and b.target.action in ("press", "click") and f is not None and bool(f.frame)
+                and abs(f.frame[0] + f.frame[2] / 2 - (b.target.x or 0)) < 4 and abs(f.frame[1] + f.frame[3] / 2 - (b.target.y or 0)) < 4)
 
     def _wait(self, met, limits: Limits) -> str:
         """ScreenReader.wait: sample the screen until the judge can say how it went. Calls: Judge.add, Restless.seen."""
         b, judge, t0 = self.before, Judge(limits), self.clock.now
         last, spot = b.pixels, under([(b.target.x or 0), (b.target.y or 0), 0, 0]) if b.target else set()
         if b.target is not None:
-            hit = next((e for e in b.ax.elements if e.role == b.target.role and b.target.label in (e.title, e.description, e.value)), None)
+            hit = min((e for e in b.ax.elements if e.role == b.target.role and b.target.label in (e.title, e.description, e.value)), default=None,
+                      key=lambda e: abs(e.frame[1] + e.frame[3] / 2 - (b.target.y or 0)) + abs(e.frame[0] + e.frame[2] / 2 - (b.target.x or 0)))  # of ten "Archive", this one
             spot = under(hit.frame) if hit is not None else spot
         while True:
             self.clock.pass_(GRAB_MS)
@@ -300,8 +323,9 @@ class LaggyShell:
             moving = b.restless.seen(self._tiles(last, now.look) | ({-1} if self.lag.ticking else set()), t)
             diff = self._tiles(b.pixels, now.look) - b.restless.known
             last = now.look
-            how = judge.add(Sample(t, len(diff - spot), bool(diff & spot), len(moving), tuple(self._signs(b)), now.loading, met()))
+            how = judge.add(Sample(t, len(diff - spot), bool(diff & spot) or self._felt(b), len(moving), tuple(self._signs(b)), now.loading, met()))
             if how is not None:
+                self.reacted = self._signs(b) + (["picture"] if diff - spot else []) + (["target"] if diff & spot or self._felt(b) else [])
                 return how
             self.clock.pass_(SAMPLE_MS)
 
@@ -328,7 +352,7 @@ class LaggyShell:
         self.waited.append((how, self.clock.now - t0))
         self._page().ids = dict(ax.ids)  # the ids drive.action presses are this look's
         out = ax.look.model_copy(update={"request_id": msg.request_id, "elements": els, "screen_text": shown.look.screen_text, "outcome": how, "cut": cut,
-                                         "waited_ms": round(self.clock.now - t0), "signs": self._signs(b) if how else []})
+                                         "waited_ms": round(self.clock.now - t0), "signs": self.reacted if how else [], "moved": []})
         if msg.with_image:  # drawn as the app is now: by the time a picture is wanted, everything has long shown
             drawn = await self.inner.ask(msg)
             out.image, out.image_frame, out.moved = drawn.image, drawn.image_frame, drawn.moved

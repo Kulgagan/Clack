@@ -45,7 +45,8 @@ public struct ReactionSample: Sendable {
     public var t: Double
     /// Tiles that differ from before the action, away from the target, without what always moves.
     public var tiles = 0
-    /// The target itself looks different.
+    /// The target itself looks different or took the keyboard: it felt the click, which is no effect yet. (A button in Chrome
+    /// takes the keyboard at once; the page followed 0.6 s later, and by then it had been pressed again.)
     public var near = false
     /// Tiles that differ from the sample before, without what always moves.
     public var moving = 0

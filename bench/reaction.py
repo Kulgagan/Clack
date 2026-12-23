@@ -33,7 +33,7 @@ class Sample:
 
     t: float  # ms since the wait began (right after the action; for a second look at the same one, since then)
     tiles: int = 0  # tiles that differ from before the action, away from the target, without what always moves
-    near: bool = False  # the target itself looks different
+    near: bool = False  # the target itself looks different or took the keyboard: it felt the click, which is no effect yet
     moving: int = 0  # tiles that differ from the sample before, without what always moves
     signs: tuple[str, ...] = ()  # what Accessibility reported since the action: value, focus, title, window, menu, layout, app
     loading: bool = False  # the page says it is still loading

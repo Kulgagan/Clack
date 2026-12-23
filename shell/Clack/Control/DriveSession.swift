@@ -132,6 +132,10 @@ final class DriveSession {
             if let el = t.element, let f = AX.frame(el), f.width > 0 { t.point = Self.middle(f, on: t.display) }  // it may have moved during the flight
             if let c = covered(t.point, pid: a.pid) { return fail(c) }
             await first.value
+            if a.action != "press" || t.element == nil {  // the pointer goes there before the picture is taken: what lights up under it is not the click's doing
+                InputSynth.move(to: t.point)
+                try? await Task.sleep(nanoseconds: 70_000_000)
+            }
             if await changed(t) { return fail("changed") }
             guard active else { return fail("stopped") }
             if a.action == "drag" {

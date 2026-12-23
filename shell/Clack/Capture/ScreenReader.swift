@@ -95,7 +95,7 @@ actor ScreenReader {
         }
         b.menuOpen = Self.menuOpen(pid: b.facts.pid)
         before = b
-        watcher.arm()
+        watcher.arm(target: b.target)
     }
 
     /// Is the window, the keyboard or the target another than at the brain's last look? Digits do not count ("(3) Inbox").
@@ -178,7 +178,13 @@ actor ScreenReader {
                     last = g
                 }
             }
-            for (sign, differs) in [("app", pid != b.facts.pid), ("title", !f.busy && f.title != b.facts.title), ("focus", !f.busy && f.focus != b.facts.focus)]
+            var focusMoved = !f.busy && f.focus != b.facts.focus
+            if focusMoved, let a = b.spotArea, f.focus.count == 4 {  // to the clicked thing itself: it felt the click, no more
+                let (x, y) = (f.focus[0] + f.focus[2] / 2 - b.display.x, f.focus[1] + f.focus[3] / 2 - b.display.y)
+                if x >= a[0], x <= a[0] + a[2], y >= a[1], y <= a[1] + a[3] { (focusMoved, s.near) = (false, true) }
+            }
+            if watcher.targetSpoke { s.near = true }
+            for (sign, differs) in [("app", pid != b.facts.pid), ("title", !f.busy && f.title != b.facts.title), ("focus", focusMoved)]
             where differs && !signs.contains(sign) { signs.append(sign) }
             for sign in watcher.signs where !signs.contains(sign) { signs.append(sign) }
             s.signs = signs
@@ -382,6 +388,7 @@ actor ScreenReader {
                     try? await Task.sleep(nanoseconds: 100_000_000)
                     tree = AXSnapshot.capture(pid: pid, display: display, budget: 0.7, maxElements: 1500)
                 }
+                if !Self.pageIsMissing(tree) { WebAccessibility.built(pid: pid) }
                 return (tree, AppWindow.focused(pid: pid, display: display), menus ? AppMenus.paths(pid: pid) : [], FocusInfo.now(display: display))
             }.value
         lastTree = tree

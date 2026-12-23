@@ -7,12 +7,12 @@ failed, what is next. If the work stops half way, go on from "Where it stands".
 
 | Part | State |
 |---|---|
-| 1. Tests that can fail | simulators with lag, perfect policy, held-out set: done. `bench/real_eval.py` and the test website: written, the bridge to the real app works (a copy started with `open --env` keeps all four permissions). No real task run yet |
-| 2. Observation that is true | written on both sides, proven in simulation. Not yet run on a real Mac |
+| 1. Tests that can fail | simulators with lag, perfect policy, held-out set: done. `bench/real_eval.py` and the test website: written, the bridge to the real app works (a copy started with `open --env` keeps all four permissions). One short real run so far (below) |
+| 2. Observation that is true | written on both sides, proven in simulation, first contact with real apps made; the fixes from it have not been run on a real Mac yet |
 | 3 to 10 | not started |
 
-**Next:** the owner's yes for the first run that moves the mouse. Then `real_eval.py --probe` with a build of `67cf757` and with this one (elements per
-app, before and after), `--player rules` (is the observation true on a real Mac?), and only then `--player 9b`.
+**Next:** `real_eval.py --player rules` again with the fixes below (it needs the owner's screen), then `--player 9b`. Meanwhile parts 3 to 8,
+which do not need the screen.
 
 ## The claims in the brief, checked
 
@@ -22,7 +22,8 @@ app, before and after), `--player rules` (is the observation true on a real Mac?
 | 2 | The benchmarks cannot see it | **True.** Also, one simulated page could never appear (`"recipes" in url` was tested before `"next"`), so a right click was told "nothing changed" |
 | 5 | Accessibility reads fail silently | **True by reading, shown in simulation:** with 900 things in front of the real ones, 2 of 25 tasks work even without lag |
 | 9 | No tests in CI | **True.** `release.yml` is the only workflow. Also, plain `swift test` does not run on this Mac at all (see bug 3) |
-| 3, 4, 6, 7, 8 | | not checked yet |
+| 4 | Chrome exposes no page elements | **Hidden on this Mac.** `AXEnhancedUserInterface` is already on in a brand-new Chrome 160, most likely set by Grammarly, so even the old build gets the page, only not on the first look. Without such a tool the flag has to be set, as Clack now does. Not tested here (it would mean quitting the owner's Grammarly) |
+| 3, 6, 7, 8 | | not checked yet |
 
 ## Part 1: tests that can fail the way real life does
 
@@ -70,7 +71,30 @@ Perfect policy, tasks right (false claims):
 | Accessibility 300 ms late, 30% unanswered, no notifications, endless animation | 7 to 23 | 25 (0) |
 | 900 more things on screen | 2 (2) | 25 (0) |
 
-**Not known yet:** all of this on a real Mac.
+### First contact with real apps (2026-12-22, about 6 minutes)
+
+Elements Accessibility gave, first look and 4 s later (on the web page in brackets):
+
+| App | Before | After |
+|---|---|---|
+| Chrome 160, inbox of 40 | 15 (0), then 316 (289) | 316 (289), then 316 (289) |
+| Safari, inbox of 40 | (the first look was at Chrome: harness bug) then 236 (212) | 235 (205), 235 (205) |
+| Cursor (Electron) | 4 (0), then 96 (84) | 95 (83), then 98 (86) |
+| System Settings, Appearance | 6, then 83 | 84, 84 |
+| Finder | 49, 49 | 49, 49 |
+| TextEdit | 15, 15 | 15, 15 |
+
+Without setting a flag Cursor stays at 14 elements, none of the page.
+
+Two tasks were played by rules before the owner took the mouse (the brake worked):
+- **`web_cart`: "Add to cart" pressed four times.** The button takes the keyboard at once, and that counted as a reaction after 0.2 s; the page
+  followed after 0.6 s. Now the clicked thing feeling the click is no effect (`near`), in the wait and when an action is repeated. The simulator
+  presses its buttons like that too now: 9 of 25 tasks broke at 300 ms before the fix, none after.
+- **`web_star`: a question from macOS was in front,** and Clack waited and gave up without a word about it. Now it reads it out, asks the user to
+  answer it, goes on once it is gone, and never presses anything in it. (The question came from the harness: Chrome started from the terminal
+  asked in the terminal's name. It is started through macOS now.)
+- The pointer now goes to its place before the baseline is taken, so a row that lights up under it is not taken for an effect.
+- The harness never acts in an app that is not part of the test, never starts a task whose app is not in front, and waits until the Mac is idle.
 
 ## Bugs
 
@@ -81,6 +105,8 @@ Perfect policy, tasks right (false claims):
 | 3 | `swift test` fails: no such module 'Testing' | these Command Line Tools do not put it on the search path. Naming it in `Package.swift` is worse: SwiftPM's runner then runs nothing and exits 0 | not fixable here (Apple's tools). `shell/scripts/test.sh` gives the flags, and fails when no test ran or the build has warnings | tried with a filter that matches nothing | part 2 |
 | 4 | Slow apps get what you copied before instead of what you dictated | the clipboard is put back 250 ms after Cmd+V, read or not | open (reproduced: an app that reads after 400 ms) | | |
 | 5 | Raw exception text in the error bubble | `turn._run_reply` sends `str(exc)`; also `server` handler errors | open | | |
+| 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
+| 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |
 | 6 | "Click next recipe" could never succeed in `act_eval` | the page test order | fixed | `policy_eval` task `inject` | part 1 |
 
 Looked at and not a bug: keyboard layout calls off the main thread (`TextInserter.keyCode` from `[KEYS:...]`) work inside an app on macOS

@@ -48,6 +48,7 @@ enum WebAccessibility {
         guard !name.isEmpty else { return false }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.25)
+        since[pid] = ProcessInfo.processInfo.systemUptime
         if AX.bool(app, name) == true { return false }  // on already (VoiceOver, another tool): not ours to turn off
         // Electron answers "unsupported" to reading the switch and still takes it, so only the result of setting it counts.
         guard AXUIElementSetAttributeValue(app, name as CFString, kCFBooleanTrue) == .success else {
@@ -55,16 +56,23 @@ enum WebAccessibility {
             return false
         }
         asked[pid] = name
-        since[pid] = ProcessInfo.processInfo.systemUptime
         if name == enhanced { restoreWhenUnused() }
         return true
     }
 
-    /// Was this app asked only just now, so that its page may still be missing? Calls: nothing.
+    /// A browser or Electron app Clack has only just met, whose page may still be missing, whoever asked for it (another
+    /// tool may have). Calls: nothing.
     static func isBuilding(pid: pid_t) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         return since[pid].map { ProcessInfo.processInfo.systemUptime - $0 < buildTime } ?? false
+    }
+
+    /// Its page was there: no more waiting for this app. Calls: nothing.
+    static func built(pid: pid_t) {
+        lock.lock()
+        since[pid] = nil
+        lock.unlock()
     }
 
     /// Put things back once nothing was read for keepFor. Calls: restore.

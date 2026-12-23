@@ -464,6 +464,18 @@ def test_a_screen_that_changed_since_the_look_is_looked_at_again():
     assert len(shell.did) == 1 and "changed just before that, so it was not done" in model.frags[1].messages[1].content
 
 
+def test_a_question_from_macos_is_the_users_to_answer(monkeypatch):
+    async def soon(_):
+        return None
+
+    monkeypatch.setattr(act.asyncio, "sleep", soon)
+    asks = look([el(1, "AXStaticText", "", value="“Notes” would like to access your contacts."), el(2, "AXButton", "Allow", y=200)], "UserNotificationCenter", "")
+    asks.app.bundle_id = "com.apple.UserNotificationCenter"
+    loop, shell, model, said, _ = do("click sync", ["[CLICK:#2]", "[ASK:what now?]"], [asks, asks, went("")])
+    assert "Your Mac is asking something: “Notes” would like to access your contacts. Please answer it, then I'll go on." in said
+    assert [d.label for d in shell.did] == ["Sync"]  # the task went on after it was answered, and Clack pressed nothing in it
+
+
 def test_return_is_only_pressed_on_text_that_is_there():
     f = P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20])
     s = [look([el(1, "AXTextField", "Search")], "Safari", "Start", focused=f), went("nothing", el(1, "AXTextField", "Search"))]

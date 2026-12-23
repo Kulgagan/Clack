@@ -281,6 +281,7 @@ class ScreenContext:
     page: tuple | None = None  # where the web page is, in a browser
     focused: P.FocusInfo | None = None
     how: str = ""  # how the last action went (protocol.ActionResult.outcome)
+    signs: list[str] = field(default_factory=list)  # what reacted to it
     waited_ms: int = 0
     cut: str = ""  # why the controls are not all of them, "" when they are
     _numbers: dict[tuple, int] = field(default_factory=dict)
@@ -300,7 +301,7 @@ class ScreenContext:
         self.window, self.window_frame = res.window_title, res.window_frame
         self.display_id = res.display_id if res.display_id is not None else self.display_id
         self.focused = res.focused
-        self.how, self.waited_ms, self.cut = res.outcome, res.waited_ms or 0, res.cut
+        self.how, self.signs, self.waited_ms, self.cut = res.outcome, res.signs, res.waited_ms or 0, res.cut
         if res.menus or self._where[0] != self.app:
             self.menus = res.menus
         self.items = merge(res.elements, res.screen_text, res.window_frame, res.focused)
@@ -332,6 +333,12 @@ class ScreenContext:
             base = (self.app, i.kind, key(i.label), i.near)
             k = seen[base] = seen.get(base, -1) + 1
             i.n = self._numbers.setdefault((*base, k), len(self._numbers) + 1)
+
+    @property
+    def no_effect(self) -> bool:
+        """Did the last action do nothing, as far as can be seen? A button that only looks pressed felt the click; what it does may still
+        be on its way. Calls: nothing."""
+        return self.how == "nothing" or self.how == "changed" and set(self.signs) <= {"target"}
 
     @property
     def in_field(self) -> bool:

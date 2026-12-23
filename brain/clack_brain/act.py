@@ -102,6 +102,10 @@ _JUST_A_SWITCH = re.compile(r"^(?:please )?(?:turn|switch|enable|disable)\b(?:(?
 STEP_TAGS = {"OPEN", "CLICK", "DOUBLECLICK", "RIGHTCLICK", "DRAG", "SCROLL", "TYPE", "ENTER", "KEY", "KEYS", "MENU", "FIND", "WAIT", "LOOK", "NOTE", "WORDS", "DONE", "ASK", "FAIL"}
 PROMPT = (Path(__file__).parent / "prompt" / "act_prompt.md").read_text().strip()
 ASK_TIMEOUT_S = 90.0  # a permission question nobody answers is a no
+# macOS asking something itself (a permission, a password, a crash report): not the task's, and not for Clack to answer.
+SYSTEM_ASKS = {"com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.coreservices.uiagent", "com.apple.accessibility.universalAccessAuthWarn",
+               "com.apple.loginwindow", "com.apple.LocalAuthentication.UIAgent"}
+SYSTEM_WAIT_S = 60.0  # how long to wait for the user to answer it
 SCROLL_KEYS = {"top": "cmd+up", "bottom": "cmd+down"}
 
 
@@ -134,6 +138,7 @@ class ActLoop:
     recent: str = ""  # the last exchange, for "that one" and "do it again"
     pointed: tuple[float, float, float, float] | None = None  # what they circled or pointed at, in display points
     screen: ScreenContext = field(default_factory=ScreenContext)
+    system_asked: bool = False  # macOS asked the user something during this task (_system_question)
     acted: str = ""  # the last drive.action's id: what the next look waits for (Core/Reaction.swift)
     done_log: list[str] = field(default_factory=list)
     steps: int = 0
@@ -432,7 +437,7 @@ class ActLoop:
         elif self.trail[-2:] == [f"{name}:{arg}"] * 2 and not (self.last and self.last.changed):
             self.shake = True
             out = Outcome("You did exactly this twice and nothing changed. Do something else.", ok=False, changed=False)
-        elif self.screen.how == "nothing" and self.trail[-1:] == [f"{name}:{arg}"] and await self._came_late():
+        elif self.screen.no_effect and self.trail[-1:] == [f"{name}:{arg}"] and await self._came_late():
             out = Outcome(f"Not done again: the first one worked after all, it only took long. {self.screen.changes()}")
         else:
             self.before_step = self.screen.state()
@@ -746,10 +751,25 @@ class ActLoop:
         res = await self.requests.ask(P.ActionRequest(
             request_id=_id("look"), kind="controls", display_id=self.display_id, with_text=True, settle_ms=settle_ms,
             with_menus=menus, after=after, expect=expect, expect_text=text), timeout=14 + settle_ms / 1000)
+        if res.ok and res.app.bundle_id in SYSTEM_ASKS and not self.system_asked:
+            res = await self._system_question(res)
         if res.ok:
             self.screen.look(res)
             self.moved += self.screen.moved
         return res.ok
+
+    async def _system_question(self, res: P.ActionResult) -> P.ActionResult:
+        """macOS put a question of its own in front. Only the user can answer it: say so, and go on once it is gone. Once per
+        task: if it stays, the model is told what is in front and the task ends honestly. Calls: say, ShellRequests.ask."""
+        self.system_asked = True
+        words = next((e.value or e.title for e in res.elements if e.role == "AXStaticText" and len(e.value or e.title) > 12), "")
+        asks = f": {words.strip()}" + ("" if words.strip()[-1:] in ".?!" else ".") if words else "."
+        await self.say(f"Your Mac is asking something{asks} Please answer it, then I'll go on.")
+        end = time.monotonic() + SYSTEM_WAIT_S
+        while res.ok and res.app.bundle_id in SYSTEM_ASKS and time.monotonic() < end and not self.stopped():
+            await asyncio.sleep(0.5)
+            res = await self.requests.ask(P.ActionRequest(request_id=_id("look"), kind="controls", display_id=self.display_id, with_text=True), timeout=14)
+        return res
 
     async def _open(self, target: str, app: str = "") -> Outcome:
         """Open an app, a website or a settings page; the shell answers with a look at it. Calls: ShellRequests.ask."""
