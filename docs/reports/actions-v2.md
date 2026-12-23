@@ -298,6 +298,22 @@ The last five of the table are written and built, but their events were not caus
   learned is not in them any more. Everything Clack writes is readable for its user only.
 - **Errors:** no exception text reaches the user; each says what happened and what to do.
 
+## Where this stands (2026-12-23, after 9af8c55), and what is next
+
+**Open, known:**
+- `long_eval` tickets: reaches the payment page now, then presses "Cancel" to "stop before paying", goes round again and says it is done. Idea: "Cancel" after own progress is asked back once.
+- `long_eval` shop: takes the red mug (lowest price of all) for the cheapest blue one, and says so as done. It was right in earlier runs; since the screen comes before the goal it sometimes is not.
+  Tried: the price on the line of its name. The model still took the red one, so it is out again. Next: put the goal once more in front of the screen, or both ways round, and measure three rounds.
+- Recovery after a crash takes 7.0 s with the models (target 5).
+
+**Not done yet:**
+1. The real-app suite (`bench/real_eval.py`, 43 tasks) has not run since the first contact. No direct action has ever run on a real Mac, nor reading ahead, the bubble, VoiceOver, sleep, sound output, permissions taken away, or the frozen app.
+2. The final round on frozen code: `act_eval` and `long_eval` three times each, `phrases_eval.py --set b --fill` (once), `held_out.py --apps` (once), and talking, pointing and dictation against the baseline in `scratchpad/logs/base`.
+   The decoding loop and the size of the reading pieces changed since that baseline, so this matters.
+3. The eight-hour soak: `bench/soak.py` is written and has never been started.
+4. Part 9, other models: needs a yes for the downloads (Qwen3.5-4B in 4 bits about 3 GB; the Holo models were only found at 8 bits or full size and would have to be converted).
+5. The checks workflow has not run on GitHub: nothing has been pushed.
+
 ## Bugs
 
 | # | Symptom | Cause | Fix | Test | Commit |
