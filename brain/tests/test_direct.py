@@ -324,6 +324,8 @@ def test_every_direct_action_is_in_the_list():
     ("turn the wifi back on if it's off", {"on": True}), ("switch to light mode by turning off dark mode", {"on": False}), ("go back to the last tab", {"do": "previous"}), ("go to the last tab", {"do": 9}),
     ("schedule dinner with Lena on Friday at 7", {"title": "dinner with Lena", "start": "2027-05-14T19:00"}), ("schedule breakfast with Lena on Friday at 7", {"title": "breakfast with Lena", "start": "2027-05-14T07:00"}),
     ("schedule our Friday dinner with Lena for 7 pm", None), ("make the reminder for grandma switch to Saturday at 5 pm", None), ("change that note about grandma to Saturday at 5 pm", None), ("make a note in an email to lena@example.com about the rehearsal", None),
+    ("set a reminder for twenty minutes to check the report", {"title": "check the report", "due": "2027-05-11T13:25"}), ("set a timer to remind me in twenty minutes to check the laundry", None), ("turn off the music", {"do": "pause"}), ("turn the music back on", {"do": "play"}),
+    ("could you please set the volume on my Mac to seventy-five percent?", {"to": 75}), ("rename notes.txt to final speech please and thank you", {"what": "notes.txt", "to": "final speech"}),
     ("move this report.docx right over to the desktop", {"what": "report.docx", "to": "Desktop"}), ("rename notes.txt to be called ideas", {"what": "notes.txt", "to": "ideas"}), ("create a folder named Recipes which should be on the desktop", None)])
 def test_a_field_holds_what_was_meant_or_nothing_is_done(said, want):
     """bench/phrases_eval.py, two sets by another author, never seen before: 5.5% and 4.2% were carried out wrongly, mostly with words left over in a

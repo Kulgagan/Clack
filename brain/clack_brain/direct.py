@@ -79,7 +79,7 @@ _BEFORE = re.compile("^(?:" + "|".join((
     r"(?:do me|do) a (?:quick )?favou?r(?: and)?\b", r"do something and\b", r"do a thing where it\b", r"(?:take|have) a (?:shot|go|stab) at\b", r"take care of(?= \w+ing\b)",
     r"(?:just )?(?:give|execute|run|issue) (?:the|a)(?: \w+)? command to\b", r"let(?:'s| us)\b", r"who can\b(?=.*\bfor me\b)")) + r")[\s,.!:]*", re.IGNORECASE)
 _AFTER = re.compile(r"[\s,.!?]+(?:" + "|".join((
-    r"for now", r"please", r"for (?:me|us)", r"thanks|thank you|thx|cheers", r"okay|ok|alright", r"real quick|quickly", r"(?:right |just )?(?:now|away|this (?:second|minute|instant))", r"(?:over |right |around )?here|(?:right |over )?there", r"already|actually|then|too|as well",
+    r"for now", r"please and thank you|and thank you", r"please", r"for (?:me|us)", r"thanks|thank you|thx|cheers", r"okay|ok|alright", r"real quick|quickly", r"(?:right |just )?(?:now|away|this (?:second|minute|instant))", r"(?:over |right |around )?here|(?:right |over )?there", r"already|actually|then|too|as well",
     r"(?:would|will|could|can|won't) (?:you|ya)(?: please)?", r"when(?:ever)? you(?:'re| are)? (?:can|free|ready|get (?:a|the) (?:chance|moment|second|minute)|have (?:time|a (?:chance|moment|minute|second)))",
     r"when(?:ever)? you (?:get|have|find) a (?:sec|chance|moment|minute|second)|if you (?:get a chance|please|have a (?:sec|minute|moment))|sometime(?: soon)?|i guess|like now|so i can leave(?: this place)?|or something",
     r"if (?:you (?:can|could|don't mind|would|want|please|wouldn't mind)|possible|that's (?:ok|okay|alright|possible))", r"(?:would|will) be (?:great|nice|awesome|perfect|good|lovely)", r"(?:is )?what i need", r"as soon as (?:you can|possible)|at your convenience",
@@ -110,11 +110,11 @@ def bare(said: str, end: re.Pattern = _AFTER) -> str:
 
 
 _SHORTER = [(re.compile(a, re.IGNORECASE), b) for a, b in (
-    (r"^(?:take|get|grab|pick) (.+?) and (move|put|set|copy|place|transfer|drag|open|delete|rename|throw|drop|toss) (?:it|that)\b", r"\2 \1"),
+    (r"^(?:take|get(?! rid)|grab|pick) (.+?) and (move|put|set|copy|place|transfer|drag|open|delete|rename|throw|drop|toss) (?:it|that)\b", r"\2 \1"),
     (r"^drop (?=.+ (?:in|into|to) the (?:trash|bin)$)", "move "), (r"^(?:take |get |grab |snap |capture )?a (?:quick )?(screen ?shot)(?: taken)?(?= of|$)", r"take a \1"), (r"^(?:terminate|get out of|close out of) (?=[A-Z])", "quit "), (r"^exit this (?=[A-Z])", "quit "),  # "take X and move it to Y"
     (r"\b(delete|trash|remove) (.+?) and (?:put|move|throw) it (?:in|into|to) the (?:trash|bin)$", r"\1 \2"), (r"^(.+?) and (?:place|put|save) it (on|in|to|into) ", r"\1 \2 "),
     (r"\b(?:(?:over|right|back(?! to (?:the|my) last)|straight|directly) )+(?=(?:to|into|onto|in|on)\b)", ""), (r"\b(?:the|that|this) (?:file|document|pdf) (?:called |named )?(?=[\w -]+\.\w{2,5}\b)", ""), (r"(\.\w{2,5}) (?:file|document)\b", r"\1"),
-    (r"\bthe my\b", "my"), (r"\blist of reminders\b", "reminders"), (r"^(?:reposition|transfer|relocate|shift|update) ", "move "), (r"^set ((?:my |the )?reminder (?:about|to|for) .+?) (?:for|to) ", r"move \1 to "),
+    (r"(?<=\w) on (?:my|the|this) (?:mac|computer|laptop|machine|device)(?= to\b|$)", ""), (r"\bthe my\b", "my"), (r"\blist of reminders\b", "reminders"), (r"^(?:reposition|transfer|relocate|shift|update) ", "move "), (r"^set ((?:my |the )?reminder (?:about|to|for) .+?) (?:for|to) ", r"move \1 to "),
     (r"^(?:pop|crack|pull) open |^open up |^launch (?=[\w -]+\.\w{2,5}$)", "open "), (r"(\.\w{2,5}) (?:right |straight |all the way )?(?:up|down|over|out)\b", r"\1"), (r"\b(?:filename|file name|name) (?:for|of) (?=[\w -]+\.\w{2,5}\b)", ""),
     (r"^(rename .+? (?:to|into|as)) (?:be |become )?(?:(?:a )?(?:new )?name )?(?:called |named )?", r"\1 "), (r"^(quit|exit|close|kill) (?:the |this )?(?:app|application|program) (?=\w)", r"\1 "), (r"\b(?:right here|located|to be made) (?=(?:in|on)\b)", ""), (r"^(?:the |my )?volume (?:is |should be |be )?(?:set )?(?:to|at) ", "set the volume to "), (r"^an? (e-?mail|message) (?:drafted |written )?(?=(?:to|for) )", r"draft an \1 "), (r"^get (.+?) open$", r"open \1"), (r"^fire up ", "turn on "), (r"^whip (.+?) to ", r"set \1 to "), (r"\b(quit|close|kill|exit|stop) (?:the )?([\w .]+?) (?:program|app|application|process)(?: on (?:the|my) (?:computer|mac))?$", r"\1 \2"),
     (r"\b(?:left|right|top|bottom) (?:half )?of (?:my|the) (?:mac )?(?:display|screen|monitor)$", lambda m: m.group(0).split()[0]),
@@ -177,7 +177,7 @@ def parse(text: str, now: datetime | None = None, front: str = "") -> Op | None:
     browser's, "this" is what is selected in the Finder). Calls: every _family below, in an order where the more special one comes first."""
     now = now or datetime.now()
     said = clean(re.sub(r"\s+", " ", (text or "").replace("’", "'"))).strip(" ,.!?")
-    said = re.sub(r"[\s,]+(?:please|for me|thanks|thank you|okay|ok|real quick|right now)$", "", said, flags=re.IGNORECASE)
+    said = re.sub(r"[\s,]+(?:please and thank you|please|for me|thanks|thank you|okay|ok|real quick|right now)$", "", said, flags=re.IGNORECASE)
     if not said or len(said.split()) > 40:
         return None
     said = re.sub(r"\b(reminder|notification|timer|alarm|note|event|appointment|folder|tab|draft) for (?:me|us)\b", r"\1", said, flags=re.IGNORECASE)
@@ -206,6 +206,8 @@ def _undo(s: str, now: datetime, front: str) -> Op | None:
 
 def _timer(s: str, now: datetime, front: str) -> Op | None:
     """"set a timer for 5 minutes", "10 minute timer", "cancel the timer". Calls: when.seconds."""
+    if re.search(r"\bremind me\b", s, re.IGNORECASE):  # "a timer to remind me in 20 minutes to check the laundry": of what would be lost
+        return None
     if re.match(r"^(?:stop|cancel|kill|end|turn off|clear|delete)(?: (?:the|my|that|all|this))? (?:[\w-]+ )?(?:timers?|alarm)$", s, re.IGNORECASE):
         label = re.match(r"^\w+(?: off)?(?: (?:the|my|that|all|this))? ([\w-]+) timer$", s, re.IGNORECASE)
         return Op("timer", {"cancel": True, **({"label": label.group(1).lower()} if label and label.group(1).lower() not in ("the", "my", "that", "all", "this") else {})})
@@ -406,6 +408,11 @@ def _media(s: str, now: datetime, front: str) -> Op | None:
     """Pause, play, next, previous: whatever is playing, wherever. "play <something>" is not this. Calls: nothing."""
     t = s.lower()
     thing = r"(?: (?:the |this |that |my )?(?:music|song|track|audio|playback|podcast|tune|it|spotify|apple music|playing))?"
+    music = r"(?:the |this |my )?(?:music|song|track|podcast|playback)"
+    if re.fullmatch(rf"(?:turn|shut|switch) (?:off {music}|{music} off)", t):
+        return Op("media", {"do": "pause"})
+    if re.fullmatch(rf"(?:turn|switch|bring) (?:(?:back )?on {music}|{music} (?:back )?on)", t):
+        return Op("media", {"do": "play"})
     if re.fullmatch(rf"(?:pause|stop|hold){thing}|stop playing(?: (?:music|the music))?|pause (?:what's playing|everything)", t) and t not in ("stop", "stop it", "hold", "hold it", "stop playing it"):
         return Op("media", {"do": "pause"})
     if re.fullmatch(rf"(?:play|resume|unpause|continue|keep playing|start)(?: playing)?{thing}(?: again)?|(?:play|resume|continue) (?:what|where) i was (?:listening to|on)|resume (?:playing|playback)", t) and t not in ("start", "start it", "continue", "resume it", "continue it"):
@@ -549,6 +556,8 @@ def _file_op(s: str, now: datetime, front: str) -> Op | None:
         a = _what(a)
         return Op("file.copy", {"what": a, **({"to": to} if to else {})}) if a else None
     m = re.match(r"^(?:move|put|drag|send|file) (?P<a>.+?) (?:to|into|in|inside|onto|on) (?:my |the )?(?P<to>[\w' -]+?)(?P<f> folder)?$", s, re.IGNORECASE)
+    if m and re.search(r"\b(?:trash|bin)\b", m.group("to"), re.IGNORECASE):
+        return Op("file.trash", {"what": a}) if (a := _what(m.group("a"))) and _filish(s, front) else None
     if m and (m.group("f") or m.group("to").lower() in FOLDERS or _EXT.search(m.group("a"))) and (_filish(s, front)):
         a, where = _place(m.group("a"))
         a = _what(a)

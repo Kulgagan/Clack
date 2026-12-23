@@ -64,14 +64,14 @@ _NUM = r"\d+(?:\.\d+)?"
 _UNIT = r"(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?)"
 _LENGTH = (rf"(?:half an hour|half a minute|an? hour and (?:a half|a quarter|{_NUM} minutes?)|an? quarter of an hour|a couple (?:of )?(?:minutes|hours|days|weeks)"
            rf"|(?:{_NUM}|an?) (?:more )?{_UNIT}(?:(?:,? and|,)? {_NUM} {_UNIT})?)")
-_CLOCK = (r"(?:(?:half past|quarter past|quarter to|\d{1,2} (?:minutes )?(?:past|to)) \d{1,2}|\d{1,2}[:.]\d{2}|\d{1,2} o'?clock|\d{1,2})"
+_CLOCK = (r"(?:(?:half past|quarter past|quarter to|\d{1,2} (?:minutes )?(?:past|to)) \d{1,2}|\d{1,2}[:.]\d{2}|\d{1,2} o'?clock|\d{1,2}(?! ?(?:sec|min|hour|hr|day|week|month|percent|%)))"
           r"(?: ?(?:a\.?m\.?|p\.?m\.?)(?![a-z]))?(?: (?:in the (?:morning|afternoon|evening)|at night))?")
 _DAY = (rf"(?:the day after tomorrow|tomorrow|tmrw|today|(?:this coming |this |next |coming )?(?:{'|'.join(DAYS)})(?: week)?|next week|next month|(?:the |this |next )?weekend"
         rf"|(?:the )?\d{{1,2}}(?:st|nd|rd|th)(?: of)?(?: (?:{'|'.join(MONTHS)}))?|(?:{'|'.join(MONTHS)}) (?:the )?\d{{1,2}}(?:st|nd|rd|th)?|\d{{1,2}} (?:{'|'.join(MONTHS)})"
         rf"|the (?:{'|'.join(_ORDINALS)}))(?: (?:morning|afternoon|evening|night))?")
 _PART = r"(?:tonight|(?:this |in the )(?:morning|afternoon|evening)|at night|(?:at |around )?(?:noon|midday|midnight|lunchtime)|at lunch)"
 _RANGE = rf"(?:from |between )?{_CLOCK} ?(?:to|until|till|and|-|–) ?{_CLOCK}"
-_ATOM = rf"(?:in {_LENGTH}(?: from now)?|{_LENGTH} from now|(?:from |between ){_CLOCK} (?:to|until|till|and) {_CLOCK}|(?:at|by|around) {_CLOCK}|(?:for )?(?:{_CLOCK}(?<=[ap]m)|{_CLOCK}(?<=[ap]\.m\.)|\d{{1,2}}:\d{{2}}|\d{{1,2}} o'?clock)|(?:half|quarter) (?:past|to) \d{{1,2}}|(?:on |for |by )?{_DAY}|(?:for )?{_PART})"
+_ATOM = rf"(?:in {_LENGTH}(?: from now)?|for {_LENGTH}(?= to\b)|{_LENGTH} from now|(?:from |between ){_CLOCK} (?:to|until|till|and) {_CLOCK}|(?:at|by|around) {_CLOCK}|(?:for )?(?:{_CLOCK}(?<=[ap]m)|{_CLOCK}(?<=[ap]\.m\.)|\d{{1,2}}:\d{{2}}|\d{{1,2}} o'?clock)|(?:half|quarter) (?:past|to) \d{{1,2}}|(?:on |for |by )?{_DAY}|(?:for )?{_PART})"
 _WHEN = rf"(?:{_ATOM})(?:,? (?:{_ATOM}))*"
 _START = re.compile(rf"^(?:{_WHEN})(?=$|[\s,.:;!?])", re.IGNORECASE)
 _END = re.compile(rf"(?:^|(?<=[\s,]))(?:{_WHEN})$", re.IGNORECASE)
@@ -166,7 +166,7 @@ def read(words: str, now: datetime) -> When | None:
     """What a run of time words means, None when they name no real time (the 31st of February). Calls: _clock, _day, seconds."""
     t = digits(words.lower().replace("’", "'")).strip(" ,.")
     try:
-        m = re.search(rf"\bin ({_LENGTH})|({_LENGTH}) from now", t)
+        m = re.search(rf"\b(?:in|^for) ({_LENGTH})|({_LENGTH}) from now", t)  # "a reminder for twenty minutes to check the oven": it was put at 20:00
         if m:
             s = seconds(m.group(1) or m.group(2))
             if s is None:
