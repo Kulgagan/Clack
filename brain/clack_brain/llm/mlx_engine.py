@@ -202,7 +202,7 @@ class MLXEngine:
         *,
         worker: MLXWorker | None = None,
         name: str = "mlx",
-        prefill_chunk: int = 128,
+        prefill_chunk: int = 64,
         max_checkpoints: int = 6,
         context: int = 16384,
         vision: bool = True,
@@ -210,7 +210,8 @@ class MLXEngine:
         """Store settings; nothing is loaded until `load`.
 
         Calls: default_worker if none given. Needs: model_path and context from models.toml
-            (prefill_chunk 128 was chosen in Phase 0 so speech jobs can cut in).
+            prefill_chunk: speech recognition can only cut in between two pieces, and does so right when the key is released. A piece of 128
+            tokens held it up for 1.0 s; 64 for 0.5 s, at 5% more time per token (9 rounds each, 2026-12-22).
         """
         self.name = name
         self.model_path = model_path
@@ -732,7 +733,7 @@ class MLXEngine:
 
     async def _prefill(self, st: _ConvState, r: _Rendered, stats: GenStats, prio: int, upto: int | None = None,
                        need_logits: bool = False):
-        """Feed only the new tokens of r, in 128-token chunks queued on the MLX worker.
+        """Feed only the new tokens of r, in chunks of prefill_chunk tokens queued on the MLX worker.
 
         Images are read first, the vision tower in pieces (_vision_in_pieces), so a cancel or a speech job
         never waits for a whole tower pass.

@@ -751,7 +751,7 @@ class TurnOrchestrator:
 
     async def _abandon(self, t: Turn) -> None:
         """Cancel quietly: no reply, nothing added to history. A screenshot, crop or screen line of this
-        turn still being read is stopped (at the next 128-token chunk), so the next turn does not wait for it.
+        turn still being read is stopped (at the next chunk), so the next turn does not wait for it.
 
         Calls: engine.cancel, STT session cancel / aclose, status. Needs: nothing else.
         """
@@ -1109,11 +1109,11 @@ class TurnOrchestrator:
                 return None  # nothing of Clack's to undo: the app's own Undo, on the screen
             (_, u), self.undo = self.undo, None
             return direct.Op("undo", {"op": u.op, "args": u.args})
-        if op is None and direct.unclear(t.transcript) is not None:
+        if op is None and direct.unclear(t.transcript, t.begin.frontmost_app.name) is not None:
             engine = getattr(self.mm, "engine", None)
             if t.prefilling and self.conv_engine is not None and self.conv is not None:  # as in _route: not behind the screenshot
                 await self.conv_engine.cancel(self.conv)
-            op = await direct.fill(t.transcript, engine("talk") if engine else None)
+            op = await direct.fill(t.transcript, engine("talk") if engine else None, front=t.begin.frontmost_app.name)
         return op
 
     async def _direct(self, t: Turn) -> None:

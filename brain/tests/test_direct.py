@@ -165,12 +165,13 @@ class Copier:
 
     async def complete(self, msgs, params):
         self.n += 1
-        return self.says if isinstance(self.says, str) else json.dumps(self.says)
+        out = self.says if isinstance(self.says, str) else json.dumps(self.says)
+        return out.removeprefix(params.answer_prefix)  # the engine gives back what comes after the beginning it was given
 
 
-def fill(text, says):
+def fill(text, says, front=""):
     e = Copier(says)
-    return asyncio.run(direct.fill(text, e, NOW)), e.n
+    return asyncio.run(direct.fill(text, e, NOW, front)), e.n
 
 
 def test_the_model_only_copies_and_code_reads_the_time():
@@ -179,7 +180,7 @@ def test_the_model_only_copies_and_code_reads_the_time():
     assert op == direct.Op("reminder.add", {"title": "call him", "due": "2027-01-07T09:00"}) and n == 1
     assert fill(q, {"title": "call the plumber", "when": "tomorrow at 9"})[0] is None  # nobody said plumber
     assert fill(q, {"title": "call him", "when": "tomorrow the thing"})[0] is None or fill(q, {"title": "call him", "when": "boiler"})[0] is None
-    assert fill(q, "I'd rather not")[0] is None and fill(q, {"none": True})[0] is None
+    assert fill(q, "I'd rather not")[0] is None and fill(q, {"title": "none", "when": ""})[0] is None
     assert fill("what does a reminder do?", {"title": "x"}) == (None, 0)  # never even asked
 
 
@@ -234,3 +235,56 @@ def test_a_whole_turn_undo_and_which_one():
         assert A.permission  # the same question the act loop asks
 
     asyncio.run(go_())
+
+
+@pytest.mark.parametrize("said, core", [
+    ("Hey, would you mind turning the Wi-Fi back on when you get a chance?", "turn the Wi-Fi back on"), ("I was hoping you could pause the music please", "pause the music"),
+    ("um okay so could you possibly just mute my mac for me", "mute my mac"), ("sorry to bother you but can you take like a screenshot", "take a screenshot"), ("Could someone please cancel the timer", "cancel the timer"),
+    ("turn off the lights", "turn off the lights"), ("so what is this", "what is this"), ("Can I get a screenshot of this window", "a screenshot of this window"), ("dark mode please", "dark mode")])
+def test_the_wrapping_comes_off_and_the_order_stays(said, core):
+    assert direct.bare(said) == core
+
+
+@pytest.mark.parametrize("said, short", [
+    ("take contract.pdf and move it over to the my documents folder", "move contract.pdf to my documents folder"), ("delete old.txt and put it in the trash", "delete old.txt"), ("make a brand new folder and name it Holiday", "make a new folder called Holiday"),
+    ("this window needs to be minimized", "minimize this window"), ("copy the file named a.jpg to the desktop directory", "copy a.jpg to the desktop"), ("quit the Spotify app on my Mac", "quit Spotify")])
+def test_the_same_command_the_short_way(said, short):
+    assert direct.shorter(said) == short
+
+
+def test_a_time_is_never_lost_in_a_title():
+    """bench/phrases_eval.py: a reminder without a time, called "me in 30 minutes to move the laundry"."""
+    op = direct.parse("hey just set a reminder for me in 30 minutes to move the laundry", NOW)
+    assert op == direct.Op("reminder.add", {"title": "move the laundry", "due": direct.when.read("in 30 minutes", NOW).iso})
+    for title in ("me in 30 minutes to move the laundry", "Friday to submit the report at 5", "the report tomorrow", "for me to dial Aunt May"):
+        assert not direct.sure(direct.Op("reminder.add", {"title": title, "due": ""})), title
+    for title in ("call Aunt May", "move the laundry", "the 5 euros for Sam", "water the plants"):
+        assert direct.sure(direct.Op("reminder.add", {"title": title, "due": ""})), title
+
+
+def test_words_kept_as_a_note_stay_as_they_were_said():
+    op = direct.parse("make a note that the keys are over here", NOW)
+    assert op is None or op.args["text"] == "the keys are over here"
+    assert direct.parse("could you make a note that the shop opens at nine now please", NOW).args["text"] == "the shop opens at nine now"
+    assert direct.parse("make a note saying take the bins out and put them back", NOW) is None or "take the bins out" in direct.parse("make a note saying take the bins out and put them back", NOW).args["text"]
+
+
+def test_a_choice_of_the_model_needs_the_words_for_it():
+    q = "get the sound to go up"
+    assert fill(q, {"volume": "up", "percent": ""})[0] == direct.Op("volume", {"by": "+"})
+    assert fill(q, {"volume": "mute", "percent": ""})[0] is None  # nobody said so
+    assert fill(q, {"volume": "louder", "percent": ""})[0] is None  # not one of the choices
+    assert fill("get this window to go to the left half of my display", {"window": "left half"})[0] == direct.Op("window", {"do": "left"})
+
+
+@pytest.mark.parametrize("said, front", [
+    ("copy the first paragraph into a note", "Safari"), ("put the ingredients in a new note", "Safari"), ("open a new tab for Krillian", "Google Chrome"), ("open this in a new tab", "Google Chrome"), ("rename the channel to general", "Slack"),
+    ("switch to the design tab in this panel", "Figma"), ("remind me why we need the condenser", ""), ("send an email to sam@example.com saying hi", "Mail")])
+def test_what_only_sounds_like_a_command_never_reaches_the_model(said, front):
+    """Each of these was carried out once in the counter-test: a silly note, an empty tab, a channel renamed as if it were a file."""
+    assert direct.parse(said, NOW, front) is None and direct.unclear(said, front) is None
+
+
+def test_a_copied_command_is_not_a_title():
+    assert fill("schedule something for the team tomorrow at 9, a post", {"title": "schedule a post", "when": "tomorrow at 9"})[0] is None
+    assert not direct.sure(direct.Op("note.add", {"text": "put the ingredients in a new note"}), by_model=True)

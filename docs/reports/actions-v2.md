@@ -155,6 +155,20 @@ reads the times. The shell does it, reads it back from where it was written, and
 | 98 "held-out" ones | 98, **but this proves nothing**: their author wrote the rules on the same day, and two of them stood in the code's comments |
 | written by the 9B (`bench/phrases_eval.py`) | to be measured |
 
+**In words somebody else chose** (`bench/phrases_eval.py`: the 9B wrote 377 other ways to say 40 commands). This is the honest number; the rules had only ever met phrases by their own author.
+
+| | Right | Left to the screen | Wrong |
+|---|---|---|---|
+| Part 4 as it was, code alone | 40% | 48% | 12% (among them reminders that lost their time) |
+| Now, code alone | 89% | 11% | 0.5% |
+
+The commands were understood, the wrapping around them was not: "Hey, would you mind turning the Wi-Fi back on when you get a chance". `direct.bare` takes it off, `shorter` brings names and places into one
+form, and `sure` refuses a result with leftovers in it ("me in 30 minutes to move the laundry"). What code cannot take apart goes to the 9B, for all 23 kinds now instead of 6: it copies words or picks one of
+the allowed answers, and code checks both ("up" needs a word like up, raise or louder). The counter-test matters as much: 146 phrases that are not commands. The wider fallback first wrote a note "copy
+the first paragraph into a note" and opened an empty tab for "open this in a new tab"; now every word has to belong to the command (`_strangers`).
+
+The set was tuned on, so it proves less from now on. A second one with other commands and details (`--set b`) is written and will be measured once, at the end.
+
 ## Part 5: a loop that acts first
 
 Checked first (claim 7): 4 of 29 short tasks and 72 of 163 direct commands went to the slow gear, "take a screenshot" and "like this video" among them. That
@@ -227,6 +241,9 @@ While the user speaks, the GPU read the screenshot for a spoken answer, and was 
 **What a token costs here:** reading 9 ms, with no fixed part (16 to 415 tokens, nothing else running); writing 70 ms. A usual step reads 47 to 63 tokens, 17 of them the
 chat format's own. So a step is about 1 s with this model on this Mac, and there is little left to take out of it. There is no speculative decoding in the engine, so none to judge.
 
+**Smaller pieces.** Speech recognition can only cut in between two pieces of reading, and needs to right when the key is released. 64 tokens instead of 128: it waits at most 0.5 s instead of 1.0 s, for
+5% more time per token (8.14 against 7.76 ms, nine alternating rounds). This helps every spoken question too.
+
 ## Part 8: remember what worked
 
 `routines.py`, one readable file (`routines.json` in the data folder). A finished and checked task is kept as steps by meaning (the button "Archive", its area, its row), never by place.
@@ -286,6 +303,8 @@ The last five of the table are written and built, but their events were not caus
 | 22 | Messages lose their beginning, run off the screen's edge, and vanish before they can be read | the bubble kept the newest three lines, for 4 s, at the mouse | whole, on the display, as long as it takes to read | `BubblePlaceTests` | part 8 |
 | 23 | VoiceOver says nothing when Clack asks for permission or reports an error | floating panels never get its attention | announced | not heard yet | part 8 |
 | 24 | README: "On 16 GB it works", reminders "added on screen", uninstalling leaves the logs | never tested; changed since | corrected | by reading | part 8 |
+| 25 | Clack disappears from the menu bar when a process it starts dies at once | writing to it raised SIGPIPE, which ends the writer | ignored for the whole app; such writes fail with an error | a small program that shows both | part 4b |
+| 26 | A reminder loses its time: "set a reminder for me in 30 minutes to move the laundry" | the title swallowed what was not understood | `direct.sure`, `bare` | `test_a_time_is_never_lost_in_a_title` | part 4b |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |

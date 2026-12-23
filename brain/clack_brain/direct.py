@@ -61,6 +61,94 @@ _ON_PAGE = re.compile(r"\b(?:on|in|from) (?:this|the|that) (?:page|site|website|
 _ASKS = re.compile(r"^(?:how|what|what's|why|where's|when|which|who|is|are|does|did|explain|show me how|tell me)\b", re.IGNORECASE)
 
 
+# ------------------------------------------------------------------ the wrapping around an order
+# People do not say commands: "Hey, would you mind turning the Wi-Fi back on when you get a chance". 387 paraphrases by the 9B
+# (bench/phrases_eval.py) named the same things as the rules here, and 60% were not understood, for the words around them.
+_YOU = r"(?:you|we|someone|somebody|anybody|anyone)"
+_BEFORE = re.compile("^(?:" + "|".join((
+    r"(?:sorry to bother you|(?:tell|ask) (?:my|the) (?:mac|computer|machine)(?: to)?)\b", r"(?:hey|hi|hello|yo|okay|ok)[\s,]+(?!open|close|turn|set|make|take|add|put|mark\b(?!,))[a-z]+,", r"(?:um+|uh+|uhm|er|ah|oh|hm+|mhm|hey|hi|hello|yo|okay|ok|alright|all right|so|well|now|sorry|whoa|whoops|oops|sheesh|listen|look|actually|honestly|absolutely|like|just|please"
+    r"|kindly|maybe|possibly|perhaps|quickly|also|then|and|but|siri|buddy|man|friend|dude|sir|there|here|guys|quick one|real quick|alrighty|sure|literally|wait|hold on|assistant|helper|computer|what's up)\b(?! (?:mode|is|are)\b)", r"[a-z]+,(?= (?:please|can|could|would|will|i|just|listen)\b)",
+    rf"{_YOU}(?: else)?(?: please| just)?\b(?= \w+ (?:the|this|my|that|a|an|it|[\w-]+\.\w+)\b)", rf"why don't {_YOU}\b|you (?:better|should|need to|have to)\b|{_YOU} should\b|d'you mind\b",
+    r"(?:(?:if|when(?:ever)?) (?:you|it's) (?:can|could|get a chance|have a (?:moment|minute|second)|don't mind|possible))\b",
+    rf"(?:can|could|would|will|won't|wanna|do) {_YOU}(?: else)?(?: (?:please|maybe|possibly|just|kindly|perhaps|also|want to|have (?:a|one) (?:moment|second|minute) to))*\b(?! (?:mind|know|think|see|have|remember|explain|tell)\b)",
+    rf"(?:would|do|does)(?: {_YOU})? mind(?: if (?:i|we|{_YOU}))?\b|mind(?: if (?:i|we))?\b", r"(?:is|would) it (?:be )?possible(?: for you)? to\b",
+    rf"i(?:'d| would)(?: really)? (?:like|love|appreciate)(?: it)?(?: if)?(?: {_YOU}(?: (?:could|would|can))?)?(?: to)?\b", rf"i (?:was )?(?:hoping|wondering|wonder|hope)(?: if| that)? {_YOU} (?:could|would|can|might)\b",
+    r"i(?:'m| am) (?:trying|going|about|looking) to\b", rf"i(?: really| just)? (?:need|want)(?: {_YOU})?(?: help)?(?: to)?\b(?! remember\b| be reminded\b)", r"(?:can|could|may|might) i (?:please )?(?:have|get)\b",
+    r"(?:help|assist)(?: me)?(?: out)?(?: to| with| in| by)?\b", r"(?:go (?:ahead|on)|hurry up|come on)(?: and)?\b", r"(?:make|be) sure(?: to)?\b", r"(?:feel free|remember|try|get ready) to\b(?! remind\b)",
+    r"(?:do me|do) a (?:quick )?favou?r(?: and)?\b", r"do something and\b", r"do a thing where it\b", r"(?:take|have) a (?:shot|go|stab) at\b", r"take care of(?= \w+ing\b)",
+    r"(?:just )?(?:give|execute|run|issue) (?:the|a)(?: \w+)? command to\b", r"let(?:'s| us)\b", r"who can\b(?=.*\bfor me\b)")) + r")[\s,.!:]*", re.IGNORECASE)
+_AFTER = re.compile(r"[\s,.!?]+(?:" + "|".join((
+    r"for now", r"please", r"for (?:me|us)", r"thanks|thank you|thx|cheers", r"okay|ok|alright", r"real quick|quickly", r"(?:right |just )?(?:now|away|this (?:second|minute|instant))", r"(?:over |right |around )?here|(?:right |over )?there", r"already|actually|then|too|as well",
+    r"(?:would|will|could|can|won't) you(?: please)?", r"when(?:ever)? you(?:'re| are)? (?:can|free|ready|get (?:a|the) (?:chance|moment|second|minute)|have (?:time|a (?:chance|moment|minute|second)))",
+    r"if (?:you (?:can|could|don't mind|would|want|please|wouldn't mind)|possible|that's (?:ok|okay|alright|possible))", r"(?:would|will) be (?:great|nice|awesome|perfect|good|lovely)", r"(?:is )?what i need", r"as soon as (?:you can|possible)|at your convenience",
+    r"babe|buddy|dude|siri|(?<=, )(?:man|friend|sir|mate)", r"topic")) + r")$", re.IGNORECASE)
+_ING = {"putting": "put", "setting": "set", "getting": "get", "cutting": "cut", "shutting": "shut", "dropping": "drop", "stopping": "stop", "skipping": "skip", "quitting": "quit", "taking": "take", "making": "make", "closing": "close", "moving": "move", "renaming": "rename",
+        "creating": "create", "placing": "place", "muting": "mute", "pausing": "pause", "raising": "raise", "increasing": "increase", "decreasing": "decrease", "reducing": "reduce", "deleting": "delete", "removing": "remove", "scheduling": "schedule", "writing": "write", "composing": "compose",
+        "enabling": "enable", "disabling": "disable", "changing": "change", "completing": "complete", "resuming": "resume", "duplicating": "duplicate", "rescheduling": "reschedule", "giving": "give", "jotting": "jot", "popping": "pop"}
+
+
+_POLITE_END = re.compile(r"[\s,.!?]+(?:please|for (?:me|us)|thanks|thank you|(?:would|will|could|can) you(?: please)?|when(?:ever)? you (?:can|get (?:a|the) chance|have (?:time|a (?:moment|minute|second)))|if you (?:can|could|don't mind))$", re.IGNORECASE)
+
+
+def bare(said: str, end: re.Pattern = _AFTER) -> str:
+    """An order without its wrapping: "I was hoping you could pause the music please" -> "pause the music". end: what may go at the end;
+    only politeness (_POLITE_END) where the words are kept: "the keys are over here" is not "the keys are". Calls: re."""
+    s = said.strip(" ,.!?")
+    for _ in range(12):
+        t = _BEFORE.sub("", re.sub(r"\blike (?=(?:an?|the) )", "", s, flags=re.IGNORECASE), count=1).strip(" ,.!?")
+        w = t.split(" ", 1)
+        low = w[0].lower()
+        if t != s and low.endswith("ing") and len(low) > 5:  # after "would you mind", "help me with"
+            t = " ".join([_ING.get(low, low[:-3]), *w[1:]])
+        t = end.sub("", t).strip(" ,.!?") or t
+        if t == s:
+            break
+        s = t or s
+    return s
+
+
+_SHORTER = [(re.compile(a, re.IGNORECASE), b) for a, b in (
+    (r"^(?:take|get|grab|pick) (.+?) and (move|put|set|copy|place|transfer|drag|open|delete|rename) (?:it|that)\b", r"\2 \1"),  # "take X and move it to Y"
+    (r"\b(delete|trash|remove) (.+?) and (?:put|move|throw) it (?:in|into|to) the (?:trash|bin)$", r"\1 \2"), (r"^(.+?) and (?:place|put|save) it (on|in|to|into) ", r"\1 \2 "),
+    (r"\b(?:over|right|back|straight|directly) (?=(?:to|into|onto|in|on)\b)", ""), (r"\b(?:the|that|this) (?:file|document|pdf) (?:called |named )?(?=[\w -]+\.\w{2,5}\b)", ""), (r"(\.\w{2,5}) (?:file|document)\b", r"\1"),
+    (r"\bthe my\b", "my"), (r"\blist of reminders\b", "reminders"), (r"^(?:reposition|transfer|relocate|shift|update) ", "move "), (r"^set ((?:my |the )?reminder (?:about|to|for) .+?) (?:for|to) ", r"move \1 to "),
+    (r"^pop open ", "open "), (r"^(?:the |my )?volume (?:is |should be |be )?(?:set )?(?:to|at) ", "set the volume to "), (r"^an? (e-?mail|message) (?:drafted |written )?(?=(?:to|for) )", r"draft an \1 "), (r"^get (.+?) open$", r"open \1"), (r"^fire up ", "turn on "), (r"^whip (.+?) to ", r"set \1 to "), (r"\b(quit|close|kill|exit|stop) (?:the )?([\w .]+?) (?:program|app|application|process)(?: on (?:the|my) (?:computer|mac))?$", r"\1 \2"),
+    (r"\b(?:left|right|top|bottom) (?:half )?of (?:my|the) (?:mac )?(?:display|screen|monitor)$", lambda m: m.group(0).split()[0]),
+    (r"\b(?:audio|sound) volume\b", "volume"), (r"\b(?:raise|increase|bump|pick|boost) (the |my |that )?volume(?: level)? up\b", r"turn \1volume up"), (r"^(?:switch|move|skip) (?:it )?(?:on )?to the next (?=song|track)", "next "), (r"\b(?:the )?(?:destination )?(?:folder )?(?:called )?my (documents|downloads|pictures|music|movies)(?: folder| directory)?\b", r"my \1 folder"), (r"\b(desktop) (?:folder|directory)\b", r"\1"),
+    (r"\b(?:and|then|which|that)?[ ,]*(?:please )?(?:name|call|label|title)(?:s|d|ed)? it |\bthat we(?:'ll| will) call |\b(?:with|by|under) the name(?: of)? |\b(?:labell?ed|titled) ", " called "), (r"\b(?:brand[- ]new|fresh new|fresh)\b", "new"),
+    (r"^(?:whip up|get(?: me)?|pop|put together|make up|type out|set up|spin up)(?= (?:an? )?(?:new )?(?:folder|e-?mail|draft|mail|note|timer)\b)", "make"),
+    (r"^(?:i need |i want )?(.+?) (?:needs? to be |has to be |should be |to be )?(minimi[sz]e|rename|unmute|mute|close|move|delete|open|copy)d\b", r"\2 \1"), (r"\s+(?:immediately|at once|asap|right away|before we wrap up)$", ""), (r"  +", " "))]
+
+
+def shorter(said: str) -> str:
+    """The same command the short way: "take a.pdf and move it over to the my documents folder" -> "move a.pdf to my documents folder".
+    Only for commands about files, windows and the like; what is written down stays as it was said. Calls: re."""
+    s = said
+    for rx, to in _SHORTER:
+        s = rx.sub(to, s).strip(" ,")
+    return s
+
+
+# A title that begins like this, or still has a time in it, was not taken apart: "me in 30 minutes to move the laundry".
+_LEFTOVER = re.compile(r"^(?:me|us|for|in|on|at|by|about|that|to|now|later|just|regarding|around|this|next|when)\b|\b(?:at|by|on|in|until|before|after) (?:\d|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|an? (?:hour|minute)|mon|tues|wednes|thurs|fri|satur|sun)"
+                       r"|\b(?:a\.?m|p\.?m|o'clock|minutes?|hours?|tomorrow|tonight|remind(?:er|ed)?s?|calendar|notification)\b", re.IGNORECASE)
+
+
+_COMMAND = re.compile(r"^(?:set|put|add|schedule|create|make|write|copy|jot|send|remind|move|mark|take|give)\b", re.IGNORECASE)
+_POSTS = re.compile(r"^(?:posts?|tweets?|messages?|e-?mails?|sends?|uploads?|deliver\w*|pick-?ups?|it|this|that)\b", re.IGNORECASE)  # "schedule a post": something else's schedule
+
+
+def sure(op: Op, by_model: bool = False) -> bool:
+    """Did the words come apart cleanly? Else the model is asked to copy the fields (fill). by_model: it did, and may have copied the command
+    with them ("put the ingredients in a new note"). Calls: nothing."""
+    text = str(op.args.get("title") or op.args.get("text") or "")
+    if op.op == "note.add":
+        return not by_model or not re.search(r"\bnotes?\b", text, re.IGNORECASE)
+    if op.op.split(".")[0] not in ("reminder", "event"):
+        return True
+    return not (_LEFTOVER.search(text) or op.op == "event.add" and _POSTS.match(re.sub(r"^(?:an? |the )", "", text)) or by_model and _COMMAND.match(text) and op.op == "event.add")
+
+
 def _t(s: str) -> str:
     """A title or name as it was said, without the words around it. Calls: re."""
     s = re.sub(r"^(?:that|to|about|for|called|named|titled|saying|says|of|:)\s+", "", s.strip(" ,.:;!?\"“”'"), flags=re.IGNORECASE)
@@ -80,10 +168,19 @@ def parse(text: str, now: datetime | None = None, front: str = "") -> Op | None:
     said = re.sub(r"[\s,]+(?:please|for me|thanks|thank you|okay|ok|real quick|right now)$", "", said, flags=re.IGNORECASE)
     if not said or len(said.split()) > 40:
         return None
-    for family in (_undo, _timer, _reminder, _event, _note, _mail, _volume, _switches, _media, _screenshot, _tab, _window, _file, _app):
-        op = family(said, now, front)
-        if op is not None:
-            return op
+    said = re.sub(r"\b(reminder|notification|timer|alarm|note|event|appointment|folder|tab|draft) for (?:me|us)\b", r"\1", said, flags=re.IGNORECASE)
+    said = re.sub(r"\b(?:set|send me|give me|put|do|jot down|write down|create|make|add) (?:an?|the)(?: quick)? (?:notification|alert|reminder)\b(?: down)?", "set a reminder", said, count=1, flags=re.IGNORECASE)
+    core = bare(said)
+    short = shorter(core)
+    whole = bare(said, _POLITE_END)
+    for families, ways in ((_WRITES, (said, whole, core, short)), (_DOES, (short, core, said))):  # as it was said first where the words are kept
+        for words in dict.fromkeys(ways):
+            for family in families:
+                if family is _note and words not in (said, whole):
+                    continue
+                op = family(words, now, front)
+                if op is not None and sure(op):
+                    return op
     return None
 
 
@@ -118,6 +215,7 @@ def _timer(s: str, now: datetime, front: str) -> Op | None:
 
 
 _REM_ADD = re.compile(r"^(?:remind me|(?:please )?(?:set|create|make|add|give me|put in|new)(?: me)?(?: up)?(?: an?| another)?(?: new)? reminder|i need to remember|i have to remember|i need to be reminded|don't let me forget|make sure i don't forget|help me remember|reminder)\b[\s,:]*(?P<rest>.*)$", re.IGNORECASE)
+_REM_IS = re.compile(r"^(?:an? )?(?:quick )?reminder(?: to)?[:,]? (?=\w)", re.IGNORECASE)  # "just a reminder: call Aunt May"
 _REM_LIST = re.compile(r"^(?:add|put|stick|throw|pop|write) (?P<what>.+?) (?:to|on|onto|in|into) (?:my |the )?(?:reminders?|to[- ]?dos?)(?: list| app)?\b[\s,]*(?P<when>.*)$", re.IGNORECASE)
 _REM_DONE = re.compile(r"^(?:(?:mark|tick|check|cross)(?: off)? (?P<a>.+?)(?: as)?(?: (?:done|complete|completed|finished|off))?(?: (?:in|on|from|off) (?:my )?(?:reminders?|to-?dos?|list|to-?do list|reminders list))?|(?:complete|finish) (?:the |my )?(?P<b>.+?) reminder|i(?:'ve| have)? (?:already )?(?:did|done|finished|completed) (?P<c>.+?),? (?:so )?(?:check|tick|cross|mark) (?:it|that) (?:off|as done|done))$", re.IGNORECASE)
 _REM_MOVE = re.compile(r"^(?:move|push|change|reschedule|postpone|snooze|delay|shift|bump) (?:back )?(?:the |my )?(?:reminder (?:about|to|for) (?P<a>.+?)|(?P<b>.+?) reminder) (?:to|until|till|for|by) (?P<when>.+)$", re.IGNORECASE)
@@ -141,6 +239,7 @@ def _reminder(s: str, now: datetime, front: str) -> Op | None:
             return None
         what, w = (m.group("what"), w) if w else (lambda r: (r[1], r[0]))(when.take(m.group("what"), now))
         return Op("reminder.add", {"title": _t(what), "due": w.iso if w else ""})
+    s = _REM_IS.sub("remind me to ", s)
     late = re.match(r"^(?:i (?:need|have|want) to )?(?:remember to )?(?P<what>.+?),? (?:so |and |please )?(?:can you |could you )?remind me(?: about (?:it|that))?(?: again)?\s*(?P<when>.*)$", s, re.IGNORECASE)
     if late and not re.match(r"^remind me", s, re.IGNORECASE) and late.group("when"):
         w, rest = when.take(late.group("when"), now)
@@ -158,11 +257,11 @@ def _reminder(s: str, now: datetime, front: str) -> Op | None:
 
 
 _CAL = r"(?:my |the |our )?(?:calendar|schedule|agenda|diary)"
-_EV_PUT = re.compile(rf"^(?:put|add|stick|throw|enter|write) (?P<what>.+?) (?:to|on|onto|in|into) {_CAL}\b[\s,]*(?P<when>.*)$", re.IGNORECASE)
+_EV_PUT = re.compile(rf"^(?:put|add|stick|throw|enter|write|pop|place|drop) (?P<what>.+?) (?:to|on|onto|in|into) {_CAL}\b[\s,]*(?P<when>.*)$", re.IGNORECASE)
 _EV_MAKE = re.compile(r"^(?:schedule|book in|set up|pencil in|plan) (?P<what>.+)$|^(?:create|make|add|new)(?: me)?(?: an?)?(?: new)? (?:calendar )?(?:event|appointment|calendar entry)\b[\s,:]*(?P<made>.*)$", re.IGNORECASE)
 _EV_BLOCK = re.compile(r"^block (?:off |out )?(?P<when>.+?) for (?P<what>.+)$", re.IGNORECASE)
 _EV_HAVE = re.compile(rf"^i(?:'ve| have)(?: got)? (?P<what>.+?),? (?:so |and |please |can you )?(?:put|add|stick) (?:it|that) (?:to|on|onto|in|into) {_CAL}$", re.IGNORECASE)
-_EV_MOVE = re.compile(r"^(?:move|push|change|reschedule|postpone|shift|bump) (?:back )?(?P<what>(?:the |my |our )?[\w' &-]+?) (?:to|until|till) (?P<when>.+)$", re.IGNORECASE)
+_EV_MOVE = re.compile(r"^(?:move|push|change|reschedule|postpone|shift|bump|transfer) (?:back )?(?P<what>(?:the |my |our )?[\w' &-]+?) (?:to|until|till|for) (?P<when>.+)$", re.IGNORECASE)
 _LONG = re.compile(r"^(?P<a>an? |the )?(?P<len>(?:\d+(?:\.\d+)?|half an?|an?|one)[ -](?:hour|minute|min)s?(?: long)?)\s+(?P<what>.+)$", re.IGNORECASE)
 
 
@@ -186,9 +285,10 @@ def _event(s: str, now: datetime, front: str) -> Op | None:
         m = _LONG.match(when.digits(what))
         if m:
             span, what = when.seconds(m.group("len").replace("-", " ")), m.group("what")
+        what = re.sub(rf"\s+(?:to|on|onto|in|into) {_CAL}\b", "", what, flags=re.IGNORECASE)
         title = _t(re.sub(r"^(?:an? |the |my )(?=(?!call|chat)[\w])", "", what, flags=re.IGNORECASE))
-        if not title or _MORE.search(title) or _ON_PAGE.search(title) or re.match(r"^(?:posts?|tweets?|messages?|e-?mails?|sends?|uploads?|deliver\w*|pick-?ups?|it|this|that)\b", title, re.IGNORECASE):
-            return None  # "schedule a post": something else's schedule
+        if not title or _MORE.search(title) or _ON_PAGE.search(title) or _POSTS.match(title):
+            return None
         end = w.end or (w.at.fromtimestamp(w.at.timestamp() + span) if span and w.timed else None)
         return Op("event.add", {"title": title, "start": w.iso, **({"end": end.strftime("%Y-%m-%dT%H:%M")} if end else {})})
     m = _EV_MOVE.match(s)
@@ -218,7 +318,7 @@ def _note(s: str, now: datetime, front: str) -> Op | None:
     return Op("note.add", {"text": text})
 
 
-_MAIL = re.compile(r"^(?:draft|start|write|compose|begin|create|make|new)(?: me)?(?: an?| up an?)?(?: new)? (?:e-?mail|mail)(?: draft)?\b[\s,:]*(?:to |for )(?P<to>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)[\s,:]*(?P<rest>.*)$", re.IGNORECASE)
+_MAIL = re.compile(r"^(?:draft|start|write|compose|begin|create|make|new|prepare)(?: me)?(?: up)?(?: an?)?(?: new)?(?: draft)? (?:e-?mail|mail|message|note)(?: draft(?:ed)?)?\b[\s,:]*(?:addressed |to send |to be sent )?(?:to |for )(?P<to>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)[\s,:]*(?P<rest>.*)$", re.IGNORECASE)
 
 
 def _mail(s: str, now: datetime, front: str) -> Op | None:
@@ -232,7 +332,7 @@ def _mail(s: str, now: datetime, front: str) -> Op | None:
     body = re.search(r"(?:^|[\s,]+(?:and )?)(?:saying|that says|which says|and say|telling (?:him|her|them)|body)\b[\s,:]*(?P<b>.+)$", rest, re.IGNORECASE)
     if body:
         out["body"], rest = _t(body.group("b")), rest[: body.start()]
-    subject = re.search(r"(?:^|\b)(?:with (?:the )?subject(?: line)?|subject(?: line)?|about|regarding|re)\b[\s,:]*(?P<s>.+)$", rest.strip(" ,"), re.IGNORECASE)
+    subject = re.search(r"(?:^|\b)(?:with (?:the )?subject(?: line)?|subject(?: line)?|about|regarding|concerning|on|re)\b[\s,:]*(?P<s>.+)$", rest.strip(" ,"), re.IGNORECASE)
     if subject:
         out["subject"], rest = _t(subject.group("s")), rest.strip(" ,")[: subject.start()]
     return Op("mail.draft", out) if not rest.strip(" ,") else None
@@ -410,7 +510,7 @@ def _file_op(s: str, now: datetime, front: str) -> Op | None:
     m = re.match(r"^(?:make|create|add|new|start)(?: me)?(?: an?| another)?(?: new)? folder\b\s*(?P<rest>.*)$", s, re.IGNORECASE)
     if m:
         rest, where = m.group("rest"), ""
-        f = re.match(r"^(?:in|on|inside) (?:my |the )?(desktop|documents|downloads|pictures|music|movies)(?: folder)?\b\s*(.*)$", rest, re.IGNORECASE)
+        f = re.match(r"^(?:in|on|inside|onto|to|into) (?:my |the )?(desktop|documents|downloads|pictures|music|movies)(?: folder)?\b\s*(.*)$", rest, re.IGNORECASE)
         if f:
             where, rest = FOLDERS[f.group(1).lower()], f.group(2)
         else:
@@ -426,7 +526,7 @@ def _file_op(s: str, now: datetime, front: str) -> Op | None:
     m = re.match(r"^(?:duplicate|make a (?:copy|duplicate) of|copy) (?P<a>.+)$", s, re.IGNORECASE)
     if m and _filish(s, front):
         a, to = m.group("a"), ""
-        t = re.search(r"\s+(?:to|into|onto|in) (?:my |the )?(?P<to>[\w' -]+?)(?: folder)?$", a, re.IGNORECASE)
+        t = re.search(r"\s+(?:to|into|onto|in|on) (?:my |the )?(?P<to>[\w' -]+?)(?: folder)?$", a, re.IGNORECASE)
         if t:
             a, to = a[: t.start()], FOLDERS.get(t.group("to").lower(), t.group("to"))
         a = _what(a)
@@ -449,7 +549,7 @@ def _file_op(s: str, now: datetime, front: str) -> Op | None:
             return None
         kind = KINDS.get(k, KINDS.get(k.rstrip("s"), ""))
         return Op("file.open", {"what": "latest", **({"kind": kind} if kind else {}), **({"folder": folder} if folder else {})})
-    m = re.match(r"^(?:find|locate|look for|search for|where(?:'s| is| did i (?:put|save)| are)|show me) (?P<a>.+)$", s, re.IGNORECASE)
+    m = re.match(r"^(?:find(?: me)?|locate|look for|search for|where(?:'s| is| did i (?:put|save)| are)|show me) (?P<a>.+)$", s, re.IGNORECASE)
     if m and not re.search(r"\b(?:online|on the web|on google|flights?|near me|button|setting|video|videos|recipe|website)\b", s, re.IGNORECASE):
         a, where = _place(m.group("a"))
         k = re.match(rf"^(?:the |my |a |that |all (?:my |the )?)?(?P<k>{'|'.join(KINDS)}|file|files) (?:about|called|named|with|on|for|of|from)\s+(?P<n>.+)$", a, re.IGNORECASE)
@@ -690,54 +790,183 @@ def _id() -> str:
 
 
 # ------------------------------------------------------------------ words that do not come apart
-_KIND = [("reminder.add", r"\b(?:remind(?:er)?|don't let me forget)\b", ("title", "when")), ("event.add", r"\b(?:calendar|appointment|schedule)\b", ("title", "when")), ("note.add", r"\b(?:note|jot|write (?:this|that) down)\b", ("text",)),
-         ("file.rename", r"\brename\b", ("what", "to")), ("file.move", r"\b(?:move|put)\b.*\b(?:folder|desktop|documents|downloads)\b", ("what", "to")), ("mail.draft", r"\b(?:draft|e-?mail)\b.*@", ("to", "subject", "body"))]
-FILL_PROMPT = """You copy facts out of what a user said to their Mac. Answer with one JSON object and nothing else.
-Fields you may be asked for: title (what it is about, in the user's own words, without the time), when (the words about the day and time, exactly as said, "" if none), text (what to write down), what (the file they mean), to (the new name, the folder, or the e-mail address), subject, body.
-Copy words, never make any up. If the user asks a question, wants something explained, or asks for more than one thing, answer {"none": true}."""
 
 
-def unclear(text: str) -> tuple[str, tuple[str, ...]] | None:
-    """Words that name a direct action whose parts parse() could not tell apart: its name and the fields to ask the model for. None
-    for questions, and for anything about a page. Calls: intent.is_order."""
-    t = clean(text)
-    if not is_order(t) and not re.match(r"^(?:don't let me|i need|i have to|reminder)\b", t, re.IGNORECASE) or _ASKS.match(t) or _ON_PAGE.search(t) or _MORE.search(t) or len(t.split()) > 40:
+_WRITES = (_undo, _reminder, _event, _note, _mail)  # they keep the user's words, so those come first as they were said
+_DOES = (_timer, _volume, _switches, _media, _screenshot, _tab, _window, _file, _app)
+
+
+@dataclass(frozen=True)
+class Kind:
+    """One kind of command for the model to take apart. names: the words that name it. ask: the fields, each with what to put there. op: from
+    the checked fields to the action, None when they do not make one. Calls: nothing."""
+
+    names: str
+    ask: dict[str, str]
+    op: Any
+    all_of_it: bool = False  # nothing is copied, only chosen: then every word has to belong to the command (_strangers)
+
+
+def _one_of(**words: str) -> tuple[str, dict[str, str]]:
+    """A field with fixed answers, and the words that have to have been said for each: the model chooses, the words decide."""
+    return "one of: " + ", ".join(k.replace("_", " ") for k in words), {k.replace("_", " "): v for k, v in words.items()}
+
+
+_UP, _DOWN = r"\b(?:up|raise|rais\w+|increas\w+|louder|higher|more|boost\w*|bump\w*|crank\w*)\b", r"\b(?:down|lower\w*|decreas\w+|reduc\w+|quieter|softer|less|drop\w*)\b"
+_OFF, _ON = r"\b(?:off|disabl\w+|disconnect\w*|kill|cut|stop)\b", r"\b(?:on|back|enabl\w+|reconnect\w*|connect)\b"
+CHOICES = {
+    "volume": _one_of(up=_UP, down=_DOWN, set=r"\d|percent|half|max\w*|full", mute=r"\b(?:mut\w+|silen\w+|quiet|sound off|shut)\b", unmute=r"\b(?:unmut\w+|un-mut\w+|sound (?:back )?on|silenced?)\b"),
+    "media": _one_of(pause=r"\b(?:paus\w+|stop\w*|halt|quiet)\b", play=r"\b(?:play\w*|resum\w+|continu\w+|start\w*|unpaus\w+)\b", next=r"\b(?:next|skip\w*)\b", previous=r"\b(?:previous|last|back|before)\b"),
+    "timer": _one_of(start=r"\d|\b(?:minute|second|hour)s?\b", cancel=r"\b(?:cancel\w*|stop\w*|kill\w*|end|off|clear|delete|knock|turn)\b"),
+    "of": _one_of(window=r"\b(?:window|app)\b", screen=r""),
+    "window": _one_of(left=r"\bleft\b", right=r"\bright\b", top=r"\btop\b", bottom=r"\bbottom\b", fill=r"\b(?:maximi\w+|fill|big\w*|whole)\b", fullscreen=r"\bfull ?-?screen\b", minimise=r"\b(?:minimi\w+|dock|hide)\b", close=r"\b(?:clos\w+|shut)\b",
+                      centre=r"\b(?:cent\w+|middle)\b", next_display=r"\b(?:other|second|next) (?:screen|monitor|display)\b"),
+    "tab": _one_of(new=r"\b(?:new|another|fresh|blank|empty)\b", close=r"\b(?:clos\w+|shut\w*|kill|rid)\b", reopen=r"\b(?:reopen|re-open|again|back|restore)\b", next=r"\bnext\b", previous=r"\b(?:previous|left|before|last)\b"),
+    "mode": _one_of(dark=r"\bdark\b", light=r"\blight\b"), "wifi": _one_of(on=_ON, off=_OFF),
+}
+_TITLE = "what it is about, in the user's own words, without the time"
+_WHEN = 'the words about the day and time, exactly as said, "" if none'
+
+
+def _volume_of(a: dict) -> Op | None:
+    """Calls: when.digits."""
+    n = re.search(r"\d{1,3}", when.digits(a.get("percent", "").lower()))
+    if n and int(n.group(0)) <= 100:
+        return Op("volume", {"to": int(n.group(0))})
+    return {"mute": Op("volume", {"mute": True}), "unmute": Op("volume", {"mute": False}), "up": Op("volume", {"by": "+"}), "down": Op("volume", {"by": "-"})}.get(a.get("volume", ""))
+
+
+def _timer_of(a: dict) -> Op | None:
+    """Calls: when.seconds."""
+    n = when.seconds(a.get("length", ""))
+    return Op("timer", {"cancel": True}) if a.get("timer") == "cancel" else Op("timer", {"seconds": int(n)}) if n else None
+
+
+def _copied(op: str, *need: str) -> Any:
+    """An action whose fields are the ones asked for; `need` must be there. Calls: nothing."""
+    return lambda a: Op(op, {k: v for k, v in a.items() if v}) if all(a.get(k) for k in need) else None
+
+
+def _folder_of(a: dict) -> Op | None:
+    return Op("file.folder", {"name": a["name"], **({"folder": FOLDERS[a["folder"].lower()]} if a.get("folder", "").lower() in FOLDERS else {})}) if a.get("name") else None
+
+
+def _file_to(op: str) -> Any:
+    """Moving and copying: the place as the Mac calls it. Calls: _what."""
+    def make(a: dict) -> Op | None:
+        what, to = _what(a.get("what", "")), re.sub(r"^(?:the |my )+| (?:folder|directory)$", "", a.get("to", ""), flags=re.IGNORECASE)
+        return Op(op, {"what": what, "to": FOLDERS.get(to.lower(), to)}) if what and to else None
+    return make
+
+
+def _files(op: str) -> Any:
+    return lambda a: Op(op, {"what": what}) if (what := _what(a.get("what", ""))) else None
+
+
+_FILE = "the file they mean, as they called it"
+KINDS_OF = {
+    "reminder.done": Kind(r"\b(?:reminders?|to-?dos?)\b.*\b(?:done|complete\w*|finished|off)\b|\b(?:done|complete\w*|finished|off)\b.*\b(?:reminders?|to-?dos?)\b", {"title": "the reminder that is done, in the user's own words"}, _copied("reminder.done", "title")),
+    "reminder.move": Kind(r"^(?!.*\b(?:an?|another) (?:reminder|notification|alert)\b)(?:.*\b(?:mov\w+|chang\w+|reschedul\w+|push\w*|postpon\w+|reposition|shift\w*|set it)\b.*\breminder\b.*\b(?:to|for|until)\b|.*\breminder\b.*\b(?:mov\w+|chang\w+|set it|push it) )", {"title": "which reminder, in the user's own words, without the new time", "when": "the new day and time, exactly as said"},
+                          _copied("reminder.move", "title", "due")),
+    "reminder.add": Kind(r"^(?!.*\bremind me (?:what|how|why|who|where|when|which|if|of)\b).*\b(?:remind(?:er|ed)?|don't let me forget|notification|alert)\b", {"title": _TITLE, "when": _WHEN}, _copied("reminder.add", "title")),
+    "event.move": Kind(r"\b(?:mov\w+|chang\w+|reschedul\w+|push\w*|postpon\w+|transfer|shift\w*|updat\w+)\b.*\b(?:appointment|meeting|event|call|lunch|dinner)\b.*\b(?:to|for|until)\b", {"title": "which event, in the user's own words, without the new time", "when": "the new day and time, exactly as said"},
+                       _copied("event.move", "title", "start")),
+    "event.add": Kind(r"\b(?:calendar|appointment|schedule)\b", {"title": _TITLE, "when": _WHEN}, _copied("event.add", "title", "start")),
+    "mail.draft": Kind(r"^(?!send\b).*\b(?:draft\w*|e-?mail|mail|message|note)\b.*@", {"to": "the e-mail address", "subject": 'what it is about, "" if not said', "body": 'what it should say, "" if not said'}, _copied("mail.draft", "to")),
+    "note.add": Kind(r"\bnote\b.*\b(?:that|say\w*|stat\w+|indicat\w+|read\w*|with)\b|\b(?:jot|write) (?:this |that |an? note )?(?:down|stating|saying)\b", {"text": "what to write down"}, _copied("note.add", "text")),
+    "file.rename": Kind(r"\brenam\w+\b|\bchange .+\.\w{2,5} to\b", {"what": _FILE, "to": "the new name"}, _copied("file.rename", "what", "to")),
+    "file.trash": Kind(r"\b(?:trash\w*|bin)\b|\b(?:delet\w+|toss\w*|throw\w*)\b.*\.\w{2,5}\b", {"what": _FILE}, _files("file.trash")),
+    "file.copy": Kind(r"\b(?:cop(?:y|ies|ying)|duplicat\w+)\b.*(?:\.\w{2,5}\b|\bfile\b)", {"what": _FILE, "to": 'the folder it goes to, "" if not said'}, lambda a: _file_to("file.copy")(a) if a.get("to") else _files("file.copy")(a)),
+    "file.folder": Kind(r"\bfolder\b.*\b(?:call\w*|nam\w+|label\w*|titled)\b|\bnew folder\b", {"name": "the name of the new folder", "folder": 'where: desktop, documents, downloads, or "" if not said'}, _folder_of),
+    "file.move": Kind(r"\b(?:mov\w+|put\w*|plac\w+|transfer\w*)\b.*\b(?:folder|desktop|documents|downloads)\b", {"what": _FILE, "to": "the folder it goes to"}, _file_to("file.move")),
+    "timer": Kind(r"\btimer\b", {"timer": CHOICES["timer"][0], "length": 'how long, exactly as said, "" if not said'}, _timer_of, all_of_it=True),
+    "screenshot": Kind(r"\bscreen ?shot\w*\b", {"of": CHOICES["of"][0]}, lambda a: Op("screenshot", {"what": a.get("of") or "screen"}), all_of_it=True),
+    "wifi": Kind(r"\bwi-?fi\b", {"wifi": CHOICES["wifi"][0]}, lambda a: Op("wifi", {"on": a["wifi"] == "on"}) if a.get("wifi") else None, all_of_it=True),
+    "dark": Kind(r"\b(?:dark|light) (?:mode|theme)\b", {"mode": CHOICES["mode"][0]}, lambda a: Op("dark", {"on": a["mode"] == "dark"}) if a.get("mode") else None, all_of_it=True),
+    "volume": Kind(r"\b(?:volume|sound|audio|mut\w+|unmut\w+|louder|quieter|silenced?)\b", {"volume": CHOICES["volume"][0], "percent": 'the number they said, "" if none'}, _volume_of, all_of_it=True),
+    "tab": Kind(r"\btab\b", {"tab": CHOICES["tab"][0]}, lambda a: Op("tab", {"do": a["tab"]}) if a.get("tab") else None, all_of_it=True),
+    "window": Kind(r"\bwindow\b|\bfull ?-?screen\b", {"window": CHOICES["window"][0]}, lambda a: Op("window", {"do": a["window"]}) if a.get("window") else None, all_of_it=True),
+    "media": Kind(r"\b(?:music|song|track|playing|podcast|playback)\b", {"media": CHOICES["media"][0]}, lambda a: Op("media", {"do": a["media"]}) if a.get("media") else None, all_of_it=True),
+    "app": Kind(r"\b(?:quit\w*|exit\w*|kill\w*|shut\w* down|clos\w+|turn\w* off|stop\w*)\b", {"name": "the app to quit, as they called it"}, lambda a: Op("app", {"do": "quit", "name": a["name"]}) if a.get("name") else None),
+}
+FILL_PROMPT = """Take a short command to a Mac apart. Answer with the JSON object you are shown, filled in.
+Copy the user's words, never make any up; leave out politeness and filler. "one of" means: answer with one of those words.
+If it is a question, or asks for something else or for more, write "none" into the first field."""
+
+
+# After "hey" or "so" these begin a remark, not an order.
+_TALK = re.compile(r"^(?:i|you|he|she|it|we|they|this|that|these|those|there|my|your|the|an?|if|because|no|yes|yeah|not|thanks|explain|describe|summari[sz]e|compare|draw|sketch|help)\b", re.IGNORECASE)
+
+
+_OURS = set("""the a an my this that it its your our to of on in into onto at for from by with me us now again back all way over just exactly level current front whole entire full own be is are was so and
+    open close make put set turn get give take start create place move shift switch go change bring do use have want need let push throw send stick snap hit press play mac computer laptop display screen monitor
+    half side edge corner percent bit little lot much some please one here there browser app window mode theme everything setting settings button want""".split())
+
+
+def _strangers(core: str, kind: Kind) -> list[str]:
+    """Words that are not part of a command that only has choices: "open a new tab for Krillian" is more than a new tab. Calls: nothing."""
+    known = [kind.names, *(rx for f in kind.ask if f in CHOICES for rx in CHOICES[f][1].values() if rx)]
+    if re.search(r"\b(?:this|that|it|them|link|page) (?:in|into|to) (?:an?|the|another) (?:new |other )?(?:tab|window)\b", core, re.IGNORECASE):
+        return ["this"]
+    return [w for w in re.findall(r"[a-z][\w'-]*", re.sub(r"\d+|\b(?:an?|one|two|three|four|five|ten|fifteen|twenty|thirty|half)\b", " ", core.lower())) if w not in _OURS and not when.seconds(f"5 {w}") and not any(re.search(rx, w, re.IGNORECASE) for rx in known)]
+
+
+def unclear(text: str, front: str = "") -> str | None:
+    """Words that name a direct action whose parts parse() could not tell apart: its name in KINDS_OF. None for questions, for anything about
+    a page, for a command with more in it than that, and for words that ask for nothing. Calls: bare, intent.is_order, _strangers, _filish."""
+    core = bare(clean(text))
+    asked = is_order(core) or _BEFORE.match(text.strip()) is not None and _TALK.match(core) is None or re.match(r"^(?:don't let me|i need|i have to|reminder|alert|do a|hit|snap|bump|pick|raise|adjust|mute|unmute|skip|move on|draft|put together|write|minimi[sz]e)\b", core, re.IGNORECASE)
+    if not asked or _ASKS.match(core) or len(core.split()) > 40:
         return None
-    return next(((op, fields) for op, rx, fields in _KIND if re.search(rx, t, re.IGNORECASE)), None)
+    for name, k in KINDS_OF.items():
+        if re.search(k.names, core, re.IGNORECASE):
+            on_page = name not in ("mail.draft", "note.add") and _ON_PAGE.search(core) and not _EXT.search(core)
+            more = _MORE.search(shorter(core)) or k.all_of_it and _strangers(core, k) or name.startswith("file.") and not _filish(core, front)
+            return None if on_page or more else name
+    return None
 
 
-async def fill(text: str, engine, now: datetime | None = None) -> Op | None:
-    """The 9B copies the fields out of the words, and code checks each: its words must have been said, and the time is read by when.py, not
-    by the model. None when anything does not add up; the act loop then does it on the screen. Calls: unclear, engine.complete, when.read."""
+async def fill(text: str, engine, now: datetime | None = None, front: str = "") -> Op | None:
+    """The 9B takes the words apart, and code checks each field: its words must have been said, a choice needs the words that go with it
+    (CHOICES), and the time is read by when.py, not by the model. None when anything does not add up; the act loop then does it on the
+    screen. Calls: unclear, engine.complete, when.read, sure."""
     now = now or datetime.now()
-    kind = unclear(text)
-    if kind is None or engine is None:
+    name = unclear(text, front)
+    if name is None or engine is None:
         return None
     from .llm.engine import ChatMessage, GenParams
 
-    op, fields = kind
+    kind = KINDS_OF[name]
+    first = f'{{"{next(iter(kind.ask))}": "'  # the answer is begun for it: a token written costs as much as nine read
+    shape = "{" + ", ".join(f'"{f}": "<{what}>"' for f, what in kind.ask.items()) + "}"
     try:
-        out = await engine.complete([ChatMessage("system", FILL_PROMPT), ChatMessage("user", f'Fields: {", ".join(fields)}\nThe user said: "{text.strip()}"')],
-                                    GenParams(max_tokens=120, temperature=0.0, timeout_s=4.0))
-        got = json.loads(out[out.index("{"): out.rindex("}") + 1])
+        out = first + await engine.complete([ChatMessage("system", FILL_PROMPT), ChatMessage("user", f'{shape}\nThe user said: "{bare(clean(text))}"')],
+                                            GenParams(max_tokens=100, temperature=0.0, timeout_s=8.0, answer_prefix=first))
+        got = json.loads(out[: out.index("}") + 1])
     except Exception:  # noqa: BLE001  (no answer in time, or no JSON: the screen way still works)
         return None
-    if not isinstance(got, dict) or got.get("none"):
+    if not isinstance(got, dict) or str(got.get(next(iter(kind.ask)))).strip(" .").lower() == "none":
         return None
-    spoken = set(re.findall(r"\w+", text.lower()))
-    args: dict[str, Any] = {}
-    for f in fields:
-        v = got.get(f)
-        if not isinstance(v, str) or not v.strip():
+    spoken, args = set(re.findall(r"\w+", when.digits(text.lower()))) | set(re.findall(r"\w+", text.lower())), {}
+    for f in kind.ask:
+        v = str(got.get(f) or "").strip(" .,")
+        if not v:
             continue
-        if not set(re.findall(r"\w+", v.lower())) <= spoken:  # words nobody said
+        if f in CHOICES:
+            v = v.lower().replace("_", " ")
+            v = v if v in CHOICES[f][1] else next((c for c in CHOICES[f][1] if re.search(rf"\b{c}\b", v)), v)  # "left half" is left
+            if v not in CHOICES[f][1] or not re.search(CHOICES[f][1][v], text, re.IGNORECASE):
+                return None
+        elif not set(re.findall(r"\w+", v.lower())) <= spoken:  # words nobody said
             return None
-        args[f] = v.strip(" .,")
-    if "when" in fields:
+        args[f] = v
+    if "when" in kind.ask:
         said_when = args.pop("when", "")
-        w = when.read(said_when, now) if said_when else None
-        if said_when and w is None or op == "event.add" and w is None:
+        w = (when.read(said_when, now) or when.read(f"in {said_when}", now)) if said_when else None  # "30 minutes"
+        if said_when and w is None:
             return None
-        args["start" if op == "event.add" else "due"] = w.iso if w else ""
-    need = {"reminder.add": ("title",), "event.add": ("title",), "note.add": ("text",), "file.rename": ("what", "to"), "file.move": ("what", "to"), "mail.draft": ("to",)}[op]
-    return Op(op, args) if all(args.get(k) for k in need) else None
+        args["start" if name.startswith("event.") else "due"] = w.iso if w else ""
+    op = kind.op(args)
+    if op is not None and op.op == "reminder.add":
+        op.args.setdefault("due", "")
+    return op if op is not None and sure(op, by_model=True) else None

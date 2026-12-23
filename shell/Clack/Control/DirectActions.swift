@@ -358,7 +358,7 @@ actor DirectActions {
         p.arguments = ["-"]
         (p.standardInput, p.standardOutput, p.standardError) = (input, out, err)
         try p.run()
-        input.fileHandleForWriting.write(Data(source.utf8))
+        try input.fileHandleForWriting.write(contentsOf: Data(source.utf8))
         try? input.fileHandleForWriting.close()
         let killer = Task { try await Task.sleep(nanoseconds: UInt64(timeout * 1e9)); p.terminate() }
         defer { killer.cancel() }
