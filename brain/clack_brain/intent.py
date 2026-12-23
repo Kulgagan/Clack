@@ -1,7 +1,7 @@
 """What the words ask for, before any model runs: an order to do something, or a question?
 
 Doing is the default (route): only a question, a request to explain or draw, a draft, or chat is talked about. When the
-words do not settle it, the small model does, in about 0.1 s. It used to be the other way round, and anything not worded
+words do not settle it, the talk model does, in about 0.3 s. It used to be the other way round, and anything not worded
 as a plain order ("No, I want you to...", "Cleck, we're in Chrome. Open a tab for...") was explained instead of done.
 
 An order goes to the act loop (act.py), which really does it. Everything else is answered by the talk model,
@@ -195,11 +195,13 @@ TALK: they ask something, want something explained or are unsure what it means, 
 "this window is in the way" DO
 "I'm not sure what this chart shows" TALK
 "my downloads please" DO
+"no, the other one" DO
+"go for it" DO
 "I like short answers" TALK"""
 
 
 async def route(text: str, engine=None) -> str:
-    """Do it, or talk about it? The words when they are clear; otherwise the small model says (about 0.1 to 0.2 s).
+    """Do it, or talk about it? The words when they are clear; otherwise the talk model says (about 0.3 s; the 2B took 0.1 s, but had to be in memory all day for it).
     If it cannot answer in time, anything that is not a question is done. Calls: quick_route, engine.complete."""
     sure = quick_route(text)
     if sure or engine is None:
@@ -208,7 +210,7 @@ async def route(text: str, engine=None) -> str:
 
     try:
         out = await engine.complete([ChatMessage("system", ROUTE_PROMPT), ChatMessage("user", f'"{text.strip()}"')],
-                                    GenParams(max_tokens=3, temperature=0.0, timeout_s=1.5))
+                                    GenParams(max_tokens=3, temperature=0.0, timeout_s=2.5))
     except Exception:  # noqa: BLE001  (a timeout, or no model: the user asked for doing over explaining)
         return "do"
     return "talk" if "TALK" in out.upper() else "do"

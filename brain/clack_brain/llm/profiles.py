@@ -45,6 +45,7 @@ class ModelSpec:
     coord_format: str = "norm1000"
     image_multiple: int = 32
     max_image_side: int = 1280
+    vision: bool = True              # false: only text is ever given to it, so its image half is not loaded
     context: int = 16384
     sampling: dict[str, Any] = field(default_factory=dict)
     raw: dict[str, Any] = field(default_factory=dict)

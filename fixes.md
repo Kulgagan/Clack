@@ -1583,3 +1583,36 @@ then did them all again (typed the e-mail twice, spoiled a right sum). The list 
 
 **Limits**
 - Not tried in the real app. When the Mac swaps, a step takes 5 times as long.
+
+## 28. Half the memory
+
+*2026-12-22, not committed yet*
+
+**What happened.** Clack took 15 to 17 GB on a 24 GB Mac. `bench/memory_eval.py` (new: the real server, eight turns with a new
+screenshot each) showed 19.3 GB. 7.8 GB of that was memory MLX had freed and kept: its limit is 24 GB by default.
+
+| | Before | After |
+|---|---|---|
+| After loading | 12.2 GB | 8.1 GB |
+| In use (median over 8 turns) | 19.2 GB | 8.9 GB |
+| Highest | 19.3 GB | 9.9 GB |
+| Release to first audio | 4.4 s | 4.0 s |
+| Reply speed | 11.9 tokens/s | 13.3 tokens/s |
+
+**What changed**
+- **Freed GPU memory is capped** at 0.3 GB (`gpu_memory.py`).
+- **Speech recognition at 8 bits**: the same text on 24 of 24 clips, 0.8 instead of 1.3 GB, 101 instead of 144 ms.
+- **The 2B is loaded when you start to dictate** (0.9 to 1.5 s, while you speak) and dropped after 5 minutes without dictation, and its
+  image half (0.66 GB) is never loaded. "Do it or talk about it?" is now asked of the 9B: 69 of 69 phrases, 0.3 s instead of 0.1 s.
+- **The voice is computed in stages** (`tts/kokoro.py`): a long sentence needs 0.7 instead of 1.8 GB for a moment.
+- **No PyTorch** (`pyproject.toml`): it only came along with a spaCy add-on that is not used. 0.4 GB of memory, 0.7 GB of disk.
+- **Unloading a model frees it.** `MLXEngine.unload` kept a second reference, so nothing was given back.
+- Smaller: the second copy of the prompt's start is read from disk when needed; 2 instead of 6 screenshots' pixels are kept.
+
+**Tried and dropped**
+- The 9B's image half at 8 bits: 0.3 GB less, but slower, and parts of a screenshot came out quite different (cosine down to 0.57).
+- Speech recognition at 4 bits: 5 of 24 clips changed.
+
+**Checked.** All tests; `act_eval` 27 of 29 as before; dictation word errors as before (0.9 to 1.9% with either version).
+
+**Limits.** Measured on the 24 GB Mac with a simulated shell, not on a 16 GB one. The Swift app's own memory is not in these numbers.

@@ -1,5 +1,6 @@
 """Startup progress: the steps, the summary line, download progress from the cache, and the load order."""
 
+import asyncio
 import errno
 import json
 import time
@@ -318,7 +319,7 @@ async def test_a_missing_llm_folder_downloads_from_its_repo(tmp_path, monkeypatc
     await mm.load_all()
 
     assert fetched == [("org/Big-4bit", runtime.LLM_FILES)]  # the small one is on disk: no download
-    assert made == {"small": str(local), "big": str(tmp_path / "snapshots" / "org/Big-4bit")}
+    assert made == {"big": str(tmp_path / "snapshots" / "org/Big-4bit")}
     assert cfg.models["big"].path == str(tmp_path / "missing")  # the shared spec is left alone
     details = {s["id"]: s["detail"] for s in snapshots[0]["steps"]}
     assert details["big"] == "Big-4bit" and details["small"] == "Small-local"
@@ -364,3 +365,31 @@ async def test_space_check_refuses_downloads_that_will_not_fit(tmp_path, monkeyp
     monkeypatch.setattr(runtime.hub, "missing_bytes", lambda repo, files: None)
     monkeypatch.setattr(sysinfo, "free_disk_bytes", lambda path: 1)
     await mm._check_space()  # sizes unknown (offline): the download itself will say what is wrong
+
+
+async def test_the_dictation_model_is_only_in_memory_while_used(tmp_path, monkeypatch):
+    made, dropped = [], []
+
+    class FakeEngine:
+        def __init__(self, key):
+            self.key = key
+
+        async def load(self):
+            made.append(self.key)
+
+        async def unload(self):
+            dropped.append(self.key)
+
+    monkeypatch.setattr(runtime, "make_engine", lambda spec, worker: FakeEngine(spec.key))
+    monkeypatch.setattr(runtime, "SMALL_IDLE_S", 0.05)
+    mm = runtime.ModelManager(Settings(tmp_path / "settings.toml"), worker=None, status=_quiet)
+    mm._weights = lambda key, spec: asyncio.sleep(0, "somewhere")
+    small, big = mm.spec("cleanup").key, mm.spec("talk").key
+    await mm._load_model(small)
+    await mm._load_model(big)
+    assert made == [big] and mm.engine("cleanup") is None  # fetched, not loaded
+    a, b = await asyncio.gather(mm.cleanup_engine(), mm.cleanup_engine())
+    assert a is b and made == [big, small]  # two at once load it once
+    await asyncio.sleep(0.15)
+    assert dropped == [small] and mm.engine("cleanup") is None and mm.engine("talk") is not None
+    assert (await mm.cleanup_engine()).key == small and made == [big, small, small]

@@ -1,5 +1,5 @@
 # Clack's models, by role: one main model (the 9B) for everything it says, sees and does, and the 2B for
-# cleaning up dictation. Speech to text and the voice are fixed in stt/parakeet.py and tts/kokoro.py.
+# cleaning up dictation, in memory only while you dictate (runtime.py). Speech to text and the voice are fixed in stt/parakeet.py and tts/kokoro.py.
 # Values marked "Phase 0" were measured on this machine; see docs/reports/phase-0.md.
 
 [profiles.balanced]
@@ -23,5 +23,6 @@ talk_presence_penalty = 0.5          # Phase 2 eval: 0.5 beats 1.5 (78% vs 72% g
 engine = "mlx"
 path = "~/models/Qwen3.5-2B-mlx-4bit"
 repo = "mlx-community/Qwen3.5-2B-4bit"
+vision = false                       # never sees an image: 0.66 GB of its 1.7 GB is not loaded
 context = 4096
 sampling = { temperature = 0.2, top_p = 0.8, top_k = 20, presence_penalty = 0.0 }

@@ -19,11 +19,40 @@ from typing import Any
 
 import numpy as np
 
+from .. import gpu_memory
 from .base import Runner, default_runner
 
 log = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "mlx-community/Kokoro-82M-bf16"
+
+
+def _in_stages() -> None:
+    """Make the vocoder compute its parts one after the other. mlx_audio queues all of them at once, and speaking one long
+    sentence took 1.8 GB for half a second; this way 0.7 GB, about 40 ms later, and the same sound (differences under 1e-7).
+    Calls: mlx_audio's istftnet classes (wraps them once), mlx.core.eval. Needs: nothing; does nothing if they were renamed."""
+    import mlx.core as mx
+
+    try:
+        from mlx_audio.tts.models.kokoro import istftnet
+
+        parts = [istftnet.AdaINResBlock1, istftnet.ConvWeighted]
+    except (ImportError, AttributeError):
+        log.warning("mlx_audio's vocoder changed; long sentences take more memory")
+        return
+    for cls in parts:
+        whole = cls.__call__
+        if getattr(whole, "in_stages", False):
+            continue
+
+        def staged(self, *a, whole=whole, **kw):
+            """The part as it was, computed now. Calls: the original __call__."""
+            out = whole(self, *a, **kw)
+            mx.eval(out)
+            return out
+
+        staged.in_stages = True
+        cls.__call__ = staged
 
 
 class KokoroTTS:
@@ -73,6 +102,8 @@ class KokoroTTS:
             """Blocking load + warm-up, run on the MLX worker. Calls: load_model, _synth_sync."""
             from mlx_audio.tts.utils import load_model
 
+            gpu_memory.limit()
+            _in_stages()
             t = time.monotonic()
             self.model = load_model(self.model_id)
             self.sample_rate = int(getattr(self.model, "sample_rate", 24000))

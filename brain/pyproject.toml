@@ -41,5 +41,10 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 
+[tool.uv]
+# Everything runs on MLX. PyTorch (about 600 MB on disk, 0.3 GB of memory) only came along for spaCy's transformer models, which are not used:
+# never install either.
+override-dependencies = ["torch; sys_platform == 'never'", "spacy-curated-transformers; sys_platform == 'never'"]
+
 [tool.uv.sources]
 en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }

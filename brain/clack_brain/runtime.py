@@ -21,9 +21,10 @@ import asyncio
 import dataclasses
 import logging
 import os
+import time
 from typing import Any, Awaitable, Callable
 
-from . import hub, sysinfo
+from . import gpu_memory, hub, sysinfo
 from .llm.factory import make_engine
 from .llm.profiles import ModelsConfig, ModelSpec, load_models_config, sampling_for_role
 from .mlx_worker import PRIO_AUDIO, MLXWorker
@@ -39,6 +40,7 @@ log = logging.getLogger(__name__)
 StatusFn = Callable[[str, str | None], Awaitable[None]]
 
 LLM_FILES = ["*.json", "*.safetensors", "*.jinja", "*.txt", "*.model"]  # what mlx_lm / mlx_vlm read from a repo
+SMALL_IDLE_S = 300.0  # the dictation model leaves memory this long after the last dictation
 SPACE_MARGIN = 1024**3  # keep 1 GB free beyond the downloads themselves
 
 
@@ -100,6 +102,10 @@ class ModelManager:
         self.loading: str | None = None
         self.progress = StartupProgress(on_progress)
         self._lock = asyncio.Lock()
+        self._small_lock = asyncio.Lock()
+        self._small_used = 0.0
+        self._on_disk: set[str] = set()  # fetched, and loaded only when needed
+        self._small_timer: asyncio.Task | None = None
         self.prefix_dir = None  # server.Brain sets <app support>/cache: MLX engines keep the prompt's start there
 
     # ------------------------------------------------------------ queries
@@ -116,6 +122,36 @@ class ModelManager:
         Calls: spec. Needs: load_all to have loaded it.
         """
         return self.engines.get(self.spec(role).key)
+
+    def _on_demand(self, key: str) -> bool:
+        """The dictation model, when nothing else uses it: 1 GB that most of the time does nothing. Calls: spec."""
+        return key == self.spec("cleanup").key and all(self.spec(r).key != key for r in ("talk", "scene3d", "summary"))
+
+    async def cleanup_engine(self):
+        """The dictation model, loaded now if it is not in memory (about 1.5 s: dictation asks for it as you start
+        to speak), and dropped again SMALL_IDLE_S after the last use. None if it cannot be loaded: the words then go in as heard.
+        Calls: _load_engine, _drop_when_idle. Needs: its weights on disk (load_all fetched them)."""
+        key = self.spec("cleanup").key
+        self._small_used = time.monotonic()
+        async with self._small_lock:
+            if key not in self.engines:
+                try:
+                    await self._load_engine(key)
+                except Exception:  # noqa: BLE001
+                    log.exception("could not load %s", key)
+                    return None
+        if self._on_demand(key) and (self._small_timer is None or self._small_timer.done()):
+            self._small_timer = asyncio.create_task(self._drop_when_idle(key))
+        return self.engines.get(key)
+
+    async def _drop_when_idle(self, key: str) -> None:
+        """Wait until the model has not been used for SMALL_IDLE_S, then unload it. Calls: _unload_model."""
+        while (left := self._small_used + SMALL_IDLE_S - time.monotonic()) > 0:
+            await asyncio.sleep(left)
+        async with self._small_lock:
+            if time.monotonic() - self._small_used >= SMALL_IDLE_S:
+                await self._unload_model(key)
+                log.info("model %s unloaded, not used for a while", key)
 
     def sampling(self, role: str) -> dict:
         """Sampling for `role`, with the talk.presence_penalty setting applied if present.
@@ -170,7 +206,7 @@ class ModelManager:
                 detail = spec.repo.split("/")[-1]
             else:
                 detail = os.path.basename(os.path.expanduser(spec.path)) if spec.path else key
-            steps.append(Step(key, label, detail, "ready" if key in self.engines else "waiting"))
+            steps.append(Step(key, label, detail, "ready" if key in self.engines or key in self._on_disk else "waiting"))
         steps.append(Step("warmup", "Warm-up", "First conversation"))
         return steps
 
@@ -323,22 +359,32 @@ class ModelManager:
     async def _load_model(self, key: str) -> None:
         """Create and load one LLM engine (no-op if already loaded), moving its step along.
 
-        Calls: _weights (downloads missing weights), llm.factory.make_engine, engine.load, _step.
+        The dictation model is only fetched (_on_demand). Calls: _weights (downloads missing weights), _load_engine, _step.
         Needs: the model's [models.<key>] entry in models.toml.
         """
         if key in self.engines:
             return
-        spec = self.cfg.models[key]
         self.loading = key
-        path = await self._weights(key, spec)
+        path = await self._weights(key, self.cfg.models[key])
+        if self._on_demand(key):  # on disk is enough (cleanup_engine)
+            self.loading = None
+            self._on_disk.add(key)
+            await self._step(key, "ready")
+            return
         await self._step(key, "loading")
+        await self._load_engine(key, path)
+        self.loading = None
+        await self._step(key, "ready")
+
+    async def _load_engine(self, key: str, path: str | None = None) -> None:
+        """Create one LLM engine and read its weights into memory. Calls: _weights, llm.factory.make_engine, engine.load."""
+        spec = self.cfg.models[key]
+        path = path or await self._weights(key, spec)
         eng = make_engine(spec if path == spec.path else dataclasses.replace(spec, path=path), self.worker)
         if hasattr(eng, "prefix_dir") and self.prefix_dir is not None:
             eng.prefix_dir = self.prefix_dir  # keeps the system prompt's prefilled start between launches
         await eng.load()
         self.engines[key] = eng
-        self.loading = None
-        await self._step(key, "ready")
         log.info("model %s ready", key)
 
     async def _unload_model(self, key: str) -> None:

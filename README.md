@@ -116,7 +116,8 @@ free, local, and private.
 | Speaking | [Kokoro-82M](https://huggingface.co/mlx-community/Kokoro-82M-bf16) | 0.4 GB |
 
 All four run on the Apple GPU through Apple's [MLX](https://github.com/ml-explore/mlx)
-framework, and together they use about 10 to 12 GB of memory. The app itself is native Swift,
+framework, and the brain that runs them uses about 9 GB of memory while you work with it (just under 10 GB at its highest).
+The dictation model is only in memory while you dictate (1 GB more). The app itself is native Swift,
 and the "brain" that runs the models is Python. Clack sets all of it up on its own, so you
 don't need Python, Homebrew or anything else installed.
 
@@ -132,7 +133,7 @@ don't need Python, Homebrew or anything else installed.
 
 Intel Macs, Windows and Linux are not supported: the models run on MLX, which needs Apple
 Silicon. Clack was built and measured on a MacBook Air M3 with 24 GB. On 16 GB it works,
-but it's tight next to a browser and other big apps.
+but it's tight next to a browser and other big apps (the memory figures here are from the 24 GB Mac).
 
 ## Install
 
@@ -375,8 +376,9 @@ at once.
   start instead of redoing it: 0.02 s instead of 10 to 15 s.
 - **One GPU worker with priorities.** All model work goes through a single queue, cut into
   small pieces, so speech recognition and the voice can always jump ahead of a long read.
-- **One main model.** The whole set fits in about 10 to 12 GB of the
-  18 GB macOS lets the GPU use on a 24 GB Mac, which leaves room for your apps.
+- **Small in memory.** About 9 GB in use, down from 19: freed GPU memory is given back instead of kept, speech
+  recognition runs at 8 bits with the same words, the voice is computed in stages, the dictation model comes and goes, and
+  PyTorch is not installed. `bench/memory_eval.py` measures it.
 
 | Measured on a MacBook Air M3, 24 GB | Result |
 |---|---|

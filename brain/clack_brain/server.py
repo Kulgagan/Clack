@@ -29,13 +29,14 @@ from typing import Any
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
-from . import __version__, hub
+from . import __version__, gpu_memory, hub, intent
 from . import protocol as P
 from .actions import ShellRequests
 from .diagram.manager import DiagramManager
 from .dictation.flow import DictationFlow
 from .dictation.vocab import Dictionary
 from .home_api import mount as mount_home
+from .llm.engine import ChatMessage
 from .memory.store import MemoryStore
 from .memory.summarize import DailySummarizer
 from .mlx_worker import default_worker
@@ -114,6 +115,8 @@ class Brain:
                 await self.models.load_all()
                 await self.turns.ensure_conversation()
                 await self.turns.ensure_act()
+                await self.models.engine("talk").prewarm(ChatMessage("system", intent.ROUTE_PROMPT))
+                await self.worker.run(gpu_memory.trim)
                 await self.models.progress.finish()
                 await self._status("idle", None)
                 return

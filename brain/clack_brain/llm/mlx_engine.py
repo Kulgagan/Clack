@@ -45,6 +45,7 @@ from typing import Any, AsyncIterator
 
 import numpy as np
 
+from .. import gpu_memory
 from ..mlx_worker import PRIO_BACKGROUND, PRIO_PREFILL, PRIO_TALK, MLXWorker, default_worker
 from . import prompt_cache
 from .engine import (
@@ -203,6 +204,7 @@ class MLXEngine:
         prefill_chunk: int = 128,
         max_checkpoints: int = 6,
         context: int = 16384,
+        vision: bool = True,
     ) -> None:
         """Store settings; nothing is loaded until `load`.
 
@@ -215,9 +217,11 @@ class MLXEngine:
         self.prefill_chunk = prefill_chunk
         self.max_checkpoints = max_checkpoints
         self.context = context
+        self.vision = vision  # False: the image half is dropped before it is read from disk
         self.model = None
         self.processor = None
         self.tokenizer = None
+        self.lm = None
         self._vision_cache: OrderedDict[str, Any] = OrderedDict()
         self._vision_split = False  # the vision tower runs in pieces (set at load by _vision_split_check)
         self._image_info: OrderedDict[str, tuple[Any, tuple[int, int, int]]] = OrderedDict()
@@ -239,11 +243,16 @@ class MLXEngine:
         """
         import os
 
+        import mlx.core as mx
         from mlx_vlm import load
 
+        gpu_memory.limit()
         t = time.monotonic()
         path = os.path.expanduser(self.model_path)
-        self.model, self.processor = load(path)
+        self.model, self.processor = load(path, lazy=True)
+        if not self.vision:
+            self.model.pop("vision_tower", None)
+        mx.eval(self.model.parameters())
         self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
         cfg = self.model.config
         self.image_token_id = int(getattr(cfg, "image_token_id", None) or getattr(cfg, "image_token_index"))
@@ -278,7 +287,7 @@ class MLXEngine:
 
         import mlx.core as mx
 
-        self.model = self.processor = self.tokenizer = None
+        self.model = self.processor = self.tokenizer = self.lm = None  # lm is part of the model: it alone kept all of it in memory
         self._vision_split = False
         self._vision_cache.clear()
         self._image_info.clear()
@@ -331,7 +340,7 @@ class MLXEngine:
         )
 
     def _image_inputs(self, img: ImagePart) -> tuple[Any, tuple[int, int, int]]:
-        """Pixel values and (t, h, w) grid for an image, cached for the last 6 images.
+        """Pixel values and (t, h, w) grid for an image, cached for the last 2 images.
 
         Calls: processor.image_processor. Needs: a loaded processor.
         """
@@ -343,7 +352,7 @@ class MLXEngine:
         pv = out["pixel_values"]
         grid = tuple(int(x) for x in np.asarray(out["image_grid_thw"])[0])
         self._image_info[img.key] = (pv, grid)
-        while len(self._image_info) > 6:
+        while len(self._image_info) > 2:  # 16 MB each; read again in about 20 ms if needed
             self._image_info.popitem(last=False)
         return pv, grid
 
@@ -766,7 +775,9 @@ class MLXEngine:
         split = None
         if stable_prefix and l1 and l1[0].role == "system":
             split = await self.worker.run(lambda: self._stable_split(l1, stable_prefix, r), PRIO_PREFILL)
-        if split is not None and "stable" not in self._prefixes and self.prefix_dir is not None:
+        full = self._prefixes.get("full")
+        same = full is not None and r.keys[: len(full.keys)] == full.keys
+        if split is not None and not same and "stable" not in self._prefixes and self.prefix_dir is not None:
             await self.worker.run(lambda: self._load_prefix_file(r.keys[:split]), PRIO_PREFILL)
         st = await self.worker.run(lambda: self._state_from_prefix(r.keys), PRIO_PREFILL)
         conv.private = st
@@ -785,6 +796,8 @@ class MLXEngine:
             conv.last_stats = stats
         if stable is not None and self.prefix_dir is not None:  # written once the conversation is ready, never waited for
             self.worker.submit(lambda: prompt_cache.save(stable, self.prefix_dir, self.model_path), PRIO_BACKGROUND)
+        if self.prefix_dir is not None and "full" in self._prefixes:  # about 0.1 GB: needed only when the memory part changes, and on disk then
+            self._prefixes.pop("stable", None)
         log.info("conversation opened: %d L1 tokens, %d reused, %d prefilled", len(st.keys), reused,
                  stats.prefill_tokens_new)
         return conv

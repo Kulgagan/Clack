@@ -1,4 +1,4 @@
-"""Does Clack do it or talk about it? Every phrase through the real decision (intent.route), with the 2B deciding the
+"""Does Clack do it or talk about it? Every phrase through the real decision (intent.route), with the talk model deciding the
 unclear ones. Phrases marked "log" were said to Clack for real and got an explanation instead of the action.
 
 Usage:
@@ -12,6 +12,7 @@ import statistics
 import time
 
 from clack_brain import intent
+from clack_brain.llm.engine import ChatMessage
 from clack_brain.llm.factory import make_engine
 from clack_brain.llm.profiles import load_models_config
 
@@ -41,8 +42,9 @@ TALK = [
 
 async def main():
     cfg = load_models_config()
-    eng = make_engine(cfg.models[cfg.profiles["balanced"]["cleanup"]])
+    eng = make_engine(cfg.models[cfg.profiles["balanced"]["talk"]])
     await eng.load()
+    await eng.prewarm(ChatMessage("system", intent.ROUTE_PROMPT))  # as server.Brain does after loading
     bad, times = [], []
     for want, qs in (("do", DO), ("talk", TALK)):
         for q in qs:
@@ -52,9 +54,9 @@ async def main():
             if not sure:
                 times.append(time.monotonic() - t0)
             if got != want:
-                bad.append(f"  {want.upper()} -> {got}  ({'rules' if sure else '2B'})  {q}")
+                bad.append(f"  {want.upper()} -> {got}  ({'rules' if sure else 'model'})  {q}")
     n = len(DO) + len(TALK)
-    print(f"right: {n - len(bad)}/{n}; asked the 2B {len(times)} times, median {statistics.median(times) * 1000:.0f} ms, slowest {max(times) * 1000:.0f} ms")
+    print(f"right: {n - len(bad)}/{n}; asked the model {len(times)} times, median {statistics.median(times) * 1000:.0f} ms, slowest {max(times) * 1000:.0f} ms")
     print("\n".join(bad))
 
 

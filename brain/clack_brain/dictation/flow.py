@@ -71,13 +71,19 @@ class DictationFlow:
         t.stt = stt.start_session(on_partial=partial, partial_interval_s=0.8)
         await self.b.send(P.Status(state="listening"))
         # Warm the cleanup prompt for this app while the user talks, so cleanup only reads the transcript.
-        eng = self.b.models.engine("cleanup")
-        if self.b.settings.get("dictation.cleanup", True) and hasattr(eng, "prewarm"):
+        if self.b.settings.get("dictation.cleanup", True):
             system = cleanup_system_prompt(self.b.dictionary.prompt_words(100),
                                            t.begin.frontmost_app.name or "a text field")
-            task = asyncio.create_task(eng.prewarm(ChatMessage("system", system)))
+            task = asyncio.create_task(self._warm(system))
             self._warming.add(task)
             task.add_done_callback(self._warming.discard)
+
+    async def _warm(self, system: str) -> None:
+        """Bring the cleanup model into memory if it is not there, and read its prompt.
+        Calls: ModelManager.cleanup_engine, engine.prewarm."""
+        eng = await self.b.models.cleanup_engine()
+        if hasattr(eng, "prewarm"):
+            await eng.prewarm(ChatMessage("system", system))
 
     async def audio(self, t: "Turn", data: bytes) -> None:
         """Feed a PCM16 audio frame from the shell into the STT session.
@@ -134,7 +140,7 @@ class DictationFlow:
         cleaned = None
         reason_used = "disabled"
         if self.b.settings.get("dictation.cleanup", True) and len(words(raw)) >= 4:
-            eng = self.b.models.engine("cleanup")
+            eng = await self.b.models.cleanup_engine()
             if eng is not None:
                 t1 = time.monotonic()
                 cleaned = await clean_text(

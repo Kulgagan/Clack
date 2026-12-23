@@ -981,16 +981,16 @@ class TurnOrchestrator:
 
     async def _route(self, t: Turn) -> None:
         """Do it, or talk about it? Sets t.actions.doing, and the goal (t.goal) when it is to be done.
-        Calls: intent.route / corrected / order_part. Needs: the cleanup model for unclear words."""
+        Calls: intent.route / corrected / order_part. Needs: the talk model for unclear words."""
         engine = getattr(self.mm, "engine", None)
         hold = None
         if not intent.quick_route(t.transcript) and t.prefilling and self.conv_engine is not None and self.conv is not None:
-            # The small model decides in 0.1 s, but each of its steps would wait for a 0.7 s piece of the screenshot
+            # The model decides in 0.3 s, but each of its steps would wait for a 0.7 s piece of the screenshot
             # still being read. The read stops where it is and goes on from there if this is a question.
             hold = t.hold = asyncio.Event()
             await self.conv_engine.cancel(self.conv)
         try:
-            t.actions.doing = await intent.route(t.transcript, engine("cleanup") if engine else None) == "do"
+            t.actions.doing = await intent.route(t.transcript, engine("talk") if engine else None) == "do"
             t.skip_screen = t.actions.doing
         finally:
             if hold is not None:

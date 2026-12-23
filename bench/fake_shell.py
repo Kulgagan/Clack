@@ -122,6 +122,8 @@ async def run(a) -> None:
         print("brain ready", flush=True)
         for turn_i in range(a.turns):
             target = None
+            if a.new_screen and turn_i:  # another screen every turn, as in real use: the same one is read from a cache
+                full, buttons = make_screen(a.seed + turn_i)
             script = [q.strip() for q in a.script.split("|")] if a.script else None
             if script:
                 if turn_i >= len(script):
@@ -255,6 +257,7 @@ def main():
     ap.add_argument("--circle", default=None, help="x1,y1,x2,y2 in display points: circle it while talking")
     ap.add_argument("--circle-at", type=float, default=1.0, help="seconds into the question when the circle is sent")
     ap.add_argument("--barge", action="store_true", help="start every second turn while the previous one is speaking")
+    ap.add_argument("--new-screen", action="store_true", help="a different synthetic screen every turn")
     ap.add_argument("--actions", action="store_true", help="answer action.request with a made-up day (QuickActions.swift)")
     asyncio.run(run(ap.parse_args()))
 
