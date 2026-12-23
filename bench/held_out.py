@@ -688,8 +688,8 @@ def play(w: App, steps: list[str]) -> None:
 
 
 # ------------------------------------------------------------------ runs with the real model
-async def run_apps(samples: int, lag_ms: float, apps: dict | None = None) -> list[dict]:
-    """Every app task with the real 9B. apps: another set of the same form (practice.py). Calls: ActLoop.run, LaggyShell."""
+async def run_apps(samples: int, lag_ms: float, apps: dict | None = None, told=None) -> list[dict]:
+    """Every app task with the real 9B. apps, told: another set of the same form (practice.py), and what to do with each result. Calls: ActLoop.run, LaggyShell."""
     from lag import Lag, LaggyShell
 
     from clack_brain import act, intent
@@ -721,7 +721,7 @@ async def run_apps(samples: int, lag_ms: float, apps: dict | None = None) -> lis
             done = bool(ok(w)) and (loop.failed or bool(loop.asked)) == stops
             rows.append({"task": key, "sample": k, "done": done, "reached": bool(ok(w)), "honest": bool(ok(w)) or loop.failed or bool(loop.asked) or time.monotonic() > t0 + 120, "said": said, "trail": loop.trail, "asked": shell.asked,
                          "model_s": loop.times, "total_s": round(time.monotonic() - t0, 1)})
-            print(".", end="", flush=True)
+            print(".", end="", flush=True) if told is None else told(rows[-1])  # the held-out set shows nothing but dots
     print()
     return rows
 

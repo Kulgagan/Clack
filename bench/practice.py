@@ -32,7 +32,7 @@ class Row(App):
     at = -1
 
     def act(self, m):
-        self.at = round((m.y - 140 - 28) / 40)
+        self.at = round((m.y - 140 - 28) / 40) if m.y is not None else self.at
         return super().act(m)
 
 
@@ -809,7 +809,7 @@ def main() -> None:
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     which = {k: v for k, v in {0: APPS | APPS2, 1: APPS, 2: APPS2}[a.set].items() if not a.tasks or k in a.tasks.split(",")}
-    rows = asyncio.run(run_apps(a.samples, a.lag, which))
+    rows = asyncio.run(run_apps(a.samples, a.lag, which, lambda r: print(f"  {r['task']} {'ok' if r['done'] else 'NOT'} {r['total_s']:.0f} s {' '.join(r['said'][-1:])[:140]} | {' > '.join(r['trail'])[:220]}", flush=True)))
     from clack_brain.proof import Proof
 
     for r in rows:
