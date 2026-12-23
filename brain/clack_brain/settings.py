@@ -3,8 +3,11 @@
 Holds the defaults, loads and merges the user's file, writes changes atomically
 and notifies listeners so settings apply without a restart.
 
-Calls: tomllib (read), a small TOML writer in this file (write).
-Needs: nothing from other Clack files; CLACK_HOME overrides the data folder.
+A value of the wrong kind (speed = "fast", a hand-edited color) counts as its default; a file that is no TOML at all is kept as
+settings.toml.damaged. Neither may keep Clack from starting.
+
+Calls: tomllib (read), a small TOML writer in this file, files (write_text, set_aside).
+Needs: CLACK_HOME overrides the data folder.
 Used by: server.Brain (owns the Settings instance), runtime.py, turn.py,
     dictation/flow.py, home_api.py (reads DEFAULTS and edits values).
 """
@@ -18,6 +21,8 @@ import re
 import tomllib
 from pathlib import Path
 from typing import Any, Callable
+
+from . import files
 
 DEFAULTS: dict[str, Any] = {
     "hotkeys": {"talk": "ctrl+option", "dictate": "fn+ctrl", "typed": "ctrl ctrl", "home": "ctrl+cmd+a"},
@@ -126,25 +131,30 @@ class Settings:
     def __init__(self, path: Path | None = None) -> None:
         """Load settings.toml merged over DEFAULTS, or create it with the defaults.
 
-        Calls: app_support_dir, _merge, save, VALIDATORS. Needs: nothing from other files;
-            a corrupt file is ignored and the defaults are used, and a value that fails its
-            check (say a hand-edited color) falls back to its default.
+        Calls: app_support_dir, _merge, _clean, save, files.set_aside. Needs: nothing else.
         """
         self.path = path or app_support_dir() / "settings.toml"
         self.data = copy.deepcopy(DEFAULTS)
         self._listeners: list[Callable[[str, Any], None]] = []
         if self.path.exists():
             try:
-                self.data = _merge(DEFAULTS, tomllib.loads(self.path.read_text()))
+                self.data = _merge(DEFAULTS, tomllib.loads(files.read_text(self.path)))
             except tomllib.TOMLDecodeError:
-                pass
-            for key, check in VALIDATORS.items():
-                try:
-                    self._put(key, check(self.get(key)))
-                except ValueError:
-                    self._put(key, self._default_for(key))
-        else:
-            self.save()
+                files.set_aside(self.path)
+            for section, values in DEFAULTS.items():
+                if not isinstance(self.data.get(section), dict):
+                    self.data[section] = copy.deepcopy(values)
+                for name in values:
+                    key = f"{section}.{name}"
+                    try:
+                        self._put(key, self._clean(key, self.get(key)))
+                    except (ValueError, TypeError):
+                        self._put(key, self._default_for(key))
+        if not self.path.exists():
+            try:
+                self.save()
+            except OSError:
+                pass  # a full disk: the defaults work without a file
 
     def get(self, key: str, default: Any = None) -> Any:
         """Read a dotted key such as "pointing.snap", or `default` if missing.
@@ -181,23 +191,34 @@ class Settings:
             cur = cur.setdefault(p, {})
         cur[parts[-1]] = value
 
+    def _clean(self, key: str, value: Any) -> Any:
+        """A value as the kind its default is, and past its own check. Raises ValueError (or TypeError) for one that cannot be.
+        Calls: _default_for, VALIDATORS."""
+        default = self._default_for(key)
+        if isinstance(default, bool):
+            value = value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes", "on")
+        elif isinstance(default, int):
+            value = int(value)
+        elif isinstance(default, float):
+            value = float(value)
+            if value != value or value in (float("inf"), float("-inf")):
+                raise ValueError(f"{key} is not a number")
+        elif isinstance(default, str) and not isinstance(value, str):
+            raise ValueError(f"{key} is not text")
+        return VALIDATORS[key](value) if key in VALIDATORS else value
+
     def set(self, key: str, value: Any, save: bool = True) -> Any:
         """Set a dotted key, coercing to the default's type, save, and notify listeners.
 
-        Calls: _default_for, VALIDATORS, _put, save, every on_change listener (server.py pushes
+        Calls: _clean, _put, save, every on_change listener (server.py pushes
             shell-side settings and changes the voice from there).
         Needs: nothing from other files. Raises ValueError (and changes nothing) for a value
             that fails its check, such as a buddy.color that is not a hex color.
         """
-        default = self._default_for(key)
-        if isinstance(default, bool):
-            value = value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes", "on")
-        elif isinstance(default, int) and not isinstance(default, bool):
-            value = int(value)
-        elif isinstance(default, float):
-            value = float(value)
-        if key in VALIDATORS:
-            value = VALIDATORS[key](value)
+        try:
+            value = self._clean(key, value)
+        except TypeError as exc:
+            raise ValueError(f"{key} cannot be that") from exc
         self._put(key, value)
         if save:
             self.save()
@@ -213,11 +234,5 @@ class Settings:
         self._listeners.append(fn)
 
     def save(self) -> None:
-        """Write settings.toml atomically (temp file, then rename).
-
-        Calls: dumps_toml. Needs: a writable data folder.
-        """
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(dumps_toml(self.data))
-        tmp.replace(self.path)
+        """Write settings.toml as one step. Raises OSError when the disk is full. Calls: dumps_toml, files.write_text."""
+        files.write_text(self.path, dumps_toml(self.data))

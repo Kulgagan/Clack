@@ -2,7 +2,7 @@
 //
 // Calls: Foundation Process + Pipe (runs `uv run --project <brain> clack-brain ...`), UVSyncProgress
 //     (first-launch setup progress), proc_pid_rusage (uv's disk writes), URL resource values (free
-//     disk space), SecRandomCopyBytes (per-launch token), FileHandle (brain.log).
+//     disk space), SecRandomCopyBytes (per-launch token), FileHandle (engine.log).
 // Needs: the brain project path from CLACK_BRAIN_PROJECT, Info.plist ClackBrainProject (set by
 //     build_app.sh) or the bundle's Resources/brain; uv, bundled in Contents/MacOS (the released
 //     app, scripts/build-release.sh) or installed (Homebrew, ~/.local/bin or ~/.cargo/bin);
@@ -16,7 +16,7 @@ import ClackCore
 
 /// Launches and supervises the Python brain (BUILD.md 4.4).
 ///
-/// Development: `uv run --project <brain> clack-brain --port 0 --token <random>`, reading
+/// Development: `uv run --project <brain> clack-brain --port 0 --token-stdin`, reading
 /// `READY port=<n>` from stdout; or set CLACK_BRAIN_URL and CLACK_BRAIN_TOKEN to connect to a brain
 /// you run yourself.
 ///
@@ -78,6 +78,21 @@ final class BrainProcess {
         process?.terminate()
     }
 
+    /// Stop a brain that hangs, for good; the termination handler starts a new one. Calls: kill. Needs: nothing.
+    func restart(why: String) {
+        guard let p = process, p.isRunning, !stopping else { return }
+        NSLog("Clack: restarting the brain: \(why)")
+        // uv is only the parent: the Python under it is what hangs, with 9 GB in its hands, and it does not listen to anything softer.
+        for pid in Self.family(of: p.processIdentifier).reversed() { kill(pid, SIGKILL) }
+    }
+
+    /// A process and everything it started, parents first. Calls: proc_listchildpids. Needs: nothing.
+    static func family(of pid: pid_t) -> [pid_t] {
+        var kids = [pid_t](repeating: 0, count: 64)
+        let n = proc_listchildpids(pid, &kids, Int32(kids.count * MemoryLayout<pid_t>.size))
+        return [pid] + kids.prefix(max(0, Int(n))).filter { $0 > 0 }.flatMap { family(of: $0) }
+    }
+
     private var relaunchPending = false
     /// The write end of the brain's stdin. The brain exits when it closes, so a
     /// crashed or force-quit app never leaves an orphaned brain behind.
@@ -123,19 +138,26 @@ final class BrainProcess {
         return env
     }
 
-    /// Open ~/Library/Logs/Clack/brain.log for appending (the brain's stderr). Calls: FileManager, FileHandle. Needs: nothing.
+    /// ~/Library/Logs/Clack, readable for this user only. The brain keeps brain.log there itself, at most 4 files of 2 MB.
+    static let logFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Clack")
+
+    /// A small log for what does not go through the brain's own: uv's messages, and the last words of a crash (engine.log). It
+    /// starts anew once it is past 1 MB, with the one before kept. Calls: FileManager, FileHandle. Needs: nothing.
     private func logHandle() -> FileHandle? {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Clack")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let f = dir.appendingPathComponent("brain.log")
-        if !FileManager.default.fileExists(atPath: f.path) { FileManager.default.createFile(atPath: f.path, contents: nil) }
+        let fm = FileManager.default, f = Self.logFolder.appendingPathComponent("engine.log"), old = Self.logFolder.appendingPathComponent("engine.1.log")
+        try? fm.createDirectory(at: Self.logFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        if let size = (try? fm.attributesOfItem(atPath: f.path))?[.size] as? Int, size > 1_000_000 {
+            try? fm.removeItem(at: old)
+            try? fm.moveItem(at: f, to: old)
+        }
+        if !fm.fileExists(atPath: f.path) { fm.createFile(atPath: f.path, contents: nil, attributes: [.posixPermissions: 0o600]) }
         let h = try? FileHandle(forWritingTo: f)
         h?.seekToEndOfFile()
         return h
     }
 
     /// Launch the brain (at most 3 restarts a minute, then a 60 s back-off), read READY from
-    /// stdout, pipe stderr to brain.log, hold stdin as the lifeline, relaunch when it exits.
+    /// stdout, pipe stderr to engine.log, hold stdin as the lifeline, relaunch when it exits.
     /// The bundled brain is set up first (runSetup), once per app launch.
     /// Calls: brainProject, findUV, runSetup, environment, logHandle, Process.run, onEndpoint, onFailure.
     /// Needs: uv and the brain project.
@@ -143,9 +165,9 @@ final class BrainProcess {
         relaunchPending = false
         if let p = process, p.isRunning { return }
         if setupProcess != nil { return }
-        guard let project = brainProject() else { onFailure?("Brain project not found"); return }
+        guard let project = brainProject() else { onFailure?("Clack's engine is missing. Install Clack again."); return }
         let bundled = project.hasPrefix(Bundle.main.bundlePath + "/")
-        guard let uv = BrainProcess.findUV(preferBundled: bundled) else { onFailure?("uv is not installed (brew install uv)"); return }
+        guard let uv = BrainProcess.findUV(preferBundled: bundled) else { onFailure?("Clack's engine can't be set up: its installer (uv) is missing. Install Clack again."); return }
         if bundled && !setupDone {
             runSetup(uv: uv, project: project)
             return
@@ -153,7 +175,7 @@ final class BrainProcess {
         let now = Date()
         restarts = restarts.filter { now.timeIntervalSince($0) < 60 }
         if restarts.count >= 3 {
-            onFailure?("The brain keeps crashing. See ~/Library/Logs/Clack/brain.log")
+            onFailure?("Clack's engine keeps stopping. Clack tries again every minute; restarting your Mac may help.")
             DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.restarts.removeAll(); self?.launch() }
             return
         }
@@ -162,7 +184,8 @@ final class BrainProcess {
         p.executableURL = URL(fileURLWithPath: uv)
         // The bundled brain was just synced (runSetup): run it from that environment as it is.
         var args = ["run"] + (bundled ? ["--active", "--no-sync"] : [])
-            + ["--project", project, "clack-brain", "--port", "0", "--token", token, "--exit-on-stdin-eof"]
+            + ["--project", project, "clack-brain", "--port", "0", "--token-stdin", "--exit-on-stdin-eof",
+               "--log-file", Self.logFolder.appendingPathComponent("brain.log").path]
         // Development hook, e.g. CLACK_BRAIN_EXTRA_ARGS="--no-models" for UI and recovery tests.
         if let extra = ProcessInfo.processInfo.environment["CLACK_BRAIN_EXTRA_ARGS"] {
             args += extra.split(separator: " ").map(String.init)
@@ -197,7 +220,7 @@ final class BrainProcess {
             DispatchQueue.main.async {
                 if self.stopping || self.relaunchPending { return }
                 NSLog("Clack: brain exited with status \(proc.terminationStatus), restarting")
-                self.onFailure?("Brain stopped, restarting")
+                self.onFailure?("Clack's engine is starting again...")
                 self.relaunchPending = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.launch() }
             }
@@ -205,8 +228,11 @@ final class BrainProcess {
         do {
             try p.run()
             process = p
+            // The token goes in here and not on the command line, which every user of this Mac can read.
+            try? life.fileHandleForWriting.write(contentsOf: Data((token + "\n").utf8))
         } catch {
-            onFailure?("Could not start the brain: \(error.localizedDescription)")
+            NSLog("Clack: could not start the brain: \(error)")
+            onFailure?("Clack's engine could not be started. Quit and reopen Clack; if that does not help, install it again.")
         }
     }
 
@@ -214,7 +240,7 @@ final class BrainProcess {
 
     /// Bring the bundled brain's Python environment up to date with `uv sync`, reporting progress
     /// (its stderr through UVSyncProgress, its disk writes twice a second), then launch the brain.
-    /// A first setup checks the disk space first. Its output is appended to brain.log as well.
+    /// A first setup checks the disk space first. Its output is appended to engine.log as well.
     /// Calls: environment, freeDiskBytes, setupFailed, logHandle, bytesWritten, reportSetup, launch.
     /// Needs: the bundled uv; network on the first launch and after updates that add libraries.
     private func runSetup(uv: String, project: String) {
@@ -252,7 +278,8 @@ final class BrainProcess {
         do {
             try p.run()
         } catch {
-            setupFailed("Could not start Clack's setup: \(error.localizedDescription)")
+            NSLog("Clack: setup could not start: \(error)")
+            setupFailed("Clack's setup could not start. Install Clack again if this stays.")
             return
         }
         setupProcess = p

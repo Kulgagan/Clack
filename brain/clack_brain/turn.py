@@ -678,6 +678,11 @@ class TurnOrchestrator:
         if not quiet:
             await self.status("idle")
 
+    async def drop(self) -> None:
+        """A turn that was still being spoken when the connection broke will never end: close it. Calls: _abandon."""
+        if self.turn is not None and not self.turn.finished:
+            await self._abandon(self.turn)
+
     async def on_drive_killed(self, reason: str) -> None:
         """drive.killed: the user moved the mouse or pressed Esc while Clack was doing something. Stop, and say so.
         Calls: interrupt, Brain.speak. Needs: the reply's ActLoop."""
@@ -721,7 +726,7 @@ class TurnOrchestrator:
             pass
         except Exception as exc:  # noqa: BLE001
             log.exception("turn failed")
-            await self.send(P.ErrorMsg(code="turn_failed", message=str(exc)[:200], turn_id=t.id))
+            await self.send(P.ErrorMsg(code="turn_failed", message=self._why(exc), turn_id=t.id))
             await self.status("error", "Something went wrong")
         finally:
             t.full_image = None  # screenshots live only for the turn
@@ -730,6 +735,18 @@ class TurnOrchestrator:
             # nor an error before the reply leave it open: `busy` stayed true until the next turn, holding
             # back daily summaries and agent work
             t.finished = True
+
+    @staticmethod
+    def _why(exc: Exception) -> str:
+        """An error as a sentence: what happened and what to do. The exception itself is for the log. Calls: nothing."""
+        s = str(exc).lower()
+        if "still loading" in s:
+            return "Clack's models are still loading. Try again in a moment."
+        if isinstance(exc, MemoryError) or "metal" in s or "allocat" in s or "insufficient memory" in s:
+            return "Your Mac is short of memory, so Clack couldn't answer. Close some apps and ask again."
+        if isinstance(exc, OSError) and getattr(exc, "errno", None) == 28:
+            return "Your disk is full, so Clack couldn't finish that. Free up some space and ask again."
+        return "Something went wrong inside Clack, so I couldn't answer. Please ask again."
 
     async def _transcript(self, t: Turn) -> str | None:
         """The user's words: typed text, a synthetic part-click question, or the final STT result.
@@ -777,7 +794,7 @@ class TurnOrchestrator:
             return
         is_stroke = bool(t.strokes)
         if t.mode == "talk" and (not user_text or len(user_text.split()) < 2) and not is_stroke:
-            log.info("empty or too short transcript %r, cancelling quietly", user_text)
+            log.info("empty or too short transcript (%d characters), cancelling quietly", len(user_text or ""))
             await self._abandon(t)
             return
         if t.mode == "type" and not user_text:
@@ -1609,6 +1626,9 @@ class TurnOrchestrator:
                     self.b.memory.remember(kind, text)
                 else:
                     self.b.memory.forget(kind, text)
+            except OSError:
+                log.warning("a fact could not be saved")
+                await self.send(P.ErrorMsg(code="save_failed", message="I couldn't save that to memory. Your disk may be full.", turn_id=t.id))
             except Exception:  # noqa: BLE001
                 log.exception("memory op failed")
         if t.seen:

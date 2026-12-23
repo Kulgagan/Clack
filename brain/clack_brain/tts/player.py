@@ -60,6 +60,7 @@ class AudioPlayer:
         self._gen = 0       # bumped by clear(); events from an older gen are ignored
         self._sent_seq = 0  # segments sent
         self._done_seq = 0  # segments played (or dropped by clear)
+        self._stale = False  # opened on an output device that is not the Mac's any more
         self.callbacks = 0  # the speaker process's callback count (ticks); a stalled device stops counting
         self.worst_gap_ms = 0.0  # longest gap between audio callbacks seen while playing
 
@@ -75,6 +76,9 @@ class AudioPlayer:
 
         Calls: subprocess running tts.audio_out.main, a reader thread (_read). Needs: an output device.
         """
+        if self._stale and not self.busy:
+            self._stale = False
+            self.close()
         if self._proc is not None and self._proc.poll() is None:
             return
         import os
@@ -185,6 +189,14 @@ class AudioPlayer:
         """
         self.clear()
         self.close()
+
+    def device_changed(self) -> None:
+        """The Mac's sound output is another one now (headphones came or went): the speaker process stays on the one it opened, so
+        the next reply starts a new one. What is playing is not cut off. Calls: restart. Needs: nothing."""
+        self._stale = True
+        if not self.busy:
+            self._stale = False
+            self.close()
 
     def close(self) -> None:
         """Stop the speaker process. Calls: _send("close"), Popen.wait / kill. Needs: nothing."""
@@ -366,17 +378,35 @@ class SpeechPipeline:
                         self.timings[idx] = (marks, dur)
                     else:
                         audio = await self.tts.synthesize(text, self.voice, self.speed)
+                    self.synth_times[idx] = (t_asked, time.monotonic())
+                    if self._cancelled:
+                        return
+                    if self.player is not None:
+                        opener = getattr(self.player, "open", None)
+                        if opener is not None:  # starting the speaker process can take seconds: not on the event loop
+                            await asyncio.to_thread(opener)
+                            if self._cancelled:
+                                return
+                        self._enqueued.append((idx, text))
+                        self.player.enqueue(idx, audio)
+                        continue
+                except Exception:  # noqa: BLE001  (no speaker, or the voice failed)
+                    # The rest of the reply is shown instead of spoken. This used to end the worker without ending the reply:
+                    # Clack then "spoke" in silence, without captions, for up to five minutes.
+                    log.exception("could not speak a sentence; captions only for the rest of this reply")
+                    self.timings.pop(idx, None)
+                    self.tts = None
+                    if self.player is not None and not self.player.busy:
+                        self.player = None  # else what is queued still plays, and ends the reply
+                    if self.on_error:
+                        self.on_error("I can't play sound right now, so I'm showing the words instead. Check the sound output in Control Center.")
                 finally:
                     self._outstanding -= 1
-                self.synth_times[idx] = (t_asked, time.monotonic())
-                if self._cancelled:
-                    return
-                if self.player is None:  # the watchdog switched to captions only
+                # the watchdog switched to captions only, or speaking just failed
+                if idx not in self._started:
+                    self._started.add(idx)
                     self.on_start(idx)
-                    await asyncio.sleep(len(text.split()) * self.ms_per_word / 1000)
-                    continue
-                self._enqueued.append((idx, text))
-                self.player.enqueue(idx, audio)
+                await asyncio.sleep(len(text.split()) * self.ms_per_word / 1000)
             if self.tts is None or self.player is None or not self.player.busy:
                 self._maybe_done()
         except asyncio.CancelledError:

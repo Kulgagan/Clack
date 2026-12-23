@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 from datetime import datetime
 from typing import Any
 
@@ -47,6 +48,7 @@ from .tasks import spawn
 from .turn import TurnOrchestrator
 
 log = logging.getLogger(__name__)
+BROKE = "Something went wrong inside Clack. Please try that again."  # the reason is in the log
 
 
 class Brain:
@@ -129,7 +131,7 @@ class Brain:
             except Exception as exc:  # noqa: BLE001
                 log.exception("model load failed")
                 await self.models.progress.fail(load_error_text(exc))
-                await self._status("error", f"Model load failed: {exc}")
+                await self._status("error", "Clack's models could not be loaded")
                 return
 
     async def stop(self) -> None:
@@ -181,6 +183,26 @@ class Brain:
         if self.settings.get("voice.tts_enabled", True) and self.models.tts:
             audio = await self.models.tts.synthesize(text)
             self.models.player.enqueue("speak", audio)
+
+    async def on_system_event(self, kind: str) -> None:
+        """The Mac went to sleep, another user came, the sound output changed, or memory is short. A task or a reply does not go on
+        while nobody is there. Calls: TurnOrchestrator.interrupt / drop, AudioPlayer.device_changed, ModelManager.free_memory."""
+        log.info("system: %s", kind)
+        if kind in ("sleep", "away"):
+            await self.turns.interrupt("system", quiet=True)
+            await self.turns.drop()
+            await self._status("idle")
+        elif kind in ("audio_output", "wake"):
+            await asyncio.to_thread(self.models.player.device_changed)
+        elif kind == "memory_low":
+            await self.models.free_memory(self.turns.busy)
+
+    async def shell_gone(self) -> None:
+        """The connection broke (the app restarted, or the Mac slept): what waits for an answer gets none, and a reply or a task is
+        stopped, since nobody sees or does it any more. Calls: ShellRequests.drop, TurnOrchestrator.interrupt / drop."""
+        self.requests.drop()
+        await self.turns.interrupt("disconnected", quiet=True)
+        await self.turns.drop()
 
     # ------------------------------------------------------------ settings
     SHELL_KEYS = ("hotkeys.talk", "hotkeys.dictate", "hotkeys.typed", "hotkeys.home", "voice.captions",
@@ -296,6 +318,8 @@ class Brain:
             await self.change_setting(msg.key, msg.value)
         elif t in ("action.result", "drive.result", "direct.result", "permission.response"):
             self.requests.resolve(msg)  # what actions.py asked the shell to do, read or confirm
+        elif t == "system.event":
+            await self.on_system_event(msg.kind)
         elif t == "drive.killed":
             await self.turns.on_drive_killed(msg.reason)  # the user took over
 
@@ -330,7 +354,7 @@ def create_app(brain: Brain) -> FastAPI:
         Needs: the "Authorization: Bearer <token>" header from BrainClient.swift.
         """
         auth = ws.headers.get("authorization", "")
-        if auth != f"Bearer {brain.token}":
+        if not secrets.compare_digest(auth.encode(), f"Bearer {brain.token}".encode()):
             await ws.close(code=4401)
             return
         await ws.accept()
@@ -355,19 +379,21 @@ def create_app(brain: Brain) -> FastAPI:
                 try:
                     msg = P.parse_shell_message(text)
                 except ValidationError as exc:
-                    log.warning("bad message: %s", str(exc)[:300])
-                    await brain.send(P.ErrorMsg(code="bad_message", message=str(exc)[:200]))
+                    # Where it is wrong, never what was in it: a message can hold the screen or what was typed.
+                    log.warning("bad message: %s", "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['type']}" for e in exc.errors()[:4]))
+                    await brain.send(P.ErrorMsg(code="bad_message", message=BROKE))
                     continue
                 try:
                     await brain.handle(msg)
-                except Exception as exc:  # noqa: BLE001
+                except Exception:  # noqa: BLE001
                     log.exception("handler failed for %s", msg.type)
-                    await brain.send(P.ErrorMsg(code="handler_failed", message=f"{msg.type}: {exc}"[:200]))
+                    await brain.send(P.ErrorMsg(code="handler_failed", message=BROKE))
         except WebSocketDisconnect:
             pass
         finally:
             if brain.ws is ws:
                 brain.ws = None
+                await brain.shell_gone()
             log.info("shell disconnected")
 
     mount_home(app, brain)

@@ -322,7 +322,7 @@ class ActLoop:
         if todo:  # after a rethink: a new list for what is left, numbered from 1 again
             self.finished += self.todo[: self.at - 1]
             self.todo, self.at, self.told = todo, 1, len(self.done_log)
-        log.info("act: plan: %s | steps: %s", self.plan, self.todo)
+        log.info("act: a plan of %d steps", len(self.todo))
 
     async def _reached(self, wrote: str) -> None:
         """The step the model says it is on ("Step 3 of 4: ..."). A later one than ever before is progress: the limits
@@ -337,7 +337,7 @@ class ActLoop:
             if self.last is not None and self.last.ok and self.last.changed:  # not by saying so alone
                 self.fresh = self.steps
                 self.stuck = self.circles = self.doubts = 0
-            log.info("act: on step %d of %d: %s", n, len(self.todo), self.todo[n - 1])
+            log.info("act: on step %d of %d", n, len(self.todo))
             await self.say(self._sentence(f"Next: {self.todo[n - 1]}"), soft=True)
 
     def _progress(self) -> str:

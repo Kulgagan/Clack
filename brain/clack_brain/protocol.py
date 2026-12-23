@@ -355,6 +355,17 @@ class DriveResult(Msg):
     error: str | None = None
 
 
+class SystemEvent(Msg):
+    """Something happened to the Mac that Clack has to know about. sleep, wake; away, back: another user's screen (fast user
+    switching); audio_output: sound goes to another device now; memory_low: macOS is short of memory.
+
+    Shell -> brain (from App/SystemWatcher.swift). Handled by Brain.on_system_event.
+    """
+
+    type: Literal["system.event"] = "system.event"
+    kind: Literal["sleep", "wake", "away", "back", "audio_output", "memory_low"]
+
+
 class DirectUndo(Msg):
     """How to take a direct action back: another direct.request, kept by the brain for "undo that". Sent inside direct.result."""
 
@@ -394,7 +405,7 @@ ShellMessage = Annotated[
         Hello, TurnBegin, TurnScreenshot, TurnAXSnapshot, TurnScreenText, TurnStroke, TurnText, TurnEnd,
         PartClicked, SceneClosed, CardClosed, Interrupt, DictationEditObserved,
         InsertResult, SettingsChanged, PermissionResponse, DriveResult, DriveKilled,
-        ActionResult, DirectResult,
+        ActionResult, DirectResult, SystemEvent,
     ],
     Field(discriminator="type"),
 ]

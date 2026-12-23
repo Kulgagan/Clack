@@ -14,6 +14,12 @@ final class BrainClient: NSObject, URLSessionWebSocketDelegate {
     var onMessage: ((BrainMessage) -> Void)?
     var onConnected: (() -> Void)?
     var onDisconnected: ((String) -> Void)?
+    /// The brain has not answered for `patience` seconds although the connection stands: it hangs.
+    var onHung: (() -> Void)?
+    /// Long enough for the longest thing that ever holds the brain's event loop (loading a model from a slow disk).
+    static let patience: TimeInterval = 25
+    private var pinger: Timer?
+    private var answered = ProcessInfo.processInfo.systemUptime
 
     private var session: URLSession!
     private var task: URLSessionWebSocketTask?
@@ -115,7 +121,28 @@ final class BrainClient: NSObject, URLSessionWebSocketDelegate {
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
         guard webSocketTask === task else { return }
         connected = true
+        answered = ProcessInfo.processInfo.systemUptime
+        watch(webSocketTask)
         onConnected?()
+    }
+
+    /// Ask every 5 s whether the brain is still there. systemUptime stands still while the Mac sleeps, so sleep is not a hang.
+    /// Calls: URLSessionWebSocketTask.sendPing, onHung.
+    private func watch(_ t: URLSessionWebSocketTask) {
+        pinger?.invalidate()
+        pinger = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] timer in
+            guard let self, t === self.task, self.connected else { timer.invalidate(); return }
+            if ProcessInfo.processInfo.systemUptime - self.answered > Self.patience {
+                timer.invalidate()
+                NSLog("Clack: the brain hangs")
+                self.onHung?()
+                return
+            }
+            t.sendPing { [weak self] err in
+                guard err == nil else { return }
+                DispatchQueue.main.async { self?.answered = ProcessInfo.processInfo.systemUptime }
+            }
+        }
     }
 
     /// Socket closed by the brain. Calls: markDisconnected. Needs: nothing.

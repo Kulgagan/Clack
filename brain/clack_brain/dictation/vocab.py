@@ -5,7 +5,7 @@ before/after text; this file finds 1-to-1 word replacements that are not
 common English words and stores them in dictionary.json. Later dictations apply
 them before cleanup, and the words are listed in the cleanup prompt.
 
-Calls: difflib, json.
+Calls: difflib, json, files.
 Needs: dictation/data/en_common_words.txt (46,982 common words, FrequencyWords
     CC BY-SA 4.0) and a path for dictionary.json (server.py passes one in the data folder).
 Used by: server.Brain (owns the Dictionary), dictation/flow.py (apply, prompt_words,
@@ -16,12 +16,16 @@ from __future__ import annotations
 
 import difflib
 import json
+import logging
 import re
 import time
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from .. import files
+
+log = logging.getLogger(__name__)
 DATA = Path(__file__).parent / "data" / "en_common_words.txt"
 _TOKEN = re.compile(r"[\w'\-]+", re.UNICODE)
 
@@ -110,15 +114,19 @@ class Dictionary:
         """
         if self.path.exists():
             try:
-                raw = json.loads(self.path.read_text())
-                self.entries = [VocabEntry(**e) for e in raw.get("entries", raw if isinstance(raw, list) else [])]
-            except (json.JSONDecodeError, TypeError):
+                raw = json.loads(files.read_text(self.path))
+                self.entries = [VocabEntry(word=str(e["word"]), heard_as=[str(h) for h in e.get("heard_as", [])], last_used=float(e.get("last_used") or time.time()))
+                                for e in (raw.get("entries", []) if isinstance(raw, dict) else raw)]
+            except (ValueError, TypeError, KeyError, AttributeError):
+                files.set_aside(self.path)
                 self.entries = []
 
     def save(self) -> None:
-        """Write all entries to dictionary.json. Calls: json.dumps. Needs: a writable folder."""
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps({"entries": [asdict(e) for e in self.entries]}, indent=1))
+        """Write all entries to dictionary.json. A full disk does not keep words from being dictated. Calls: files.write_text."""
+        try:
+            files.write_text(self.path, json.dumps({"entries": [asdict(e) for e in self.entries]}, indent=1))
+        except OSError as exc:
+            log.warning("the dictionary could not be saved (%s)", exc.strerror)
 
     def find(self, word: str) -> VocabEntry | None:
         """Entry for an exact word, or None. Calls: nothing. Needs: nothing."""

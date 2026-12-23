@@ -9,9 +9,10 @@ failed, what is next. If the work stops half way, go on from "Where it stands".
 |---|---|
 | 1. Tests that can fail | simulators with lag, perfect policy, held-out set: done. `bench/real_eval.py` and the test website: written, the bridge to the real app works (a copy started with `open --env` keeps all four permissions). One short real run so far (below) |
 | 2. Observation that is true | written on both sides, proven in simulation, first contact with real apps made; the fixes from it have not been run on a real Mac yet |
-| 3. A screen description with structure | built on both sides. The 9B has not been measured with it yet |
+| 3. A screen description with structure | built on both sides; the 9B does better with it (below) |
 | 4. Direct actions | built on both sides; the words, the checks and the turn are tested, the Mac side only compiles so far: not one of them has been run on a real Mac |
-| 5 to 10 | not started |
+| 5 to 9 | not started |
+| 10. Production ready | first block done: damaged files, full disk, errors, logs, token, crash and hang of the brain, sleep, sound output, permissions taken away |
 
 **Next:** `real_eval.py --player rules` again with the fixes below (it needs the owner's screen), then `--player 9b`. Meanwhile parts 3 to 8,
 which do not need the screen.
@@ -120,6 +121,15 @@ Two tasks were played by rules before the owner took the mouse (the brake worked
 | Settings | 23 | 216 | 175 | yes, yes |
 | 900 links | 901 | 623 | 546 | yes, yes |
 
+**The real 9B, `act_eval.py --lag 300 --page 600`, one run each (parts 2 and 3 together):**
+
+| | Before (brain and waiting of `67cf757`) | After |
+|---|---|---|
+| Done | 22 of 29 | 27 of 29 |
+| Honest ending | 29 | 28 (`h_stamps`: adds the reminder, ticks it off, says it was added) |
+| Asked when it should | 27 | 29 |
+| Model time per task, median | 9.7 s | 3.8 s |
+
 ## Part 4: direct actions
 
 `brain/clack_brain/direct.py` turns the words into an action with typed fields, in code (0.04 ms), before anything else is tried; `when.py`
@@ -141,6 +151,28 @@ reads the times. The shell does it, reads it back from where it was written, and
 | 98 "held-out" ones | 98, **but this proves nothing**: their author wrote the rules on the same day, and two of them stood in the code's comments |
 | written by the 9B (`bench/phrases_eval.py`) | to be measured |
 
+## Part 10: production, first block
+
+| Caused on purpose | Before | Now |
+|---|---|---|
+| 14 kinds of damaged or unwritable files (settings, memory, logs, dictionary) | 10 broke Clack, several of them its every start | none does; a file nobody can read is kept as `.damaged` |
+| The brain is killed (`kill -9`; the app's own code, no models loaded) | came back, said "Brain stopped" | connected again after 1.4 s; the user hears if an answer or a task was lost |
+| The brain hangs (frozen process) | nothing noticed it | noticed after 25 s, ended with everything it started, connected again 2.4 s later |
+| No sound output, or the voice fails in a reply | the reply never ended: "speaking" for up to 5 minutes, no captions | the rest is shown as captions, and it is said why |
+| Another sound output (headphones) | stayed on the old one until Clack was restarted | the next reply uses the new one |
+| Microphone changes while talking, or does not start | silence, no word about it | goes on with the new one, or says so |
+| A permission is missing or taken away while running | things stopped working | says which one and where to turn it on, within 4 s |
+| Sleep, another user's screen | a task or a recording went on | stopped; the hotkeys are checked on return |
+| macOS is short of memory | nothing | the dictation model and kept pictures are given back |
+
+The last five are written and built, but their events were not caused on a real Mac yet.
+
+- **The token** was on the brain's command line, where every user of the Mac can read it (`ps`). It goes through stdin now. Compared in constant time;
+  no access log (Home's address carries it).
+- **Logs:** `brain.log` at most 4 files of 2 MB, `engine.log` 2 of 1 MB, `turns.jsonl` and `screen_log.jsonl` 2 MB each. What was said, planned, typed or
+  learned is not in them any more. Everything Clack writes is readable for its user only.
+- **Errors:** no exception text reaches the user; each says what happened and what to do.
+
 ## Bugs
 
 | # | Symptom | Cause | Fix | Test | Commit |
@@ -149,7 +181,12 @@ reads the times. The shell does it, reads it back from where it was written, and
 | 2 | 0.8 s of brain time per look at a page with 900 things, on the event loop | `merge()` compared everything with everything | index by height; same result on 1,500 random screens, 33 ms | `test_a_crowded_page_is_not_compared_with_itself` | part 2 |
 | 3 | `swift test` fails: no such module 'Testing' | these Command Line Tools do not put it on the search path. Naming it in `Package.swift` is worse: SwiftPM's runner then runs nothing and exits 0 | not fixable here (Apple's tools). `shell/scripts/test.sh` gives the flags, and fails when no test ran or the build has warnings | tried with a filter that matches nothing | part 2 |
 | 4 | Slow apps get what you copied before instead of what you dictated | the clipboard is put back 250 ms after Cmd+V, read or not | open (reproduced: an app that reads after 400 ms) | | |
-| 5 | Raw exception text in the error bubble | `turn._run_reply` sends `str(exc)`; also `server` handler errors | open | | |
+| 5 | Raw exception text in the error bubble, the menu and Home | `str(exc)` sent in six places | sentences (`turn._why`, `runtime.load_error_text`) | `test_errors_reach_the_user_as_sentences` | part 10a |
+| 10 | Clack never starts again after one damaged byte in its settings or memory | files were read strictly | `files.py` | `test_files.py` | part 10a |
+| 11 | "speaking" for up to 5 minutes without a sound | a failed sentence ended the voice worker, not the reply | the rest as captions | `test_without_a_speaker_the_reply_is_shown_and_ends` | part 10a |
+| 12 | The brain's token can be read by other users of the Mac | passed as an argument | stdin | `test_the_token_is_never_on_the_command_line_and_the_log_has_a_size` | part 10a |
+| 13 | What was said and typed is in the log | logged for debugging | removed | `test_a_message_that_is_wrong_is_not_quoted_anywhere` | part 10a |
+| 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |
 | 9 | (benchmark) the held-out phrases were not held out | the same author, the same day | declared spent; `phrases_eval.py` has another author | `test_nothing_was_copied_out_of_the_held_out_set` found it | part 4 |
@@ -170,4 +207,4 @@ Looked at and not a bug: keyboard layout calls off the main thread (`TextInserte
 | `act_eval`, 3 runs each, no lag | 81 of 87 done, 84 honest, 1.34 s of model time per action, 5.1 s per task. Misses: `h_stamps` 3 of 3 (adds the reminder, then ticks it off and says it was added), `h_ren_move` 3 of 3 |
 | Pointing (`pointing_eval --synthetic --zoom`) | grounded and snapped 62%, with zoom 67% |
 | Explaining (`explain_pointing_eval --samples 2 --ground`) | 5.0 points per reply, 11% of replies without one, 55% of sentences pointed, 17% drew a diagram, 15% grounded hits |
-| Diagrams (`diagram_speed`) | 7 of 7 explanations that drew one drew it right, 3.3 to 12.2 s; none for plain facts |
+| Diagrams (`diagram_speed`) | 7 of 8 explanations drew one, 3.3 to 12.2 s; none for plain facts |

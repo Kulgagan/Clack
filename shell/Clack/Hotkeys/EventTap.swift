@@ -60,6 +60,20 @@ final class EventTap {
         return true
     }
 
+    /// After sleep or another user's session macOS may have switched the tap off without a word: on again, or a new one if it is gone.
+    /// Keys that were down then are not down now. Calls: CGEvent.tapIsEnabled / tapEnable, start.
+    func revive() {
+        lastMods = []
+        emit(machine.flagsChanged([], at: now))
+        guard let t = tap else { start(); return }
+        if !CGEvent.tapIsEnabled(tap: t) { CGEvent.tapEnable(tap: t, enable: true) }
+        if !CGEvent.tapIsEnabled(tap: t) {
+            if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+            (tap, source) = (nil, nil)
+            start()
+        }
+    }
+
     /// CGEventFlags -> ModifierSet. Calls: nothing. Needs: nothing.
     static func modifiers(_ flags: CGEventFlags) -> ModifierSet {
         var m: ModifierSet = []

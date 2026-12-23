@@ -72,7 +72,9 @@ def load_error_text(exc: BaseException) -> str:
     """
     if isinstance(exc, hub.DownloadFailed):
         return str(exc)
-    return f"{str(exc)[:200]} Choose Reload models in Home > Settings to try again."
+    if isinstance(exc, MemoryError) or "memory" in str(exc).lower():
+        return "There was not enough free memory to load Clack's models. Quit some apps, then choose Reload models in Home > Settings."
+    return "Clack's models could not be loaded. Choose Reload models in Home > Settings to try again."  # the reason is in the log
 
 
 class ModelManager:
@@ -399,6 +401,19 @@ class ModelManager:
             await eng.worker.run(eng.unload)  # MLX state must be freed on its own thread
         elif hasattr(eng, "unload"):
             await eng.unload()
+
+    async def free_memory(self, busy: bool) -> None:
+        """macOS is short of memory: give back what is quick to get again (the dictation model unless it is in use, freed GPU
+        buffers, the last pictures). Calls: _unload_model, gpu_memory.trim, engine.forget_pictures. Needs: nothing."""
+        key = self.spec("cleanup").key
+        if self._on_demand(key) and key in self.engines and time.monotonic() - self._small_used > 10:
+            async with self._small_lock:
+                await self._unload_model(key)
+        eng = self.engine("talk")
+        if eng is not None and not busy and hasattr(eng, "forget_pictures"):
+            await self.worker.run(eng.forget_pictures)
+        await self.worker.run(gpu_memory.trim)
+        log.info("gave back memory: macOS was short of it")
 
     async def set_voice(self, voice: str | None = None, speed: float | None = None) -> None:
         """Change the Kokoro voice and/or speed; applies from the next sentence.

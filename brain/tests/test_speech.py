@@ -67,6 +67,49 @@ async def test_pipeline_plays_all_sentences():
     assert started == [0, 1, 2] and errors == []
 
 
+async def test_without_a_speaker_the_reply_is_shown_and_ends():
+    """It never ended before: no captions, nothing said, "speaking" for up to five minutes."""
+    class Mute(FakePlayer):
+        def open(self):
+            raise RuntimeError("could not open the audio output: no default output device")
+
+    started, errors = await run_pipeline(Mute(working=False))
+    assert started == [0, 1, 2] and len(errors) == 1 and "showing the words" in errors[0] and "device" not in errors[0]
+
+
+async def test_a_voice_that_fails_in_the_middle_shows_the_rest():
+    class Hoarse(FakeTTS):
+        n = 0
+
+        async def synthesize(self, text, voice=None, speed=None):
+            self.n += 1
+            if self.n == 2:
+                raise ValueError("bad phonemes")
+            return await super().synthesize(text)
+
+    started, errors = [], []
+    done = asyncio.Event()
+    sp = SpeechPipeline(Hoarse(), FakePlayer(working=True), started.append, done.set, on_error=errors.append, ms_per_word=1)
+    for i in range(3):
+        sp.say(i, "Open the settings.")
+    sp.end()
+    await asyncio.wait_for(done.wait(), 5)
+    assert sorted(started) == [0, 1, 2] and len(errors) == 1
+
+
+def test_another_sound_output_is_used_from_the_next_reply_on():
+    from clack_brain.tts.player import AudioPlayer
+
+    p, closed = AudioPlayer(), []
+    p.close = lambda: closed.append(1)
+    p._sent_seq = 1  # something is playing
+    p.device_changed()
+    assert not closed and p._stale
+    p._done_seq = 1
+    p.device_changed()
+    assert closed and not p._stale
+
+
 async def test_stalled_device_falls_back_to_captions():
     p = FakePlayer(working=False)
     started, errors = await run_pipeline(p)

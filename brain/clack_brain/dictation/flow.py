@@ -167,4 +167,4 @@ class DictationFlow:
         """
         pairs = await asyncio.to_thread(self.b.dictionary.learn, m.inserted, m.now)
         if pairs:
-            log.info("learned vocabulary: %s", pairs)
+            log.info("learned %d words", len(pairs))

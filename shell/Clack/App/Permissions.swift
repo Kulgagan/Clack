@@ -32,6 +32,32 @@ enum Permissions {
         PermissionsInfo(screen: screen, mic: mic, ax: ax, inputMonitoring: inputMonitoring)
     }
 
+    /// The four, with what goes missing without each and where to turn it on. Calls: nothing.
+    enum Kind: String, CaseIterable {
+        case mic, screen, ax, inputMonitoring
+        /// What the user is told when it is not there. Calls: nothing.
+        var missing: String {
+            switch self {
+            case .mic: return "Clack can't hear you: Microphone is off for Clack. Turn it on in System Settings, Privacy & Security."
+            case .screen: return "Clack can't see your screen: Screen Recording is off for Clack. Turn it on in System Settings, Privacy & Security, then quit and reopen Clack."
+            case .ax: return "Clack can't click or type for you: Accessibility is off for Clack. Turn it on in System Settings, Privacy & Security."
+            case .inputMonitoring: return "Clack can't notice its hotkeys: Input Monitoring is off for Clack. Turn it on in System Settings, Privacy & Security, then quit and reopen Clack."
+            }
+        }
+        var pane: Pane { [.mic: Pane.microphone, .screen: .screen, .ax: .accessibility, .inputMonitoring: .inputMonitoring][self]! }
+        var granted: Bool {
+            switch self {
+            case .mic: return Permissions.mic
+            case .screen: return Permissions.screen
+            case .ax: return Permissions.ax
+            case .inputMonitoring: return Permissions.inputMonitoring
+            }
+        }
+    }
+
+    /// Those Clack has now. Calls: Kind.granted.
+    static var granted: Set<Kind> { Set(Kind.allCases.filter(\.granted)) }
+
     /// True when all four are granted. Calls: the properties above. Needs: nothing.
     static var allGranted: Bool { mic && screen && ax && inputMonitoring }
 

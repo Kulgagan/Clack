@@ -480,14 +480,14 @@ def parse_tag(tag: Tag) -> ParsedTag | None:
             return out
         r = _split_numbers(args, 2)
         if r is None:
-            log.info("tag_malformed %s", tag.raw)
+            log.info("tag_malformed [%s]", tag.name)
             return None
         out.numbers, out.label = r
         return out
     if name in ("CIRCLE", "HIGHLIGHT", "UNDERLINE"):
         r = _split_numbers(args, 4)
         if r is None:
-            log.info("tag_malformed %s", tag.raw)
+            log.info("tag_malformed [%s]", tag.name)
             return None
         out.numbers, out.label = r
         return out

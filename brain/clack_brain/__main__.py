@@ -7,8 +7,8 @@ CLACK_BRAIN_URL / CLACK_BRAIN_TOKEN.
 
 Calls: server.Brain and server.create_app (builds the FastAPI app), uvicorn (serves it).
 Needs: command-line flags or the CLACK_BRAIN_PORT / CLACK_BRAIN_TOKEN /
-    CLACK_LOG_LEVEL environment variables; the shell's BrainProcess.swift reads
-    the READY line and holds stdin open as a lifeline.
+    CLACK_LOG_LEVEL environment variables; the shell's BrainProcess.swift writes the token as the first
+    line of stdin, reads the READY line, and holds stdin open as a lifeline.
 Used by: the `clack-brain` script in pyproject.toml, launched by shell/Clack/Bridge/BrainProcess.swift.
 """
 
@@ -17,10 +17,26 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import logging.handlers
 import os
 import secrets
 import socket
 import sys
+from pathlib import Path
+
+from . import files
+
+
+def _log_handler(path: str | None) -> logging.Handler:
+    """The log file with a size it never passes (it only ever grew before), or stderr when there is none or it cannot be written.
+    Calls: RotatingFileHandler."""
+    if path:
+        try:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            return logging.handlers.RotatingFileHandler(path, maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+        except OSError:
+            pass
+    return logging.StreamHandler(sys.stderr)
 
 
 def main() -> None:
@@ -32,12 +48,16 @@ def main() -> None:
     """
     ap = argparse.ArgumentParser(prog="clack-brain")
     ap.add_argument("--port", type=int, default=int(os.environ.get("CLACK_BRAIN_PORT", "8765")))
-    ap.add_argument("--token", default=os.environ.get("CLACK_BRAIN_TOKEN"))
+    ap.add_argument("--token", default=os.environ.get("CLACK_BRAIN_TOKEN"), help="for development: every user of this Mac can read a command line (ps)")
+    ap.add_argument("--token-stdin", action="store_true", help="read the token from the first line of stdin (how the app passes it)")
+    ap.add_argument("--log-file", default=None, help="write the log there, at most 4 files of 2 MB (default: stderr)")
     ap.add_argument("--no-models", action="store_true", help="start without loading models (protocol testing)")
     ap.add_argument("--log-level", default=os.environ.get("CLACK_LOG_LEVEL", "info"))
     ap.add_argument("--exit-on-stdin-eof", action="store_true",
                     help="exit when stdin closes (the app holds a pipe open; it closes if the app dies)")
     a = ap.parse_args()
+    if a.token_stdin:
+        a.token = sys.stdin.buffer.readline().decode("ascii", "replace").strip() or a.token
     if a.exit_on_stdin_eof:
         import threading
 
@@ -55,11 +75,11 @@ def main() -> None:
 
         threading.Thread(target=_watch, name="stdin-watch", daemon=True).start()
 
-    logging.basicConfig(
-        level=getattr(logging, a.log_level.upper(), logging.INFO),
-        stream=sys.stderr,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    from .settings import app_support_dir
+
+    files.private(app_support_dir())
+    logging.basicConfig(level=getattr(logging, a.log_level.upper(), logging.INFO), handlers=[_log_handler(a.log_file)],
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     token = a.token or secrets.token_urlsafe(24)
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -78,7 +98,8 @@ def main() -> None:
     print(f"READY port={port}", flush=True)
     if not a.token:
         print(f"token={token}", file=sys.stderr, flush=True)
-    config = uvicorn.Config(app, log_level=a.log_level.lower(), ws_max_size=64 * 1024 * 1024, ws_ping_interval=20)
+    # No access log: Home's address carries the token. log_config None: uvicorn's own messages go through the handler above.
+    config = uvicorn.Config(app, log_level=a.log_level.lower(), log_config=None, access_log=False, ws_max_size=64 * 1024 * 1024, ws_ping_interval=20)
     server = uvicorn.Server(config)
     asyncio.run(server.serve(sockets=[sock]))
 

@@ -348,8 +348,8 @@ async def test_a_failed_download_is_one_sentence_and_retryable(tmp_path, monkeyp
 
 
 def test_other_load_errors_say_how_to_try_again():
-    assert runtime.load_error_text(RuntimeError("bad weights")) == (
-        "bad weights Choose Reload models in Home > Settings to try again.")
+    text = runtime.load_error_text(RuntimeError("bad weights"))
+    assert "bad weights" not in text and text.endswith("Choose Reload models in Home > Settings to try again.")  # the reason is for the log
 
 
 async def test_space_check_refuses_downloads_that_will_not_fit(tmp_path, monkeypatch):

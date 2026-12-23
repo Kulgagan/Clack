@@ -296,6 +296,12 @@ class MLXEngine:
         gc.collect()
         mx.clear_cache()
 
+    def forget_pictures(self) -> None:
+        """Drop the features and pixels kept of the last pictures (about 0.1 GB; they are read again if asked for). Calls: nothing.
+        Needs: runs on the MLX worker."""
+        self._vision_cache.clear()
+        self._image_info.clear()
+
     @property
     def loaded(self) -> bool:
         """True once the model is loaded. Calls: nothing. Needs: nothing."""

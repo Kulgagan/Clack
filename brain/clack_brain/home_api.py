@@ -13,6 +13,8 @@ Used by: server.create_app.
 
 from __future__ import annotations
 
+import logging
+import secrets
 import statistics
 from datetime import date
 from pathlib import Path
@@ -29,7 +31,9 @@ from .settings import DEFAULTS
 if TYPE_CHECKING:
     from .server import Brain
 
+log = logging.getLogger(__name__)
 PAGE = Path(__file__).parent / "home" / "home.html"
+FULL = "That couldn't be saved. Your disk may be full."
 # Brand images the Home page shows (ink-only, transparent versions of assets/Logo*.png).
 PAGE_ASSETS = {"clack-wordmark.png", "clack-mark.png"}
 
@@ -44,8 +48,8 @@ def mount(app: FastAPI, brain: "Brain") -> None:
 
         Calls: nothing. Needs: Brain.token.
         """
-        tok = req.headers.get("x-clack-token") or req.query_params.get("token")
-        if tok != brain.token:
+        tok = req.headers.get("x-clack-token") or req.query_params.get("token") or ""
+        if not secrets.compare_digest(tok.encode(), brain.token.encode()):
             raise HTTPException(status_code=401, detail="bad token")
 
     @app.get("/home", response_class=HTMLResponse)
@@ -97,6 +101,8 @@ def mount(app: FastAPI, brain: "Brain") -> None:
             await brain.change_setting(body["key"], body["value"])
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(status_code=507, detail=FULL) from exc
         return {"ok": True, "value": brain.settings.get(body["key"])}
 
     @app.post("/api/new_chat")
@@ -126,9 +132,10 @@ def mount(app: FastAPI, brain: "Brain") -> None:
                 await mm.load_all()
                 await brain.turns.ensure_conversation(force_new=True)
             except Exception as exc:  # noqa: BLE001  (a failed download or load: show it, keep serving)
+                log.exception("model reload failed")
                 await mm.progress.fail(load_error_text(exc))
-                await brain.send(P.Status(state="error", detail=f"Model load failed: {exc}"))
-                raise HTTPException(status_code=500, detail=str(exc)[:200]) from exc
+                await brain.send(P.Status(state="error", detail="Clack's models could not be loaded"))
+                raise HTTPException(status_code=500, detail=load_error_text(exc)) from exc
             await mm.progress.finish()
             await brain.send(P.Status(state="idle"))
         else:
@@ -198,7 +205,10 @@ def mount(app: FastAPI, brain: "Brain") -> None:
         kind = body["kind"]
         if kind not in ("profile", "volatile"):
             raise HTTPException(400)
-        brain.memory.write(kind, body["text"].replace("—", ", "))
+        try:
+            brain.memory.write(kind, body["text"].replace("—", ", "))
+        except OSError as exc:
+            raise HTTPException(status_code=507, detail=FULL) from exc
         return {"ok": True}
 
     # ------------------------------------------------------- dictionary

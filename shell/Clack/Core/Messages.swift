@@ -291,6 +291,13 @@ public struct DriveResult: ShellMessage, Codable { public static let type = "dri
     public init(requestId: String, ok: Bool, method: String, error: String? = nil) { self.requestId = requestId; self.ok = ok; self.method = method; self.error = error }
 }
 
+/// Shell -> brain: something happened to the Mac (sleep, wake, away, back, audio_output, memory_low). From App/SystemWatcher.swift.
+public struct SystemEvent: ShellMessage, Codable, Sendable { public static let type = "system.event"
+    public var kind: String
+    /// Calls: nothing. Needs: nothing.
+    public init(kind: String) { self.kind = kind }
+}
+
 /// How to take a direct action back: another direct.request. Sent inside direct.result.
 public struct DirectUndo: Codable, Equatable, Sendable {
     public var op: String; public var args: [String: JSONValue]
@@ -419,7 +426,7 @@ public let shellMessageTypes: [String: Decodable.Type] = [
     DictationEditObserved.type: DictationEditObserved.self, InsertResult.type: InsertResult.self,
     SettingsChanged.type: SettingsChanged.self, PermissionResponse.type: PermissionResponse.self,
     DriveResult.type: DriveResult.self, DriveKilled.type: DriveKilled.self,
-    ActionResult.type: ActionResult.self, DirectResult.type: DirectResult.self,
+    ActionResult.type: ActionResult.self, DirectResult.type: DirectResult.self, SystemEvent.type: SystemEvent.self,
 ]
 
 // MARK: - Brain -> Shell

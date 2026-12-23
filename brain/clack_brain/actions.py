@@ -67,7 +67,7 @@ class ShellRequests:
         try:
             await self._send(msg)
             return await asyncio.wait_for(fut, timeout)
-        except asyncio.TimeoutError:
+        except (asyncio.TimeoutError, ConnectionResetError):
             if isinstance(msg, P.DriveAction):
                 return P.DriveResult(request_id=msg.request_id, ok=False, error="timeout")
             if isinstance(msg, P.PermissionRequest):
@@ -77,6 +77,12 @@ class ShellRequests:
             return P.ActionResult(request_id=msg.request_id, ok=False, error="timeout")
         finally:
             self._pending.pop(msg.request_id, None)
+
+    def drop(self) -> None:
+        """The shell is gone: everything waiting for it gets "disconnected" now instead of after its timeout. Calls: nothing."""
+        for fut in list(self._pending.values()):
+            if not fut.done():
+                fut.set_exception(ConnectionResetError("shell disconnected"))
 
     def resolve(self, msg: P.Msg) -> None:
         """Hand a result to its waiting request (late or unknown ones are dropped). Calls: nothing."""
@@ -593,7 +599,7 @@ class TurnActions:
         res = await self.requests.ask(req, timeout=LOOKUP_TIMEOUT_S)
         self.t.mark("t_open_done")
         if not res.ok:
-            log.info("open %r failed: %s", target, res.error)
+            log.info("open failed: %s", res.error)
             self.open_failed, self.open_error = target, res.error or ""
             return
         from .turn import OCR_ID_BASE
