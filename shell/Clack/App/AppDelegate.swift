@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.startup.progress = p
         }
         turns.onOpenHome = { [weak self] in self?.openHome() }
+        turns.onHomeURL = { [weak self] url in self?.home?.follow(url: url) }
 
         brain.onEndpoint = { [weak self] ep in self?.client.connect(ep) }
         brain.onFailure = { [weak self] msg in
@@ -131,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Calls: HomeWindow.show, MenuBarController.setStatus. Needs: TurnController.homeURL.
     func openHome() {
         guard let url = turns.homeURL else {
-            menu.setStatus("Home is not ready yet (brain still starting)")
+            turns.showError("Clack is still starting. Open Home again in a moment.")
             return
         }
         if home == nil { home = HomeWindow() }

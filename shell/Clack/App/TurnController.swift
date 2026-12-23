@@ -24,7 +24,9 @@ final class TurnController {
     let mic = MicCapture()
     let overlay: OverlayManager
     let drive: DriveSession
-    var homeURL: URL?
+    var homeURL: URL? { didSet { if let u = homeURL { onHomeURL?(u) } } }
+    /// The brain said where Home is: once, and again after every restart.
+    var onHomeURL: ((URL) -> Void)?
     var onStatus: ((String, String?) -> Void)?
     /// models.progress: the model download and load steps, for the first window (AppDelegate -> StartupStatus).
     var onProgress: ((ModelsProgress) -> Void)?

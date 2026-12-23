@@ -49,6 +49,17 @@ final class HomeWindow: NSObject, WKNavigationDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    /// The brain was started again and has another address and token: an open window goes there too, unless something typed in it is not
+    /// saved yet (that can still be copied). Calls: WKWebView.evaluateJavaScript("window.unsaved()") / load.
+    func follow(url: URL) {
+        guard let web, let window, window.isVisible, loadedURL != url else { return }
+        web.evaluateJavaScript("!!(window.unsaved && window.unsaved())") { [weak self] unsaved, _ in
+            guard unsaved as? Bool != true else { return }
+            self?.loadedURL = url
+            web.load(URLRequest(url: url))
+        }
+    }
+
     /// Keep navigation on 127.0.0.1; open other http(s) links in the default browser.
     /// Calls: NSWorkspace.open. Needs: nothing.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

@@ -449,13 +449,19 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
-// Fetch a brain API route with the token; throws on HTTP errors. Calls: fetch. Needs: TOKEN.
+// An error whose message is a sentence for the user. Calls: nothing. Needs: nothing.
+class Said extends Error {}
+// Fetch a brain API route with the token; throws Said when it did not work. Calls: fetch. Needs: TOKEN.
 const api = async (path, opts = {}) => {
-  const r = await fetch(path, Object.assign({ headers: { "X-Clack-Token": TOKEN, "Content-Type": "application/json" } }, opts));
+  let r;
+  try { r = await fetch(path, Object.assign({ headers: { "X-Clack-Token": TOKEN, "Content-Type": "application/json" } }, opts)); }
+  catch (e) { throw new Said("Clack’s engine is not answering. It starts again by itself; try once more in a moment."); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw new Said(typeof j.error === "string" && j.error.includes(" ") ? j.error : "That didn’t work. Please try again.");
   return j;
 };
+// Whatever a button could not do is said; before, saving a profile or a dictionary could fail without a word.
+addEventListener("unhandledrejection", (e) => toast(e.reason instanceof Said ? e.reason.message : "That didn’t work. Please try again."));
 // URL of a brand image served by home_api.py. Calls: nothing. Needs: TOKEN.
 const asset = (name) => `/home/assets/${name}?token=${encodeURIComponent(TOKEN)}`;
 // querySelector shorthand. Calls: nothing. Needs: nothing.
@@ -466,7 +472,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 let toastTimer = 0;
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), Math.max(2200, 60 * msg.length));  // long enough to read
 }
 let STATE = null, TAB = "history";
 $("#wordmark").src = asset("clack-wordmark.png");
@@ -490,7 +496,7 @@ async function refreshState() {
     const talk = get("hotkeys.talk");
     if (talk) $("#talkKeys").innerHTML = keycaps(talk);
     renderStartup(STATE.startup);
-  } catch (e) { $("#stateText").textContent = "Brain not reachable"; $("#dot").className = "dot error"; }
+  } catch (e) { $("#stateText").textContent = "Starting again…"; $("#dot").className = "dot error"; }
 }
 // "Getting Clack ready": the model download/load steps while Clack starts, above
 // every tab; hidden once ready. The arrow is built once so its spinner never restarts. Calls: esc. Needs: STATE.startup.
@@ -704,7 +710,9 @@ async function renderMemory() {
     <section class="sheet"><div class="sheet-head"><h2>Recent days</h2></div>
       <div class="daily rows">${m.daily.map((d) => `<p>${esc(d)}</p>`).join("") || '<p class="help">No daily summaries yet.</p>'}</div></section></div>`;
   $("#main").querySelectorAll("[data-save]").forEach((b) => b.onclick = async () => {
-    await api("/api/memory", { method: "PUT", body: JSON.stringify({ kind: b.dataset.save, text: $("#" + b.dataset.save).value }) });
+    const t = $("#" + b.dataset.save);
+    await api("/api/memory", { method: "PUT", body: JSON.stringify({ kind: b.dataset.save, text: t.value }) });
+    t.defaultValue = t.value;  // saved (window.unsaved)
     toast("Saved");
   });
 }
@@ -758,6 +766,8 @@ async function renderDebug() {
 const RENDER = { history: renderHistory, settings: renderSettings, memory: renderMemory, dictation: renderDictation, debug: renderDebug };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 // Render the current tab; a click on the nav also eases the new page in. Calls: RENDER[TAB], esc. Needs: TAB.
+// Is something typed here that is not saved? HomeWindow.swift asks before it loads the page anew. Calls: nothing.
+window.unsaved = () => [...document.querySelectorAll("textarea, input[type=text]")].some((x) => x.value !== x.defaultValue);
 async function show(enter) {
   try { await RENDER[TAB](); }
   catch (e) { $("#main").innerHTML = `<div class="page">${head("Could not load", "")}<p class="help">${esc(e.message)}</p></div>`; }
