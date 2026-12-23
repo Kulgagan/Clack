@@ -36,7 +36,6 @@ import re
 import statistics
 import time
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from diagram_pointing_eval import RESULTS, W, H, heat_pump  # noqa: F401
 
@@ -155,7 +154,7 @@ async def run(samples: int, only: set[str] | None = None) -> list[dict]:
     await eng.load()
     l1 = builder.build_l1(coord_format=spec.resolved_coord_format, image_size=None, profile_md="", volatile_md="", daily=[])
     conv = await eng.open_conversation([l1])
-    base = await eng.mark(conv)
+    await eng.mark(conv)
     params = GenParams.from_sampling(sampling_for_role(spec, "talk"), max_tokens=800)
     s = heat_pump()
     mimg = make_model_image(s.img, spec.max_image_side, spec.image_multiple)

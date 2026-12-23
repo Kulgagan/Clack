@@ -22,6 +22,7 @@ Used by: __main__.py (creates Brain and the app); every subsystem holds a
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import secrets
 from datetime import datetime
@@ -331,17 +332,14 @@ def create_app(brain: Brain) -> FastAPI:
         Brain.handle, TurnOrchestrator.on_audio, home_api.mount.
     Needs: the Brain from __main__.py.
     """
-    app = FastAPI(title="Clack brain", docs_url=None, redoc_url=None, openapi_url=None)
-
-    @app.on_event("startup")
-    async def _startup() -> None:
-        """Start the brain's background work. Calls: Brain.start. Needs: nothing."""
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        """The brain's background work runs as long as the server does. Calls: Brain.start / stop. Needs: nothing."""
         await brain.start()
-
-    @app.on_event("shutdown")
-    async def _shutdown() -> None:
-        """Stop the brain cleanly. Calls: Brain.stop. Needs: nothing."""
+        yield
         await brain.stop()
+
+    app = FastAPI(title="Clack brain", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:

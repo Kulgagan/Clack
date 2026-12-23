@@ -163,7 +163,7 @@ _EV_MAKE = re.compile(r"^(?:schedule|book in|set up|pencil in|plan) (?P<what>.+)
 _EV_BLOCK = re.compile(r"^block (?:off |out )?(?P<when>.+?) for (?P<what>.+)$", re.IGNORECASE)
 _EV_HAVE = re.compile(rf"^i(?:'ve| have)(?: got)? (?P<what>.+?),? (?:so |and |please |can you )?(?:put|add|stick) (?:it|that) (?:to|on|onto|in|into) {_CAL}$", re.IGNORECASE)
 _EV_MOVE = re.compile(r"^(?:move|push|change|reschedule|postpone|shift|bump) (?:back )?(?P<what>(?:the |my |our )?[\w' &-]+?) (?:to|until|till) (?P<when>.+)$", re.IGNORECASE)
-_LONG = re.compile(rf"^(?P<a>an? |the )?(?P<len>(?:\d+(?:\.\d+)?|half an?|an?|one)[ -](?:hour|minute|min)s?(?: long)?)\s+(?P<what>.+)$", re.IGNORECASE)
+_LONG = re.compile(r"^(?P<a>an? |the )?(?P<len>(?:\d+(?:\.\d+)?|half an?|an?|one)[ -](?:hour|minute|min)s?(?: long)?)\s+(?P<what>.+)$", re.IGNORECASE)
 
 
 def _event(s: str, now: datetime, front: str) -> Op | None:

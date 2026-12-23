@@ -12,7 +12,6 @@ import numpy as np
 
 from clack_brain import actions as A
 from clack_brain import protocol as P
-from clack_brain.llm.engine import GenerationCancelled
 from clack_brain.parse.tags import parse_all, strip_tags
 from clack_brain.turn import Turn, TurnOrchestrator
 from clack_brain.vision.snap import Element

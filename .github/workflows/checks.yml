@@ -1,0 +1,57 @@
+# Checks: both test suites, lint, the protocol fixtures and a full build of the app, on every push and pull request. The release
+# workflow runs the same file first (workflow_call), so nothing is published that did not pass.
+name: Checks
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  brain:
+    runs-on: macos-latest  # Apple Silicon: the brain's libraries (MLX) exist for nothing else
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.10"
+      - name: Lint
+        run: uvx ruff@0.17.8 check --config brain/pyproject.toml brain bench protocol
+      - name: Install
+        run: uv sync --project brain --frozen
+      - name: Fixtures are what protocol.py says
+        run: uv run --project brain python protocol/gen_fixtures.py && git diff --exit-code protocol/fixtures
+      - name: Tests
+        working-directory: brain
+        run: uv run pytest -q -W error::DeprecationWarning:clack_brain
+
+  shell:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tests (fails on warnings, and when no test ran)
+        run: shell/scripts/test.sh
+
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - name: Build Clack.zip
+        run: scripts/build-release.sh
+      - name: Install it into an empty folder
+        run: CLACK_ZIP_URL="file://$PWD/dist/Clack.zip" CLACK_INSTALL_DIR="$RUNNER_TEMP/apps" CLACK_NO_OPEN=1 bash scripts/install.sh
