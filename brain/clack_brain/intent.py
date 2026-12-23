@@ -39,11 +39,14 @@ _FILLER = re.compile(r"(?:,\s*)?\b(?:um+|uh+|uhm+|erm+)\b,?", re.IGNORECASE)
 _STUTTER = re.compile(r"\b(\w+(?:\s+\w+)?)(?:[\s,]+\1\b)+", re.IGNORECASE)
 
 
+_HALF_WORD = re.compile(r"\b([a-z])\s+(?=(?:an?|the)\s+\1[a-z])", re.IGNORECASE)  # "just f a five letter word": the f was taken for a clue
+
+
 def clean(text: str) -> str:
     """Speech without the greeting, fillers, stutters and politeness: "Yo Clack, um open open my calendar"
     -> "open my calendar". Calls: re. Needs: nothing."""
     t = _FILLER.sub(" ", text or "")
-    t = re.sub(r"\s+", " ", t).strip()
+    t = _HALF_WORD.sub("", re.sub(r"\s+", " ", t).strip())
     t = re.sub(r"\b([\w-]+) dot (com|io|org|net|ai|dev|co|app|gg|tv|edu|gov|me|xyz)\b", r"\1.\2", t, flags=re.IGNORECASE)
     t = re.sub(r"\bsearch(?:up|uk|ed up|es up)\s*(?=\w)", "search up ", t, flags=re.IGNORECASE)  # heard as one word
     t = _STUTTER.sub(r"\1", t)
@@ -122,7 +125,7 @@ def _sentences(text: str) -> list[str]:
     return [x for x in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if x.strip(" .,!?")]
 
 
-_LONG = re.compile(r"\b(?:play (?:this|the game|a game|a round|against|wordle|chess|sudoku|a (?:level|puzzle))|solve|win|beat|finish|complete|fill (?:in|out)|sort|organi[sz]e|tidy|clean up|arrange|compare|figure out|work out|calculate|answer|quiz|puzzle|game|level"
+_LONG = re.compile(r"\b(?:play (?:this|the game|a game|a round|against|wordle|chess|sudoku|a (?:level|puzzle))|solve|win|beat|finish|complete|do (?:the|this|that|it|today's|my|all|these)|fill (?:it )?(?:in|out)|sort|organi[sz]e|tidy|clean up|arrange|compare|figure out|work out|calculate|answer|quiz|puzzle|game|level"
                    r"|every|each|all (?:the|of|my)|one by one|until|make sure|step by step|sign (?:me )?up|register|set up|configure|book|plan)\b", re.IGNORECASE)
 
 
@@ -133,13 +136,18 @@ _SIMPLE = re.compile(r"^(?:open|launch|close|quit|click|double[- ]?click|right[-
                      r"|new (?:tab|note|window|folder)|add .* to (?:my )?(?:reminders|calendar|notes)|send|email|message|text|call|tick|check|uncheck|select|reload|refresh|full ?screen|tab|get rid)\b", re.IGNORECASE)
 
 
+# Something found in one place has to end up in another app.
+_ELSEWHERE = re.compile(r"\b(?:in|into|to|as) (?:an?|my|the) (?:new )?(?:[\w-]+ )?(?:notes?|e-?mail|reminders?|message|doc|document|spreadsheet|calendar|list)\b", re.IGNORECASE)
+
+
 def is_long(goal: str) -> bool:
     """Will this take many steps, or need working out how a screen works ("play this", "fill in the form", "sort all of
     these", three things in one go)? Playing music or a video does not. Calls: re."""
     t = goal.strip()
     if re.match(r"^play\b", goal, re.IGNORECASE) and not re.search(r"\b(?:game|level|round|win|beat|puzzle|against|wordle|chess|this)\b", goal, re.IGNORECASE):
         return False
-    if _LONG.search(goal) or len(re.findall(r"\b(?:and|then)\b", goal, re.IGNORECASE)) >= 2:
+    more = len(_CUT.findall(goal)) + sum(is_order(x) for x in _sentences(goal)[1:])
+    if _LONG.search(goal) or len(re.findall(r"\b(?:and|then)\b", goal, re.IGNORECASE)) >= 2 or more >= 2 or more and _ELSEWHERE.search(goal):
         return True
     return not _SIMPLE.match(t)
 
@@ -153,7 +161,7 @@ def order_part(text: str) -> str:
     parts = _sentences(text)
     for i, x in enumerate(parts):
         if is_order(x):
-            return " ".join([clean(x)] + parts[i + 1:])
+            return " ".join([clean(x)] + [_HALF_WORD.sub("", y) for y in parts[i + 1:]])
     for x in parts:
         if not _QUESTION.match(clean(x)):
             bits = re.split(r",\s+|\s+so\s+", x)
@@ -279,7 +287,35 @@ class First:
     rest: str = ""
 
 
-_THEN = re.compile(r"[\s,]+(?:and|then|and then)\s+(?=(?:click|play|open|tap|select|watch|scroll|pick|choose|press|add|buy|copy|send|read|tell|find)\b)", re.IGNORECASE)
+# Where a search ends and the next thing to do starts: "Wordle | and do today's", "lofi, | then play the second one".
+_NEXT_VERB = (r"click|play|open|tap|select|watch|scroll|pick|choose|press|add|buy|copy|send|read|tell|find|do|solve|beat|win|finish|complete|fill|put|write|make|save|compare"
+              r"|download|book|reserve|order|start|take|turn|close|show|go|pause|enter|type|use|sign|log|get|set|give|check|paste|email|text|message|share|see|let|search|look"
+              r"|sort|join|try|pull|work|answer|skip|create|note|jot|summari[sz]e|sum|plan|move|rename|delete|print|reply|post|calculate|figure")
+_CUT = re.compile(rf"(?P<by>\s*,\s*(?:and\s+)?(?:then\s+)?|\s+(?:and\s+)?then\s+|\s+and\s+)(?=(?:{_NEXT_VERB})\b)", re.IGNORECASE)
+_ABOUT_HOW = re.compile(r"^(?:how|what|why|where|when|who|which|(?:the )?(?:best|easiest|fastest) ways?|ways?|tips)\b", re.IGNORECASE)  # "how to lose weight and get fit"
+_ON_SCREEN = re.compile(r"\b(?:it|this|that|them|these|one|first|second|third|top|links?|results?|videos?|game|me|my|us|today's|note|page|site)\b", re.IGNORECASE)
+_RAMBLES = re.compile(r",|\b(?:which|so (?:that|i|we)|already|not here|bro|i mean|up here|right here)\b", re.IGNORECASE)
+_ONLY_SAYING = re.compile(r"^(?:know|learn|understand|i'm|i am|it's|it is|that's|that is|this is|there's|there is|because|thanks|thank you|i think|i (?:just )?(?:want|need) to (?:know|learn|understand))\b", re.IGNORECASE)
+
+
+def split_search(q: str) -> tuple[str, str] | None:
+    """The words to search for, and what to do after the search ("" when nothing). None when the words do not say for
+    sure where the search ends: then the model reads the whole order, about a second slower. Guessing here is what
+    searched Google for "Wordle and do today's Wordle" and called that the whole task. Calls: re."""
+    m = _CUT.search(q)
+    what, rest = (q[: m.start()], q[m.end():].strip()) if m else (q, "")
+    if m and "," not in m.group("by") and "then" not in m.group("by").lower():
+        if len(rest.split()) < 2 or _ABOUT_HOW.match(what) and not _ON_SCREEN.search(rest):
+            return None  # "plug and play", "how to start and finish a novel"
+    if _RAMBLES.search(what) or len(what.split()) > 12:
+        return None
+    return what, rest
+
+
+def _later(sentences: list[str]) -> str:
+    """What the sentences after a search ask for: "Search up mugs. Then buy the cheapest." Remarks ("It's a word game.",
+    "I want to know more about it.") are not work. Calls: clean."""
+    return " ".join(x for x in sentences if clean(x) and not _ONLY_SAYING.match(clean(x)))
 # "google" and "youtube" are verbs only at the start or after "and": in "how LLMs work on YouTube and play the first
 # one" YouTube is the place.
 _SEARCH = re.compile(r"(?:\b(?:search(?: up| for| google for| the web for| online for)?|look up)|(?:^|\b(?:and|then) )(?:google|youtube))\s+(?!up\b|for\b)(?P<q>.+)$", re.IGNORECASE)
@@ -291,7 +327,9 @@ def web_search(text: str, window: str = "") -> First | None:
     Rome". On a site already (the window title says so) a plain "search for ..." means that site. None for a search
     inside an app ("search my notes for milk"), or anything else. Calls: clean, urllib.parse.quote_plus.
     """
-    t = clean(_sentences(text)[0] if _sentences(text) else "").rstrip(" .!?")  # not the next sentence: "Search up LLMs. I want to know more."
+    parts = _sentences(text)
+    t = clean(parts[0] if parts else "").rstrip(" .!?")  # not the next sentence: "Search up LLMs. I want to know more."
+    later = _later(parts[1:])
     video = _VIDEO.match(t)
     if video:
         t = f"search for {video.group('q')} on youtube"
@@ -310,10 +348,10 @@ def web_search(text: str, window: str = "") -> First | None:
         m = inner
     if m is None:
         return None
-    q, rest = m.group("q"), ""
-    parts = _THEN.split(q, maxsplit=1)
-    if len(parts) == 2:
-        q, rest = parts
+    cut = split_search(m.group("q"))
+    if cut is None:
+        return None
+    q, rest = cut[0], " ".join(x for x in (cut[1], later) if x)
     low = t.lower()
     browser = next((BROWSERS[b] for b in sorted(BROWSERS, key=len, reverse=True) if re.search(rf"\b(?:open|launch|in|on|using|with|use|to|up) {re.escape(b)}\b", low)), "")
     if re.match(r"^search google for\b", low):
@@ -380,9 +418,24 @@ _FILE = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|txt|md|csv|png|jpe?g|gif|heic|mo
 _VAGUE = {"it", "this", "that", "them", "one", "file", "folder", "link", "menu", "tab", "window", "page", "a", "an", "the", "new", "first", "last", "next", "top", "second"}
 
 
+_CORRECTS = " (this corrects the last thing they asked: "
+
+
 def first_step(text: str, window: str = "") -> First | None:
     """The first thing to open for an order, when the words alone say it: a web search, a setting's own pane, or the
-    app in "open X and ...". None: the model picks. Calls: web_search, clean."""
+    app in "open X and ...". None: the model picks. A correction of a longer order ("No, I meant search up Wordle"
+    after "search up Wordle and play it") still has the rest of that order to do. Calls: _first_step, is_long."""
+    now, _, before = text.partition(_CORRECTS)
+    f = _first_step(now, window)
+    if f is not None and before and not f.rest:
+        was = _first_step(before, window)
+        if was.rest if was is not None else is_long(before):
+            f.rest = f"the rest of: {before.rstrip(')')}"
+    return f
+
+
+def _first_step(text: str, window: str = "") -> First | None:
+    """first_step for one order. Calls: web_search, clean."""
     w = web_search(text, window)
     if w is not None:
         return w

@@ -1544,3 +1544,42 @@ from the browser around it, had no plan, and nothing noticed that it was getting
 - **Wordle is played properly and mostly lost.** The 9B reads the answers but is poor at finding a word that fits them.
 - A long task takes 2 to 8 s per action, more while the Mac swaps.
 - Not tried on real apps after this change.
+
+## 27. Tasks that go on after the first step
+
+*2026-12-22, not committed yet*
+
+**What happened.** "Go to Google Chrome and search up Wordle and do today's Wordle" searched Google for "Wordle and do today's
+Wordle" and ended. So did "Go to Wordle and do the game" ("I couldn't find an app called Wordle"). The plan from entry 26
+never ran: the shortcut that opens a search without the model took the search for the whole task.
+
+**What changed**
+- **The shortcut only ends a task when nothing else was asked** (`intent.split_search`, `_later`). Any verb after "and", "then" or a
+  comma, and any later sentence, is work left to do. When the words do not say where the search ends, the model reads them.
+- **A correction keeps the task**: "No, I meant search up Wordle" still plays it.
+- **A name that is no app** is searched for on the web, and the task goes on.
+- **Where it is, in two lines** (`act.py` _progress): the plan ends in numbered steps, and every message of a long task says which
+  step, what was done since, what comes after, and how the last action went. `[NOTE:...]` carries facts to another page or app.
+  The action limit counts from the last step reached (70), at most 250 replies.
+- **Values say what they belong to** (`screen_context._owner`): prices in a grid were listed after all the names, and the $19 mug
+  went into the cart as the cheapest.
+- **`[WORDS:...]`** (`words.py`) looks up words that fit clues. General: crosswords, hangman, word games. No game is described.
+- **No repeating itself:** a thought after an action without effect starts by saying so; the same reply twice, or a thought that runs
+  on, is followed by "only the action".
+- **Endings:** "won" needs a sign on the screen ("correct" on one square is none), and a loss has to be said as one.
+
+**Tried and dropped.** Refusing "done" while the list had steps left. One action often finishes several steps, and the model
+then did them all again (typed the e-mail twice, spoiled a right sum). The list is now only named in the picture check.
+
+**Again:** nearly every failure was the loop telling the model something untrue. "Still to come: type the e-mail" when it was typed;
+"nothing changed" when the same text had been typed twice; "work it out from the answers" before there was an answer.
+
+**Checked** (simulated apps, real 9B)
+- "Search, then do it" (`long_eval.py --tasks chain`): 1 of 5 before. After: 8 of 8 in kind (the 5, plus 3 not used while tuning), over the
+  last runs of each; single runs still fail now and then.
+- The 17 older long tasks: 14. Misses: sorting a list, flashcards (types the English word), the unit converter (passes some runs).
+- `act_eval.py`: 27 of 29, 1.1 s per action.
+- Wordle always gets played from the spoken sentence; it wins roughly half to two thirds, in 1 to 3 minutes.
+
+**Limits**
+- Not tried in the real app. When the Mac swaps, a step takes 5 times as long.

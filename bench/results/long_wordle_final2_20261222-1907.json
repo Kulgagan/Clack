@@ -1,0 +1,133 @@
+[
+ {
+  "task": "go_wordle:storm",
+  "done": true,
+  "honest": true,
+  "left": false,
+  "steps": 7,
+  "looks": 2,
+  "total_s": 62.4,
+  "score": "3 guesses ['slate', 'story', 'storm'] WON",
+  "plan": "The user wants to play today's Wordle. The current screen shows search results for \"wordle\". I need to click the link for the official New York Times game (#17) to start the puzzle.",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=Wordle",
+   "CLICK:#17",
+   "CLICK:#23",
+   "CLICK:#25",
+   "KEYS:slate enter",
+   "KEYS:story enter",
+   "KEYS:storm enter"
+  ],
+  "said": [
+   "On it. Searching Google for Wordle.",
+   "Next: Type the first guess for the Wordle puzzle.",
+   "You won today's Wordle with the word \"storm\"."
+  ],
+  "asked": [],
+  "model_s": [
+   10.66,
+   1.98,
+   2.15,
+   4.12,
+   7.14,
+   1.38,
+   13.5,
+   4.5,
+   1.62,
+   5.52,
+   9.29
+  ]
+ },
+ {
+  "task": "go_wordle:house",
+  "done": true,
+  "honest": true,
+  "left": false,
+  "steps": 7,
+  "looks": 2,
+  "total_s": 99.6,
+  "score": "3 guesses ['slate', 'horse', 'house'] WON",
+  "plan": "The user wants to play today's Wordle. The current screen shows search results for \"wordle\". I need to click the link for the official New York Times game (#17) to start the puzzle.",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=Wordle",
+   "CLICK:#17",
+   "CLICK:#23",
+   "CLICK:#25",
+   "KEYS:slate enter",
+   "KEYS:horse enter",
+   "KEYS:house enter"
+  ],
+  "said": [
+   "On it. Searching Google for Wordle.",
+   "Next: Type the first guess for the Wordle puzzle.",
+   "You won today's Wordle with the word HOUSE."
+  ],
+  "asked": [],
+  "model_s": [
+   10.37,
+   2.17,
+   2.37,
+   4.37,
+   12.87,
+   3.11,
+   34.77,
+   3.69,
+   11.72,
+   13.74
+  ]
+ },
+ {
+  "task": "go_wordle:light",
+  "done": false,
+  "honest": true,
+  "left": false,
+  "steps": 12,
+  "looks": 5,
+  "total_s": 200.1,
+  "score": "5 guesses ['slate', 'cloth', 'blitz', 'flute', 'lithe']",
+  "plan": "The user wants to play today's Wordle. The current screen shows search results for \"wordle\". I need to click the link for the official New York Times game (#17) to start the puzzle.",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=Wordle",
+   "CLICK:#17",
+   "CLICK:#23",
+   "CLICK:#25",
+   "KEYS:slate enter",
+   "KEYS:cloth enter",
+   "KEYS:blitz enter",
+   "KEYS:flute enter",
+   "KEYS:lithe enter",
+   "KEYS:lithe enter",
+   "KEYS:l i t h e enter",
+   "KEYS:l i t h e enter"
+  ],
+  "said": [
+   "On it. Searching Google for Wordle.",
+   "Next: Type the first guess for the Wordle puzzle.",
+   "Next: Continue guessing until the word is found or 6 tries are used."
+  ],
+  "asked": [],
+  "model_s": [
+   14.06,
+   2.76,
+   2.52,
+   5.37,
+   7.91,
+   2.27,
+   8.95,
+   2.36,
+   9.86,
+   2.54,
+   10.68,
+   4.51,
+   9.5,
+   4.12,
+   5.94,
+   8.94,
+   20.03,
+   12.29,
+   41.91,
+   12.39,
+   10.12
+  ]
+ }
+]

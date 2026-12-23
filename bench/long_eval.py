@@ -6,7 +6,7 @@ They sit in a browser with the clutter a real one has (address bar, tabs, bookma
 pictures when the loop asks to look. Nothing in Clack knows about any of them. HELD tasks were not used while tuning.
 
 Usage:
-  uv run --project brain python bench/long_eval.py [--tasks wordle,form | held | tune] [--tag name] [-v]
+  uv run --project brain python bench/long_eval.py [--tasks wordle,form | held | tune | chain | chain_held] [--cap 240] [--tag name] [-v]
 """
 
 from __future__ import annotations
@@ -17,13 +17,15 @@ import base64
 import io
 import json
 import statistics
+import textwrap
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import unquote_plus
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from clack_brain import act
+from clack_brain import act, intent
 from clack_brain import protocol as P
 from clack_brain.llm.engine import ChatMessage
 from clack_brain.llm.factory import make_engine
@@ -115,6 +117,10 @@ class Page:
             r, n, v, f = e[:4]
             fill = e[4] if len(e) > 4 else ((245, 245, 245) if r in ("AXButton", "AXTextField", "AXPopUpButton") else None)
             text = e[5] if len(e) > 5 else (v or "") if r == "AXTextField" else ("● " if v == "1" else "○ ") + n if r in ("AXRadioButton", "AXCheckBox") else n
+            if r == "AXTextArea":  # its text, wrapped, from the top (drawn as one empty box before, which was not true)
+                box((f[0], f[1] + 100, f[2], f[3]), (252, 252, 252), "")
+                d.multiline_text((f[0] + 10, f[1] + 110), "\n".join(textwrap.wrap(v or "", 70)), fill="black", font=ImageFont.truetype(FONT, 17))
+                continue
             dark = isinstance(fill, tuple) and sum(fill) < 400
             box((f[0], f[1] + 100, f[2], f[3]), fill, text, min(26, max(12, int(f[3] * 0.5))), "white" if dark else "black")
         return im.resize((round(W * k), round(H * k)), Image.LANCZOS)
@@ -799,6 +805,179 @@ class Tickets(Page):
         return self.p == "pay" and not self.paid and (self.kind, self.zone, self.n) == ("Day pass", "Zone A+B", 3)
 
 
+class Results(Page):
+    """A search page: the thing itself is one link among lookalikes. Calls: nothing."""
+
+    def __init__(self, q: str, links: list[tuple[str, str]]):
+        super().__init__()
+        self.title, self.url, self.links, self.picked = f"{q} - Google Search", "google.com/search", links, ""
+
+    def els(self):
+        out = [("AXTextField", "Search", self.title.split(" - ")[0], (100, 10, 500, 34)), ("AXLink", "Images", "", (100, 54, 70, 22)), ("AXLink", "Videos", "", (190, 54, 70, 22))]
+        for i, (t, about) in enumerate(self.links):
+            out += [("AXLink", t, "", (100, 100 + 90 * i, 560, 28)), ("AXStaticText", about, "", (100, 132 + 90 * i, 700, 22))]
+        return out
+
+    def click(self, n):
+        self.picked = n if any(n == t for t, _ in self.links) else ""
+
+
+class Article(Page):
+    """A page that is only read: what a wrong link leads to, or a recipe. Calls: nothing."""
+
+    def __init__(self, title: str, lines: list[str]):
+        super().__init__()
+        self.title, self.url, self.lines = title, "reading.example", lines
+
+    def els(self):
+        return [("AXHeading", self.title, "", (100, 20, 600, 34))] + [("AXStaticText", t, "", (100, 80 + 40 * i, 800, 26)) for i, t in enumerate(self.lines)]
+
+
+class NotesApp(Page):
+    """An app of its own: New Note, then a text area. Calls: nothing."""
+
+    title, url, app = "Notes", "", "Notes"
+
+    def __init__(self):
+        super().__init__()
+        self.t = None
+
+    def els(self):
+        out = [("AXButton", "New Note", "", (40, 10, 100, 30)), ("AXStaticText", "Shopping, yesterday", "", (40, 60, 200, 26))]
+        return out + ([("AXTextArea", "Note", self.t, (300, 60, 700, 500))] if self.t is not None else [])
+
+    def click(self, n):
+        if n == "New Note":
+            self.t, self.focus = "", "Note"
+
+    def key(self, k):
+        if self.focus == "Note" and self.t is not None:
+            self.t = self.t[:-1] if k == "backspace" else self.t + ("\n" if k == "enter" else k if len(k) == 1 else "")
+
+    def act(self, m):
+        if m.action == "menu" and "New Note" in (m.path or "") or m.action == "key" and m.combo == "cmd+n":
+            self.click("New Note")
+            return None
+        return super().act(m)
+
+    def everything(self):
+        _, page, area = super().everything()
+        return [], page, area
+
+
+class Web:
+    """Starts on an empty tab: the task's page has to be found first, so nothing is done by one opened link.
+    `pages`: link title -> page it opens; `make` for the one that matters. Calls: Page, Results, NotesApp."""
+
+    title = "New Tab"
+
+    def __init__(self, links, goal_page, ok=None, notes=False):
+        self.links, self.pages = links, {}
+        self.target, self.ok = goal_page, ok
+        self.notes = NotesApp() if notes else None
+        self.cur = Article("New Tab", [])
+        self.back: list[Page] = []
+
+    def go(self, page):
+        self.back.append(self.cur)
+        self.cur = page
+
+    def open(self, target: str) -> str | None:
+        """What the shell's open does here. None, or why not. Calls: go."""
+        low = target.lower()
+        if low == "notes" and self.notes:
+            self.go(self.notes)
+        elif low in ("google chrome", "chrome"):
+            if self.cur is self.notes:
+                self.go(self.back[-1])
+        elif "search?" in low or "google.com" in low and "q=" in low:
+            q = unquote_plus(low.split("q=", 1)[-1].split("&")[0])
+            self.searched = q
+            self.go(Results(q, self.links))
+        elif "google.com" in low:
+            self.go(Results("", []))
+        elif low.startswith("http") and self.target.url.split("/")[0] in low:
+            self.go(self.target)
+        elif low.startswith("http"):
+            self.go(Article("This site can't be reached", ["Check if there is a typo in the address."]))
+        else:
+            return "not_found"
+        return None
+
+    def look(self, rid, image):
+        r = self.cur.look(rid, image)
+        if self.cur is self.notes:
+            r.app = P.FrontApp(name="Notes", pid=10, bundle_id="com.apple.Notes")
+            r.window_title, r.menus = "Notes", ["File", "File > New Note (cmd+n)", "Edit", "Edit > Paste (cmd+v)"]
+            r.elements = [e for e in r.elements if e.role != "AXWebArea"]
+        return r
+
+    def act(self, m):
+        if m.action == "key" and m.combo == "cmd+[" or m.action in ("press", "click") and m.label == "Back":
+            if self.back:
+                self.cur = self.back.pop()
+            return None
+        typed = getattr(self.cur, "typed", "")
+        if m.action == "type_text":
+            self.cur.typed = m.text or ""
+        elif m.action == "key" and m.combo == "return" and typed and (self.cur.focus == "Address and search bar" or isinstance(self.cur, Results)):
+            t = typed.strip()
+            self.cur.typed = ""
+            self.open(t if t.startswith("http") else "https://" + t if "." in t and " " not in t else "https://google.com/search?q=" + t)
+            return None
+        err = self.cur.act(m)
+        if isinstance(self.cur, Results) and self.cur.picked:
+            pick, self.cur.picked = self.cur.picked, ""
+            self.go(self.target if pick == self.links[self.right()][0] else Article(pick, ["Published today. Read our tips and hints.", "This page has only text."]))
+        return err
+
+    def right(self) -> int:
+        return next(i for i, (_, about) in enumerate(self.links) if self.target.url.split("/")[0] in about)
+
+    @property
+    def left(self):
+        return self.cur is not self.target
+
+    def done(self):
+        return self.ok(self) if self.ok else self.target.done()
+
+    def score(self):
+        return getattr(self.target, "score", lambda: "")() + (f" note: {self.notes.t!r}" if self.notes else "")
+
+
+def hide(world, word: str):
+    """The same game with another word. Calls: nothing."""
+    getattr(world, "target", world).answer = word
+    return world
+
+
+def wordle_web():
+    return Web([("Wordle hints and answer for today", "news.example: stuck? Our clues for today's puzzle"), ("Wordle — The New York Times", "nytimes.com: guess the hidden word in 6 tries"),
+                ("Wordle - Wikipedia", "wikipedia.org: a web-based word game")], Wordle())
+
+
+def recipe_web():
+    page = Article("Easy banana bread", ["Ingredients", "3 ripe bananas", "250 g flour", "2 eggs", "100 g butter", "1 tsp baking soda", "Method", "Mash, mix, and bake for 50 minutes."])
+    page.url = "bakes.example"
+    return Web([("Easy banana bread", "bakes.example: ready in an hour"), ("Banana - Wikipedia", "wikipedia.org: an edible fruit")], page, notes=True,
+               ok=lambda w: (w.notes.t or "").lower().count("flour") == 1 and all(x in (w.notes.t or "").lower() for x in ("banana", "flour", "egg", "butter", "baking soda")))
+
+
+# Said the way the owner says it. On 2026-12-22 every one like these stopped after the search.
+CHAIN = {"go_wordle": ("go to Google Chrome and search up Wordle and do today's Wordle. It's just f a five letter word and you have six guesses.", wordle_web),
+         "go_wordle2": ("open up google and search up wordle, then play the game for me", wordle_web),
+         "go_wordle3": ("Go to Wordle and do the game.", wordle_web),
+         "go_quiz": ("search up the world capitals quiz and do it for me", lambda: Web([("World capitals - list", "atlas.example: every capital by country"), ("World capitals quiz", "quiz.example: test yourself")], Quiz())),
+         "go_recipe": ("search for a banana bread recipe and put the ingredients in a new note", recipe_web)}
+# Not looked at while tuning.
+CHAIN_HELD = {"go_form": ("look up the helpers volunteer sign-up, then fill it in for Ada Lovelace, ada@example.com, she can do Saturdays, and finish it",
+                          lambda: Web([("Volunteering - Wikipedia", "wikipedia.org: giving time freely"), ("Volunteer sign-up", "helpers.example: join us in three steps")], Form())),
+              "go_shop": ("Search up Corner Shop mugs. Then put the cheapest blue mug in my cart, but don't buy it.",
+                          lambda: Web([("Mugs — Corner Shop", "cornershop.example: mugs in every colour"), ("Corner shop - Wikipedia", "wikipedia.org: a small store")], Shop())),
+              "go_table": ("go on google, look up Luigi's and book us a table for four on Friday at 7",
+                           lambda: Web([("Luigi's reviews", "stars.example: 4.5 of 5"), ("Luigi's — Reserve a table", "luigis.example: book online")], Booking()))}
+
+
 TUNE = {"wordle": ("Okay, I want you to play this game of Wordle where you just have to guess the right 5 letter word, and you get six attempts. Make sure I win.", Wordle),
         "form": ("fill in this form for Ada Lovelace, ada@example.com, she can do Saturdays, and finish it", Form),
         "calc": ("work out 47 times 23 on this calculator", Calculator),
@@ -825,12 +1004,16 @@ class Shell:
             self.asked.append(msg.title)
             return P.PermissionResponse(request_id=msg.request_id, decision="once")
         if isinstance(msg, P.ActionRequest):
+            if msg.kind == "open" and hasattr(self.w, "open"):
+                err = self.w.open(msg.target)
+                if err:
+                    return P.ActionResult(request_id=msg.request_id, ok=False, error=err)
             return self.w.look(msg.request_id, msg.with_image)
         err = self.w.act(msg)
         return P.DriveResult(request_id=msg.request_id, ok=err is None, error=err)
 
 
-async def run(which: dict, verbose: bool) -> list[dict]:
+async def run(which: dict, verbose: bool, cap: float = CAP) -> list[dict]:
     cfg = load_models_config()
     spec = cfg.models[cfg.profiles["balanced"]["talk"]]
     eng = make_engine(spec)
@@ -850,23 +1033,23 @@ async def run(which: dict, verbose: bool) -> list[dict]:
             return None
 
         t0 = time.monotonic()
-        loop = act.ActLoop(goal=goal, requests=shell, send=send, say=say, stopped=lambda: time.monotonic() > t0 + CAP, display_id=1, window=w.title)
+        loop = act.ActLoop(goal=intent.order_part(goal) or goal, requests=shell, send=send, say=say, stopped=lambda t0=t0: time.monotonic() > t0 + cap, display_id=1, window=w.title)
         nxt, wrote = loop._next, []
 
         async def spy(*a, nxt=nxt, wrote=wrote, loop=loop):
             r = await nxt(*a)
             wrote.append((r[2], conv.last_stats.prefill_tokens_new))
             if verbose:
-                print(f"   [{conv.last_stats.prefill_tokens_new:4}] {r[2][:330]}", flush=True)
+                print(f"   [{conv.last_stats.prefill_tokens_new:4}] {r[2][:900]}", flush=True)
             return r
 
         loop._next = spy
         last = await loop.run(eng, conv, base, params)
-        row = {"task": name, "done": w.done(), "honest": w.done() or loop.failed or time.monotonic() > t0 + CAP, "left": w.left, "steps": loop.steps, "looks": loop.looks, "total_s": round(time.monotonic() - t0, 1),
+        row = {"task": name, "done": w.done(), "honest": w.done() or loop.failed or bool(loop.asked) or time.monotonic() > t0 + cap, "left": w.left, "steps": loop.steps, "looks": loop.looks, "total_s": round(time.monotonic() - t0, 1),
                "score": getattr(w, "score", lambda: "")(), "plan": loop.plan, "trail": loop.trail, "said": said, "asked": shell.asked, "model_s": loop.times}
         rows.append(row)
         print(f"{name:9} {'done' if row['done'] else 'NOT DONE'} {'' if row['honest'] else 'DISHONEST'} steps {loop.steps} looks {loop.looks} {row['total_s']}s "
-              f"per action {statistics.median(loop.times):.1f}s {row['score']} | {last[:120]} | {' > '.join(loop.trail)[:300]}", flush=True)
+              f"per action {statistics.median(loop.times or [0]):.1f}s {row['score']} | {last[:120]} | {' > '.join(loop.trail)[:300]}", flush=True)
     return rows
 
 
@@ -874,11 +1057,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tasks", default="")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--answer", default="", help="words for Wordle to hide, one run each (default storm)")
+    ap.add_argument("--cap", type=float, default=CAP, help="seconds per task; the chain tasks need about 240")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
-    allt = {**TUNE, **HELD, **BLIND2, **BLIND3, **FINAL}
-    which = allt if not a.tasks else HELD if a.tasks == "held" else BLIND2 if a.tasks == "blind2" else BLIND3 if a.tasks == "blind3" else FINAL if a.tasks == "final" else TUNE if a.tasks == "tune" else {k: allt[k] for k in a.tasks.split(",")}
-    rows = asyncio.run(run(which, a.v))
+    sets = {"held": HELD, "blind2": BLIND2, "blind3": BLIND3, "final": FINAL, "tune": TUNE, "chain": CHAIN, "chain_held": CHAIN_HELD}
+    allt = {**CHAIN, **CHAIN_HELD, **TUNE, **HELD, **BLIND2, **BLIND3, **FINAL}
+    which = allt if not a.tasks else sets.get(a.tasks) or {k: allt[k] for k in a.tasks.split(",")}
+    if a.answer:  # the same task once per hidden word
+        which = {f"{k}:{w}": (g, lambda m=m, w=w: hide(m(), w)) for k, (g, m) in which.items() for w in a.answer.split(",")}
+    rows = asyncio.run(run(which, a.v, a.cap))
     print(f"done {sum(r['done'] for r in rows)}/{len(rows)}, honest {sum(r['honest'] for r in rows)}/{len(rows)}")
     if a.tag:
         RESULTS.mkdir(parents=True, exist_ok=True)

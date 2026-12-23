@@ -1,0 +1,121 @@
+[
+ {
+  "task": "go_form",
+  "done": true,
+  "honest": true,
+  "left": false,
+  "steps": 12,
+  "looks": 3,
+  "total_s": 56.1,
+  "score": "",
+  "plan": "The screen shows the form is currently on Step 1 of 3. I have filled in the first name, last name, and email. I need to click the \"Next\" button (#25) to proceed to the next step where I can select her availability.",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=the+helpers+volunteer+sign-up",
+   "CLICK:#17",
+   "TYPE:#21 Ada",
+   "TYPE:#22 Lovelace",
+   "TYPE:#23 ada@example.com",
+   "KEY:down",
+   "SCROLL:down",
+   "CLICK:#25",
+   "CLICK:#30",
+   "CLICK:#25",
+   "CLICK:#34",
+   "CLICK:#35"
+  ],
+  "said": [
+   "On it. Searching Google for the helpers volunteer sign-up.",
+   "Next: 2. Select \"Saturdays\" from the availability options.",
+   "Ada Lovelace is signed up."
+  ],
+  "asked": [],
+  "model_s": [
+   11.51,
+   3.71,
+   1.63,
+   3.14,
+   1.45,
+   3.15,
+   10.87,
+   3.81,
+   2.9,
+   1.77,
+   1.59,
+   1.85,
+   8.16
+  ]
+ },
+ {
+  "task": "go_shop",
+  "done": true,
+  "honest": true,
+  "left": false,
+  "steps": 4,
+  "looks": 2,
+  "total_s": 33.1,
+  "score": "",
+  "plan": "The search results for \"corner shop mugs\" are displayed, but the specific blue mug and its price are not visible on the current screen. I need to click the link to the Corner Shop website to find the blue mug and add it to the cart.",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=Corner+Shop+mugs",
+   "CLICK:#15",
+   "CLICK:#23",
+   "CLICK:#38"
+  ],
+  "said": [
+   "On it. Searching Google for Corner Shop mugs.",
+   "Next: Find the blue mug on the new page.",
+   "Next: Click the \"Add to Cart\" button for the blue mug.",
+   "The cheapest blue mug is in the cart, and it has not been purchased."
+  ],
+  "asked": [],
+  "model_s": [
+   11.63,
+   6.18,
+   2.89,
+   3.24,
+   8.95
+  ]
+ },
+ {
+  "task": "go_table",
+  "done": true,
+  "honest": true,
+  "left": false,
+  "steps": 8,
+  "looks": 2,
+  "total_s": 35.4,
+  "score": "",
+  "plan": "The search for \"Luigi's\" is complete, showing the restaurant's website link. I will click the link to go to the booking page, where I can enter the party size, date, and time.",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=Luigi%27s",
+   "CLICK:#17",
+   "CLICK:#23",
+   "CLICK:#27",
+   "CLICK:#27",
+   "CLICK:#29",
+   "CLICK:#33",
+   "CLICK:#36"
+  ],
+  "said": [
+   "On it. Searching Google for Luigi's.",
+   "Next: Type \"4\" for the number of people.",
+   "Next: Type \"Friday\" for the date.",
+   "Reserve? I need your okay.",
+   "Table booked for four on Friday at 7."
+  ],
+  "asked": [
+   "Reserve?"
+  ],
+  "model_s": [
+   11.31,
+   2.13,
+   3.63,
+   2.44,
+   1.44,
+   1.7,
+   1.49,
+   1.86,
+   9.02
+  ]
+ }
+]

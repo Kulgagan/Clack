@@ -129,7 +129,7 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
         elif kind in FIELDS or kind in ("menu button", "slider"):
             v = e.value.strip()
             if v and v != label:
-                state = f"now: {v[-40:]}"
+                state = _now(v)
         if not e.enabled:
             state = "greyed out"
         if not label and kind in ("row", "cell", "image", "text"):
@@ -149,7 +149,7 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
         if focused is not None and focused.frame and i.kind in FIELDS and all(abs(a - b) < 3 for a, b in zip(i.frame, focused.frame)):
             i.focused = True
             if focused.value and not i.state and focused.value != i.label:
-                i.state = f"now: {focused.value.strip()[-40:]}"
+                i.state = _now(focused.value.strip())
         if i.kind in FIELDS and not i.label:
             i.near = _near(i, kept)
             i.label = i.kind
@@ -159,8 +159,34 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
     for i in kept:
         if i.unnamed or names[(i.kind, key(i.label))] > 1:
             i.near = i.near or _near(i, kept, {k for (_, k), n in names.items() if n > 1})
+    values = [i for i in kept if i.kind in ("text", "cell") and _VALUE.match(i.label)]
+    if len(values) > 1:  # several prices or counts: a list read line by line gives all the names, then all the prices
+        for i in values:
+            i.near = _owner(i, [o for o in kept if o.label and not o.unnamed and re.search(r"[^\W\d]{2}", o.label) and not _VALUE.match(o.label)]) or i.near
     kept.sort(key=lambda i: (round(i.center[1] / 10), i.frame[0]))
     return kept
+
+
+_VALUE = re.compile(r"^\W*(?:from |now |usd |us)?[$€£¥₹]?\s*\d[\d.,:]*\s*(?:[%$€£¥₹]|stars?|kr|usd|eur)?\W*$", re.IGNORECASE)
+
+
+def _owner(i: Item, others: list[Item]) -> str:
+    """What a bare value belongs to: the name to its left on the same row, else the nearest name above it in its own
+    column. The 9B put a $19 mug in a cart as the cheapest: it had matched the names and the prices by their order.
+    Calls: nothing."""
+    x, y, w, h = i.frame
+    row = [(x - (o.frame[0] + o.frame[2]), o.label) for o in others if abs(o.center[1] - i.center[1]) < max(10, h / 2) and o.frame[0] + o.frame[2] <= x + 4]
+    above = [(y - (o.frame[1] + o.frame[3]), o.label) for o in others if o.center[1] < y and min(x + w, o.frame[0] + o.frame[2]) - max(x, o.frame[0]) > 0]
+    if above and min(above)[0] < 60 and not (row and min(row)[0] < 40):
+        return min(above)[1][:40]
+    if row and min(row)[0] < 700:
+        return min(row)[1][:40]
+    return min(above)[1][:40] if above and min(above)[0] < 200 else ""
+
+
+def _now(value: str) -> str:
+    """What a field holds: its end, and how long it is, so that the same text typed twice is a change. Calls: nothing."""
+    return f"now: {value}" if len(value) <= 40 else f"now, {len(value)} characters: {value[:25]} ... {value[-25:]}"
 
 
 def _near(i: Item, others: list[Item], repeated: set[str] = frozenset()) -> str:  # type: ignore[assignment]

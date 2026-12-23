@@ -354,6 +354,8 @@ say it did it. It goes to a loop that really does it, one checked step at a time
 writes itself a plan (how this screen is used, what to do, what will show it is done), and thinks before moves that matter.
 Things without a name, like the squares of a board, get numbers drawn on the picture so it can click them. It notices when it
 is getting nowhere, looks again, and checks the picture before saying it is done. Nothing about any site or app is built in.
+The plan ends in a short list of steps. Each message then carries a compact status: the step it is on, what is done, what is
+left, how the last action went, and notes it took along from other pages. So "search up Wordle and play it" goes on after the search.
 This takes 2 to 8 s per action.
 
 **What it asks about.** Opening, clicking, typing, scrolling, settings and closing windows just happen. Clack asks first

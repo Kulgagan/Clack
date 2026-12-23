@@ -14,6 +14,9 @@ Three things keep it honest:
 
 Long and unfamiliar tasks get a second gear (run): a picture of the window, a plan in the model's own words, a thought
 before each action, and _watch, which notices when it is going nowhere. No site or app is described in code.
+The plan ends in a short list of steps. The model starts each thought with the step it is on, and every message carries
+that back in a line or two (_progress): where it is, what is finished, what is left, how it is going, what it noted.
+Steps left are named when "done" is checked, and the action limit counts from the last step reached, not from the start.
 
 It has its own conversation with a short system prompt, so it does not carry the talk prompt, the screenshot or the
 chat: less to read at every step, and nothing to talk about. A long task is folded up (goal, what was done, the
@@ -35,11 +38,12 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import quote_plus
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from PIL import ImageDraw
 
-from . import guard, intent
+from . import guard, intent, words
 from .actions import tool_message
 from . import protocol as P
 from .llm.engine import ChatMessage, Fragment, GenerationCancelled, GenParams, ImagePart, TextPart
@@ -55,17 +59,30 @@ log = logging.getLogger(__name__)
 
 PREFIX = "Action:"  # every reply of the model starts with this, so it acts instead of explaining
 PLAN, THINK = "Plan:", "Thought:"  # the same in the deep gear: a plan first, then a thought before each action
+STEP = "Step"  # a thought once there is a list of steps: the model goes on with " 2 of 4: ...", so it says where it is
+# After an action that did nothing, the thought starts by saying so. Otherwise the 9B wrote its last thought again, word for word, and did the same thing.
+NO_EFFECT = "Thought: That changed nothing, so"
+WORK_OUT = "Thought: The answers so far say:"  # not the step again: reading them is the work
+LOOK_UP = "Action: [WORDS:"  # after working out a word: the look-up itself, not another try at thinking one up
+CHECK = "Thought: The screen now shows"  # before "done": what is there, not what was planned
 MAX_STEPS = 30
-MAX_STEPS_DEEP = 70
+MAX_STEPS_DEEP = 70  # since the last step of the plan that was reached
+MAX_STEPS_ALL = 250  # whatever happens
+MAX_NOTES = 12
+IN_HEAD = ("NOTE", "WORDS", "LOOK", "FIND")  # replies that do nothing on the Mac
 MAX_LOOKS = 24  # pictures per task (3 to 4 s each)
 _ASK_PLAN = ("The picture is the window now. This may take several steps, so first write, in 2 or 3 short sentences: what this screen is and how it is "
              "used (clicking things, typing in a field, or pressing keys on it), what you will do, and what the screen will show when it is done. Then the first action. "
              "If something is in the way (a pop-up, a cookie or newsletter notice), close it first. Use the numbers in the list, and for things "
-             "without a name the yellow number drawn on them in the picture. [CLICK:x,y] is only for what has neither.")
+             "without a name the yellow number drawn on them in the picture. [CLICK:x,y] is only for what has neither. "
+             "Write it like this: the sentences, then the steps still to do as a list, 1. ... 2. ... (one line, at most 6, only what the goal asks for, "
+             "each one something the screen will show), then the first action.")
 # After an attempt at a puzzle or a code: a small model otherwise just tries something that sounds similar.
 _DEDUCE = ("Work it out before the next try: from every answer so far, list what is certain (and where), what is in it but elsewhere, and what is ruled out. "
-           "The next try must fit all of that. This thought may be longer.")
-_ASK_REPLAN = "The picture is the window now. In 1 or 2 short sentences: what did you get wrong about how this works, and what will you do instead? Then the action."
+           "The next try must fit all of that. This thought may be longer. If the answer is a word, do not think one up. End with "
+           "a look-up instead, with exactly what you just worked out: [WORDS:<how many> letters; <letter> at <place>; <letter> not at <place>; has <letters in it somewhere>; no <letters ruled out>] lists the words that fit. "
+           "If the screen says it is over, won or lost, there is no next try: DONE, with how it ended.")
+_ASK_REPLAN = "The picture is the window now. In 1 or 2 short sentences: what did you get wrong about how this works, and what will you do instead? If your list of steps was wrong, write the steps still to do again, 1. ... 2. ... Then the action. If the screen shows the goal is reached already, the action is DONE."
 SLOW = 6  # steps after which a simple order gets the deep gear after all
 STUCK = 3  # actions in a row that change nothing: say so to the model; twice that: stop
 FOLD_TOKENS = 6000  # the task's own tokens before it is folded up (the context is 16K)
@@ -76,10 +93,13 @@ _ADDRESS = re.compile(r"^(?:https?://\S+|[\w-]+(?:\.[\w-]+)+(?:/\S*)?)$", re.IGN
 _FINISH = re.compile(r"^button .*\b(?:send|submit|save|finish|next|continue|done|apply|confirm|complete|check)\b", re.IGNORECASE)
 # "I won" has to be what the screen says: the model lost a game, read "Game over", and announced a win.
 _WON = re.compile(r"\b(?:won|wins?|winning|victory|beat|solved|guessed (?:it|the word))\b", re.IGNORECASE)
-_WON_SIGN = re.compile(r"\b(?:you win|you won|won|winner|win|victory|congratulations|congrats|well done|solved|splendid|genius|magnificent|impressive|great job|phew|you made it|correct|complete[d]?|perfect)\b", re.IGNORECASE)
+_WON_SIGN = re.compile(r"\b(?:you win|you won|won|winner|win|victory|congratulations|congrats|well done|solved|splendid|genius|magnificent|impressive|great job|phew|you made it)\b", re.IGNORECASE)
 _LOST = re.compile(r"\b(?:game over|you (?:lose|lost)|better luck|out of (?:tries|moves|lives|time)|(?:the )?(?:word|answer) was [\w-]+|try again|defeat|it's a draw)\b", re.IGNORECASE)
+# What a screen says when something is over (not "correct" or "complete": single answers are that too).
+_OVER = re.compile(r"\b(?:you (?:win|won|lose|lost|made it)|game over|congratulations|congrats|well done|splendid|genius|magnificent|impressive|phew|solved|finished|(?:the )?(?:word|answer) was [\w-]+)\b", re.IGNORECASE)
+_ADMITS = re.compile(r"\b(?:not|lost|lose|draw|over|out of|fail\w*|without)\b|n't\b", re.IGNORECASE)  # says it did not work out
 _JUST_A_SWITCH = re.compile(r"^(?:please )?(?:turn|switch|enable|disable)\b(?:(?!\b(?:and|then)\b).)*$", re.IGNORECASE)
-STEP_TAGS = {"OPEN", "CLICK", "DOUBLECLICK", "RIGHTCLICK", "DRAG", "SCROLL", "TYPE", "ENTER", "KEY", "KEYS", "MENU", "FIND", "WAIT", "LOOK", "DONE", "ASK", "FAIL"}
+STEP_TAGS = {"OPEN", "CLICK", "DOUBLECLICK", "RIGHTCLICK", "DRAG", "SCROLL", "TYPE", "ENTER", "KEY", "KEYS", "MENU", "FIND", "WAIT", "LOOK", "NOTE", "WORDS", "DONE", "ASK", "FAIL"}
 PROMPT = (Path(__file__).parent / "prompt" / "act_prompt.md").read_text().strip()
 ASK_TIMEOUT_S = 90.0  # a permission question nobody answers is a no
 # How long a look may wait for the screen to react and then stop moving (ms). It ends as soon as it has.
@@ -134,6 +154,24 @@ class ActLoop:
     deep: bool = False
     plan: str = ""  # how this works, what to do, what shows it is done: kept for the whole task
     planning: bool = False
+    todo: list[str] = field(default_factory=list)  # the plan's steps
+    at: int = 1  # the step it is on, by its own word
+    told: int = 0  # how much of done_log there was when it got to that step
+    fresh: int = 0  # self.steps when a new step was last reached
+    notes: list[str] = field(default_factory=list)  # [NOTE]: what it has to carry to another page or app
+    tried: list[str] = field(default_factory=list)  # words really entered as an attempt, with enter (not ones sent back)
+    typed_keys: str = ""  # a word pressed on the page and not entered yet: there is no answer to it to think about
+    listed: str = ""  # the last [WORDS] answer
+    bounced: str = ""  # the word last sent back to be looked up
+    head: str = ""  # the last reply's tag
+    idle: int = 0  # replies in a row that did nothing on the Mac
+    finished: list[str] = field(default_factory=list)  # steps done of a list that was replaced since
+    wrote: str = ""  # the last reply, to notice the same one again
+    act_now: bool = False  # the next reply is only an action: it was thought about
+    working_out: bool = False  # the message just sent asks to work something out from the answers
+    lost: str = ""  # the screen's words for a loss that "done" kept quiet about
+    checking: bool = False  # the message just sent asks whether it is really done
+    done_on: str = ""  # the screen on which "done" held up: an idle click after that does not undo it
     want_look: str = ""  # why the next message should carry a picture: start, stuck, check, asked, fold
     looks: int = 0
     picture_frame: tuple = ()  # what the last picture covers, for [CLICK:x,y]
@@ -181,8 +219,17 @@ class ActLoop:
                     return ""
                 if last.ok and not first.rest:
                     return first.say  # that was all of it, and it is said ("On it. Opening krillion.io.")
-                if not last.ok:  # "open Photoshop and ..." without Photoshop: nothing else will do
+                if not last.ok and (first.target.startswith("http") or not first.rest):
                     return await self._end(last.say, failed=True)
+                if not last.ok:  # "go to Wordle and play it": not an app, but a website. Photoshop is neither: FAIL.
+                    missing = first.target
+                    found = await self._open(intent.SITES["google"][1] + quote_plus(missing))
+                    self._log("OPEN", f"web search for {missing}", found)
+                    if not found.ok:
+                        return await self._end(last.say, failed=True)
+                    last = Outcome(f"There is no app called {missing} on this Mac, so this is a web search for it. If it is a website or a web game, open it from here and go on. "
+                                   f"If the goal needs an installed app: [FAIL:{missing} is not installed].", ok=False, changed=True)
+                    self.doubts, self.gave_up = 1, True  # it may say FAIL at once
             if last is None or not self.screen.items:
                 await self._look(menus=True)
                 name = _FILE_NAME.search(self.goal)
@@ -200,10 +247,12 @@ class ActLoop:
             self.last = last
             frag = await self._start(last)
             read = 0
-            while self.steps < (MAX_STEPS_DEEP if self.deep else MAX_STEPS) and not self.stopped():
+            replies = 0
+            while self.steps - self.fresh < (MAX_STEPS_DEEP if self.deep else MAX_STEPS) and replies < MAX_STEPS_ALL and not self.stopped():
+                replies += 1
                 t0 = time.monotonic()
-                self.prefix = PLAN if self.planning else THINK if self.deep and self._think() else PREFIX
-                p = dataclasses.replace(params, answer_prefix=self.prefix, max_tokens=420 if self.deduce else 260 if self.deep else params.max_tokens,
+                self.prefix = PLAN if self.planning else self._act_now() if self.act_now else self._opening() if self.deep and self._think() else PREFIX
+                p = dataclasses.replace(params, answer_prefix=self.prefix, max_tokens=420 if self.planning else 200 if self.deduce else 260 if self.deep else params.max_tokens,
                                         temperature=0.8 if self.shake else params.temperature)  # always the top choice repeats itself word for word when stuck
                 self.shake = self.deduce = False
                 name, arg, wrote = await self._next(eng, conv, frag, p)
@@ -211,13 +260,19 @@ class ActLoop:
                 if self.stopped():
                     return ""
                 if self.planning and name:
-                    self.plan = re.sub(r"\s+", " ", wrote[len(PLAN):wrote.rfind("[")]).strip()[:500]
-                    self.planning = False
-                    log.info("act: plan: %s", self.plan)
+                    self._take_plan(wrote[len(PLAN):wrote.rfind("[")])
+                await self._reached(wrote)
                 stats = conv.last_stats
                 read += (stats.prefill_tokens_new + stats.gen_tokens) if stats is not None else 0
                 self.over = ""
-                result = await self._handle(name, arg)
+                if wrote == self.wrote and self.deep:  # the very same reply again: some variety, and no more of that thought
+                    self.shake = self.act_now = True
+                self.wrote = wrote
+                if not name and self.prefix.startswith(("Thought:", STEP)):  # the thought ran on and on: it counts, now act on it
+                    self.act_now = True
+                    result = "That is enough thinking. Write only the action that follows from it."
+                else:
+                    result = await self._handle(name, arg)
                 if self.stopped():
                     return ""
                 if self.over:
@@ -232,11 +287,73 @@ class ActLoop:
                     frag = Fragment(messages=[ChatMessage("assistant", wrote), await self._observe(result)])
             if self.stopped():
                 return ""
-            return await self._end("That's taking me too many steps, so I stopped. It's partly done.", failed=True)
+            return await self._end("That's taking me too many steps, so I stopped. " + (self._so_far() or "It's partly done."), failed=True)
         except GenerationCancelled:
             return ""
         finally:
             await self.stop_driving()
+
+    def _act_now(self) -> str:
+        """The next reply is an action and nothing else. Calls: nothing."""
+        self.act_now = False
+        return LOOK_UP if self.tried and self.tried[-1].isalpha() and self.head in ("", "KEYS") else PREFIX
+
+    def _opening(self) -> str:
+        """How the next thought starts. Calls: nothing."""
+        if self.checking:
+            self.checking = False
+            return CHECK
+        if self.working_out:
+            self.working_out = False
+            return WORK_OUT
+        if self.last is not None and not self.last.changed and self.last.ok and self.trail[-1:] and self.trail[-1].split(":")[0] not in ("FIND", "WAIT"):
+            return NO_EFFECT
+        return STEP if self.todo else THINK
+
+    def _take_plan(self, text: str) -> None:
+        """Keep the plan, and its numbered steps apart from it. A rethink without a list keeps the steps there were.
+        Calls: _steps_in."""
+        text = re.sub(r"\s+", " ", text).strip().removesuffix(PREFIX).strip()
+        todo, start = _steps_in(text)
+        self.plan, self.planning = text[:start].strip()[:500] or self.plan or text[:500], False
+        if todo:  # after a rethink: a new list for what is left, numbered from 1 again
+            self.finished += self.todo[: self.at - 1]
+            self.todo, self.at, self.told = todo, 1, len(self.done_log)
+        log.info("act: plan: %s | steps: %s", self.plan, self.todo)
+
+    async def _reached(self, wrote: str) -> None:
+        """The step the model says it is on ("Step 3 of 4: ..."). A later one than ever before is progress: the limits
+        start again, and the user hears what comes now. Calls: say."""
+        m = re.match(r"Step\s*#?(\d+)", wrote)
+        if not m or not self.todo:
+            return
+        n = min(max(1, int(m.group(1))), len(self.todo))
+        if n > self.at:
+            self.told = len(self.done_log)
+            self.at = n
+            if self.last is not None and self.last.ok and self.last.changed:  # not by saying so alone
+                self.fresh = self.steps
+                self.stuck = self.circles = self.doubts = 0
+            log.info("act: on step %d of %d: %s", n, len(self.todo), self.todo[n - 1])
+            await self.say(self._sentence(f"Next: {self.todo[n - 1]}"), soft=True)
+
+    def _progress(self) -> str:
+        """Where the task stands, in a line or two, for every message of a long one: the step, what is finished and left,
+        how it is going, and the notes. Calls: nothing."""
+        out = []
+        if self.todo:
+            done, left = (self.finished + self.todo[: self.at - 1])[-6:], self.todo[self.at:]
+            since = self.done_log[self.told:]  # the step is only as new as its last word on it: say what was done after that
+            how = f"the last {self.stuck} changed nothing" if self.stuck else "the last one worked" if self.last is not None and self.last.ok else "the last one failed"
+            out.append(f"Progress: step {self.at} of {len(self.todo)}, {self.todo[self.at - 1]}. " + (f"Done since you started it: {'; '.join(x[:60] for x in since[-6:])}. " if since else "") + (f"Finished: {'; '.join(done)}. " if done else "")
+                       + (f"After it: {'; '.join(left)}. " if left else "This is the last step. ") + f"{self.steps} actions so far, {how}. Never do again what is done: go on from what the screen shows.")
+        if self.notes:
+            out.append("Your notes: " + " | ".join(self.notes))
+        return "\n".join(out)
+
+    def _so_far(self) -> str:
+        """For the user, when it ends early: which part it got to. Calls: nothing."""
+        return f"I got to step {self.at} of {len(self.todo)}: {self.todo[self.at - 1].rstrip('.')}." if len(self.todo) > 1 else ""
 
     async def _handle(self, name: str, arg: str) -> str:
         """Carry out one reply of the model: an ending (sets self.over) or a step. Returns what the model is told.
@@ -247,7 +364,8 @@ class ActLoop:
                 self.over = await self._end("Sorry, I got stuck on that one.", failed=True)
             return "That was not an action. Write exactly one action from the list."
         if name == "DONE":
-            doubt = self._judge(arg, self.last)
+            doubt = self._judge(arg, None if self.done_on and self.done_on == self.screen.state() else self.last)
+            self.done_on = self.screen.state() if doubt is None else self.done_on
             more = [b for b in self.screen.below if _FINISH.search(b)]
             if doubt is None and self.deep and more and not self.told_more:
                 self.told_more = True
@@ -257,7 +375,7 @@ class ActLoop:
                 self.want_look = "check"
                 return "Before you say so, check it in the picture."
             if doubt is None:
-                self.over = await self._end(arg)
+                self.over = await self._end(arg if not self.lost or _ADMITS.search(arg) else f"I didn't manage it. {self._sentence(arg)}")
                 return ""
             self.doubts += 1
             if self.doubts > (4 if self.deep else 2):
@@ -277,9 +395,26 @@ class ActLoop:
             self.asked = self._sentence(arg) or "What would you like me to do?"
             self.over = await self._end(self.asked)
             return ""
+        self.head = name
+        self.idle = self.idle + 1 if name in IN_HEAD else 0
+        if self.idle > 3:
+            self.shake = True
+        if self.idle > 8:
+            self.over = await self._end(f"I got stuck. {self._so_far()}", failed=True)
+            return ""
         if name == "LOOK":
             self.want_look = "asked"
             return "Here is the window now."
+        if name == "NOTE":
+            note = re.sub(r"\s+", " ", arg).strip()[:400]
+            if not note or note in self.notes or len(self.notes) >= MAX_NOTES:
+                return "That is noted already. Go on with the next action."
+            self.notes.append(note)
+            return "Noted. It stays with you on every page and in every app. Go on."
+        if name == "WORDS":
+            self.deduce = True
+            self.listed = words.look_up(arg, self.tried)
+            return self.listed
         eye = self.screen.find(arg) if name == "CLICK" else None
         self.by_eye = name == "CLICK" and (re.match(r"\d+\s*,", arg) is not None or eye is not None and eye.kind == "shape")
         # Pressing + again is fine while the list shows it working ("18°", was "17°"). A move on a board is not made twice.
@@ -289,9 +424,12 @@ class ActLoop:
             self.moved, self.spot = [], ()
             out = Outcome(f"Not done again: you just clicked {arg}, and {'it had its effect' if self.last is not None and self.last.changed else 'it did nothing'}. First say what is different on the screen since then "
                           "(what is where, whose turn, any message), then do the next thing, somewhere else.", ok=False, changed=False)
-        elif self.deep and name == "KEYS" and _guess(arg) and _guess(arg) in [_guess(x[5:]) for x in self.trail if x.startswith("KEYS:")] and self.repeats < 6:
+        elif self.deep and name == "KEYS" and _guess(arg) and _guess(arg) in self.tried and self.repeats < 6:
             self.shake, self.repeats = True, self.repeats + 1
             out = Outcome(f"Not pressed: you already tried {_guess(arg)}, and its answer is on the screen. {_DEDUCE}", ok=False, changed=False)
+        elif self.deep and name == "KEYS" and self._unchecked_word(arg):
+            self.bounced, self.act_now = _guess(arg), True
+            out = Outcome(f"Not pressed yet: {_guess(arg)} was thought up, not looked up. From what you just worked out, write the pattern: [WORDS:...]. {words.HOW}", ok=False, changed=False)
         elif self.trail[-2:] == [f"{name}:{arg}"] * 2 and not (self.last and self.last.changed):
             self.shake = True
             out = Outcome("You did exactly this twice and nothing changed. Do something else.", ok=False, changed=False)
@@ -311,6 +449,14 @@ class ActLoop:
                 out.changed = True
                 out.text = out.text.replace("Nothing changed on screen.", "") + (
                     f" The list is the same, but the picture changed around {1000 * (x + w / 2 - fx) / fw:.0f},{1000 * (y + h / 2 - fy) / fh:.0f}: it did something.")
+        if out.ok and out.text.startswith("Pressed "):
+            word = _guess(arg) or self.typed_keys
+            if name == "ENTER" or re.search(r"\b(?:enter|return)\b", arg, re.IGNORECASE):
+                self.tried += [word] if word else []
+                self.typed_keys = ""
+            elif _guess(arg):
+                self.typed_keys = word
+                out.text += " It was typed, not entered: if it has to be entered, [KEYS:enter]."
         self.last = out
         if self.stopped():
             return ""
@@ -344,7 +490,7 @@ class ActLoop:
             self.seen.clear()
         if self.stuck >= STUCK * 2 or self.circles >= 3:
             self.over = await self._end("I got stuck: nothing I try there changes anything." if not self.worked
-                                        else "I got partway, then I got stuck. Have a look.", failed=True)
+                                        else f"I got stuck. {self._so_far() or 'It is partly done.'} Have a look.", failed=True)
             return ""
         if circles or self.stuck >= 2:
             self.shake = True
@@ -371,6 +517,13 @@ class ActLoop:
             self.work_at = s.window
         return note
 
+    def _unchecked_word(self, arg: str) -> bool:
+        """A second or later try at a word of the same length, without looking up what fits. Asked for once per try: what
+        it thinks up is often no word at all, or ignores an answer it has just read out. Calls: _guess."""
+        g = _guess(arg)
+        last = self.tried[-1] if self.tried else ""
+        return bool(g.isalpha() and last.isalpha() and len(last) == len(g) and g not in self.listed and self.bounced != g)
+
     def blind(self, name: str, arg: str) -> bool:
         """After keys or a click by place: does the list say next to nothing about what it did (only a counter moved)?
         Then only a picture can, as in a game drawn on a canvas. Calls: ScreenContext.news."""
@@ -381,6 +534,10 @@ class ActLoop:
         place (their effect has to be read), when something did not work, on a new screen, and every fifth action.
         A thought costs about 2 s. Calls: nothing."""
         o = self.last
+        if self.checking:
+            return True
+        if self.idle and not self.looked and (self.head == "NOTE" or self.head == "WORDS" and (self.listed.startswith("For") or "Words that fit if" in self.listed)):
+            return False  # it was thought about already: now act on it
         return (self.looked or o is None or not o.ok or not o.changed or o.text.count("\n") > 8 or "The order changed" in o.text
                 or self.trail[-1:] and self.trail[-1].split(":")[0] in ("KEYS", "FIND", "WAIT", "SCROLL") or bool(self.trail and self.trail[-1].startswith("CLICK:") and self.by_eye)
                 or self.steps % 5 == 4)
@@ -426,8 +583,11 @@ class ActLoop:
         new = not self.deep or not self.plan
         self.deep = True
         if why == "check":
-            return img, ("Check it: what exactly on the screen says or shows that the goal is reached (a message, a result, the new state)? Say where it is. "
+            self.checking = True
+            left = self.todo[self.at - 1:] if self.at < len(self.todo) else []
+            return img, ((f"By your list these may still be open: {'; '.join(left)}. One action can finish several, so go by the screen, not by the list. " if left else "") + "Check it: what exactly on the screen says or shows that the goal is reached (a message, a result, the new state)? Say where it is. "
                          "Go through the goal piece by piece: is every piece of it there? If you can point to it, write DONE now: nothing has to be tidied up or left afterwards, and a \"don't\" is met by not doing it. "
+                         "Stopping before something means staying on this screen as it is, not cancelling. "
                          "If there is no such sign, it is not done: go on. Small slips on the way do not matter.")
         if new or why == "stuck":
             self.planning = True
@@ -441,10 +601,15 @@ class ActLoop:
         tried = [x.split(":", 1)[1] for x in self.trail if x.startswith("KEYS:")]
         if self.deep and len(tried) > 1 and self.trail[-1].startswith("KEYS:") and any(len(t) > 3 for t in tried):
             result += "\nAlready pressed on this task, do not repeat what did not work: " + "; ".join(_guess(t) or t for t in tried[-8:]) + "."
-        if self.deep and self.trail and self.trail[-1].startswith("KEYS:") and _guess(self.trail[-1][5:]) and not self.want_look:
+        over = next((i.label for i in self.screen.items if not i.bar and _OVER.search(i.label)), "") if self.tried and self.head == "KEYS" else ""
+        if self.deep and over:
+            result += f'\nThe screen says "{over[:80]}". If that is the end of it, there is no next try: say DONE, with how it ended.'
+            self.checking = True
+        elif self.deep and self.tried and self.head == "KEYS" and not self.typed_keys and self.last is not None and self.last.ok and not self.want_look:
             result += "\n" + _DEDUCE
-            self.deduce = True
-        text = f"{result}\nGoal: {self.goal}" + (f"\n{ask}" if ask else "")
+            self.deduce = self.working_out = True
+        where = self._progress() if self.deep else ""
+        text = f"{result}\nGoal: {self.goal}" + (f"\n{where}" if where else "") + (f"\n{ask}" if ask else "")
         if img is None:
             return tool_message(text)
         return ChatMessage("user", [TextPart(f"<tool_response>\n{text}\n"), img, TextPart("\n</tool_response>")])
@@ -461,6 +626,8 @@ class ActLoop:
             out.append(f"Said just before: {self.recent}")
         if self.plan:
             out.append(f"Your plan: {self.plan}")
+        if self._progress():
+            out.append(self._progress())
         if self.done_log:
             out.append("Done so far: " + "; ".join(self.done_log[-12:]) + ".")
         if last is not None and not last.ok:
@@ -505,19 +672,22 @@ class ActLoop:
         """The model's next action: (tag, argument, what it wrote). Generation stops at the first tag.
         Calls: engine.generate, TagParser."""
         parser, out = TagParser(), ""
+        if self.prefix == LOOK_UP:  # the tag is open already
+            parser.feed("[WORDS:")
         stream = eng.generate(conv, frag, params)
         try:
             async for piece in stream:
                 out += piece
                 for ev in parser.feed(piece):
                     if isinstance(ev, Tag) and ev.name in STEP_TAGS:
-                        cut = out.rfind(ev.raw)
-                        return ev.name, ev.args.strip(), self.prefix + out[: cut + len(ev.raw)]
+                        raw = ev.raw.removeprefix("[WORDS:") if self.prefix == LOOK_UP and ev.raw not in out else ev.raw
+                        cut = out.rfind(raw)
+                        return ev.name, ev.args.strip(), self.prefix + out[: cut + len(raw)]
                 if self.stopped():
                     break
         finally:
             await stream.aclose()
-        return "", "", self.prefix + (out.strip()[:200] and " " + out.strip()[:200])
+        return "", "", self.prefix + (out.strip()[:500] and " " + out.strip()[:500])
 
     # ------------------------------------------------------------------ honest endings
     def _judge(self, text: str, last: Outcome | None) -> str | None:
@@ -532,6 +702,10 @@ class ActLoop:
             sign = _LOST.search(said)
             return (f'Not true: the screen says "{sign.group(0)}", which is not a win. ' if sign else "Not shown: nothing on the screen says it was won. ") + (
                 "If it is over, say DONE with how it really ended. If there is another try, take it.")
+        lost = _LOST.search(said)
+        if lost and lost.group(0).lower() != "try again" and self.tried and not self.lost and not _ADMITS.search(text):
+            self.lost = lost.group(0)
+            return f'The screen says "{lost.group(0)}", so it ended without success. Tell the user that plainly in DONE.'
         if last is not None and not last.ok:
             return "Not done: the last action failed, so the goal is not reached yet. Try another way, or FAIL with the reason."
         if not self.worked and not already:
@@ -637,13 +811,15 @@ class ActLoop:
                 await self._look(settle_ms=150)  # it has the keyboard now, not whatever had it before
             f = s.find(num) or f
             self.typed_into = 0
-            if f.kind in ("field", "search field") and f.state.startswith("now:"):  # "type X into #14" means X, not what was there plus X
+            if f.kind in ("field", "search field") and f.state.startswith("now"):  # "type X into #14" means X, not what was there plus X
                 await self._drive(P.DriveAction(request_id="", action="key", combo="cmd+a"))
         if item is None and name in ("CLICK", "DOUBLECLICK", "RIGHTCLICK", "DRAG"):
             return Outcome(f"There is no {arg.split('>')[0].strip()} on this screen now. Use a number from the newest list, or FIND it.", ok=False, changed=False)
         sw = s.switch_for(self.goal)
         if name == "CLICK" and sw is not None and item is sw[0] and item.state == sw[1]:
             return Outcome(f"{item.line()} is already how the user wants it, so it was not clicked.", changed=False)
+        if name == "CLICK" and item is not None and item.kind == "option" and item.state == "on":
+            return Outcome(f"{item.line()} is chosen already, so it was not clicked. Go on with what comes after it.", changed=False)
         if self.deep and item is not None and item.bar and name == "CLICK" and not self.spot:
             return Outcome(f"Not clicked: {item.line()} belongs to the browser and leaves the page. What you mean on the page has another number, or none: "
                            "then click it by its place in the picture, [CLICK:x,y].", ok=False, changed=False)
@@ -706,7 +882,7 @@ class ActLoop:
                 return Outcome(f"Not typed: that is the browser's address bar, which leaves the page. On the page there is {fields}. Is typing what this screen needs?", ok=False, changed=False)
             if name == "KEYS":
                 return await self._keys(arg)
-            if here is not None and here.kind == "field" and not s.search_field and here.n == self.typed_into and here.state.startswith("now:"):
+            if here is not None and here.kind == "field" and not s.search_field and here.n == self.typed_into and here.state.startswith("now"):
                 return Outcome(f"You already typed into {here.line()}. For the next one press [KEY:tab] or click its field first.", ok=False, changed=False)
             if s.focused is not None and s.focused.secure:
                 return Outcome("That is a password field. Only the user types passwords. ASK them to do it.", ok=False, changed=False)
@@ -860,6 +1036,18 @@ class ActLoop:
         if self.driving:
             self.driving = False
             await self.send(P.DriveSessionMsg(active=False, job_id=self.turn_id))
+
+
+def _steps_in(text: str) -> tuple[list[str], int]:
+    """The numbered steps in a plan, and where they start in it: "1. Open the page 2. Play" -> both. Only a list that
+    counts up from 1 ("#17" and "3.5" are not steps). Calls: nothing."""
+    marks: list[re.Match] = []
+    for m in re.finditer(r"(?:(?<=\s)|^)\(?(\d)[.)]\s+(?=\S)", text):
+        if int(m.group(1)) == len(marks) + 1:
+            marks.append(m)
+    ends = [m.start() for m in marks[1:]] + [len(text)]
+    todo = [re.sub(r"^\([^)]*\)\s*|\*+", "", text[m.end():e]).strip(" .;,-") for m, e in zip(marks, ends)]
+    return ([re.split(r"(?<=[a-z])\.\s", t)[0][:120] for t in todo if t], marks[0].start()) if len(marks) > 1 else ([], len(text))
 
 
 def _guess(keys: str) -> str:

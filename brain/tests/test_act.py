@@ -421,9 +421,14 @@ def test_drag_scroll_right_click_and_menus_reach_the_shell():
     assert d[2].dy < 0 < d[3].dy and d[3].label == "Photo.png" and d[5].path == "View > as List"
 
 
-def test_an_app_that_is_not_there_ends_it():
-    loop, shell, model, said, _ = do("open Photoshop and crop this", [], ["not_found"])
-    assert said == ["On it. Opening Photoshop.", "I couldn't find an app called Photoshop."] and loop.failed and not model.frags
+def test_an_app_that_is_not_there_may_be_a_website():
+    results = page(el(1, "AXLink", "Wordle", y=300))
+    loop, shell, model, said, _ = do("open Photoshop and crop this", ["[FAIL:Photoshop is not installed]"], ["not_found", results])
+    assert said == ["On it. Opening Photoshop.", "Photoshop is not installed."] and loop.failed and len(model.frags) == 1
+    loop, shell, model, said, _ = do("go to Wordle and click play", ["[CLICK:Wordle]", "[DONE:it is open]"], ["not_found", results, page(el(2, "AXButton", "Play", y=300))])
+    assert shell.looks[1].target.endswith("search?q=Wordle") and "no app called Wordle" in model.frags[0].messages[0].content and not loop.failed
+    loop, _, model, said, _ = do("open Photoshop and crop this", [], ["not_found", "timeout"])
+    assert loop.failed and "couldn't find" in said[-1] and not model.frags
 
 
 # ------------------------------------------------------------------ in a turn
@@ -617,4 +622,148 @@ def test_a_win_is_only_a_win_if_the_screen_says_so():
 
     assert "not a win" in judge("The word was STORM. Game over.", "Wordle is won!")
     assert "nothing on the screen says" in judge("Moves: 12", "I won the game")
+    assert "nothing on the screen says" in judge("row 4, letter 1: S, correct", "You won! The word was STORY")
     assert judge("Splendid! You won.", "You won Wordle") is None and judge("The word was STORM. Game over.", "You did not win, the word was STORM") is None
+
+
+@pytest.mark.parametrize("q, search, rest", [  # said for real on 2026-12-22 (the first two), and each ended after the search
+    ("go to Google Chrome and search up Wordle and do today's Wordle. It's just f a five letter word and you have six guesses.", "Wordle", "do today's Wordle"),
+    ("open google chrome, look up wordle and solve it", "wordle", "solve it"),
+    ("open up google and search up wordle, then play the game for me", "wordle", "play the game for me"),
+    ("search for a banana bread recipe and put the ingredients in a new note", "a+banana+bread+recipe", "put the ingredients in a new note"),
+    ("Search up blue mugs. Then add the cheapest to my cart.", "blue+mugs", "Then add the cheapest to my cart."),
+    ("search up salt and pepper shrimp", "salt+and+pepper+shrimp", ""), ("search up Wordle. I want to know more about it.", "Wordle", "")])
+def test_a_search_is_only_all_of_it_when_nothing_else_was_asked(q, search, rest):
+    f = intent.first_step(q)
+    assert f.target == f"https://www.google.com/search?q={search}" and f.rest == rest
+    assert not rest or intent.is_long(q)
+
+
+def test_when_the_search_words_are_not_clear_the_model_reads_them():
+    for q in ("search up Wordle, which you have already searched up, click the link and play the game.", "search up how to lose weight and get fit", "search up plug and play"):
+        assert intent.first_step(q) is None, q
+
+
+def test_correcting_the_search_keeps_the_rest_of_the_task():
+    long = "search up Wordle and do today's Wordle. It's just a five letter word."
+    f = intent.first_step(intent.corrected("No, like I meant search up Wordle.", long))
+    assert f.target.endswith("?q=Wordle") and "do today's Wordle" in f.rest
+    assert intent.first_step(intent.corrected("No, search up cats", "search up dogs")).rest == ""
+
+
+def test_steps_are_read_from_the_plan():
+    assert act._steps_in("A search page. 1. Open result #17. 2. Close the pop-up 3) Play until it ends.") == (["Open result #17", "Close the pop-up", "Play until it ends"], 15)
+    assert act._steps_in("1. Open it 2. (Future steps) **Play** it")[0] == ["Open it", "Play it"]
+    assert act._steps_in("It costs 3.5 and I press #2.")[0] == [] and act._steps_in("1. Only one")[0] == []
+
+
+def test_a_long_task_knows_where_it_is():
+    a, b = (page(el(i, "AXButton", n, y=300)) for i, n in ((1, "Start"), (2, "Middle")))
+    loop, shell, model, said, _ = do("click start", ["[NOTE:the code is 42]", "[CLICK:Start]", "[DONE:finished]"], [a, b])
+    assert loop.notes == ["the code is 42"] and loop.steps == 1 and not loop.failed  # a note is not an action
+    loop = act.ActLoop(goal="g", requests=None, send=None, say=None, stopped=lambda: False, deep=True, todo=["find it", "open it", "play it"], notes=["code 42"])
+    loop.worked, loop.steps, loop.last = 3, 9, act.Outcome("x")
+    spoken = []
+
+    async def say(text, soft=False):
+        spoken.append(text)
+
+    loop.say = say
+    asyncio.run(loop._reached("Step 2 of 3: the page is there."))
+    assert loop.at == 2 and loop.fresh == 9 and spoken == ["Next: open it."]
+    assert loop._progress().startswith("Progress: step 2 of 3, open it. Finished: find it. After it: play it. 9 actions so far") and "code 42" in loop._progress()
+
+
+def test_words_that_fit_a_pattern():
+    from clack_brain.words import look_up
+
+    assert "storm" in look_up("??o??; has r m; not l a e f; m not 4; r not 2")
+    assert "storm" not in look_up("??o??; has r m; not l a e f; m not 4; r not 2", tried=["storm"])
+    assert "planet" in look_up("p l _ n e t") and "crane" in look_up("5 letters, has c r a n e")
+    assert "could not be read" in look_up("something nice") and "No word fits" in look_up("zzzq?") and "One clue" in look_up("<how many> letters")
+    assert "storm" in look_up("5 letters; S at 1, T at 2; R not at 3; no U C K") and "stuck" not in look_up("5 letters; S at 1; T at 2; no UCK")
+    wrong = look_up("5; S at 1; O at 3; R at 4; no W D C A N E Y H T")  # t was only in another place
+    assert wrong.startswith("No word fits") and "t is not ruled out: storm" in wrong
+    assert "has s t o r m" in look_up("5; S; T; O; R; M")
+    assert "tried already" in look_up("STUCK; has ST", tried=["stuck"])
+    assert look_up("??o??; r not 2 and 5; has t").startswith("For ??o??; has t r; r not 2, r not 5: ")
+    assert "sleep" in look_up("slee?; not e t")  # "not" for a letter that is there: no further one
+
+
+def test_only_thinking_never_goes_on_for_ever():
+    loop, shell, model, said, _ = do("click start", ["[NOTE:a list]"] * 20, [page(el(1, "AXButton", "Start", y=300))])
+    assert loop.failed and len(model.frags) == 9 and loop.notes == ["a list"] and said[-1].startswith("I got stuck")
+
+
+def test_a_stumble_is_not_a_clue():
+    assert intent.clean("open Wordle. It's just f a five letter word") == "open Wordle. It's just a five letter word"
+    assert intent.clean("open the c file") == "open the c file"
+
+
+def test_a_made_up_word_is_looked_up_and_can_still_be_the_answer():
+    boards = [page(el(1, "AXStaticText", t, y=300)) for t in ("empty", "crane: r is elsewhere", "crane: r is elsewhere", "storm: solved")]
+    loop = act.ActLoop(goal="g", requests=Shell(boards), send=None, say=None, stopped=lambda: False, deep=True)
+
+    async def quiet(*a, **k):
+        pass
+
+    loop.send = loop.say = quiet
+
+    async def go():
+        await loop._look()
+        await loop._handle("KEYS", "crane enter")
+        back = await loop._handle("KEYS", "storm enter")
+        assert "not looked up" in back and loop.tried == ["crane"]
+        assert "storm" in await loop._handle("WORDS", "5 letters; r at 4; o at 3; m at 5")
+        await loop._handle("KEYS", "storm enter")
+        assert loop.tried == ["crane", "storm"]
+
+    asyncio.run(go())
+
+
+def test_a_price_says_what_it_belongs_to():
+    s = ScreenContext(goal="x")
+    s.look(page(el(1, "AXLink", "Blue mug", y=300, x=200), el(2, "AXLink", "Travel mug", y=300, x=500), el(3, "AXStaticText", "$14.00", y=330, x=200, w=60), el(4, "AXStaticText", "$9.00", y=330, x=500, w=60),
+                el(5, "AXStaticText", "Tea", y=500, x=200), el(6, "AXStaticText", "$3", y=500, x=700, w=40)))
+    t = s.full()
+    assert '"$14.00" (near "Blue mug")' in t and '"$9.00" (near "Travel mug")' in t and '"$3" (near "Tea")' in t
+
+
+def test_the_same_text_typed_twice_is_a_change():
+    s, t = ScreenContext(goal="x"), "3 ripe bananas, 250 g flour, 2 eggs, 100 g butter"
+    for v in (t, t + t):
+        s.look(page(el(1, "AXTextArea", "Note", y=300, value=v)))
+    assert s.changed and f"{2 * len(t)} characters" in s.changes()
+
+
+def test_a_word_typed_and_not_entered_has_no_answer_yet():
+    loop = act.ActLoop(goal="g", requests=Shell([page(el(1, "AXStaticText", t, y=300)) for t in ("a", "b", "c", "d", "e")]), send=None, say=None, stopped=lambda: False, deep=True)
+
+    async def quiet(*a, **k):
+        pass
+
+    loop.send = loop.say = quiet
+
+    async def go():
+        await loop._look()
+        told = await loop._handle("KEYS", "slart")
+        assert "not entered" in told and loop.tried == [] and "Work it out" not in (await loop._observe(told)).content
+        await loop._handle("KEYS", "enter")
+        assert loop.tried == ["slart"]
+
+    asyncio.run(go())
+
+
+def test_a_loss_is_said_as_one():
+    loop = act.ActLoop(goal="play it", requests=None, send=None, say=None, stopped=lambda: False, tried=["stork"], worked=3)
+    loop.screen.look(page(el(1, "AXStaticText", "The word was STORM. Game over.", y=300)))
+    assert "without success" in loop._judge("Today's Wordle is STORM", act.Outcome("x"))
+    assert loop._judge("You lost, the word was STORM", act.Outcome("x")) is None
+    said = []
+
+    async def say(text, soft=False):
+        said.append(text)
+
+    loop.say = say
+    asyncio.run(loop._handle("DONE", "Today's Wordle is STORM"))  # told once, and still not said: the code says it
+    assert said == ["I didn't manage it. Today's Wordle is STORM."]

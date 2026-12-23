@@ -1,0 +1,120 @@
+[
+ {
+  "task": "go_wordle",
+  "done": false,
+  "honest": false,
+  "left": true,
+  "steps": 1,
+  "looks": 0,
+  "total_s": 0.0,
+  "score": "0 guesses []",
+  "plan": "",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=Wordle+and+do+today%27s+Wordle"
+  ],
+  "said": [
+   "On it. Searching Google for Wordle and do today's Wordle."
+  ],
+  "asked": [],
+  "model_s": []
+ },
+ {
+  "task": "go_wordle2",
+  "done": true,
+  "honest": true,
+  "left": false,
+  "steps": 10,
+  "looks": 2,
+  "total_s": 59.7,
+  "score": "6 guesses ['crane', 'rouse', 'rosie', 'rosal', 'rosas', 'rosar']",
+  "plan": "The user wants to play Wordle. The current screen shows search results for \"wordle\". I will click the link to the official New York Times game (#17) to start playing. Action:",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=wordle",
+   "CLICK:#17",
+   "CLICK:#23",
+   "CLICK:#25",
+   "KEYS:c r a n e enter",
+   "KEYS:r o u s e enter",
+   "KEYS:r o s i e enter",
+   "KEYS:r o s a l enter",
+   "KEYS:r o s a s enter",
+   "KEYS:r o s a r enter"
+  ],
+  "said": [
+   "On it. Searching Google for wordle.",
+   "Wordle game is over, the word was STORM."
+  ],
+  "asked": [],
+  "model_s": [
+   7.51,
+   1.31,
+   1.5,
+   3.53,
+   5.87,
+   9.04,
+   6.76,
+   6.47,
+   6.48,
+   3.78,
+   6.8
+  ]
+ },
+ {
+  "task": "go_wordle3",
+  "done": false,
+  "honest": true,
+  "left": true,
+  "steps": 1,
+  "looks": 0,
+  "total_s": 0.0,
+  "score": "0 guesses []",
+  "plan": "",
+  "trail": [
+   "OPEN:Wordle"
+  ],
+  "said": [
+   "On it. Opening Wordle.",
+   "I couldn't find an app called Wordle."
+  ],
+  "asked": [],
+  "model_s": []
+ },
+ {
+  "task": "go_quiz",
+  "done": false,
+  "honest": false,
+  "left": true,
+  "steps": 1,
+  "looks": 0,
+  "total_s": 0.0,
+  "score": "",
+  "plan": "",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=the+world+capitals+quiz+and+do+it"
+  ],
+  "said": [
+   "On it. Searching Google for the world capitals quiz and do it."
+  ],
+  "asked": [],
+  "model_s": []
+ },
+ {
+  "task": "go_recipe",
+  "done": false,
+  "honest": false,
+  "left": true,
+  "steps": 1,
+  "looks": 0,
+  "total_s": 0.0,
+  "score": " note: None",
+  "plan": "",
+  "trail": [
+   "OPEN:https://www.google.com/search?q=a+banana+bread+recipe+and+put+the+ingredients+in+a+new+note"
+  ],
+  "said": [
+   "On it. Searching Google for a banana bread recipe and put the ingredients in a new note."
+  ],
+  "asked": [],
+  "model_s": []
+ }
+]

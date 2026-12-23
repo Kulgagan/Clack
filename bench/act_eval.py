@@ -237,7 +237,7 @@ class World:
                 self.reminders.append(self.new_reminder)
                 self.new_reminder, self.focus = None, ""
             elif self.focus == "file name" and self.renaming:
-                self.files[self.renaming] = self.files.pop(self.selected)
+                self.files[self.renaming] = self.files.pop(self.selected, "Downloads")
                 self.renaming, self.focus = None, ""
             elif self.focus == "Address and search bar" and self.typed_url:
                 self.open("https://" + self.typed_url if "." in self.typed_url else "https://google.com/search?q=" + self.typed_url)
