@@ -9,7 +9,8 @@ failed, what is next. If the work stops half way, go on from "Where it stands".
 |---|---|
 | 1. Tests that can fail | simulators with lag, perfect policy, held-out set: done. `bench/real_eval.py` and the test website: written, the bridge to the real app works (a copy started with `open --env` keeps all four permissions). One short real run so far (below) |
 | 2. Observation that is true | written on both sides, proven in simulation, first contact with real apps made; the fixes from it have not been run on a real Mac yet |
-| 3 to 10 | not started |
+| 3. A screen description with structure | built on both sides. The 9B has not been measured with it yet |
+| 4 to 10 | not started |
 
 **Next:** `real_eval.py --player rules` again with the fixes below (it needs the owner's screen), then `--player 9b`. Meanwhile parts 3 to 8,
 which do not need the screen.
@@ -23,7 +24,8 @@ which do not need the screen.
 | 5 | Accessibility reads fail silently | **True by reading, shown in simulation:** with 900 things in front of the real ones, 2 of 25 tasks work even without lag |
 | 9 | No tests in CI | **True.** `release.yml` is the only workflow. Also, plain `swift test` does not run on this Mac at all (see bug 3) |
 | 4 | Chrome exposes no page elements | **Hidden on this Mac.** `AXEnhancedUserInterface` is already on in a brand-new Chrome 160, most likely set by Grammarly, so even the old build gets the page, only not on the first look. Without such a tool the flag has to be set, as Clack now does. Not tested here (it would mean quitting the owner's Grammarly) |
-| 3, 6, 7, 8 | | not checked yet |
+| 3 | The screen list loses its layout | **True, a little worse than said:** 931 tokens for a mailbox of 195 things, and Priya's button read `button "Archive" (near "13:49")` |
+| 6, 7, 8 | | not checked yet |
 
 ## Part 1: tests that can fail the way real life does
 
@@ -95,6 +97,27 @@ Two tasks were played by rules before the owner took the mouse (the brake worked
   asked in the terminal's name. It is started through macOS now.)
 - The pointer now goes to its place before the baseline is taken, so a row that lights up under it is not taken for an effect.
 - The harness never acts in an app that is not part of the test, never starts a task whose app is not in front, and waits until the Mac is idle.
+
+## Part 3: a screen description that keeps its structure
+
+- The shell says for every element which part of the window it is in (dialog, menu, popover, main, sidebar, toolbar, footer: from sheets,
+  toolbars, split views and web landmarks) and which row or card it belongs to (children of lists, tables, outlines).
+  Controls without a name get one from their label, placeholder or identifier (`Core/ScreenParts.swift`).
+- The brain writes one line per row with its controls: `- Priya Shah, #95 "Re: apartment lease", 13:49: #92 checkbox (off), #93 button, #97 Archive, #98 Delete`.
+  Where a page does not name its rows, lines with the same buttons are rows; cards side by side are not.
+- Whole rows are chosen by the goal's words within a token budget. A word most rows have ("archive") does not count. A quarter of the budget
+  stays for the search field and the sidebar.
+- What is behind a dialog is not listed and cannot be clicked. A read that was cut off says so.
+
+`bench/screen_eval.py`, the model's own tokenizer:
+
+| Screen | Things | Tokens before | Tokens after | Belongs together: before, after |
+|---|---|---|---|---|
+| Mailbox | 195 | 931 | 557 | no, yes |
+| Shop | 109 | 871 | 527 | no, yes |
+| Sheet over a document | 17 | 211 | 51 | yes, yes |
+| Settings | 23 | 216 | 175 | yes, yes |
+| 900 links | 901 | 623 | 546 | yes, yes |
 
 ## Bugs
 

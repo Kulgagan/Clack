@@ -397,6 +397,7 @@ actor ScreenReader {
         out.displayId = display.id
         out.moved = moved
         out.below = tree.below
+        out.areas = tree.areas
         out.windowFrame = win.frame
         out.menus = menuPaths
         out.focused = focus

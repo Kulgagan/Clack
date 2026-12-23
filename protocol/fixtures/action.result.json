@@ -40,7 +40,10 @@
         52,
         24
       ],
-      "enabled": true
+      "enabled": true,
+      "hint": "today",
+      "area": 1,
+      "row": 2
     }
   ],
   "screen_text": [
@@ -51,6 +54,18 @@
         240,
         80,
         16
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "kind": "toolbar",
+      "name": "",
+      "frame": [
+        200,
+        30,
+        1000,
+        52
       ]
     }
   ],

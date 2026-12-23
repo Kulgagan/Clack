@@ -97,12 +97,22 @@ public struct AXElementInfo: Codable, Equatable, Sendable {
     public var help: String
     public var frame: [Double]
     public var enabled: Bool
+    /// A name for a control that has none (Core/ScreenParts.swift), the part of the window it is in (1 is the first of
+    /// ActionResult.areas) and the row it belongs to; nil when there is none.
+    public var hint: String?; public var area: Int?; public var row: Int?
     /// Calls: nothing. Needs: nothing.
     public init(id: Int, role: String, subrole: String = "", title: String = "", description: String = "",
                 value: String = "", help: String = "", frame: [Double], enabled: Bool = true) {
         self.id = id; self.role = role; self.subrole = subrole; self.title = title; self.description = description
         self.value = value; self.help = help; self.frame = frame; self.enabled = enabled
     }
+}
+
+/// A part of the front window (dialog, menu, popover, main, sidebar, toolbar, footer). Sent inside action.result.
+public struct ScreenArea: Codable, Equatable, Sendable {
+    public var kind: String; public var name: String; public var frame: [Double]
+    /// Calls: nothing. Needs: nothing.
+    public init(kind: String, name: String = "", frame: [Double]) { self.kind = kind; self.name = name; self.frame = frame }
 }
 
 /// Shared: a drawing shape in overlay.draw (an arrow to x, y; a circle, highlight or underline of x1, y1, x2, y2).
@@ -362,10 +372,12 @@ public struct ActionResult: ShellMessage, Codable, Sendable { public static let 
     public var outcome: ReactionOutcome?; public var waitedMs: Int?; public var signs: [String]?
     /// Why `elements` is not all there is ("count", "time", "depth", "no answer"); nil when it is.
     public var cut: String?
+    /// The parts of the window (AXElementInfo.area).
+    public var areas: [ScreenArea]?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", ok, items, app, windowTitle = "window_title", elements, screenText = "screen_text", error
         case windowFrame = "window_frame", menus, focused, readMs = "read_ms", displayId = "display_id", image, imageFrame = "image_frame", moved, below
-        case outcome, waitedMs = "waited_ms", signs, cut
+        case outcome, waitedMs = "waited_ms", signs, cut, areas
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, ok: Bool = true, items: [DataItem] = [], app: FrontApp = FrontApp(), windowTitle: String = "",

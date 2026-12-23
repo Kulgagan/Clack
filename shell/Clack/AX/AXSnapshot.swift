@@ -1,6 +1,7 @@
 // AXSnapshot.swift: collects the frontmost window's Accessibility elements.
 //
-// Calls: AX helpers, AXUIElementCopyMultipleAttributeValues, WebAccessibility (page elements of Chromium and Electron apps).
+// Calls: AX helpers, AXUIElementCopyMultipleAttributeValues, ScreenParts (areas, rows, names; Core/ScreenParts.swift),
+//     WebAccessibility (page elements of Chromium and Electron apps).
 // Needs: Accessibility permission; the display geometry (Core/DisplayMap.swift).
 // Used by: App/TurnController.swift (turn.ax_snapshot), Capture/ScreenReader.swift and
 //     Control/DriveSession.swift (what can be clicked now, and the id -> element map for presses), App/MenuBarController.swift (eval capture).
@@ -15,6 +16,8 @@ import ClackCore
 struct AXTree: @unchecked Sendable {
     var elements: [AXElementInfo] = []
     var refs: [Int: AXUIElement] = [:]
+    /// The parts of the window, in the order they were met (AXElementInfo.area counts from 1).
+    var areas: [ScreenArea] = []
     /// Named things below the window's edge, out of sight ("AXButton Send").
     var below: [String] = []
     /// The web page in the window, if there is one.
@@ -84,10 +87,15 @@ enum AXSnapshot {
         }
         for m in AX.children(app) where AX.string(m, kAXRoleAttribute as String) == (kAXMenuRole as String) { roots.append(m) }
         let displayRect = CGRect(x: display.x, y: display.y, width: display.width, height: display.height)
-        var stack: [(AXUIElement, Int)] = roots.map { ($0, 0) }
-        var nextId = 1
+        /// What an element inherits from what it is in. Calls: nothing.
+        struct Place { var depth = 0; var area = 0; var row = 0; var parent = ""; var inRows = false }
+        var stack: [(AXUIElement, Place)] = roots.map { ($0, Place()) }
+        var nextId = 1, nextRow = 1
+        var nameless: [Int] = []  // elements (by index) that need a hint
+        let windowFrame = win.flatMap { AX.frame($0) }.map { [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)] }
         let bottom = roots.first.flatMap { AX.frame($0)?.maxY } ?? displayRect.maxY
-        while let (el, depth) = stack.popLast() {
+        while let (el, inherited) = stack.popLast() {
+            var place = inherited
             if ProcessInfo.processInfo.systemUptime - start > budget { tree.cut = "time"; break }
             if tree.elements.count >= maxElements { tree.cut = "count"; break }
             var valuesRef: CFArray?
@@ -109,6 +117,15 @@ enum AXSnapshot {
                 }
             }
             if role == "AXWebArea", tree.page == nil { tree.page = el }
+            let subrole = str(1), box = frame.map { [Double($0.minX), Double($0.minY), Double($0.width), Double($0.height)] }
+            let modal = subrole.hasPrefix("AXApplication") ? AX.bool(el, "AXModal") ?? AX.bool(el, "AXIsModal") ?? false : false
+            if let kind = ScreenParts.kind(role: role, subrole: subrole, parent: place.parent, frame: box, window: windowFrame, modal: modal), let f = frame,
+               place.area == 0 || tree.areas[place.area - 1].kind != "dialog" || kind == "menu" {  // a dialog's own toolbar is still the dialog
+                let v = f.intersection(displayRect)
+                tree.areas.append(ScreenArea(kind: kind, name: String([str(2), str(3)].first { !$0.isEmpty } ?? ""), frame: v.isNull ? [0, 0, 0, 0] : [v.minX - display.x, v.minY - display.y, v.width, v.height]))
+                place.area = tree.areas.count
+            }
+            if place.inRows { (place.row, nextRow) = (nextRow, nextRow + 1) }
             if let f = frame, f.minY >= bottom - 4, tree.below.count < 14, keepRoles.contains(role), role != "AXImage", role != "AXMenuItem" {
                 let name = [str(2), str(3), str(4)].first { !$0.isEmpty } ?? ""
                 if !name.isEmpty { tree.below.append("\(role) \(name.prefix(40))") }
@@ -126,10 +143,13 @@ enum AXSnapshot {
                 else { keep = true }
                 if keep {
                     let clipped = f.intersection(displayRect)
-                    tree.elements.append(AXElementInfo(
-                        id: nextId, role: role, subrole: str(1), title: title, description: desc, value: value, help: str(5),
+                    var info = AXElementInfo(
+                        id: nextId, role: role, subrole: subrole, title: title, description: desc, value: value, help: str(5),
                         frame: [clipped.minX - display.x, clipped.minY - display.y, clipped.width, clipped.height],
-                        enabled: (values[8] as? NSNumber)?.boolValue ?? true))
+                        enabled: (values[8] as? NSNumber)?.boolValue ?? true)
+                    (info.area, info.row) = (place.area > 0 ? place.area : nil, place.row > 0 ? place.row : nil)
+                    if (title + desc + info.help).isEmpty, !["AXStaticText", "AXImage", "AXRow", "AXCell", "AXWebArea"].contains(role) { nameless.append(tree.elements.count) }
+                    tree.elements.append(info)
                     tree.refs[nextId] = el
                     nextId += 1
                 }
@@ -138,9 +158,30 @@ enum AXSnapshot {
             let all = values[9] as? [AXUIElement] ?? []
             let seen = [values[10] as? [AXUIElement], values[11] as? [AXUIElement]].compactMap { $0 }.first { !$0.isEmpty && $0.count < all.count }
             if all.isEmpty { continue }
-            if depth >= maxDepth { tree.cut = "depth"; continue }
-            for c in (all.count > 40 ? seen ?? all : all).reversed() { stack.append((c, depth + 1)) }
+            if place.depth >= maxDepth { tree.cut = "depth"; continue }
+            (place.depth, place.parent, place.inRows) = (place.depth + 1, role, ScreenParts.hasRows(role: role, subrole: subrole))
+            for c in (all.count > 40 ? seen ?? all : all).reversed() { stack.append((c, place)) }
+        }
+        for i in nameless.prefix(60) where ProcessInfo.processInfo.systemUptime - start < budget + 0.1 {
+            if let el = tree.refs[tree.elements[i].id] { tree.elements[i].hint = hint(el) }
         }
         return tree
+    }
+
+    /// What a control without a name could be called: the label that belongs to it, what stands in an empty field, else what the
+    /// developer called it. nil when nothing says. Calls: AX, ScreenParts.name.
+    private static func hint(_ el: AXUIElement) -> String? {
+        if let label = AX.element(el, kAXTitleUIElementAttribute as String) {
+            let s = [kAXValueAttribute, kAXTitleAttribute].map { AX.string(label, $0 as String) }.first { !$0.isEmpty } ?? ""
+            if !s.isEmpty { return String(s.prefix(60)) }
+        }
+        let s = AX.string(el, kAXPlaceholderValueAttribute as String)
+        if !s.isEmpty { return String(s.prefix(60)) }
+        let classes = AX.attr(el, "AXDOMClassList") as? [String] ?? []
+        for id in [AX.string(el, kAXIdentifierAttribute as String), AX.string(el, "AXDOMIdentifier")] + classes {
+            let n = ScreenParts.name(fromIdentifier: id)
+            if !n.isEmpty { return n }
+        }
+        return nil
     }
 }

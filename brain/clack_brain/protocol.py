@@ -100,6 +100,18 @@ class AXElement(Msg):
     help: str = ""
     frame: list[float]  # [x, y, w, h] display-local points
     enabled: bool = True
+    hint: str = ""  # a name for a control that has none: its label beside it, placeholder or identifier ("new note")
+    area: int = 0  # which of ActionResult.areas it is in (1 is the first), 0: none
+    row: int = 0  # things with the same number are one row, card or list entry; 0: none
+
+
+class ScreenArea(Msg):
+    """A part of the front window. dialog: in front of everything else, which cannot be used until it is closed. menu, popover:
+    open on top. main, sidebar, toolbar, footer: from the app's own structure or a web page's landmarks. Sent inside action.result."""
+
+    kind: Literal["dialog", "menu", "popover", "main", "sidebar", "toolbar", "footer"]
+    name: str = ""
+    frame: list[float]
 
 
 class Shape(Msg):
@@ -326,6 +338,7 @@ class ActionResult(Msg):
     waited_ms: int | None = None
     signs: list[str] = []  # what reacted: value, focus, title, window, menu, layout, app, picture, target
     cut: Literal["", "count", "time", "depth", "no answer"] = ""  # the elements are not all of them, and why
+    areas: list[ScreenArea] = []  # the parts of the window (AXElement.area)
 
 
 class DriveResult(Msg):
