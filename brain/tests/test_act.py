@@ -1276,7 +1276,7 @@ def test_what_was_just_added_is_not_ticked_off():
         return look([el(1, "AXTextField", "New task", value=value), *(el(2 + k, "AXCheckBox", t, y=340 + 40 * k, value="0") for k, t in enumerate(more))], "Notes", "Notes", focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20], value=value))
 
     s = [week("", "Iron the shirts"), week("buy a present", "Iron the shirts"), week("", "Iron the shirts", "buy a present")]
-    loop, shell, model, said, _ = do("I need buy a present on the list", ["Add. Action: [TYPE:#1 buy a present]", "[KEY:return]", "[CLICK:#3]", "[DONE:It is on the list]"] + ["[ASK:ok?]"] * 2, s)
+    loop, shell, model, said, _ = do("I need buy a present on the list", ["Add. Action: [TYPE:#1 buy a present]", "[KEY:return]", "[CLICK:#3]", "[CLICK:#3]", "[DONE:It is on the list]"] + ["[ASK:ok?]"] * 2, s)
     assert not any(d.action in ("press", "click") for d in shell.did) and said[-1] == "It is on the list.", ([(d.action, d.label) for d in shell.did], said)
 
 

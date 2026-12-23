@@ -84,6 +84,7 @@ _ASK_PLAN = ("The picture is the window now. This may take several steps, so fir
              "each one something the screen will show), then the first action.")
 _ASK_REPLAN = "The picture is the window now. In 1 or 2 short sentences: what did you get wrong about how this works, and what will you do instead? If your list of steps was wrong, write the steps still to do again, 1. ... 2. ... Then the action. If the screen shows the goal is reached already, the action is DONE."
 CHAIN = 8  # actions one reply may carry
+_TICKS_IT = re.compile(r"\b(?:tick|check|mark|cross)\w* (?:it|that|them|both)\b|\bas (?:done|finished)\b", re.IGNORECASE)  # "add it and tick it off"
 _PASSWORD = re.compile(r"\b(?:pass ?(?:word|code|phrase|key)|pin|kennwort|passwort|mot de passe|contraseña|senha|cv[cv]|security code)\b", re.IGNORECASE)
 # "Open my note about the garden", there is none: it made one and typed "garden" into it.
 _MAKES_ONE = re.compile(r"(?:new|create|add)\b", re.IGNORECASE)
@@ -159,7 +160,7 @@ class ActLoop:
     deep: bool = False
     plan: str = ""  # how this works, what to do, what shows it is done: kept for the whole task
     planning: bool = False
-    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists), "line 3" (another line of the list than the goal names), "unseen", "own" (ticking what it has just added)
+    warned: set[str] = field(default_factory=set)  # buttons questioned once: "back" (Cancel would take back its own work), "new" (New note, for a note that exists), "line 3" (another line of the list than the goal names), "unseen"
     left: str = ""  # after the first thing was opened in code: that it is done, and what is still to do
     ahead: str = ""  # the text of self.screen, if the model has read it already (turn.TurnOrchestrator._read_ahead)
     routines: routines.Routines | None = None  # what worked before (_replay, _learn)
@@ -599,8 +600,7 @@ class ActLoop:
         elif name == "CLICK" and (new := self.screen.find(arg)) is not None and new.kind not in FIELDS and _MAKES_ONE.match(new.label) and "new" not in self.warned and _EXISTS.match(self.goal) and self.screen.missing():
             self.warned.add("new")
             out = Outcome(f'Not pressed: "{new.label}" makes a new one, and the goal is about one that exists. If it is nowhere to be found, FAIL and say that. Press it again only if a new one is really wanted.', changed=False)
-        elif name == "CLICK" and "own" not in self.warned and (mine := self.screen.find(arg)) is not None and mine.kind == "checkbox" and mine.state == "off" and any(words_of(t) == words_of(mine.label) for t in self.proof.texts):
-            self.warned.add("own")
+        elif name == "CLICK" and not _TICKS_IT.search(self.said) and (mine := self.screen.find(arg)) is not None and mine.kind == "checkbox" and mine.state == "off" and any(words_of(t) == words_of(mine.label) for t in self.proof.texts):
             out = Outcome(f'Not ticked: you have just added {mine.line()} yourself, and ticking it marks it as done. If the rest of the goal is there, write DONE.', changed=False)
             self.done_on = self.screen.state()
         elif name in ("CLICK", "MENU") and "unseen" not in self.warned and self._does_it(name, arg) and (unseen := self.screen.never_seen()):
