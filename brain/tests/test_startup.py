@@ -82,6 +82,21 @@ async def test_ensure_skips_local_folders_and_cached_repos(tmp_path, hf_cache, m
     assert seen == []
 
 
+async def test_a_download_never_goes_backwards(hf_cache, monkeypatch):
+    """A file on the way from "abc.incomplete" to "abc" was in neither name for a moment, and 4.5 GB became 0."""
+    sizes, seen = iter([0, 500, 0, 700, 700, 700]), []
+    monkeypatch.setattr(hub, "bytes_on_disk", lambda folder: next(sizes, 1000))
+    monkeypatch.setattr(hub, "is_cached", lambda *a: False)
+    monkeypatch.setattr(hub, "total_bytes", lambda *a: 1000)
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda *a, **k: [time.sleep(0.002) for _ in range(2000) if len(seen) < 5])
+
+    async def progress(done, total):
+        seen.append(done)
+
+    await hub.ensure("org/model", ["*.safetensors"], progress, poll=0.005)
+    assert seen[:4] == [0, 500, 500, 700] and seen == sorted(seen), seen
+
+
 async def test_ensure_reports_bytes_as_they_land(hf_cache, monkeypatch):
     blobs = hub.cache_folder("org/model") / "blobs"
 
@@ -90,10 +105,12 @@ async def test_ensure_reports_bytes_as_they_land(hf_cache, monkeypatch):
             raise FileNotFoundError("not cached")
         blobs.mkdir(parents=True, exist_ok=True)
         part = blobs / "abc.incomplete"
-        for _ in range(4):  # 4 x 250 bytes, like a download in chunks
+        for k in range(1, 5):  # 4 x 250 bytes, like a download in chunks; the next one when this one was reported, however busy the Mac is
             with part.open("ab") as f:
                 f.write(b"x" * 250)
-            time.sleep(0.03)
+            end = time.monotonic() + 5
+            while not any(d >= 250 * k for d, _ in seen) and time.monotonic() < end:
+                time.sleep(0.002)
         part.rename(blobs / "abc")
         return str(blobs.parent)
 
