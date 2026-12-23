@@ -343,7 +343,7 @@ class TurnOrchestrator:
             eng = self.mm.engine("talk")
             if eng is None or (self.act_conv is not None and self.act_engine is eng):
                 return
-            self.act_conv = await eng.open_conversation([ChatMessage("system", act.PROMPT)], keep=False)
+            self.act_conv = await eng.open_conversation([ChatMessage("system", act.PROMPT)], keep=False, on_disk="act")
             self.act_base = await eng.mark(self.act_conv)
             self.act_engine = eng
 

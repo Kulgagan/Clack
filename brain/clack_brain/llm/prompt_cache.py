@@ -63,15 +63,15 @@ def signature(model_path: str) -> str:
     return "|".join([str(FORMAT), mlx_v, getattr(mlx_vlm, "__version__", "?"), path] + files)
 
 
-def file_for(prefix_dir, model_path: str) -> Path:
-    """The file for this model's kept stable prefix. Calls: hashlib. Needs: prefix_dir."""
+def file_for(prefix_dir, model_path: str, name: str = "") -> Path:
+    """The file for this model's kept stable prefix; name: another prompt than the talk one ("act"). Calls: hashlib. Needs: prefix_dir."""
     import hashlib
 
     h = hashlib.sha1(str(model_path).encode()).hexdigest()[:12]
-    return Path(prefix_dir) / f"prefix-{h}.safetensors"
+    return Path(prefix_dir) / f"prefix-{f'{name}-' if name else ''}{h}.safetensors"
 
 
-def save(pre: Prefix, prefix_dir, model_path: str) -> None:
+def save(pre: Prefix, prefix_dir, model_path: str, name: str = "") -> None:
     """Write the stable prefix to disk (atomically) so the next launch skips its prefill. Errors
     are logged and ignored. Calls: mlx.core.save_safetensors, signature, file_for. Needs: runs on
     the MLX worker; only the system prompt's stable part (token ids, no user data)."""
@@ -90,7 +90,7 @@ def save(pre: Prefix, prefix_dir, model_path: str) -> None:
                 for j, a in enumerate(saved[1]):
                     if a is not None:
                         arrays[f"{i}.a{j}"] = a
-        path = file_for(prefix_dir, model_path)
+        path = file_for(prefix_dir, model_path, name)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.stem + ".tmp.safetensors")
         mx.save_safetensors(str(tmp), arrays, metadata=meta)
@@ -99,14 +99,14 @@ def save(pre: Prefix, prefix_dir, model_path: str) -> None:
         log.warning("could not save the prompt cache", exc_info=True)
 
 
-def load(want: list[Any], prefix_dir, model_path: str, make_cache) -> Prefix | None:
+def load(want: list[Any], prefix_dir, model_path: str, make_cache, name: str = "") -> Prefix | None:
     """The stable prefix kept by an earlier launch, if it is for this model and these exact tokens;
     else None. A missing or stale file is ignored, and a broken one removed.
     Calls: mlx.core.load / eval, signature, file_for, make_cache (the language model's, for its layer
     layout). Needs: runs on the MLX worker."""
     import mlx.core as mx
 
-    path = file_for(prefix_dir, model_path)
+    path = file_for(prefix_dir, model_path, name)
     if not path.exists():
         return None
     try:

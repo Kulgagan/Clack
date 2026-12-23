@@ -13,6 +13,7 @@ Used by: runtime.ModelManager (creates it), tts/player.SpeechPipeline (synthesiz
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import shutil
@@ -118,6 +119,7 @@ class KokoroTTS:
         self.runner = runner or default_runner
         self.model: Any = None
         self.load_s: float | None = None
+        self.loading: asyncio.Task | None = None  # it is on its way (ModelManager.load_voice): a first sentence waits for it
 
     async def load(self) -> None:
         """Load the model and warm it up (pronunciation and GPU kernels) on the runner.
@@ -199,6 +201,7 @@ class KokoroTTS:
                                speed: float | None = None) -> tuple[np.ndarray, list[int], int]:
         """Like synthesize, plus when each word starts (ms) and the duration (ms); used by
         tts/player.SpeechPipeline so captions follow the voice. Calls: _synth_timed_sync on the runner."""
+        await self._there()
         v, s = voice or self.voice, speed or self.speed
         return await self.runner(lambda: self._synth_timed_sync(text, v, s))
 
@@ -208,5 +211,11 @@ class KokoroTTS:
         Calls: _synth_sync through self.runner (the MLX worker at audio priority).
         Needs: a loaded model.
         """
+        await self._there()
         v, s = voice or self.voice, speed or self.speed
         return await self.runner(lambda: self._synth_sync(text, v, s))
+
+    async def _there(self) -> None:
+        """Wait for the model while it loads; if that fails, the call after this one says so. Calls: nothing."""
+        if self.model is None and self.loading is not None:
+            await asyncio.wait({self.loading})

@@ -767,7 +767,7 @@ class MLXEngine:
 
     # ------------------------------------------------------------- Engine API
     async def open_conversation(self, l1: list[ChatMessage], stable_prefix: str | None = None,
-                                keep: bool = True) -> ConvHandle:
+                                keep: bool = True, on_disk: str = "") -> ConvHandle:
         """Create a conversation and prefill L1 (pinned checkpoint at its end).
 
         L1 (about 1,800 tokens, 10 to 15 s to prefill on the 9B) is mostly the same from one conversation
@@ -777,6 +777,8 @@ class MLXEngine:
         stable part is also kept on disk (prefix_dir) for the next launch; it holds no user data. The
         prefill is always split where the stable part ends, so a fresh start and a kept start give
         the same cache. keep=False: a side conversation (the act loop) that must not replace the kept L1.
+        on_disk: a name under which all of this L1 is kept on disk for the next launch, for a prompt that holds nothing of the user's: reading
+        the act loop's took 7 s of every start, and of every recovery after a crash.
 
         Calls: _render_warm, _stable_split, _load_prefix_file, _state_from_prefix, _prefill,
             _keep_prefix, prompt_cache.save, _add_checkpoint.
@@ -793,7 +795,12 @@ class MLXEngine:
         same = full is not None and r.keys[: len(full.keys)] == full.keys
         if split is not None and not same and "stable" not in self._prefixes and self.prefix_dir is not None:
             await self.worker.run(lambda: self._load_prefix_file(r.keys[:split]), PRIO_PREFILL)
+        if on_disk and self.prefix_dir is not None:
+            pre = await self.worker.run(lambda: prompt_cache.load(self._disk_keys(r), self.prefix_dir, self.model_path, self.lm.make_cache, on_disk), PRIO_PREFILL)
+            if pre is not None:
+                self._prefixes[on_disk] = pre
         st = await self.worker.run(lambda: self._state_from_prefix(r.keys), PRIO_PREFILL)
+        self._prefixes.pop(on_disk, None)  # copied into the conversation: it is not needed twice
         conv.private = st
         reused = len(st.keys)
         stats = GenStats()
@@ -808,6 +815,9 @@ class MLXEngine:
             if st.keys and keep:
                 self._prefixes["full"] = await self.worker.run(lambda: self._keep_prefix(st), PRIO_PREFILL)
             conv.last_stats = stats
+        if on_disk and self.prefix_dir is not None and not reused and self._disk_keys(r):
+            whole = await self.worker.run(lambda: self._keep_prefix(st), PRIO_PREFILL)
+            self.worker.submit(lambda: prompt_cache.save(whole, self.prefix_dir, self.model_path, on_disk), PRIO_BACKGROUND)
         if stable is not None and self.prefix_dir is not None:  # written once the conversation is ready, never waited for
             self.worker.submit(lambda: prompt_cache.save(stable, self.prefix_dir, self.model_path), PRIO_BACKGROUND)
         if self.prefix_dir is not None and "full" in self._prefixes:  # about 0.1 GB: needed only when the memory part changes, and on disk then
@@ -869,6 +879,11 @@ class MLXEngine:
         empty = self._snapshot(_ConvState(cache=self.lm.make_cache()), pinned=True)  # position 0, as in _new_state
         st.checkpoints = [empty, self._snapshot(st)]
         return st
+
+    @staticmethod
+    def _disk_keys(r: _Rendered) -> list[Any]:
+        """The tokens of a prompt that can be kept on disk: plain ones, no pictures. Calls: nothing."""
+        return list(r.keys) if all(isinstance(k, int) for k in r.keys) else []
 
     def _load_prefix_file(self, want: list[Any]) -> None:
         """Use the stable prefix kept by an earlier launch, if it is for this model and these exact

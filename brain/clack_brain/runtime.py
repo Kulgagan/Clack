@@ -301,10 +301,12 @@ class ModelManager:
         """
         return await self.worker.run(fn, PRIO_AUDIO)
 
-    async def load_all(self) -> None:
+    async def load_all(self, voice_later: bool = False) -> None:
         """Load Parakeet, then Kokoro (downloading either if missing), then the cleanup model, then
         the other profile models, moving the startup steps along. The warm-up step is left
         "loading": the caller prepares the conversation and then calls progress.finish().
+        voice_later: the voice's files are made sure of, and it is loaded by load_voice() once Clack is ready: nothing is said before
+        a first question, and 2.5 s sooner back after a crash.
 
         Calls: _plan, _check_space, _fetch, _step, ParakeetSTT.load, KokoroTTS.load, _load_cached,
             _open_audio, _load_model.
@@ -324,16 +326,28 @@ class ModelManager:
                 self.tts = KokoroTTS(voice=self.settings.get("voice.voice", "af_heart"),
                                      speed=float(self.settings.get("voice.speed", 1.0)), runner=self._run_audio)
                 await self._fetch("tts", self.tts.model_id, KokoroTTS.files())
-                await self._step("tts", "loading")
-                await self._load_cached(self.tts)
-                self.player.sample_rate = self.tts.sample_rate
+                if not voice_later:
+                    await self._step("tts", "loading")
+                    await self.load_voice()
             await self._step("tts", "ready")
-            if self.settings.get("voice.tts_enabled", True):
-                self._open_audio()
             for key in self._load_order():
                 await self._load_model(key)
             self.ready.set()
             await self._step("warmup", "loading")
+
+    async def load_voice(self) -> None:
+        """The voice, if it is not loaded yet, and the speakers. A sentence that comes meanwhile waits for it (KokoroTTS._there).
+        Calls: _load_cached, _open_audio. Needs: load_all to have made sure of its files."""
+        tts = self.tts
+        if tts is not None and tts.model is None:
+            tts.loading = asyncio.create_task(self._load_cached(tts))
+            try:
+                await tts.loading
+            finally:
+                tts.loading = None
+            self.player.sample_rate = tts.sample_rate
+        if self.settings.get("voice.tts_enabled", True):
+            self._open_audio()
 
     def _open_audio(self) -> None:
         """Open the speakers as soon as the voice is ready, so the first reply plays like every later one

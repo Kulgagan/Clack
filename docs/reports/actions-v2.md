@@ -275,7 +275,12 @@ one that fails at first all succeed; a damaged or changed app, a missing release
 the old app untouched. Stopped between taking the old app away and putting the new one there, the old one goes back. Before, that left no app at all, and a stalled download waited forever.
 
 **The first launch of the real release from nothing** (`bench/first_launch.sh`: an empty home folder, the engine downloaded for real, only the models linked in, the app's own start-up code without its windows).
-It found bug 35 in the first run, by the accident of a deep test folder.
+It found bug 35 in the first run, by the accident of a deep test folder. After that: **15 of 15**. Five times the old version from nothing (56 to 65 s until ready, with the engine's 0.5 GB on a fast line), five
+updates over it and five restarts, a changed setting still there each time.
+
+**After a crash, with the models:** ready again after **7.0 s** (three kills through the app's own code), 16 s before. The loop's 1,250 tokens of instructions were read anew at every start (6.8 s) and
+come from a file now, with word for word the same replies; the voice loads after "ready", and a first sentence waits for it. What is left: 3 s for the 9B, 1 s for speech recognition, 1 s for the process, 0.7 s for
+the conversation. The target was 5 s. Importing the big library early brought 0.2 s and is out again.
 
 **A disk that is really full** (the data folder on a 6 MB disk image, filled to the last byte): a setting is refused with "That couldn't be saved. Your disk may be full.", the brain stays up,
 starts again on the full disk with the settings as they were, and saves again once there is room.

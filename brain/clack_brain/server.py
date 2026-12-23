@@ -115,13 +115,15 @@ class Brain:
         delay = 10.0
         while True:
             try:
-                await self.models.load_all()
+                await self.models.load_all(voice_later=True)
                 await self.turns.ensure_conversation()
                 await self.turns.ensure_act()
-                await self.models.engine("talk").prewarm(ChatMessage("system", intent.ROUTE_PROMPT))
-                await self.worker.run(gpu_memory.trim)
                 await self.models.progress.finish()
                 await self._status("idle", None)
+                # Ready: what a first question does not need at once comes now.
+                await self.models.load_voice()
+                await self.models.engine("talk").prewarm(ChatMessage("system", intent.ROUTE_PROMPT))
+                await self.worker.run(gpu_memory.trim)
                 return
             except hub.DownloadFailed as exc:
                 log.warning("model download failed (%s), trying again in %.0f s", exc.__cause__ or exc, delay)
