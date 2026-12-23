@@ -217,7 +217,7 @@ final class TurnController {
         // Without these a turn recorded silence and ended without a word.
         guard Permissions.mic else { refuse(.mic, handsFree: handsFree); return }
         guard client.connected else {
-            showError("Clack's engine is still starting. Try again in a moment.")
+            showError("Clack is still starting. Try again in a moment.")
             if handsFree { tap.stopHandsFree() }
             return
         }
@@ -225,7 +225,7 @@ final class TurnController {
         let shot = mode == "talk" ? startScreenshot(display: display) : nil
         guard let t = newTurnContext(mode: mode, display: display) else { return }
         if mode == "dictate" && t.focused.info.isSecure {
-            showNotice("Not in password fields", near: t)
+            showNotice("Clack never types into password fields.", near: t)
             if handsFree { tap.stopHandsFree() }
             return
         }

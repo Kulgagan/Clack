@@ -317,7 +317,7 @@ def test_a_turn_while_models_load_says_so_and_ends():
 
     b, o = asyncio.run(go())
     errors = [(m.code, m.message) for m in b.sent if isinstance(m, P.ErrorMsg)]
-    assert errors == [("models_loading", "Models are still loading.")]
+    assert errors == [("models_loading", "Clack is still starting. Try again in a moment.")]
     assert o.turn.finished and o.turn.prep_task is None and o.turn.gen_task is None
     assert "listening" not in statuses(b)
 

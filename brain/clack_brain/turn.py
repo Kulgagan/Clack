@@ -421,7 +421,7 @@ class TurnOrchestrator:
         if not self.mm.ready.is_set():
             # Nothing can answer yet, so the turn ends here. It used to go on and fail on the missing
             # conversation, and that raw AttributeError replaced this message in the error bubble.
-            await self.send(P.ErrorMsg(code="models_loading", message="Models are still loading.", turn_id=t.id))
+            await self.send(P.ErrorMsg(code="models_loading", message="Clack is still starting. Try again in a moment.", turn_id=t.id))
             t.cancelled = t.finished = True
             return
         if m.mode == "talk":

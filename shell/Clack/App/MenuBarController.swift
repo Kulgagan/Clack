@@ -35,7 +35,7 @@ final class MenuBarController: NSObject {
         let debug = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")
         let dm = NSMenu()
         dm.addItem(withTitle: "Capture eval sample", action: #selector(captureEval), keyEquivalent: "").target = self
-        dm.addItem(withTitle: "Open brain log", action: #selector(openLog), keyEquivalent: "").target = self
+        dm.addItem(withTitle: "Show the log", action: #selector(openLog), keyEquivalent: "").target = self
         debug.submenu = dm
         m.addItem(withTitle: "Save a bug report...", action: #selector(bugReport), keyEquivalent: "").target = self
         m.addItem(debug)
