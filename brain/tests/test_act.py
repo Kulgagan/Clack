@@ -857,7 +857,7 @@ def test_a_win_is_only_a_win_if_the_screen_says_so():
         loop = act.ActLoop(goal="play this and win", requests=None, send=None, say=None, stopped=lambda: False)
         loop.screen.look(page(el(1, "AXStaticText", screen, y=300)))
         loop.worked = 3
-        return loop.proof.doubt(text, loop.screen, act.Outcome("x"), loop.worked, bool(loop.tried))
+        return loop.proof.doubt(text, loop.screen, act.Outcome("x"), loop.worked, bool(loop.guesses.tried))
 
     assert "not a win" in judge("The word was STORM. Game over.", "Wordle is won!")
     assert "nothing on the screen says" in judge("Moves: 12", "I won the game")
@@ -952,10 +952,10 @@ def test_a_made_up_word_is_looked_up_and_can_still_be_the_answer():
         await loop._look()
         await loop._handle("KEYS", "crane enter")
         back = await loop._handle("KEYS", "storm enter")
-        assert "not looked up" in back and loop.tried == ["crane"]
+        assert "not looked up" in back and loop.guesses.tried == ["crane"]
         assert "storm" in await loop._handle("WORDS", "5 letters; r at 4; o at 3; m at 5")
         await loop._handle("KEYS", "storm enter")
-        assert loop.tried == ["crane", "storm"]
+        assert loop.guesses.tried == ["crane", "storm"]
 
     asyncio.run(go())
 
@@ -986,18 +986,18 @@ def test_a_word_typed_and_not_entered_has_no_answer_yet():
     async def go():
         await loop._look()
         told = await loop._handle("KEYS", "slart")
-        assert "not entered" in told and loop.tried == [] and "Work it out" not in (await loop._observe(told)).content
+        assert "not entered" in told and loop.guesses.tried == [] and "Work it out" not in (await loop._observe(told)).content
         await loop._handle("KEYS", "enter")
-        assert loop.tried == ["slart"]
+        assert loop.guesses.tried == ["slart"]
 
     asyncio.run(go())
 
 
 def test_a_loss_is_said_as_one():
-    loop = act.ActLoop(goal="play it", requests=None, send=None, say=None, stopped=lambda: False, tried=["stork"], worked=3)
+    loop = act.ActLoop(goal="play it", requests=None, send=None, say=None, stopped=lambda: False, guesses=act.words.Guesses(tried=["stork"]), worked=3)
     loop.screen.look(page(el(1, "AXStaticText", "The word was STORM. Game over.", y=300)))
-    assert "without success" in loop.proof.doubt("Today's Wordle is STORM", loop.screen, act.Outcome("x"), loop.worked, bool(loop.tried))
-    assert loop.proof.doubt("You lost, the word was STORM", loop.screen, act.Outcome("x"), loop.worked, bool(loop.tried)) is None
+    assert "without success" in loop.proof.doubt("Today's Wordle is STORM", loop.screen, act.Outcome("x"), loop.worked, bool(loop.guesses.tried))
+    assert loop.proof.doubt("You lost, the word was STORM", loop.screen, act.Outcome("x"), loop.worked, bool(loop.guesses.tried)) is None
     said = []
 
     async def say(text, soft=False):

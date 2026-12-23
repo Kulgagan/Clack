@@ -82,19 +82,12 @@ _ASK_PLAN = ("The picture is the window now. This may take several steps, so fir
              "without a name the yellow number drawn on them in the picture. [CLICK:x,y] is only for what has neither. "
              "Write it like this: the sentences, then the steps still to do as a list, 1. ... 2. ... (one line, at most 6, only what the goal asks for, "
              "each one something the screen will show), then the first action.")
-# After an attempt at a puzzle or a code: a small model otherwise just tries something that sounds similar.
-_DEDUCE = ("Work it out before the next try: from every answer so far, list what is certain (and where), what is in it but elsewhere, and what is ruled out. "
-           "The next try must fit all of that. This thought may be longer. If the answer is a word, do not think one up. End with "
-           "a look-up instead, with exactly what you just worked out: [WORDS:<how many> letters; <letter> at <place>; <letter> not at <place>; has <letters in it somewhere>; no <letters ruled out>] lists the words that fit. "
-           "If the screen says it is over, won or lost, there is no next try: DONE, with how it ended.")
 _ASK_REPLAN = "The picture is the window now. In 1 or 2 short sentences: what did you get wrong about how this works, and what will you do instead? If your list of steps was wrong, write the steps still to do again, 1. ... 2. ... Then the action. If the screen shows the goal is reached already, the action is DONE."
 CHAIN = 8  # actions one reply may carry
 DETAILS = 7  # words that matter in a goal, from which on it is compared with the whole screen before "done"
 SAFE = {"checkbox", "switch", "option", *FIELDS}  # what can be clicked in the middle of a chain: nothing leaves the page
 STUCK = 3  # actions in a row that change nothing: say so to the model; twice that: stop
 FOLD_TOKENS = 6000  # the task's own tokens before it is folded up (the context is 16K)
-_NAMED = {"enter": "return", "return": "return", "space": "space", "backspace": "delete", "escape": "escape", "esc": "escape", "tab": "tab", "up": "up", "down": "down",
-          "left": "left", "right": "right"}
 _ADDRESS = re.compile(r"^(?:https?://\S+|[\w-]+(?:\.[\w-]+)+(?:/\S*)?)$", re.IGNORECASE)
 _FINISH = re.compile(r"^button .*\b(?:send|submit|save|finish|next|continue|done|apply|confirm|complete|check)\b", re.IGNORECASE)
 # What a screen says when something is over (not "correct" or "complete": single answers are that too).
@@ -172,15 +165,12 @@ class ActLoop:
     told: int = 0  # how much of done_log there was when it got to that step
     fresh: int = 0  # self.steps when a new step was last reached
     notes: list[str] = field(default_factory=list)  # [NOTE]: what it has to carry to another page or app
-    tried: list[str] = field(default_factory=list)  # words really entered as an attempt, with enter (not ones sent back)
-    typed_keys: str = ""  # a word pressed on the page and not entered yet: there is no answer to it to think about
-    listed: str = ""  # the last [WORDS] answer
-    bounced: str = ""  # the word last sent back to be looked up
     head: str = ""  # the last reply's tag
     idle: int = 0  # replies in a row that did nothing on the Mac
     finished: list[str] = field(default_factory=list)  # steps done of a list that was replaced since
     wrote: str = ""  # the last reply, to notice the same one again
     act_now: bool = False  # the next reply is only an action: it was thought about
+    guesses: words.Guesses = field(default_factory=words.Guesses)  # tries at a word, in a game
     working_out: bool = False  # the message just sent asks to work something out from the answers
     checking: bool = False  # the message just sent asks whether it is really done
     done_on: str = ""  # the screen on which "done" held up: an idle click after that does not undo it
@@ -200,7 +190,6 @@ class ActLoop:
     prefix: str = PREFIX
     silent: int = 0
     gave_up: bool = False
-    repeats: int = 0
     deduce: bool = False  # the next thought may be longer: it has to work something out
     shake: bool = False  # the next choice gets some variety: the last one only repeated itself
     doubts: int = 0
@@ -327,7 +316,7 @@ class ActLoop:
     def _act_now(self) -> str:
         """The next reply is an action and nothing else. Calls: nothing."""
         self.act_now = False
-        return LOOK_UP if self.tried and self.tried[-1].isalpha() and self.head in ("", "KEYS") else PREFIX
+        return LOOK_UP if self.guesses.at_words and self.head in ("", "KEYS") else PREFIX
 
     def _opening(self) -> str:
         """How the next thought starts. Calls: nothing."""
@@ -463,7 +452,7 @@ class ActLoop:
                 self.over = await self._end("Sorry, I got stuck on that one.", failed=True)
             return "That was not an action. Write exactly one action from the list."
         if name == "DONE":
-            doubt = self.proof.doubt(arg, self.screen, None if self.done_on and self.done_on == self.screen.state() else self.last, self.worked, bool(self.tried))
+            doubt = self.proof.doubt(arg, self.screen, None if self.done_on and self.done_on == self.screen.state() else self.last, self.worked, bool(self.guesses.tried))
             thanked = self.at >= len(self.todo) and self.proof.thanked(self.screen)  # the page says it took it: nobody has to look again
             self.done_on = self.screen.state() if doubt is None else self.done_on
             more = [b for b in self.screen.below if _FINISH.search(b)]
@@ -523,8 +512,7 @@ class ActLoop:
             return "Noted. It stays with you on every page and in every app. Go on."
         if name == "WORDS":
             self.deduce = True
-            self.listed = words.look_up(arg, self.tried)
-            return self.listed
+            return self.guesses.look_up(arg)
         eye = self.screen.find(arg) if name == "CLICK" else None
         self.by_eye = name == "CLICK" and (re.match(r"\d+\s*,", arg) is not None or eye is not None and eye.kind == "shape")
         # Pressing + again is fine while the list shows it working ("18°", was "17°"). A move on a board is not made twice.
@@ -534,12 +522,12 @@ class ActLoop:
             self.moved, self.spot = [], ()
             out = Outcome(f"Not done again: you just clicked {arg}, and {'it had its effect' if self.last is not None and self.last.changed else 'it did nothing'}. First say what is different on the screen since then "
                           "(what is where, whose turn, any message), then do the next thing, somewhere else.", ok=False, changed=False)
-        elif self.deep and name == "KEYS" and _guess(arg) and _guess(arg) in self.tried and self.repeats < 6:
-            self.shake, self.repeats = True, self.repeats + 1
-            out = Outcome(f"Not pressed: you already tried {_guess(arg)}, and its answer is on the screen. {_DEDUCE}", ok=False, changed=False)
-        elif self.deep and name == "KEYS" and self._unchecked_word(arg):
-            self.bounced, self.act_now = _guess(arg), True
-            out = Outcome(f"Not pressed yet: {_guess(arg)} was thought up, not looked up. From what you just worked out, write the pattern: [WORDS:...]. {words.HOW}", ok=False, changed=False)
+        elif self.deep and name == "KEYS" and (no := self.guesses.again(arg)):
+            self.shake = True
+            out = Outcome(no, ok=False, changed=False)
+        elif self.deep and name == "KEYS" and (no := self.guesses.not_looked_up(arg)):
+            self.act_now = True
+            out = Outcome(no, ok=False, changed=False)
         elif self.trail[-2:] == [f"{name}:{arg}"] * 2 and not (self.last and self.last.changed):
             self.shake = True
             out = Outcome("You did exactly this twice and nothing changed. Do something else.", ok=False, changed=False)
@@ -565,13 +553,7 @@ class ActLoop:
                 out.text = out.text.replace("Nothing changed on screen.", "") + (
                     f" The list is the same, but the picture changed around {1000 * (x + w / 2 - fx) / fw:.0f},{1000 * (y + h / 2 - fy) / fh:.0f}: it did something.")
         if out.ok and out.text.startswith("Pressed "):
-            word = _guess(arg) or self.typed_keys
-            if name == "ENTER" or re.search(r"\b(?:enter|return)\b", arg, re.IGNORECASE):
-                self.tried += [word] if word else []
-                self.typed_keys = ""
-            elif _guess(arg):
-                self.typed_keys = word
-                out.text += " It was typed, not entered: if it has to be entered, [KEYS:enter]."
+            out.text += self.guesses.pressed(arg, entered=name == "ENTER" or re.search(r"\b(?:enter|return)\b", arg, re.IGNORECASE) is not None)
         self.last = out
         if self.stopped():
             return ""
@@ -632,13 +614,6 @@ class ActLoop:
             self.work_at = s.window
         return note
 
-    def _unchecked_word(self, arg: str) -> bool:
-        """A second or later try at a word of the same length, without looking up what fits. Asked for once per try: what
-        it thinks up is often no word at all, or ignores an answer it has just read out. Calls: _guess."""
-        g = _guess(arg)
-        last = self.tried[-1] if self.tried else ""
-        return bool(g.isalpha() and last.isalpha() and len(last) == len(g) and g not in self.listed and self.bounced != g)
-
     def blind(self, name: str, arg: str) -> bool:
         """After keys or a click by place: does the list say next to nothing about what it did (only a counter moved)?
         Then only a picture can, as in a game drawn on a canvas. Calls: ScreenContext.news."""
@@ -651,7 +626,7 @@ class ActLoop:
         o = self.last
         if self.checking:
             return True
-        if self.idle and not self.looked and (self.head == "NOTE" or self.head == "WORDS" and (self.listed.startswith("For") or "Words that fit if" in self.listed)):
+        if self.idle and not self.looked and (self.head == "NOTE" or self.head == "WORDS" and (self.guesses.unhelpful)):
             return False  # it was thought about already: now act on it
         return (self.looked or o is None or not o.ok or not o.changed or o.text.count("\n") > 8 or "The order changed" in o.text
                 or self.trail[-1:] and self.trail[-1].split(":")[0] in ("KEYS", "FIND", "WAIT", "SCROLL") or bool(self.trail and self.trail[-1].startswith("CLICK:") and self.by_eye)
@@ -715,13 +690,13 @@ class ActLoop:
         self.looked = img is not None
         tried = [x.split(":", 1)[1] for x in self.trail if x.startswith("KEYS:")]
         if self.deep and len(tried) > 1 and self.trail[-1].startswith("KEYS:") and any(len(t) > 3 for t in tried):
-            result += "\nAlready pressed on this task, do not repeat what did not work: " + "; ".join(_guess(t) or t for t in tried[-8:]) + "."
-        over = next((i.label for i in self.screen.items if not i.bar and _OVER.search(i.label)), "") if self.tried and self.head == "KEYS" else ""
+            result += "\nAlready pressed on this task, do not repeat what did not work: " + "; ".join(words.word_of(t) or t for t in tried[-8:]) + "."
+        over = next((i.label for i in self.screen.items if not i.bar and _OVER.search(i.label)), "") if self.guesses.tried and self.head == "KEYS" else ""
         if self.deep and over:
             result += f'\nThe screen says "{over[:80]}". If that is the end of it, there is no next try: say DONE, with how it ended.'
             self.checking = True
-        elif self.deep and self.tried and self.head == "KEYS" and not self.typed_keys and self.last is not None and self.last.ok and not self.want_look:
-            result += "\n" + _DEDUCE
+        elif self.deep and self.guesses.answered and self.head == "KEYS" and self.last is not None and self.last.ok and not self.want_look:
+            result += "\n" + words.DEDUCE
             self.deduce = self.working_out = True
         where = self._progress() if self.deep else ""
         text = f"{result}\nGoal: {self.goal}" + (f"\n{where}" if where else "") + (f"\n{ask}" if ask else "")
@@ -1155,13 +1130,13 @@ class ActLoop:
 
         async def press(token: str) -> P.DriveResult:
             """One word or key. Calls: _drive."""
-            k = _NAMED.get(token.lower())
+            k = words.KEY_NAMES.get(token.lower())
             return await self._drive(P.DriveAction(request_id="", action="key", combo=k) if k else P.DriveAction(request_id="", action="keys", text=token))
 
         def on_screen(tokens: list[str]) -> list[Item]:
             """The page's own keys for these tokens, [] if one is missing. Calls: ScreenContext.keys."""
             ks = s.keys()
-            want = [c for t in tokens for c in ([_NAMED[t.lower()].replace("return", "enter").replace("delete", "backspace")] if t.lower() in _NAMED else t.lower())]
+            want = [c for t in tokens for c in ([words.KEY_NAMES[t.lower()].replace("return", "enter").replace("delete", "backspace")] if t.lower() in words.KEY_NAMES else t.lower())]
             return [ks[c] for c in want] if want and all(c in ks for c in want) else []
 
         before, where = {i.n: i.line() for i in s.items}, (s.app, s.window)
@@ -1258,13 +1233,6 @@ def _steps_in(text: str) -> tuple[list[str], int]:
     ends = [m.start() for m in marks[1:]] + [len(text)]
     todo = [re.sub(r"^\([^)]*\)\s*|\*+", "", text[m.end():e]).strip(" .;,-") for m, e in zip(marks, ends)]
     return ([re.split(r"(?<=[a-z])\.\s", t)[0][:120] for t in todo if t], marks[0].start()) if len(marks) > 1 else ([], len(text))
-
-
-def _guess(keys: str) -> str:
-    """The word in a run of keys, if it is an attempt at something ("s t a r t enter" -> "start"), else "". Calls: nothing."""
-    parts = [p for p in re.split(r"[\s,]+", keys.strip().lower()) if p and p not in _NAMED]
-    w = "".join(parts)
-    return w if len(w) >= 4 and w.isalnum() and (len(parts) == 1 or all(len(p) == 1 for p in parts)) else ""
 
 
 def _digit_word(i: Item) -> bool:
