@@ -204,3 +204,21 @@ def test_sleep_audio_and_memory(monkeypatch, tmp_path):
         assert did == [("interrupt", "system"), "device", ("interrupt", "system"), "device", "trim"]
 
     asyncio.run(go())
+
+
+def test_an_incomplete_request_changes_nothing(tmp_path, monkeypatch):
+    """bench/fuzz.py: a dictionary request without entries emptied the dictionary, and others were an "internal error"."""
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("CLACK_HOME", str(tmp_path))
+    from clack_brain.server import Brain, create_app
+
+    b = Brain(token="t", load_models=False)
+    b.dictionary.replace_all([{"word": "Clack", "sounds_like": []}])
+    before = [e.word for e in b.dictionary.entries]
+    with TestClient(create_app(b), headers={"X-Clack-Token": "t"}) as c:
+        for path, method, body in (("/api/dictionary", "put", {}), ("/api/dictionary", "put", {"entries": "Clack"}), ("/api/dictionary", "put", {"entries": ["Clack"]}), ("/api/memory", "put", {"kind": "profile"}), ("/api/memory", "put", {"text": "x"}),
+                                   ("/api/memory", "put", {"kind": "../settings", "text": "x"}), ("/api/settings", "post", {"value": 1}), ("/api/settings", "post", {"key": ["voice.speed"], "value": 1})):
+            r = getattr(c, method)(path, json=body)
+            assert r.status_code == 400 and "can't be saved" in r.json()["error"], (path, body, r.status_code)
+    assert before == ["Clack"] == [e.word for e in b.dictionary.entries]

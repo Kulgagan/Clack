@@ -33,6 +33,8 @@ jobs:
       - name: Tests
         working-directory: brain
         run: uv run pytest -q -W error::DeprecationWarning:clack_brain
+      - name: Nonsense for the local server
+        run: uv run --project brain python bench/fuzz.py --n 4000
 
   shell:
     runs-on: macos-latest

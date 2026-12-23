@@ -52,6 +52,13 @@ def mount(app: FastAPI, brain: "Brain") -> None:
         if not secrets.compare_digest(tok.encode(), brain.token.encode()):
             raise HTTPException(status_code=401, detail="bad token")
 
+    def need(body: dict, **fields: type | tuple) -> None:
+        """Refuse a request whose fields are missing or of another kind (400), before anything is changed: a dictionary request without entries
+        emptied the dictionary. Calls: nothing."""
+        for name, kind in fields.items():
+            if name not in body or not isinstance(body[name], kind):
+                raise HTTPException(status_code=400, detail=f"That can't be saved: \"{name}\" is missing or not valid.")
+
     @app.get("/home", response_class=HTMLResponse)
     async def home(request: Request) -> HTMLResponse:
         """Serve the Home page. Calls: check. Needs: home/home.html."""
@@ -97,6 +104,7 @@ def mount(app: FastAPI, brain: "Brain") -> None:
         A value the settings refuse (a bad number, a color that is not hex) is a 400 with the reason.
         """
         check(request)
+        need(body, key=str, value=object)
         try:
             await brain.change_setting(body["key"], body["value"])
         except ValueError as exc:
@@ -202,9 +210,10 @@ def mount(app: FastAPI, brain: "Brain") -> None:
     async def put_memory(request: Request, body: dict = Body(...)) -> dict:
         """Save an edited memory file. Calls: check, MemoryStore.write. Needs: {kind, text}."""
         check(request)
+        need(body, kind=str, text=str)
         kind = body["kind"]
         if kind not in ("profile", "volatile"):
-            raise HTTPException(400)
+            raise HTTPException(status_code=400, detail="That can't be saved: there is no such file.")
         try:
             brain.memory.write(kind, body["text"].replace("—", ", "))
         except OSError as exc:
@@ -222,7 +231,13 @@ def mount(app: FastAPI, brain: "Brain") -> None:
     async def put_dict(request: Request, body: dict = Body(...)) -> dict:
         """Replace the dictionary. Calls: check, Dictionary.replace_all. Needs: {entries}."""
         check(request)
-        brain.dictionary.replace_all(body.get("entries", []))
+        need(body, entries=list)
+        if not all(isinstance(e, dict) for e in body["entries"]):
+            raise HTTPException(status_code=400, detail="That can't be saved: an entry is not valid.")
+        try:
+            brain.dictionary.replace_all(body["entries"])
+        except OSError as exc:
+            raise HTTPException(status_code=507, detail=FULL) from exc
         return {"ok": True, "entries": [e.__dict__ for e in brain.dictionary.entries]}
 
     # ----------------------------------------------------------- metrics

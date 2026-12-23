@@ -299,6 +299,9 @@ starts again on the full disk with the settings as they were, and saves again on
 **Home** (tested in an invisible Chrome against an engine that is gone, full or broken): every failure is a sentence now, buttons that fail say so, an open window follows the engine to its new
 address after a restart, unless something typed in it is not saved.
 
+**Nonsense for the local server** (`bench/fuzz.py`, 11,000 messages with three seeds: broken, damaged in one place, out of order, sound without a turn, nested 5,000 deep, 0.7 MB of text; and every HTTP route with
+wrong bodies): it stays up, closes no connection, lets nobody in without the token, and what it is sent is not in its log. Found: bug 39.
+
 **Read critically because it has never run on a real Mac:** the direct actions in Swift, against what the brain expects (`protocol/direct_data.json` is the result). See bugs 27 to 32.
 
 The last five of the table are written and built, but their events were not caused on a real Mac yet.
@@ -359,6 +362,8 @@ The last five of the table are written and built, but their events were not caus
 | 36 | Button 2 is pressed when the model was about to write "#23" | the bracket after a number was added without asking | asked for | `test_a_wish_that_is_not_on_the_list_...` | e20a53a |
 | 37 | "The cheapest blue mug": a red one is put in the cart, and said to be blue | names and prices were listed apart, and it acted before comparing | see part 5 | `test_a_price_says_what_it_belongs_to`, `test_only_a_goal_that_compares_...` | after 5b2398b |
 | 38 | To "stop before paying" Clack presses Cancel and loses all it had chosen | nothing told it what Cancel does | asked back once | `test_cancel_after_its_own_work_is_questioned_once` | after 5b2398b |
+| 39 | A dictionary request without entries empties the dictionary; incomplete requests are an "internal error" | taken as they came | refused before anything is changed | `test_an_incomplete_request_changes_nothing`, `bench/fuzz.py` | after 7675ebb |
+| 40 | The release build fails now and then, a development build is signed ad-hoc now and then | `... \| grep -q` under pipefail: grep stops early, and that counts as a failure | compared as text | by reading (shellcheck) | 5841b56, 7675ebb |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |
