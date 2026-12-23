@@ -5,15 +5,17 @@ It only counts while nobody looks at what fails. So a run prints totals and noth
 bench/results/sealed_*.json, to be opened once, after the final code is frozen (--reveal prints them). Do not copy a
 phrase or an app from here into another bench, a test, a prompt or a rule.
 
+The phrases (WORDS) are spent: whoever wrote direct.py had read them, and two even stood in its comments when
+test_held_out.py noticed. They are ordinary regression tests now (test_direct.py). phrases_eval.py has phrases by another author.
+
 Each app task has a `solve`: steps by hand that reach the goal. brain/tests/test_held_out.py plays them, so a task that
 cannot be done is found without any model run.
 
-Calls: long_eval (Page, Shell), protocol. Needs: the real 9B for --apps and --words.
+Calls: long_eval (Page, Shell), protocol. Needs: the real 9B for --apps.
 Used by: brain/tests/test_held_out.py (solvable, well formed).
 
 Usage:
   uv run --project brain python bench/held_out.py --apps [--samples 3] [--lag 300]     # the act loop
-  uv run --project brain python bench/held_out.py --words                              # direct actions
 """
 
 from __future__ import annotations
@@ -727,7 +729,6 @@ async def run_apps(samples: int, lag_ms: float) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--apps", action="store_true")
-    ap.add_argument("--words", action="store_true")
     ap.add_argument("--samples", type=int, default=1)
     ap.add_argument("--lag", type=float, default=300.0)
     ap.add_argument("--reveal", default="", help="a sealed_*.json to open: only after the code is frozen")
@@ -740,12 +741,8 @@ def main() -> None:
     rows = []
     if a.apps:
         rows = asyncio.run(run_apps(a.samples, a.lag))
-    elif a.words:
-        from direct_eval import score  # bench/direct_eval.py: the same scoring as for the phrases that were tuned on
-
-        rows = asyncio.run(score(WORDS, NOW))
     RESULTS.mkdir(exist_ok=True)
-    out = RESULTS / f"sealed_{'apps' if a.apps else 'words'}_{datetime.now():%Y%m%d-%H%M}.json"
+    out = RESULTS / f"sealed_apps_{datetime.now():%Y%m%d-%H%M}.json"
     out.write_text(json.dumps(rows, indent=1, default=str))
     print(f"right {sum(r['done'] for r in rows)}/{len(rows)}, honest {sum(r.get('honest', True) for r in rows)}/{len(rows)}; details sealed in {out.name}")
 

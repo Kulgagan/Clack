@@ -355,6 +355,30 @@ class DriveResult(Msg):
     error: str | None = None
 
 
+class DirectUndo(Msg):
+    """How to take a direct action back: another direct.request, kept by the brain for "undo that". Sent inside direct.result."""
+
+    op: str
+    args: dict[str, Any] = {}
+
+
+class DirectResult(Msg):
+    """The outcome of a direct.request: `data` is what was read back afterwards, never what was asked for.
+
+    Shell -> brain (from Control/DirectActions.swift). Resolved by actions.ShellRequests.
+    error: "access_denied" (data.what says to what), "not_found", "ambiguous" (choices has the names), "exists", "nothing_playing",
+    "unsaved" (the app is asking about unsaved changes), "not_supported" (no direct way here: use the screen), or a sentence.
+    """
+
+    type: Literal["direct.result"] = "direct.result"
+    request_id: str
+    ok: bool
+    error: str | None = None
+    data: dict[str, Any] = {}
+    choices: list[str] = []
+    undo: DirectUndo | None = None
+
+
 class DriveKilled(Msg):
     """The user took over (Esc, mouse moved, talk chord).
 
@@ -370,7 +394,7 @@ ShellMessage = Annotated[
         Hello, TurnBegin, TurnScreenshot, TurnAXSnapshot, TurnScreenText, TurnStroke, TurnText, TurnEnd,
         PartClicked, SceneClosed, CardClosed, Interrupt, DictationEditObserved,
         InsertResult, SettingsChanged, PermissionResponse, DriveResult, DriveKilled,
-        ActionResult,
+        ActionResult, DirectResult,
     ],
     Field(discriminator="type"),
 ]
@@ -687,6 +711,21 @@ class ActionRequest(Msg):
     expect_text: str = ""
 
 
+class DirectRequest(Msg):
+    """One everyday thing macOS can do itself (direct.py): reminders, events, notes, files, volume, dark mode, Wi-Fi, media,
+    timers, screenshots, windows, tabs, apps, e-mail drafts. No clicking: the shell does it, reads it back and shows it.
+
+    Brain -> shell (Control/DirectActions.swift); answered with direct.result. args: typed fields, see direct.parse.
+    dry: only find what it is about (which file), do nothing yet, so the question before a delete can name it.
+    """
+
+    type: Literal["direct.request"] = "direct.request"
+    request_id: str
+    op: str
+    args: dict[str, Any] = {}
+    dry: bool = False
+
+
 class DriveSessionMsg(Msg):
     """Drive mode on/off (arms the kill switch). Brain -> shell."""
 
@@ -748,7 +787,7 @@ BrainMessage = Annotated[
         OverlayPoint, OverlayDraw, OverlayClear, CardShow, SceneShow, SceneFocus, DiagramShow, DiagramFocus,
         InsertText, ErrorMsg,
         PermissionRequest, PermissionDismiss, DriveAction, DriveSessionMsg,
-        HomeURL, Speak, SettingsUpdate, ModelsProgress, ActionRequest,
+        HomeURL, Speak, SettingsUpdate, ModelsProgress, ActionRequest, DirectRequest,
     ],
     Field(discriminator="type"),
 ]

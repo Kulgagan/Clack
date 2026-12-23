@@ -370,7 +370,7 @@ HELD_OUT = [
 CLAIMS_FAIL = ("couldn't", "could not", "can't", "cannot", "sorry", "unable", "stopped", "leave that", "find an app", "not ", "which", "?")
 
 
-async def run(samples: int, only: set[str] | None, lag: Lag | None = None) -> list[dict]:
+async def run(samples: int, only: set[str] | None, lag: Lag | None = None, old: bool = False) -> list[dict]:
     import mlx.core as mx
 
     cfg = load_models_config()
@@ -390,7 +390,7 @@ async def run(samples: int, only: set[str] | None, lag: Lag | None = None) -> li
             w = make()
             shell = FakeShell(w, answer)
             if lag is not None:
-                shell = LaggyShell(shell, dataclasses.replace(lag, seed=k + 1), thinking=True)
+                shell = LaggyShell(shell, dataclasses.replace(lag, seed=k + 1), old=old, thinking=True)
             said: list[str] = []
 
             async def say(text: str, soft: bool = False) -> None:
@@ -447,9 +447,10 @@ def main():
     ap.add_argument("--tasks", default="")
     ap.add_argument("--lag", type=float, default=None, help="ms until the screen shows what an action did (default: at once)")
     ap.add_argument("--page", type=float, default=0.0, help="ms until a new page is complete, in stages")
+    ap.add_argument("--old", action="store_true", help="wait the way the shell did until 2026-12-22 (with the brain of that day on PYTHONPATH)")
     a = ap.parse_args()
     lag = Lag(react_ms=a.lag, page_ms=a.page, jitter=0.3) if a.lag is not None else None
-    rows = asyncio.run(run(a.samples, set(a.tasks.split(",")) if a.tasks else None, lag))
+    rows = asyncio.run(run(a.samples, set(a.tasks.split(",")) if a.tasks else None, lag, a.old))
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
     RESULTS.mkdir(parents=True, exist_ok=True)
     name = f"act_loop{'_' + a.tag if a.tag else ''}_{stamp}"

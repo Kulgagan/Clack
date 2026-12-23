@@ -15,7 +15,7 @@ Typing into a password field is never done (refused here and again in the shell)
 "Allow for this task" covers one kind for the rest of the task, except delete and money, which ask every time.
 
 Calls: re, urllib.parse. Needs: the step and what the screen shows (screen_context.Item).
-Used by: act.ActLoop, right before every step.
+Used by: act.ActLoop, right before every step; direct.run (direct_risk).
 """
 
 from __future__ import annotations
@@ -166,6 +166,14 @@ def step_risk(name: str, arg: str, item, to_item, scene: Scene) -> Risk | None:
         return _enter_risk(scene, arg, "return")
     if name == "OPEN":
         return _link_risk(arg, scene.goal)
+    return None
+
+
+def direct_risk(op: str, name: str) -> Risk | None:
+    """The question before a direct action (direct.py), by the name of the thing the shell found. Only throwing something away:
+    everything else can be undone or sends nothing (an e-mail is only drafted). Calls: nothing."""
+    if op == "file.trash":
+        return Risk("delete", f"Move “{name[:60]}” to the Trash?", "Clack is about to move it to the Trash. “Undo that” brings it back.")
     return None
 
 

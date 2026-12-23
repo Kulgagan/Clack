@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING, Any, Awaitable, Callable
 from PIL import ImageDraw
 
 from . import guard, intent, words
-from .actions import tool_message
+from .actions import permission, tool_message
 from . import protocol as P
 from .llm.engine import ChatMessage, Fragment, GenerationCancelled, GenParams, ImagePart, TextPart
 from .parse.tags import Tag, TagParser
@@ -101,7 +101,6 @@ _ADMITS = re.compile(r"\b(?:not|lost|lose|draw|over|out of|fail\w*|without)\b|n'
 _JUST_A_SWITCH = re.compile(r"^(?:please )?(?:turn|switch|enable|disable)\b(?:(?!\b(?:and|then)\b).)*$", re.IGNORECASE)
 STEP_TAGS = {"OPEN", "CLICK", "DOUBLECLICK", "RIGHTCLICK", "DRAG", "SCROLL", "TYPE", "ENTER", "KEY", "KEYS", "MENU", "FIND", "WAIT", "LOOK", "NOTE", "WORDS", "DONE", "ASK", "FAIL"}
 PROMPT = (Path(__file__).parent / "prompt" / "act_prompt.md").read_text().strip()
-ASK_TIMEOUT_S = 90.0  # a permission question nobody answers is a no
 # macOS asking something itself (a permission, a password, a crash report): not the task's, and not for Clack to answer.
 SYSTEM_ASKS = {"com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.coreservices.uiagent", "com.apple.accessibility.universalAccessAuthWarn",
                "com.apple.loginwindow", "com.apple.LocalAuthentication.UIAgent"}
@@ -1085,24 +1084,16 @@ class ActLoop:
 
     async def _permit(self, risk: guard.Risk) -> bool:
         """Ask the user before something that cannot be undone. True if they allowed it. Nobody answering is a no.
-        Calls: say, ShellRequests.ask(PermissionRequest)."""
+        Calls: actions.permission."""
         about = f"{risk.kind}:{self.selected}" if self.selected else ""
         if (risk.allow_task and risk.kind in self.allowed) or about in self.allowed:
             return True
-        self.asking = _id("perm")
-        await self.say(f"{risk.title} I need your okay.")
-        try:
-            res = await self.requests.ask(P.PermissionRequest(request_id=self.asking, title=risk.title, detail=risk.detail,
-                                                              allow_always=risk.allow_task), timeout=ASK_TIMEOUT_S)
-        finally:
-            await self.send(P.PermissionDismiss(request_id=self.asking))
-            self.asking = ""
-        log.info("act: asked about %s, answer %s", risk.kind, res.decision)
-        if res.decision == "always" and risk.allow_task:
+        decision = await permission(self.requests, self.send, self.say, risk, lambda rid: setattr(self, "asking", rid))
+        if decision == "always" and risk.allow_task:
             self.allowed.add(risk.kind)
-        if res.decision in ("once", "always") and about and risk.kind == "delete":
+        if decision in ("once", "always") and about and risk.kind == "delete":
             self.allowed.add(about)  # they said yes to deleting this very thing: another way to do it needs no second yes
-        return res.decision in ("once", "always")
+        return decision in ("once", "always")
 
     async def stop_driving(self) -> None:
         """The task is over: the mouse is just the user's again. Calls: send(DriveSessionMsg)."""

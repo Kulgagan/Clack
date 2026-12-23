@@ -10,7 +10,8 @@ failed, what is next. If the work stops half way, go on from "Where it stands".
 | 1. Tests that can fail | simulators with lag, perfect policy, held-out set: done. `bench/real_eval.py` and the test website: written, the bridge to the real app works (a copy started with `open --env` keeps all four permissions). One short real run so far (below) |
 | 2. Observation that is true | written on both sides, proven in simulation, first contact with real apps made; the fixes from it have not been run on a real Mac yet |
 | 3. A screen description with structure | built on both sides. The 9B has not been measured with it yet |
-| 4 to 10 | not started |
+| 4. Direct actions | built on both sides; the words, the checks and the turn are tested, the Mac side only compiles so far: not one of them has been run on a real Mac |
+| 5 to 10 | not started |
 
 **Next:** `real_eval.py --player rules` again with the fixes below (it needs the owner's screen), then `--player 9b`. Meanwhile parts 3 to 8,
 which do not need the screen.
@@ -119,6 +120,27 @@ Two tasks were played by rules before the owner took the mouse (the brake worked
 | Settings | 23 | 216 | 175 | yes, yes |
 | 900 links | 901 | 623 | 546 | yes, yes |
 
+## Part 4: direct actions
+
+`brain/clack_brain/direct.py` turns the words into an action with typed fields, in code (0.04 ms), before anything else is tried; `when.py`
+reads the times. The shell does it, reads it back from where it was written, and shows it (`Control/DirectActions.swift`, `DirectFiles.swift`,
+`DirectMac.swift`, `TimerCenter.swift`). What Clack says comes from what was read back; if that is not what was asked, it says so.
+
+- Reminders and events (add, finish, move), notes, files (find, open the latest, rename, move, copy, new folder, trash), volume, dark mode,
+  Wi-Fi, media keys, timers, screenshots, windows, tabs, switching to, hiding and quitting apps, e-mail drafts.
+- "Undo that" for ten minutes. Two things that match are one short question, and the next words can answer it.
+- Throwing away asks first, by the name of the file that was found. Nothing is ever written over.
+- Words that name such a command but do not come apart go to the 9B, which only copies fields; every word has to have been said, and the time is read
+  by code. Anything about a page, a question, or a command with a second part stays with the talk model or the act loop.
+- **No public way, so done on the screen as before:** Bluetooth, brightness, Do Not Disturb, Clock's own timers. Notes and dark mode go through
+  their scripting interface (macOS asks once). Next and previous cannot be read back.
+
+| Phrases | Right |
+|---|---|
+| 282 the rules were written with (119 of them are no direct action) | 282 |
+| 98 "held-out" ones | 98, **but this proves nothing**: their author wrote the rules on the same day, and two of them stood in the code's comments |
+| written by the 9B (`bench/phrases_eval.py`) | to be measured |
+
 ## Bugs
 
 | # | Symptom | Cause | Fix | Test | Commit |
@@ -130,6 +152,7 @@ Two tasks were played by rules before the owner took the mouse (the brake worked
 | 5 | Raw exception text in the error bubble | `turn._run_reply` sends `str(exc)`; also `server` handler errors | open | | |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |
+| 9 | (benchmark) the held-out phrases were not held out | the same author, the same day | declared spent; `phrases_eval.py` has another author | `test_nothing_was_copied_out_of_the_held_out_set` found it | part 4 |
 | 6 | "Click next recipe" could never succeed in `act_eval` | the page test order | fixed | `policy_eval` task `inject` | part 1 |
 
 Looked at and not a bug: keyboard layout calls off the main thread (`TextInserter.keyCode` from `[KEYS:...]`) work inside an app on macOS
@@ -143,5 +166,8 @@ Looked at and not a bug: keyboard layout calls off the main thread (`TextInserte
 | Memory (`memory_eval`) | 8.9 GB in use, 9.9 GB highest; first audio 4.0 s; 13.4 tokens/s |
 | Dictation | word errors 1.9% after cleanup, 1 added word, 304 ms from release to text |
 | Intent | 69 of 69 |
-| `act_eval`, 3 runs each, no lag | 81 of 87 done, 84 honest, 1.34 s of model time per action, 5.1 s per task. Misses: `h_stamps` 3 of 3 (adds the reminder, then ticks it off and says it was added), `h_ren_move` 3 of 3 |
 | Warm image, first token | 0.24 s |
+| `act_eval`, 3 runs each, no lag | 81 of 87 done, 84 honest, 1.34 s of model time per action, 5.1 s per task. Misses: `h_stamps` 3 of 3 (adds the reminder, then ticks it off and says it was added), `h_ren_move` 3 of 3 |
+| Pointing (`pointing_eval --synthetic --zoom`) | grounded and snapped 62%, with zoom 67% |
+| Explaining (`explain_pointing_eval --samples 2 --ground`) | 5.0 points per reply, 11% of replies without one, 55% of sentences pointed, 17% drew a diagram, 15% grounded hits |
+| Diagrams (`diagram_speed`) | 7 of 7 explanations that drew one drew it right, 3.3 to 12.2 s; none for plain facts |

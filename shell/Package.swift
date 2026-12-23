@@ -4,7 +4,7 @@
 // signs Clack.app. Pure, testable logic lives in the ClackCore target.
 // SwiftPM manifest: a pure ClackCore library (Clack/Core, unit tested), the Clack app
 // executable, and the ClackTests target. macOS 14.2+ only; links AppKit, WebKit,
-// ScreenCaptureKit, Vision (screen text), EventKit (calendar and reminders), AVFoundation, ApplicationServices (Accessibility), Carbon (keyboard
+// ScreenCaptureKit, Vision (screen text), EventKit (calendar and reminders), CoreAudio and CoreWLAN (volume, Wi-Fi), AVFoundation, ApplicationServices (Accessibility), Carbon (keyboard
 // layouts) and IOKit (Input Monitoring check).
 // Used by: shell/scripts/build_app.sh (swift build) and `swift test`.
 import PackageDescription
@@ -32,6 +32,9 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("EventKit"),
+                .linkedFramework("CoreAudio"),
+                .linkedFramework("AudioToolbox"),
+                .linkedFramework("CoreWLAN"),
             ]
         ),
         .testTarget(

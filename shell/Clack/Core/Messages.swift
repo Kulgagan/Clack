@@ -291,6 +291,24 @@ public struct DriveResult: ShellMessage, Codable { public static let type = "dri
     public init(requestId: String, ok: Bool, method: String, error: String? = nil) { self.requestId = requestId; self.ok = ok; self.method = method; self.error = error }
 }
 
+/// How to take a direct action back: another direct.request. Sent inside direct.result.
+public struct DirectUndo: Codable, Equatable, Sendable {
+    public var op: String; public var args: [String: JSONValue]
+    /// Calls: nothing. Needs: nothing.
+    public init(_ op: String, _ args: [String: JSONValue]) { self.op = op; self.args = args }
+}
+
+/// Shell -> brain: the outcome of a direct.request. `data` is what was read back afterwards, never what was asked for.
+public struct DirectResult: ShellMessage, Codable, Sendable { public static let type = "direct.result"
+    public var requestId: String; public var ok: Bool; public var error: String?
+    public var data: [String: JSONValue]; public var choices: [String]; public var undo: DirectUndo?
+    enum CodingKeys: String, CodingKey { case requestId = "request_id", ok, error, data, choices, undo }
+    /// Calls: nothing. Needs: nothing.
+    public init(requestId: String, ok: Bool, error: String? = nil, data: [String: JSONValue] = [:], choices: [String] = [], undo: DirectUndo? = nil) {
+        self.requestId = requestId; self.ok = ok; self.error = error; self.data = data; self.choices = choices; self.undo = undo
+    }
+}
+
 /// Shell -> brain: the user took over (Esc, mouse moved, talk chord).
 public struct DriveKilled: ShellMessage, Codable { public static let type = "drive.killed"
     public var reason: String
@@ -401,7 +419,7 @@ public let shellMessageTypes: [String: Decodable.Type] = [
     DictationEditObserved.type: DictationEditObserved.self, InsertResult.type: InsertResult.self,
     SettingsChanged.type: SettingsChanged.self, PermissionResponse.type: PermissionResponse.self,
     DriveResult.type: DriveResult.self, DriveKilled.type: DriveKilled.self,
-    ActionResult.type: ActionResult.self,
+    ActionResult.type: ActionResult.self, DirectResult.type: DirectResult.self,
 ]
 
 // MARK: - Brain -> Shell
@@ -530,6 +548,11 @@ public struct ActionRequest: Codable, Sendable {
         self.view = view; self.day = day; self.displayId = displayId; self.withText = withText
     }
 }
+/// Brain -> shell: one everyday thing macOS can do itself (brain/clack_brain/direct.py, Control/DirectActions.swift). dry: only find
+/// what it is about. Answered with direct.result.
+public struct DirectRequest: Codable, Sendable { public var requestId: String; public var op: String; public var args: [String: JSONValue]; public var dry: Bool?
+    enum CodingKeys: String, CodingKey { case requestId = "request_id", op, args, dry }
+}
 /// Brain -> shell: drive mode on/off (arms the kill switch).
 public struct DriveSessionMsg: Codable, Sendable { public var active: Bool; public var jobId: String?
     enum CodingKeys: String, CodingKey { case active, jobId = "job_id" }
@@ -582,6 +605,7 @@ public enum BrainMessage: Sendable {
     case permissionRequest(PermissionRequest), permissionDismiss(RequestRef)
     case driveAction(DriveAction), driveSession(DriveSessionMsg), homeURL(HomeURL), speak(SpeakMsg)
     case settingsUpdate(SettingsUpdate), modelsProgress(ModelsProgress), actionRequest(ActionRequest)
+    case directRequest(DirectRequest)
     case unknown(String)
 
     /// Wire types the shell understands. Calls: nothing. Needs: nothing.
@@ -589,8 +613,8 @@ public enum BrainMessage: Sendable {
         "hello.ack", "status", "stt.partial", "stt.final", "assistant.sentence", "speech.sentence_start", "speech.done",
         "overlay.point", "overlay.draw", "overlay.clear", "card.show", "scene.show", "scene.focus", "diagram.show",
         "diagram.focus", "insert.text", "error",
-        "permission.request", "permission.dismiss", "drive.action", "drive.session", 
-        "home.url", "speak", "settings.update", "models.progress", "action.request",
+        "permission.request", "permission.dismiss", "drive.action", "drive.session",
+        "home.url", "speak", "settings.update", "models.progress", "action.request", "direct.request",
     ]
 
     /// Decode a JSON frame by its `type` field into the matching case.
@@ -629,6 +653,7 @@ public enum BrainMessage: Sendable {
         case "settings.update": return .settingsUpdate(try dec(SettingsUpdate.self))
         case "models.progress": return .modelsProgress(try dec(ModelsProgress.self))
         case "action.request": return .actionRequest(try dec(ActionRequest.self))
+        case "direct.request": return .directRequest(try dec(DirectRequest.self))
         default: return .unknown(t)
         }
     }

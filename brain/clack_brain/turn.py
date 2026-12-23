@@ -8,8 +8,8 @@ Runs every talk / typed / 3D-part-click turn:
   4. stream the reply through the tag parser and sentence chunker into speech,
      turn visual tags into overlays tied to sentence indexes (pointing.py); [LOOKUP]
      (actions.py) stops the reply, reads the calendar or reminders and goes on with the
-     result; an order ("turn on dark mode") is done by the act loop instead (act.py), and so
-     is one the talk model only claims to do;
+     result; an order is done instead: what macOS can do itself ("remind me at 5") directly
+     (direct.py), the rest on the screen by the act loop (act.py), and so is one the talk model only claims to do;
   5. finish: commit the turn to L2 in idle time, apply memory tags, log the turn
      record and metrics.
 Dictation turns are delegated to dictation/flow.py.
@@ -17,7 +17,7 @@ Dictation turns are delegated to dictation/flow.py.
 Calls: the talk engine (MLXEngine: open_conversation, extend,
     mark, rollback, generate, cancel, prefill_ahead), prompt.builder, parse.tags,
     tts.chunker.SentenceChunker, tts.player.SpeechPipeline, pointing.Pointing (visual tags),
-    actions.TurnActions (opening, calendar), act.ActLoop (doing things), intent (what is claimed),
+    actions.TurnActions (opening, calendar), direct (what macOS can do itself), act.ActLoop (doing things on the screen), intent (what is claimed),
     vision.coords / vision.images / vision.snap (Element), dictation.guards (drafts),
     protocol messages, and Brain subsystems: models, memory, scenes, diagrams, dictation,
     settings, send.
@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from . import act, intent
+from . import act, direct, intent
 from . import actions as A
 from . import protocol as P
 from .llm.engine import ChatMessage, ConvHandle, Fragment, GenerationCancelled, GenParams, ImagePart, MarkId, TextPart
@@ -81,6 +81,7 @@ DIAGRAM_ANNOUNCEMENT = re.compile(  # "Here's a quick diagram.", "Let me draw a 
     r"|(?:let me|i'll|i will|i can) (?:draw|make|sketch|put together|pull up)\b[^.!?]*\b(?:diagram|map|sketch|flowchart|chart)\b[^.!?]*"
     r")[.!]?$", re.IGNORECASE)
 CORRECTION_S = 120.0  # "no, the other one" this soon after a task is about that task
+UNDO_S = 600.0  # "undo that" means the last direct action for this long
 ASK_ANSWER_S = 90.0  # how long after a task ended with a question the next words can be its answer
 SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
@@ -184,6 +185,7 @@ class Turn:
     anchors: list[Element] = field(default_factory=list)  # calendar / reminder items on the opened app's screen
     hold: asyncio.Event | None = None  # the screenshot read is paused until this is set (_route)
     goal: str = ""  # what to do, when it is not the whole transcript (_route)
+    direct: direct.Op | None = None  # something macOS can do itself (_direct)
     skip_screen: bool = False  # answered from the calendar or reminders: the screenshot is not read (or no further)
 
     def started(self, idx: int) -> asyncio.Event:
@@ -242,6 +244,8 @@ class TurnOrchestrator:
         self._act_lock = asyncio.Lock()
         self.last_task: tuple[float, str] | None = None  # (when, goal) of the last thing done, for "no, not that one"
         self.asked: tuple[float, str, str] | None = None  # (when, goal, question) of a task that ended with a question
+        self.which: tuple[float, direct.Done] | None = None  # (when, question) of a direct action that fits several things
+        self.undo: tuple[float, P.DirectUndo] | None = None  # (when, how) to take the last direct action back
 
     # ------------------------------------------------------------ helpers
     async def send(self, msg: P.Msg) -> None:
@@ -788,7 +792,12 @@ class TurnOrchestrator:
                 t.skip_screen = True
             else:
                 goal = self._answer_to_question(t.transcript)
-                if goal:  # they answered what the last task ended with: go on with it
+                t.direct = None if goal else await self._direct_op(t)
+                if t.cancelled:
+                    return
+                if t.direct is not None:
+                    t.actions.doing = True
+                elif goal:  # they answered what the last task ended with: go on with it
                     t.transcript, t.actions.doing = goal, True
                 else:
                     t.actions.plan(t.transcript)
@@ -814,6 +823,9 @@ class TurnOrchestrator:
             if t.cancelled:
                 return
             await self._say_line(t, "Okay, starting fresh.")
+            return
+        if t.direct is not None:
+            await self._direct(t)
             return
         if t.actions is not None and t.actions.doing:
             await self._act(t)
@@ -1009,6 +1021,80 @@ class TurnOrchestrator:
         if len(text.split()) > 4 and intent.is_order(text):
             return ""
         return f"{asked[1]} (you asked: {asked[2]} They said: {text})"
+
+    async def _direct_op(self, t: Turn) -> direct.Op | None:
+        """What macOS can do itself, from the words: the answer to "which one?", "undo that", or a new command. The model is only asked to
+        copy fields out of words that name such a command and do not come apart. Calls: direct.choose / parse / unclear / fill."""
+        which, self.which = self.which, None
+        if which is not None and time.monotonic() - which[0] < ASK_ANSWER_S:
+            n = direct.choose(t.transcript, which[1].choices)
+            if n is not None:
+                return direct.Op(which[1].op.op, {**which[1].op.args, "key": n, "choices": which[1].choices})
+        op = direct.parse(t.transcript, front=t.begin.frontmost_app.name)
+        if op is not None and op.op == "undo":
+            if self.undo is None or time.monotonic() - self.undo[0] > UNDO_S:
+                return None  # nothing of Clack's to undo: the app's own Undo, on the screen
+            (_, u), self.undo = self.undo, None
+            return direct.Op("undo", {"op": u.op, "args": u.args})
+        if op is None and direct.unclear(t.transcript) is not None:
+            engine = getattr(self.mm, "engine", None)
+            if t.prefilling and self.conv_engine is not None and self.conv is not None:  # as in _route: not behind the screenshot
+                await self.conv_engine.cancel(self.conv)
+            op = await direct.fill(t.transcript, engine("talk") if engine else None)
+        return op
+
+    async def _direct(self, t: Turn) -> None:
+        """Do a direct action and say how it went, from what was read back. If there is no direct way after all, the act loop does it
+        on the screen. Calls: direct.run, actions.permission, _speech, send(AssistantSentence), _act, _finish. Needs: a connected shell."""
+        self.replying = t
+        t.metrics["direct"] = t.direct.op
+        done = asyncio.Event()
+        speech, n = self._speech(t, done), [0]
+
+        async def say(text: str) -> None:
+            """Speak a line. Calls: send(AssistantSentence), SpeechPipeline.say."""
+            if t.interrupted or not text:
+                return
+            t.said.append(text)
+            await self.send(P.AssistantSentence(turn_id=t.id, idx=n[0], text=text))
+            speech.say(n[0], text)
+            n[0] += 1
+
+        async def permit(risk) -> bool:
+            return await A.permission(self.b.requests, self.send, say, risk) in ("once", "always")
+
+        out = direct.Done("Sorry, something went wrong while I was doing that. Please check before asking again.")
+        try:
+            t.act_run = asyncio.create_task(direct.run(t.direct, self.b.requests.ask, permit))
+            out = await t.act_run
+        except asyncio.CancelledError:
+            if not t.interrupted:
+                raise
+        except Exception:  # noqa: BLE001
+            log.exception("direct action failed")
+        t.mark("t_direct_done")
+        if out.screen and not t.interrupted:
+            t.metrics["direct_to_screen"] = True
+            await self._act(t, speech, done, n[0])
+            return
+        await say(out.say)
+        if out.ok:
+            self.last_task = (time.monotonic(), intent.clean(t.transcript))
+            self.undo = (time.monotonic(), out.undo) if out.undo is not None else None
+            t.seen = f"Did on the Mac: {out.say}"[:400]
+        elif out.choices:
+            self.which = (time.monotonic(), out)
+        t.full_text = " ".join(t.said)
+        t.tags_log.append({"name": "DIRECT", "args": t.direct.op})
+        t.metrics.update(direct_ok=out.ok)
+        t.mark("t_gen_done")
+        if not t.interrupted:
+            speech.end()
+            try:
+                await asyncio.wait_for(done.wait(), timeout=60)
+            except asyncio.TimeoutError:
+                pass
+        await self._finish(t, None, self.mm.spec("talk"))
 
     async def _act(self, t: Turn, speech: SpeechPipeline | None = None, done: asyncio.Event | None = None,
                    idx: int = 0) -> None:

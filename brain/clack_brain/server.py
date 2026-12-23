@@ -294,7 +294,7 @@ class Brain:
                 log.warning("draft insert failed: %s", msg.error)
         elif t == "settings.changed":
             await self.change_setting(msg.key, msg.value)
-        elif t in ("action.result", "drive.result", "permission.response"):
+        elif t in ("action.result", "drive.result", "direct.result", "permission.response"):
             self.requests.resolve(msg)  # what actions.py asked the shell to do, read or confirm
         elif t == "drive.killed":
             await self.turns.on_drive_killed(msg.reason)  # the user took over

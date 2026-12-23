@@ -49,7 +49,7 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 # ------------------------------------------------------------ shell round trips
 class ShellRequests:
     """Round trips with the shell, matched by request id: action.request -> action.result, drive.action ->
-    drive.result, permission.request -> permission.response.
+    drive.result, direct.request -> direct.result, permission.request -> permission.response.
 
     Calls: the send function (Brain.send). Needs: Brain.handle to pass each of those results to resolve().
     """
@@ -72,6 +72,8 @@ class ShellRequests:
                 return P.DriveResult(request_id=msg.request_id, ok=False, error="timeout")
             if isinstance(msg, P.PermissionRequest):
                 return P.PermissionResponse(request_id=msg.request_id, decision="deny")
+            if isinstance(msg, P.DirectRequest):
+                return P.DirectResult(request_id=msg.request_id, ok=False, error="timeout")
             return P.ActionResult(request_id=msg.request_id, ok=False, error="timeout")
         finally:
             self._pending.pop(msg.request_id, None)
@@ -81,6 +83,24 @@ class ShellRequests:
         fut = self._pending.get(msg.request_id)
         if fut is not None and not fut.done():
             fut.set_result(msg)
+
+
+ASK_TIMEOUT_S = 90.0  # a permission question nobody answers is a no
+
+
+async def permission(requests: ShellRequests, send, say, risk, asking=lambda _id: None) -> str:
+    """Ask the user before something that cannot be taken back: "once", "always" or "deny". Nobody answering is a no.
+    asking(id) is told which question is open, "" when none is. Calls: say, ShellRequests.ask(PermissionRequest), send(PermissionDismiss)."""
+    rid = "perm_" + uuid.uuid4().hex[:8]
+    asking(rid)
+    await say(f"{risk.title} I need your okay.")
+    try:
+        res = await requests.ask(P.PermissionRequest(request_id=rid, title=risk.title, detail=risk.detail, allow_always=risk.allow_task), timeout=ASK_TIMEOUT_S)
+    finally:
+        await send(P.PermissionDismiss(request_id=rid))
+        asking("")
+    log.info("asked about %s, answer %s", risk.kind, res.decision)
+    return res.decision
 
 
 def new_request(kind: str, **kw: Any) -> P.ActionRequest:

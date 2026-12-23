@@ -1,0 +1,236 @@
+"""Direct actions (direct.py): the words become typed fields without a model, what was read back decides what is said, and nothing is
+thrown away without a question. The Mac is a small one in memory."""
+
+import asyncio
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[2] / "bench"))
+import direct_eval as E  # noqa: E402
+import held_out as H  # noqa: E402
+
+from clack_brain import actions as A  # noqa: E402
+from clack_brain import direct, guard  # noqa: E402
+from clack_brain import protocol as P  # noqa: E402
+
+NOW = E.NOW
+
+
+@pytest.mark.parametrize("said, want", E.WORDS, ids=[q for q, _ in E.WORDS])
+def test_the_words_become_the_right_action(said, want):
+    got = direct.parse(said, NOW, "Finder" if "this" in said and "file" in want["op"] else "")
+    assert got is not None and got.same(want), got
+
+
+@pytest.mark.parametrize("said, want", H.WORDS, ids=[q for q, _ in H.WORDS])
+def test_the_phrases_that_were_held_out_once(said, want):
+    got = direct.parse(said, H.NOW, "Finder" if "this" in said and "file" in want.get("op", "") else "")
+    assert got is None if not want else got is not None and got.same(want), got
+
+
+@pytest.mark.parametrize("said", E.NOT)
+def test_everything_else_is_left_alone(said):
+    assert direct.parse(said, NOW, "") is None
+
+
+def test_this_is_a_file_only_where_files_are():
+    assert direct.parse("rename this to March invoice", NOW, "Figma") is None and direct.parse("rename this to March invoice", NOW, "Finder") is not None
+    assert direct.parse("rename this file to March invoice", NOW, "Figma").args["what"] == "this"
+
+
+class Mac:
+    """Reminders, files, a volume and a switch in memory; `lies` makes it report success without doing it. Calls: nothing."""
+
+    def __init__(self, files=("Invoice.pdf", "Old draft.txt", "report 1.pdf", "report 2.pdf"), lies=False, deny=False):
+        self.reminders, self.files, self.level, self.wifi, self.trash, self.lies, self.deny, self.log = {}, list(files), 50, True, [], lies, deny, []
+
+    async def ask(self, m, timeout=8.0):
+        self.log.append((m.op, m.dry))
+        a = m.args
+
+        def ok(undo=None, **data):
+            return P.DirectResult(request_id=m.request_id, ok=True, data=data, undo=P.DirectUndo(op=undo[0], args=undo[1]) if undo else None)
+
+        def no(e, **kw):
+            return P.DirectResult(request_id=m.request_id, ok=False, error=e, **kw)
+
+        if self.deny:
+            return no("access_denied", data={"what": "Reminders"})
+        if m.op == "reminder.add":
+            if not self.lies:
+                self.reminders["r1"] = (a["title"], a["due"])
+            t, d = self.reminders.get("r1", ("", ""))
+            return ok(("reminder.remove", {"id": "r1"}), title=t, due=d)
+        if m.op == "reminder.remove":
+            self.reminders.pop(a["id"])
+            return ok(done=True)
+        if m.op.startswith("file."):
+            hits = [a["choices"][a["key"]]] if "key" in a else [a["path"]] if "path" in a else [f for f in self.files if a["what"].lower() in f.lower()]
+            if not hits:
+                return no("not_found")
+            if len(hits) > 1:
+                return no("ambiguous", choices=hits)
+            f = hits[0]
+            if m.dry:
+                return ok(name=f, path=f)
+            if m.op == "file.trash":
+                self.files.remove(f)
+                self.trash.append(f)
+                return ok(("file.back", {"from": f, "to": f}), name=f, exists=True)
+            new = a["to"] + "." + f.rsplit(".", 1)[-1]
+            if new in self.files:
+                return no("exists", data={"name": new})
+            self.files[self.files.index(f)] = new
+            return ok(name=new, exists=True)
+        if m.op == "volume":
+            self.level = self.level if self.lies else a["to"]
+            return ok(level=self.level, muted=False)
+        return no("not_supported")
+
+
+def go(said, mac, answer="once", now=NOW):
+    asked = []
+
+    async def permit(risk):
+        asked.append(risk.title)
+        return answer != "deny"
+
+    op = said if isinstance(said, direct.Op) else direct.parse(said, now, "Finder")
+    return asyncio.run(direct.run(op, mac.ask, permit, now)), asked
+
+
+def test_what_is_said_comes_from_what_was_read_back():
+    mac = Mac()
+    out, _ = go("remind me to call mom at 5", mac)
+    assert out.ok and out.say == "Okay, I'll remind you today at 5 pm: call mom." and mac.reminders == {"r1": ("call mom", "2027-01-06T17:00")}
+    out, _ = go("set my volume to 30 percent", Mac(lies=True))
+    assert not out.ok and "doesn't look right" in out.say  # the call "worked", the volume did not move
+    out, _ = go("remind me to call mom at 5", Mac(lies=True))
+    assert not out.ok and out.undo is None
+
+
+def test_undo_takes_back_exactly_that():
+    mac = Mac()
+    out, _ = go("remind me to call mom at 5", mac)
+    back, _ = go(direct.Op("undo", {"op": out.undo.op, "args": out.undo.args}), mac)
+    assert back.ok and not mac.reminders and back.say == "It's back the way it was."
+
+
+def test_two_that_match_are_a_question_and_the_answer_picks():
+    mac = Mac()
+    out, _ = go("rename report to final", mac)
+    assert out.say == "Which one: report 1.pdf or report 2.pdf?" and mac.files[2] == "report 1.pdf"
+    for said, n in (("the second one", 1), ("report 1", 0), ("the last one", 1), ("the first", 0), ("what time is it", None), ("report", None)):
+        assert direct.choose(said, out.choices) == n, said
+    out, _ = go(direct.Op(out.op.op, {**out.op.args, "key": 1, "choices": out.choices}), mac)
+    assert out.ok and mac.files[2:] == ["report 1.pdf", "final.pdf"]
+
+
+def test_throwing_away_asks_by_name_and_a_no_is_a_no():
+    mac = Mac()
+    out, asked = go("delete Old draft.txt", mac, answer="deny")
+    assert asked == ["Move “Old draft.txt” to the Trash?"] and out.say == "Okay, I won't." and not mac.trash and mac.log == [("file.trash", True)]
+    out, asked = go("delete Old draft.txt", mac)
+    assert out.ok and mac.trash == ["Old draft.txt"] and out.undo.op == "file.back"
+    out, asked = go("delete budget.xlsx", mac)
+    assert not asked and out.say == "I couldn't find anything called budget.xlsx."
+    assert {op for op in ("file.trash", "file.move", "file.rename", "volume", "app", "mail.draft") if guard.direct_risk(op, "x")} == {"file.trash"}
+
+
+def test_nothing_is_written_over_and_reasons_are_plain():
+    mac = Mac(files=("a.pdf", "b.pdf"))
+    out, _ = go("rename a.pdf to b", mac)
+    assert out.say == "There is already something called b.pdf there, so I left it." and mac.files == ["a.pdf", "b.pdf"]
+    out, _ = go("remind me to call mom at 5", Mac(deny=True))
+    assert "Turn on Clack under Reminders in System Settings" in out.say
+    for e in ("access_denied", "not_found", "exists", "nothing_playing", "unsaved", "timeout", "NSCocoaErrorDomain 513"):
+        for op in (direct.Op("file.move", {"what": "a", "to": "b"}), direct.Op("app", {"do": "quit", "name": "Mail"}), direct.Op("media", {"do": "pause"})):
+            s = direct.sorry(op, P.DirectResult(request_id="x", ok=False, error=e))
+            assert s.endswith(".") and "NSCocoa" not in s and "_" not in s
+
+
+def test_no_direct_way_means_the_screen():
+    out, _ = go("turn off Wi-Fi", Mac())
+    assert out.screen and not out.say
+
+
+# ------------------------------------------------------------------ fields from the model, checked by code
+class Copier:
+    def __init__(self, says):
+        self.says, self.n = says, 0
+
+    async def complete(self, msgs, params):
+        self.n += 1
+        return self.says if isinstance(self.says, str) else json.dumps(self.says)
+
+
+def fill(text, says):
+    e = Copier(says)
+    return asyncio.run(direct.fill(text, e, NOW)), e.n
+
+
+def test_the_model_only_copies_and_code_reads_the_time():
+    q = "remind me, you know, the thing with the boiler guy, tomorrow at 9, to call him"
+    op, n = fill(q, {"title": "call him", "when": "tomorrow at 9"})
+    assert op == direct.Op("reminder.add", {"title": "call him", "due": "2027-01-07T09:00"}) and n == 1
+    assert fill(q, {"title": "call the plumber", "when": "tomorrow at 9"})[0] is None  # nobody said plumber
+    assert fill(q, {"title": "call him", "when": "tomorrow the thing"})[0] is None or fill(q, {"title": "call him", "when": "boiler"})[0] is None
+    assert fill(q, "I'd rather not")[0] is None and fill(q, {"none": True})[0] is None
+    assert fill("what does a reminder do?", {"title": "x"}) == (None, 0)  # never even asked
+
+
+# ------------------------------------------------------------------ in a turn
+def turn(o, transcript, front="Finder"):
+    from clack_brain.turn import Turn
+
+    fixture = json.loads((Path(__file__).parents[2] / "protocol" / "fixtures" / "turn.begin.json").read_text())
+    fixture["frontmost_app"]["name"] = front
+    t = Turn(id="t1", mode="type", begin=P.TurnBegin.model_validate(fixture))
+    t.text = transcript
+    return t
+
+
+def orchestrator(mac):
+    from test_actions import Brain
+
+    from clack_brain.turn import TurnOrchestrator
+
+    b = Brain()
+
+    async def ask(msg, timeout=8.0):
+        return P.PermissionResponse(request_id=msg.request_id, decision="once") if isinstance(msg, P.PermissionRequest) else await mac.ask(msg, timeout)
+
+    b.requests.ask = ask
+    o = TurnOrchestrator(b)
+
+    async def finish(t, *a):
+        t.finished = True
+
+    o._finish = finish
+    return o, b
+
+
+def test_a_whole_turn_undo_and_which_one():
+    async def go_():
+        mac = Mac()
+        o, b = orchestrator(mac)
+
+        async def say(words):
+            before = len(b.sent)
+            t = turn(o, words)
+            o.turn = t
+            await asyncio.wait_for(o._reply(t), 5)
+            return [m.text for m in b.sent[before:] if isinstance(m, P.AssistantSentence)]
+
+        assert await say("remind me to call mom at 5 pm") == [direct.said(direct.Op("reminder.add"), {"title": "call mom", "due": mac.reminders["r1"][1]}, datetime.now())]
+        assert await say("undo that") == ["It's back the way it was."] and not mac.reminders
+        assert await say("rename report.pdf to final") == ["I couldn't find anything called report.pdf."]
+        assert (await say("delete the file called report"))[-1] == "Which one: report 1.pdf or report 2.pdf?"
+        assert (await say("the first one"))[-1] == "report 1.pdf is in the Trash." and mac.trash == ["report 1.pdf"]
+        assert A.permission  # the same question the act loop asks
+
+    asyncio.run(go_())

@@ -32,5 +32,5 @@ def test_nothing_was_copied_out_of_the_held_out_set():
     root = BENCH.parent
     mine = {BENCH / "held_out.py", Path(__file__)}
     texts = {p: p.read_text().lower() for d in ("bench", "brain/clack_brain", "brain/tests") for p in (root / d).rglob("*") if p.suffix in (".py", ".md") and p not in mine and "results" not in p.parts}
-    long_ones = [q.lower() for q, _ in H.WORDS if len(q.split()) > 5] + [g.lower() for g, *_ in H.APPS.values() if len(g.split()) > 5]
+    long_ones = [g.lower() for g, *_ in H.APPS.values() if len(g.split()) > 5]  # the phrases (H.WORDS) are spent, see held_out.py
     assert not [(p.name, q) for q in long_ones for p, t in texts.items() if q in t]

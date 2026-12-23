@@ -4,7 +4,8 @@
 //     AXSnapshot, ScreenCapture, ScreenText (OCR for turn.screen_text), Displays, StrokeClassifier (mouse trail -> turn.stroke),
 //     BrainClient (send messages and audio), OverlayManager (overlays, bubble, cards, 3D),
 //     TextInserter + EditWatcher (insert.text and vocabulary learning), DriveSession (clicks, typing), ScreenReader,
-//     QuickActions (action.request: open an app, read the calendar or reminders),
+//     QuickActions (action.request: open an app, read the calendar or reminders), DirectActions (direct.request: what macOS can
+//     do itself) and its TimerCenter,
 //     TextBoxPanel / PromptPanel (Overlay/), Permissions.
 // Needs: Microphone, Screen Recording, Accessibility and Input Monitoring permissions; brain
 //     messages decoded by Core/Messages.swift; its counterpart is brain/clack_brain/turn.py.
@@ -49,6 +50,8 @@ final class TurnController {
     private var lastAXRefs: [Int: AXUIElement] = [:]
     private let reader = ScreenReader()
     private lazy var quickActions = QuickActions(reader: reader)
+    private let timers = MainActor.assumeIsolated { TimerCenter() }
+    private lazy var directActions = DirectActions(timers: timers)
     private var homeCombo: (ModifierSet, String) = ([.control, .command], "a")
 
     // stroke tracking
@@ -91,6 +94,11 @@ final class TurnController {
         overlay.onCardClosed = { [weak self] cid in self?.client.send(CardClosed(cardId: cid)) }
         drive.onKilled = { [weak self] reason in self?.client.send(DriveKilled(reason: reason)) }
         drive.onResult = { [weak self] r in self?.client.send(r) }
+        MainActor.assumeIsolated {
+            timers.onDone = { [weak self] text in
+                self?.overlay.bubble.show(text, nearGlobal: Displays.mouseGlobal(), autoHide: 12)
+            }
+        }
     }
 
     // MARK: - chords
@@ -412,6 +420,9 @@ final class TurnController {
                     client.send(look.result)
                 }
             }
+        case .directRequest(let r):
+            let client = self.client, actions = directActions
+            Task { client.send(await actions.perform(r)) }
         case .unknown(let t): NSLog("Clack: unknown brain message \(t)")
         }
     }
