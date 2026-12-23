@@ -965,7 +965,8 @@ def test_a_price_says_what_it_belongs_to():
     s.look(page(el(1, "AXLink", "Blue mug", y=300, x=200), el(2, "AXLink", "Travel mug", y=300, x=500), el(3, "AXStaticText", "$14.00", y=330, x=200, w=60), el(4, "AXStaticText", "$9.00", y=330, x=500, w=60),
                 el(5, "AXStaticText", "Tea", y=500, x=200), el(6, "AXStaticText", "$3", y=500, x=700, w=40)))
     t = s.full()
-    assert '"$14.00" (near "Blue mug")' in t and '"$9.00" (near "Travel mug")' in t and '"$3" (near "Tea")' in t
+    line = {name: next(x for x in t.split("\n") if price in x) for name, price in (("Blue mug", "$14.00"), ("Travel mug", "$9.00"))}
+    assert all(f'"{name}"' in x for name, x in line.items()) and line["Blue mug"] != line["Travel mug"] and '"$3" (near "Tea")' in t
 
 
 def test_the_same_text_typed_twice_is_a_change():
@@ -1013,6 +1014,30 @@ def test_typing_an_answer_into_the_answer_chooses_it():
     q = [el(1, "AXRadioButton", "Sometimes", value="0"), el(2, "AXRadioButton", "Never", y=140, value="0")]
     loop, shell, model, _, _ = do("I eat here sometimes", ["[TYPE:#1 Sometimes]", "[TYPE:#2 hello]", "[ASK:what now?]"], [went("", *q), went("confirmed", el(1, "AXRadioButton", "Sometimes", value="1"), q[1])])
     assert [(d.action, d.label) for d in shell.did] == [("press", "Sometimes")] and "no text field" in model.frags[2].messages[1].content
+
+
+@pytest.mark.parametrize("q, yes", [("put the cheapest blue mug in my cart", True), ("open the newest email", True), ("book a room under $90", True), ("which one has the most stars, open it", True), ("the best rated one", True),
+                                    ("open the request from Sam", False), ("play the latest episode", False), ("send the rest to Priya", False), ("take the test", False), ("turn on the west wing lights", False), ("archive the invoice", False)])
+def test_what_has_to_be_compared_gets_a_thought_first(q, yes):
+    assert intent.compares(q) == yes
+
+
+def test_only_a_goal_that_compares_starts_with_a_thought():
+    shop = page(el(1, "AXLink", "Red mug", y=300), el(2, "AXLink", "Blue mug", y=340))
+    for goal, prefix in (("open the cheapest mug", "Thought:"), ("open the red mug", "Action:")):
+        loop, _, model, _, _ = do(goal, ["It is the red one. Action: [ASK:ok?]" if prefix == "Thought:" else "[ASK:ok?]"], [shop])
+        assert loop.prefix == prefix and not loop.deep, goal
+
+
+def test_cancel_after_its_own_work_is_questioned_once():
+    """bench/long_eval.py, tickets: to "stop before paying" it pressed Cancel on the payment page, and everything it had chosen was gone."""
+    s = [went("", el(1, "AXButton", "Continue"), el(2, "AXButton", "Cancel", y=200)), went("changed", el(2, "AXButton", "Cancel", y=200), el(3, "AXStaticText", "To pay: 3 day passes", y=300)), went("changed", el(4, "AXStaticText", "Start", y=300))]
+    loop, shell, model, said, _ = do("get the passes, but stop before paying", ["[CLICK:#1]", "[CLICK:#2]", "[DONE:They are ready]"], s)
+    assert [d.label for d in shell.did] == ["Continue"] and "would take back" in model.frags[2].messages[1].content
+    loop, shell, model, _, _ = do("get the passes, but stop before paying", ["[CLICK:#1]", "[CLICK:#2]", "[CLICK:#2]", "[ASK:ok?]"], s)
+    assert [d.label for d in shell.did] == ["Continue", "Cancel"]  # it may be what is needed
+    loop, shell, model, _, _ = do("press continue and then cancel it", ["[CLICK:#1]", "[CLICK:#2]", "[ASK:ok?]"], s)
+    assert [d.label for d in shell.did] == ["Continue", "Cancel"]  # asked for
 
 
 def test_what_was_opened_in_code_is_not_asked_for_again():

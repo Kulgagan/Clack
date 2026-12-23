@@ -184,6 +184,17 @@ gear starts with a picture and a plan, about 9 s before anything happens.
 - **A button without a name** is asked about only where the goal, its row or its dialog is about deleting, paying, sending or shutting down.
 - Taken out: the rule that every task over 6 steps gets a picture, and the extra reply that went through the parts of a goal.
 
+**"The cheapest blue mug" cannot be read off a screen.** 14 random shops, the first action counted (2026-12-23):
+
+| First message | Right | Wrote the prices down first | Wrong |
+|---|---|---|---|
+| The price on a line of its own, act at once | 5 | 4 | 5 |
+| The price on the line of its name, act at once | 5 | 7 | 2 |
+| The price on the line of its name, one thought first | 13 | 0 | 1 |
+
+So things in a grid are listed with what stands below them, and a goal that compares (`intent.compares`) gets one thought before the action, about 2 s. The first half alone had been tried on one example the evening
+before and thrown out, because that one still went wrong: one example says nothing in either direction.
+
 **Smaller, and measured.** The loop had grown from 71 to 86 fields. "Is it really done?" is `proof.py` now and the tries at a word are `words.Guesses`; 75 fields and 1,253 lines are left (1,079 at the start, without
 direct opening, reading ahead, routines and chains). Do the word-game parts earn their place? Without them: Wordle won 1 of 4 (the same wrong word entered three times), hangman lost. With them: 4 of 4, and won.
 
@@ -301,9 +312,6 @@ The last five of the table are written and built, but their events were not caus
 ## Where this stands (2026-12-23, after 9af8c55), and what is next
 
 **Open, known:**
-- `long_eval` tickets: reaches the payment page now, then presses "Cancel" to "stop before paying", goes round again and says it is done. Idea: "Cancel" after own progress is asked back once.
-- `long_eval` shop: takes the red mug (lowest price of all) for the cheapest blue one, and says so as done. It was right in earlier runs; since the screen comes before the goal it sometimes is not.
-  Tried: the price on the line of its name. The model still took the red one, so it is out again. Next: put the goal once more in front of the screen, or both ways round, and measure three rounds.
 - Recovery after a crash takes 7.0 s with the models (target 5).
 
 **Not done yet:**
@@ -349,6 +357,8 @@ The last five of the table are written and built, but their events were not caus
 | 34 | Home: failed saves are silent, network errors raw, an open window is lost after a restart | not handled | one place for errors; the window follows | in an invisible browser | 8750ff4 |
 | 35 | Clack never works for somebody with a long user name or a home on another volume: the engine ends itself at every start | espeak-ng keeps 160 bytes for the path to its data, and exits the process when it is not there | a copy with a short path (`short_speech_data`) | `test_a_long_path_to_the_speech_data_...`, `bench/first_launch.sh` in a deep folder | after 9f1b0aa |
 | 36 | Button 2 is pressed when the model was about to write "#23" | the bracket after a number was added without asking | asked for | `test_a_wish_that_is_not_on_the_list_...` | e20a53a |
+| 37 | "The cheapest blue mug": a red one is put in the cart, and said to be blue | names and prices were listed apart, and it acted before comparing | see part 5 | `test_a_price_says_what_it_belongs_to`, `test_only_a_goal_that_compares_...` | after 5b2398b |
+| 38 | To "stop before paying" Clack presses Cancel and loses all it had chosen | nothing told it what Cancel does | asked back once | `test_cancel_after_its_own_work_is_questioned_once` | after 5b2398b |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |

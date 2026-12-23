@@ -166,6 +166,17 @@ def needs_eyes(goal: str) -> bool:
     return bool(_EYES.search(goal))
 
 
+# "the cheapest blue mug", "one under 20 dollars": nothing on a screen says it, it has to be worked out.
+_COMPARES = re.compile(r"\b(?:(?!(?:rest|test|west|east|guest|request|interest|forest|chest|nest|quest|invest|protest|contest|suggest|digest|honest|arrest|harvest|latest|crest|vest|pest|best man)\b)[a-z]{2,}(?:e|i)st|most|least|best|fewest"
+                       r"|(?:under|below|over|above|less than|more than|at least|at most|up to|between) (?:\$|€|£)?\d+)\b", re.IGNORECASE)
+
+
+def compares(goal: str) -> bool:
+    """Does a thing have to be picked by comparing? Then one thought comes before the action: clicking at once, the 9B took a wrong one in 5 of 14
+    random shops, and in 1 with a thought (2 s). Calls: re."""
+    return bool(_COMPARES.search(goal))
+
+
 def parts(goal: str) -> list[str]:
     """What a goal asks for, one thing each: "search for a recipe, and put the ingredients in a note" -> two. A greeting or a remark
     ("Jazz would be nice, play it") is not one. Calls: split at the next verb (_CUT), _sentences, is_order."""

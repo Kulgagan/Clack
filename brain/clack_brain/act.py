@@ -84,6 +84,8 @@ _ASK_PLAN = ("The picture is the window now. This may take several steps, so fir
              "each one something the screen will show), then the first action.")
 _ASK_REPLAN = "The picture is the window now. In 1 or 2 short sentences: what did you get wrong about how this works, and what will you do instead? If your list of steps was wrong, write the steps still to do again, 1. ... 2. ... Then the action. If the screen shows the goal is reached already, the action is DONE."
 CHAIN = 8  # actions one reply may carry
+# To "stop before paying" it went to the payment page and pressed Cancel, which emptied what it had chosen.
+_TAKES_BACK = re.compile(r"\b(?:cancel|discard|start over|start again|clear all|reset)\b", re.IGNORECASE)
 DETAILS = 7  # words that matter in a goal, from which on it is compared with the whole screen before "done"
 SAFE = {"checkbox", "switch", "option", *FIELDS}  # what can be clicked in the middle of a chain: nothing leaves the page
 STUCK = 3  # actions in a row that change nothing: say so to the model; twice that: stop
@@ -151,6 +153,7 @@ class ActLoop:
     deep: bool = False
     plan: str = ""  # how this works, what to do, what shows it is done: kept for the whole task
     planning: bool = False
+    warned_back: bool = False  # that "Cancel" would take back its own work
     left: str = ""  # after the first thing was opened in code: that it is done, and what is still to do
     ahead: str = ""  # the text of self.screen, if the model has read it already (turn.TurnOrchestrator._read_ahead)
     routines: routines.Routines | None = None  # what worked before (_replay, _learn)
@@ -262,8 +265,8 @@ class ActLoop:
             while self.steps - self.fresh < (MAX_STEPS_DEEP if self.deep else MAX_STEPS) and replies < MAX_STEPS_ALL and not self.stopped():
                 replies += 1
                 t0 = time.monotonic()
-                self.prefix = PLAN if self.planning else self._act_now() if self.act_now else self._opening() if self.deep and self._think() else PREFIX
-                p = dataclasses.replace(params, answer_prefix=self.prefix, max_tokens=420 if self.planning else 200 if self.deduce else 260 if self.deep else params.max_tokens,
+                self.prefix = PLAN if self.planning else self._act_now() if self.act_now else self._opening() if self.deep and self._think() else THINK if self._weighs() else PREFIX
+                p = dataclasses.replace(params, answer_prefix=self.prefix, max_tokens=420 if self.planning else 200 if self.deduce else 260 if self.deep or self.prefix == THINK else params.max_tokens,
                                         guide=self._allowed(), temperature=0.8 if self.shake else params.temperature)  # always the top choice repeats itself word for word when stuck
                 self.shake = self.deduce = False
                 acts, wrote = await self._next(eng, conv, frag, p)
@@ -312,6 +315,10 @@ class ActLoop:
             return ""
         finally:
             await self.stop_driving()
+
+    def _weighs(self) -> bool:
+        """Outside the deep gear: does the goal compare things, and is there something new to compare? Calls: intent.compares."""
+        return intent.compares(self.goal) and (not self.trail or self.screen.news() >= 5)
 
     def _act_now(self) -> str:
         """The next reply is an action and nothing else. Calls: nothing."""
@@ -528,6 +535,9 @@ class ActLoop:
         elif self.deep and name == "KEYS" and (no := self.guesses.not_looked_up(arg)):
             self.act_now = True
             out = Outcome(no, ok=False, changed=False)
+        elif name == "CLICK" and self.worked and (back := self.screen.find(arg)) is not None and back.area != "dialog" and _TAKES_BACK.match(back.label) and not self.warned_back and not _TAKES_BACK.search(self.goal):
+            self.warned_back = True  # once: it may be what is needed. Not a failure: DONE is a good answer to it
+            out = Outcome(f'Not pressed: "{back.label}" would take back what you did so far. To stop here, just write DONE. Press it again only if it really has to be undone.')
         elif self.trail[-2:] == [f"{name}:{arg}"] * 2 and not (self.last and self.last.changed):
             self.shake = True
             out = Outcome("You did exactly this twice and nothing changed. Do something else.", ok=False, changed=False)

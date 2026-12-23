@@ -499,11 +499,19 @@ class ScreenContext:
         return f'{self.app or "the front app"}' + (f', window "{self.window[:60]}"' if self.window and self.window != self.app else "")
 
     def _units(self, items: list[Item]) -> list[list[Item]]:
-        """Things as they are listed: a row with everything in it, or a thing by itself. In the order of the list. Calls: nothing."""
+        """Things as they are listed: a row with everything in it, or a thing by itself. In the order of the list. In a grid the price is below
+        the name, and with each on a line of its own "the cheapest blue mug" was the lowest price of all, a red one. Calls: nothing."""
         out: list[list[Item]] = []
         at: dict[int, list[Item]] = {}
+        names = [i.label[:30] for i in items if i.kind == "link" and not i.row]
+        cards: dict[str, list[Item]] = {}
         for i in items:
-            if i.row and i.row in at:
+            if i.kind == "link" and not i.row and names.count(i.label[:30]) == 1:
+                out.append([i])
+                cards[i.label[:30]] = out[-1]
+            elif i.kind == "text" and not i.row and i.near in cards and len(i.label) < 30:
+                cards[i.near].append(i)
+            elif i.row and i.row in at:
                 at[i.row].append(i)
             else:
                 out.append([i])
