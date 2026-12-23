@@ -58,7 +58,8 @@ swift --version 2>&1 | head -1
 
 UV_SRC="${UV_BINARY:-$(command -v uv || true)}"
 [[ -n "$UV_SRC" && -x "$UV_SRC" ]] || die "uv not found. Install it (brew install uv) or set UV_BINARY=/path/to/uv"
-lipo -archs "$UV_SRC" 2>/dev/null | grep -qw arm64 || die "$UV_SRC is not an arm64 binary"
+# Compared as text: "lipo | grep -q" fails now and then under pipefail, because grep stops reading early.
+[[ " $(lipo -archs "$UV_SRC" 2>/dev/null) " == *" arm64 "* ]] || die "$UV_SRC is not an arm64 binary"
 UV_VERSION="$("$UV_SRC" --version | awk '{print $2}')"
 IFS=. read -r uv_major uv_minor _ <<< "$UV_VERSION"
 (( uv_major > 0 || uv_minor >= 8 )) || die "uv $UV_VERSION is too old to bundle (need 0.8 or later)"
@@ -76,7 +77,7 @@ cd "$SHELL_DIR"
 swift build -c release --arch arm64 --product "$APP_NAME" || die "swift build failed"
 BIN="$(swift build -c release --arch arm64 --show-bin-path)/$APP_NAME"
 [[ -x "$BIN" ]] || die "built binary not found at $BIN"
-lipo -archs "$BIN" | grep -qw arm64 || die "$BIN has no arm64 slice ($(lipo -archs "$BIN"))"
+[[ " $(lipo -archs "$BIN") " == *" arm64 "* ]] || die "$BIN has no arm64 slice ($(lipo -archs "$BIN"))"
 
 step "assembling $APP_NAME.app"
 rm -rf "$STAGE"

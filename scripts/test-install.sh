@@ -8,7 +8,7 @@
 # Calls: install.sh, codesign, ditto, python3 (the server).
 # Needs: macOS. Used by: .github/workflows/checks.yml.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 T="$(mktemp -d)"; OUT="$T/out"; SERVER=""
 trap '[[ -n "$SERVER" ]] && kill "$SERVER" 2>/dev/null && wait "$SERVER" 2>/dev/null; chmod -R u+w "$T" 2>/dev/null; rm -rf "$T"' EXIT
 

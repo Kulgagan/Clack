@@ -12,7 +12,7 @@
 # Usage: bench/first_launch.sh <folder for everything> [runs] [folder of an old version to update from]
 # Calls: scripts/install.sh, swiftc, codesign. Needs: dist/Clack.zip (scripts/build-release.sh), the models.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 T="$1"; RUNS="${2:-5}"; OLD="${3:-}"; mkdir -p "$T"
 build() {  # build <folder with the sources> <name>: that version's start-up code without its windows
   mkdir -p "$T/$2" && swiftc -O -parse-as-library -emit-module -emit-library -static -module-name ClackCore -o "$T/$2/libClackCore.a" -emit-module-path "$T/$2/ClackCore.swiftmodule" "$1"/shell/Clack/Core/*.swift &&
