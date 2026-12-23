@@ -2,7 +2,7 @@
 //
 // Calls: AX helpers (isSettable, string, range, focusedElement, element, pid), AXUIElementSetAttributeValue,
 //     ChromiumBrowsers (Core/ChromiumBrowsers.swift),
-//     NSPasteboard, CGEvent (Cmd+V), Carbon TIS / UCKeyTranslate (layout-aware key codes).
+//     BorrowedClipboard, CGEvent (Cmd+V), Carbon TIS / UCKeyTranslate (layout-aware key codes).
 // Needs: Accessibility permission; EventTap.syntheticMarker on posted events.
 // Used by: App/TurnController.swift (insert.text for dictation and drafts),
 //     Control/InputSynth.swift (keyCode for key combos).
@@ -15,8 +15,8 @@ import ClackCore
 /// Inserts text into the focused element (BUILD.md 15.5).
 /// 1. AX: set kAXSelectedTextAttribute (inserts at the caret), verify via the value.
 ///    Skipped in a Chromium browser's own UI (address bar): see isChromiumBrowserUI.
-/// 2. Paste fallback: save the pasteboard, write text + transient marker, post Cmd+V
-///    with the layout-aware key code for "v", restore after 250 ms.
+/// 2. Paste fallback: lend the text to the clipboard (Core/BorrowedClipboard.swift) and post Cmd+V
+///    with the layout-aware key code for "v".
 enum TextInserter {
     /// Outcome of an insert: success, method (ax / paste), error, caret start (for EditWatcher).
     struct Result { let ok: Bool; let method: String; let error: String?; let start: Int? }
@@ -69,31 +69,17 @@ enum TextInserter {
 
     // MARK: paste
 
-    /// Save the pasteboard, write the text with transient/concealed markers, post Cmd+V,
-    /// restore the original pasteboard after 250 ms.
-    /// Calls: NSPasteboard, postCommandV. Needs: nothing else.
+    /// The loan that is still out: a second paste ends it first, so that what it gives back is the user's and not the first text.
+    private static var loan: BorrowedClipboard?
+
+    /// Lend the text to the clipboard and press Cmd+V. The old clipboard comes back once an app has read the text, however long
+    /// that takes it. Calls: BorrowedClipboard, postCommandV. Needs: the main thread.
     static func paste(_ text: String) -> Bool {
-        let pb = NSPasteboard.general
-        let saved: [[(NSPasteboard.PasteboardType, Data)]] = (pb.pasteboardItems ?? []).map { item in
-            item.types.compactMap { t in item.data(forType: t).map { (t, $0) } }
-        }
-        pb.clearContents()
-        let item = NSPasteboardItem()
-        item.setString(text, forType: .string)
-        item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
-        item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
-        pb.writeObjects([item])
-        let ok = postCommandV()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            pb.clearContents()
-            let items: [NSPasteboardItem] = saved.map { pairs in
-                let it = NSPasteboardItem()
-                for (t, d) in pairs { it.setData(d, forType: t) }
-                return it
-            }
-            if !items.isEmpty { pb.writeObjects(items) }
-        }
-        return ok
+        loan?.end()
+        let l = BorrowedClipboard(text)
+        loan = l
+        guard postCommandV() else { l.end(); return false }
+        return true
     }
 
     /// Post Cmd+V with the layout-correct key code, marked synthetic. Calls: keyCode, CGEvent. Needs: nothing.
