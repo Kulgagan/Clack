@@ -1141,6 +1141,31 @@ def test_giving_up_has_a_reason():
     assert loop.failed and said[-1] == "Max is not available in your area." and len(model.frags) == 2
 
 
+def test_a_form_is_filled_in_not_searched():
+    """bench/practice.py, share and expenses: "Nowhere on this screen: omar" sent it looking for what it had to type, a field called "Add people" was
+    refused as a "New ..." button, and a list on the page was "no menu command"."""
+    form = went("", el(1, "AXTextField", "Add people"), el(2, "AXPopUpButton", "Role", y=340, value="Editor"), el(3, "AXButton", "Invite", y=380))
+    typed = went("changed", el(1, "AXTextField", "Add people", value="omar@example.com"), el(2, "AXPopUpButton", "Role", y=340, value="Editor"), el(3, "AXButton", "Invite", y=380))
+    loop, shell, model, _, _ = do("let omar@example.com look at this", ["Form. Action: [TYPE:omar@example.com]"] + ["[ASK:ok?]"] * 2, [form, form, typed])
+    assert "Nowhere on this screen" not in model.frags[0].messages[-1].content
+    assert shell.did[0].label == "Add people" or shell.did[0].ax_id == 1, shell.did
+    with_menus = look(form.elements, "Notes", "Notes", menus=["File", "File > New (cmd+n)"])
+    loop, shell, model, _, _ = do("let omar@example.com look at this", ["Form. Action: [MENU:Role > Viewer]", "[CLICK:#1]"] + ["[ASK:ok?]"] * 2, [with_menus])
+    assert [d.ax_id for d in shell.did[:2]] == [2, 1] and not loop.invented
+
+
+def test_a_cursor_that_left_the_field_is_no_effect():
+    """bench/practice.py, expenses: after "Add expense" only the cursor had moved, "Taxi expense of 23.50 added", and the form still wanted a category."""
+    def form(here):
+        els = [el(1, "AXTextField", "Amount", value="23.50"), el(2, "AXPopUpButton", "Category", y=340, value="Choose..."), el(3, "AXButton", "Add expense", y=380)]
+        r = look(els, "Notes", "Notes", focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20], value="23.50") if here else P.FocusInfo(role="AXButton"))
+        r.outcome = "changed"
+        return r
+
+    loop, shell, model, said, _ = do("log 23.50 for the taxi", ["Add. Action: [CLICK:#3]", "[DONE:Taxi expense of 23.50 added]"] + ["[ASK:which category?]"] * 3, [form(True), form(False)])
+    assert "what was typed is still there" in model.frags[1].messages[-1].content and said[-1] == "Which category?"
+
+
 def test_all_of_them_means_the_third_one_too():
     """bench/long_eval.py, inbox: "All newsletters are archived", with one newsletter and its Archive button still there."""
     def inbox(*who):

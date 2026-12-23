@@ -86,7 +86,7 @@ _ASK_REPLAN = "The picture is the window now. In 1 or 2 short sentences: what di
 CHAIN = 8  # actions one reply may carry
 # "Open my note about the garden", there is none: it made one and typed "garden" into it.
 _MAKES_ONE = re.compile(r"(?:new|create|add)\b", re.IGNORECASE)
-_MAKING = re.compile(r"\b(?:new|creat\w+|make|add|write|start|compose|another|draft|record|schedule|book|plan|send|post|put|save|note down|remind|set|reply|type|enter|jot|order|buy|upload|import|invite|share)\b", re.IGNORECASE)
+_EXISTS = re.compile(r"^(?:please )?(?:open|show|find|read|delete|remove|edit|change|rename|update|go to|pull up|bring up|check|close|archive|play|switch|get rid of)\b(?!.*\b(?:new|another|add|create|make)\b)", re.IGNORECASE)
 # To "stop before paying" it went to the payment page and pressed Cancel, which emptied what it had chosen.
 _TAKES_BACK = re.compile(r"\b(?:cancel|discard|start over|start again|clear all|reset)\b", re.IGNORECASE)
 DETAILS = 7  # words that matter in a goal, from which on it is compared with the whole screen before "done"
@@ -565,7 +565,7 @@ class ActLoop:
         elif self.deep and name == "KEYS" and (no := self.guesses.not_looked_up(arg)):
             self.act_now = True
             out = Outcome(no, ok=False, changed=False)
-        elif name == "CLICK" and (new := self.screen.find(arg)) is not None and _MAKES_ONE.match(new.label) and "new" not in self.warned and not _MAKING.search(self.said) and self.screen.missing():
+        elif name == "CLICK" and (new := self.screen.find(arg)) is not None and new.kind not in FIELDS and _MAKES_ONE.match(new.label) and "new" not in self.warned and _EXISTS.match(self.goal) and self.screen.missing():
             self.warned.add("new")
             out = Outcome(f'Not pressed: "{new.label}" makes a new one, and the goal is about one that exists. If it is nowhere to be found, FAIL and say that. Press it again only if a new one is really wanted.', changed=False)
         elif name == "CLICK" and self.worked and (back := self.screen.find(arg)) is not None and back.area != "dialog" and _TAKES_BACK.match(back.label) and "back" not in self.warned and not _TAKES_BACK.search(self.goal):
@@ -931,6 +931,8 @@ class ActLoop:
             return Outcome(f"Could not open {name}: {why}.", ok=False, changed=False,
                            say=f"I couldn't find an app called {name}." if res.error == "not_found" else f"I couldn't open {name}.")
         self.screen.look(res)
+        if app == "" and not target.startswith("http") and not self.screen.changed and name.lower() != self.screen.app.lower() and self.trail:
+            return Outcome(f"{name} was opened, but the screen is the same as before: {self.screen.app} is still in front.", changed=False)
         if self.screen.how == "nothing":
             return Outcome(f"{name} was opened, but it is not on the screen yet. [WAIT:2], then look again.\n{self.screen.full()}", changed=False)
         return Outcome(f"Opened {name}.{self._loading()}\n{self.screen.full()}", say="")
@@ -959,6 +961,10 @@ class ActLoop:
         s = self.screen
         if s.how == "nothing":
             return f"{did}. Nothing happened: the screen is the same {s.waited_ms / 1000:.0f} seconds later.", False
+        if item is not None and item.kind == "button" and s.changed and s.only_the_cursor:
+            # The cursor leaves the field when a button is pressed. That counted as an effect: "Taxi expense added", and the form still wanted a category.
+            filled = [i.line() for i in s.fields() if i.state.startswith("now")]
+            return f"{did}. Nothing happened" + (f": what was typed is still there ({'; '.join(filled[:4])}). Is something in the form not chosen or filled in yet?" if filled else ", as far as the screen shows."), False
         short = ""
         if s.how == "changed" and expect in ("toggled", "chosen") and item is not None:
             now = next((i for i in s.items if i.n == item.n), None)
@@ -1040,6 +1046,8 @@ class ActLoop:
 
         if name == "MENU":
             path = s.menu(arg)
+            if path is None and (own := s.find(arg.split(">")[0])) is not None and own.kind == "menu button" and not own.bar:
+                return await self._step("CLICK", f"#{own.n}")  # a list on the page, not the menu bar: open it
             if path is None:
                 self.invented += 1
                 return Outcome(f'There is no menu command "{arg}". {s.instead(arg)}', ok=False, changed=False)
@@ -1095,6 +1103,8 @@ class ActLoop:
                 # answer "click a field first" and name the address bar, and the word meant for a game went there.
                 name = "KEYS"
                 arg = arg + (" enter" if wants_enter else "")
+            if name == "TYPE" and not s.in_field and len(own := [i for i in s.fields() if not i.bar]) == 1:
+                return await self._step("TYPE", f"#{own[0].n} {arg}")  # there is only one place it can go
             if name != "KEYS" and s.in_bar and self.deep and not _ADDRESS.match(arg):
                 fields = "; ".join(i.line() for i in s.fields()[:6])
                 return Outcome(f"Not typed: that is the browser's address bar, which leaves the page. On the page there is {fields}. Is typing what this screen needs?", ok=False, changed=False)

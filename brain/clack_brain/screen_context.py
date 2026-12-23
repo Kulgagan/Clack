@@ -652,7 +652,7 @@ class ScreenContext:
 
     def _for_goal(self, left: list[Item]) -> list[str]:
         """The goal's own words that nothing here has, how much is not listed, and menu commands that match. Calls: missing, _menu_lines."""
-        out, missing = [], self.missing()
+        out, missing = [], [] if any(i.kind == "field" and not i.bar for i in self.items) else self.missing()  # with a form in front of it, the word may be what to type
         if missing:
             out.append("Nowhere on this screen: " + ", ".join(f'"{w}"' for w in missing) + ". If that is a thing to find, it is somewhere else (SCROLL:down, FIND, another page): do not settle for something similar.")
         if left:
@@ -750,6 +750,14 @@ class ScreenContext:
     def changed(self) -> bool:
         """Did anything change since the look before? Calls: Item.line."""
         return self._where != (self.app, self.window) or self._before != {i.n: i.line() for i in self.items} or self.reordered
+
+    @property
+    def only_the_cursor(self) -> bool:
+        """Is where the typing goes the only thing that changed? Calls: Item.line."""
+        def still(line: str) -> str:
+            return line.replace(", typing goes here", "").replace(" (typing goes here)", "")
+
+        return self._where == (self.app, self.window) and not self.reordered and {n: still(x) for n, x in self._before.items()} == {i.n: still(i.line()) for i in self.items}
 
     @property
     def same_place(self) -> bool:

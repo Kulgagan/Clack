@@ -8,6 +8,7 @@ import json
 import pytest
 from test_act import Conv, Model, Shell, el, look, went
 
+from clack_brain import protocol as P
 from clack_brain import act, routines
 from clack_brain.llm.engine import GenParams
 from clack_brain.routines import Routines, Step
@@ -96,7 +97,7 @@ def test_nothing_that_was_typed_and_no_name_from_the_screen_is_kept(tmp_path):
     assert keep.learn("open the mail from Priya about the flat", "Mail", [Step("CLICK", name="Priya: the flat", kind="cell")], "It is open.", [])
     assert "Shah" not in (tmp_path / "routines.json").read_text()
     # In the loop: a task with a typed text leaves nothing.
-    s = [look([el(1, "AXTextField", "Name")], "Notes", "Notes"), went("confirmed", el(1, "AXTextField", "Name", value="hunter2"))]
+    s = [look([el(1, "AXTextField", "Name")], "Notes", "Notes", focused=P.FocusInfo(role="AXTextField", frame=[220, 100, 160, 20])), went("confirmed", el(1, "AXTextField", "Name", value="hunter2"))]
     play("call the list hunter2", ["[TYPE:hunter2]", "[DONE:It is called hunter2.]"], s, keep)
     assert "hunter2" not in (tmp_path / "routines.json").read_text()
 
