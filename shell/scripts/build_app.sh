@@ -22,7 +22,8 @@ cp "$BIN" "$APP/Contents/MacOS/Clack"
 cp -R Clack/Resources/web "$APP/Contents/Resources/web"
 sed -e "s|__BRAIN_PROJECT__|$ROOT/brain|" -e "s|__BUILD_NUMBER__|$(date +%Y%m%d%H%M)|" Clack/Info.plist > "$APP/Contents/Info.plist"
 IDENTITY="Clack Dev"
-if security find-identity -p codesigning | grep -q "\"$IDENTITY\""; then
+# As text, not "| grep -q": under pipefail that fails now and then, and the app was signed ad-hoc (macOS then forgets its permissions).
+if [[ "$(security find-identity -p codesigning)" == *"\"$IDENTITY\""* ]]; then
   codesign --force --sign "$IDENTITY" --entitlements Clack/Clack.entitlements --timestamp=none "$APP"
   echo "Signed with \"$IDENTITY\"."
 else
