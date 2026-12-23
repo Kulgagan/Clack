@@ -573,6 +573,9 @@ def test_a_menu_command_that_does_not_exist_is_answered_with_what_there_is():
     s.menus = ["File", "Edit", "File > New Folder (cmd+shift+n)", "File > Open", "Edit > Copy (cmd+c)", "View > Zoom In"]
     assert s.instead("File > Copy photo") == "There is: Edit > Copy."
     assert s.instead("File > Duplicate").startswith("File has only: New Folder; Open. ") and "[RIGHTCLICK:#n]" in s.instead("File > Duplicate")
+    s.look(look([el(1, "AXButton", "Delete"), el(2, "AXCell", "How to delete an account", y=200)], "Mail", "Inbox"))
+    s.menus = ["Message", "Message > Archive"]
+    assert s.instead("Message > Delete") == 'There is: #1 button "Delete".'  # it had been on the screen all along
     assert s.instead("Tools > Shrink") == "What can be done with a thing is often in its own menu: [RIGHTCLICK:#n]."
 
 

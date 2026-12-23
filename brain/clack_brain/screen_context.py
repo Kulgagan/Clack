@@ -797,11 +797,13 @@ class ScreenContext:
         return same[0] if same else None
 
     def instead(self, path: str) -> str:
-        """After a menu command that does not exist: those with the same words, or else what that menu has. Calls: goal_words, relevance."""
+        """After a menu command that does not exist: what has the same words, on the screen or in the menus, or else what that menu has.
+        Calls: goal_words, relevance."""
         bare = [re.sub(r"\s*\([^()]*\+[^()]*\)$", "", m) for m in self.menus if ">" in m]
         *tops, last = [p.strip() for p in path.split(">")]
         ws = goal_words(last) or [last.lower()]
-        like = sorted((m for m in bare if relevance(m, ws)), key=lambda m: -relevance(m, ws))[:8]
+        here = [i.line() for i in sorted(self.items, key=lambda i: -relevance(i.label, ws)) if i.kind not in ("text", "image", "cell", "row") and relevance(i.label, ws)][:4]
+        like = here + sorted((m for m in bare if relevance(m, ws)), key=lambda m: -relevance(m, ws))[:8]
         if like:
             return "There is: " + "; ".join(like) + "."
         own = [m.split(">", 1)[1].strip() for m in bare if tops and key(m.split(">")[0]) == key(tops[0])]

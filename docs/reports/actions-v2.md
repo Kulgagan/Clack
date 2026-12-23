@@ -272,6 +272,14 @@ one that fails at first all succeed; a damaged or changed app, a missing release
 the old app untouched. Stopped between taking the old app away and putting the new one there, the old one goes back. Before, that left no app at all, and a stalled download waited forever.
 Not covered yet: the first launch of the real app from nothing (engine and models).
 
+**A disk that is really full** (the data folder on a 6 MB disk image, filled to the last byte): a setting is refused with "That couldn't be saved. Your disk may be full.", the brain stays up,
+starts again on the full disk with the settings as they were, and saves again once there is room.
+
+**Home** (tested in an invisible Chrome against an engine that is gone, full or broken): every failure is a sentence now, buttons that fail say so, an open window follows the engine to its new
+address after a restart, unless something typed in it is not saved.
+
+**Read critically because it has never run on a real Mac:** the direct actions in Swift, against what the brain expects (`protocol/direct_data.json` is the result). See bugs 27 to 32.
+
 The last five of the table are written and built, but their events were not caused on a real Mac yet.
 
 - **The token** was on the brain's command line, where every user of the Mac can read it (`ps`). It goes through stdin now. Compared in constant time;
@@ -305,6 +313,14 @@ The last five of the table are written and built, but their events were not caus
 | 24 | README: "On 16 GB it works", reminders "added on screen", uninstalling leaves the logs | never tested; changed since | corrected | by reading | part 8 |
 | 25 | Clack disappears from the menu bar when a process it starts dies at once | writing to it raised SIGPIPE, which ends the writer | ignored for the whole app; such writes fail with an error | a small program that shows both | part 4b |
 | 26 | A reminder loses its time: "set a reminder for me in 30 minutes to move the laundry" | the title swallowed what was not understood | `direct.sure`, `bare` | `test_a_time_is_never_lost_in_a_title` | part 4b |
+| 27 | Opening or finding a file would always be reported as failed | the brain waited for a field the shell never sends; the tests' pretend shell sent it | one shared file of what is really sent | `test_what_the_shell_really_sends_is_understood` | e3c17d6 |
+| 28 | "Louder" and "next song" count as done with nothing read back | the check let them pass | both need an answer | same | e3c17d6 |
+| 29 | Undo on an event that repeats changes the first of the series | looked up by identifier, which means the first | by title and time | by reading; needs a real calendar | e3c17d6 |
+| 30 | A reminder moved to another day loses its hour, and its "when I get home" | all alarms were replaced | the hour stays, alarms at a place stay | `test_what_the_shell_really_sends_...` for the hour | e3c17d6 |
+| 31 | Undoing an event is never checked | the wrong lookup, which always says "gone" | the right one | by reading | e3c17d6 |
+| 32 | Unmuting an output without a mute of its own brings back 30%, not the old volume | undo kept only "muted" | keeps the volume | by reading | e3c17d6 |
+| 33 | An app that freezes while Clack reads it can hold it for 6 s per question | time limits hold for one element, not for the things in it | one limit for the process, 1 s | probe "the same, frozen" in `real_eval.py`; not run yet | e3c17d6 |
+| 34 | Home: failed saves are silent, network errors raw, an open window is lost after a restart | not handled | one place for errors; the window follows | in an invisible browser | 8750ff4 |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
 | 8 | A question from macOS stops a task without a word | nothing knew about system dialogs | `act._system_question` | `test_a_question_from_macos_is_the_users_to_answer` | part 2b |
