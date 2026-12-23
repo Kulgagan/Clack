@@ -476,8 +476,8 @@ class ActLoop:
                 # Several steps in, it has only read what changed since the start: the whole screen once more. 1 to 2 s, so only where
                 # something is easily missed: many details, or a button like "Continue" that nobody pressed.
                 self.checked_at = self.steps
-                return ((f'Not finished yet: #{left.n} "{left.label}" has not been pressed, and what was chosen or filled in here only counts after it. Press it, unless the goal says to '
-                         f'stop before exactly that. ' if left else "") + "Compare the screen as it is now with every detail of the goal. If all of it is there, write DONE again. If something is missing, do that now, and undo nothing.\n" + self.screen.full())
+                return ((f'Not finished yet: #{left.n} "{left.label}" has not been pressed, and what was chosen or filled in here only counts after it. Press it: nothing is '
+                         f'paid or sent by going on, that is asked about first. ' if left else "") + "Compare the screen as it is now with every detail of the goal. If all of it is there, write DONE again. If something is missing, do that now, and undo nothing.\n" + self.screen.full())
             if doubt is None and self.deep and self.checked_at != self.steps and self.looks < MAX_LOOKS and not thanked:
                 self.checked_at = self.steps
                 self.want_look = "check"
