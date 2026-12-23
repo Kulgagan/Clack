@@ -39,7 +39,7 @@ import websockets
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from fake_shell import fake_action_result, jpeg_b64, make_screen  # noqa: E402
+from fake_shell import direct_answer, fake_action_result, jpeg_b64, make_screen  # noqa: E402
 from memory_eval import _Usage  # noqa: E402
 
 from clack_brain.tasks import spawn  # noqa: E402
@@ -161,8 +161,7 @@ class Soak:
 
         await asyncio.sleep(self.rnd.uniform(0.05, 0.4))
         if m["type"] == "direct.request":
-            r = {"type": "direct.result", "request_id": m["request_id"], "ok": self.rnd.random() > 0.1, "data": m["args"]}
-            r["error"] = None if r["ok"] else self.rnd.choice(["not_found", "access_denied", "not_supported"])
+            r = direct_answer(m) if self.rnd.random() > 0.1 else {"type": "direct.result", "request_id": m["request_id"], "ok": False, "error": self.rnd.choice(["not_found", "access_denied", "not_supported"])}
         elif m["type"] == "action.request" and (m["kind"] in ("calendar", "reminders") or m.get("target") in ("Calendar", "Reminders")):
             r = fake_action_result(m)
         else:
