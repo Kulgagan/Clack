@@ -647,7 +647,7 @@ def verified(op: Op, data: dict[str, Any]) -> bool:
         case "reminder.done":
             return data.get("completed") is True
         case "reminder.move":
-            return data.get("due") == a["due"]
+            return str(data.get("due", "")).startswith(a["due"])  # only a day was said: the hour stays
         case "event.add":
             return same(data.get("title"), a["title"]) and str(data.get("start", "")).startswith(a["start"]) and ("end" not in a or data.get("end") == a["end"])
         case "event.move":
@@ -656,19 +656,19 @@ def verified(op: Op, data: dict[str, Any]) -> bool:
             return "".join(a["text"].lower().split()) in "".join(str(data.get("text", "")).lower().split())
         case "file.rename":
             return data.get("exists") is True and str(data.get("name", "")).lower().startswith(a["to"].lower())
-        case "file.move" | "file.copy" | "file.folder" | "file.trash" | "screenshot":
+        case "file.move" | "file.copy" | "file.folder" | "file.trash" | "file.open" | "file.find" | "screenshot":
             return data.get("exists") is True
         case "volume":
             if "mute" in a:
                 return data.get("muted") is a["mute"]
-            return "to" not in a or abs(int(data.get("level", -1)) - a["to"]) <= 3
+            return "level" in data and ("to" not in a or abs(int(data["level"]) - a["to"]) <= 3)
         case "dark" | "wifi":
             return data.get("on") is a["on"]
         case "media":
-            return a["do"] not in ("pause", "play") or data.get("playing") is not (a["do"] == "pause")
+            return data.get("playing") is (a["do"] == "play") if a["do"] in ("pause", "play") else data.get("done") is True
         case "timer":
             return data.get("cancelled", 0) > 0 if a.get("cancel") else data.get("seconds") == a["seconds"]
-        case "window" | "tab" | "app" | "mail.draft" | "file.open" | "file.find":
+        case "window" | "tab" | "app" | "mail.draft":
             return data.get("done") is True
     return bool(data.get("done"))
 

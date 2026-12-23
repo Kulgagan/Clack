@@ -401,6 +401,22 @@ async def probe(shell: RealShell, w: World, only: str = "") -> None:
             cells.append(f"{len(r.elements)} ({inside} on the page) {r.read_ms} ms{' cut: ' + r.cut if r.cut else ''}")
             await asyncio.sleep(4)
         print(f"{name:24} {cells[0]:>28} {cells[1]:>28}{'' if ok else '   (never came to the front)'}", flush=True)
+        if name.startswith("Chrome") and ok:  # an app that hangs, on purpose: the test's own browser is stopped for a moment
+            pids = [int(p) for p in sh("pgrep", "-f", str(w.dir / "chrome")).split()]
+            try:
+                for p in pids:
+                    os.kill(p, signal.SIGSTOP)
+                t0 = time.monotonic()
+                r = await shell.ask(P.ActionRequest(request_id="frozen", kind="controls", with_menus=True), timeout=30)
+                t1 = time.monotonic()
+                d = await shell.ask(P.DriveAction(request_id="frozen2", action="key", combo="tab"), timeout=30)
+                print(f"{'the same, frozen':24} look: {t1 - t0:.1f} s, ok {r.ok}, cut {r.cut or '-'}, {len(r.elements)} elements; a key: {time.monotonic() - t1:.1f} s, ok {d.ok} {d.error or ''}", flush=True)
+            finally:
+                for p in pids:
+                    try:
+                        os.kill(p, signal.SIGCONT)
+                    except ProcessLookupError:
+                        pass
 
 
 async def do(words: str, shell: RealShell, w: World, player, conv, base, params, say) -> tuple[bool, bool, list, act.ActLoop | None]:

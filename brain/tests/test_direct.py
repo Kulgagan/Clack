@@ -288,3 +288,33 @@ def test_what_only_sounds_like_a_command_never_reaches_the_model(said, front):
 def test_a_copied_command_is_not_a_title():
     assert fill("schedule something for the team tomorrow at 9, a post", {"title": "schedule a post", "when": "tomorrow at 9"})[0] is None
     assert not direct.sure(direct.Op("note.add", {"text": "put the ingredients in a new note"}), by_model=True)
+
+
+# ------------------------------------------------------------------ both sides mean the same
+SENT = json.loads((Path(__file__).parents[2] / "protocol" / "direct_data.json").read_text())
+
+
+@pytest.mark.parametrize("op", sorted(SENT))
+def test_what_the_shell_really_sends_is_understood(op):
+    """protocol/direct_data.json is written from the shell's code (Control/Direct*.swift). "Open the letter" worked, and Clack would have said it "doesn't look
+    right": the brain waited for a field the shell never sends, and the pretend shell of these tests sent it."""
+    for case in SENT[op]:
+        o = direct.Op(op, case["args"])
+        assert direct.verified(o, case["data"]), case
+        text = direct.said(o, case["data"], datetime(2027, 5, 11, 13, 5))
+        assert text.endswith(".") and "None" not in text and text != "Done." or op in ("window", "tab"), text
+        assert not direct.verified(o, {}), case  # nothing read back is not done
+
+
+def test_every_field_the_brain_reads_is_one_the_shell_writes():
+    """Every name in the file above is really in the shell's code, for the action it stands for."""
+    code = "".join(f.read_text() for f in (Path(__file__).parents[2] / "shell" / "Clack" / "Control").glob("*.swift"))
+    for op, cases in SENT.items():
+        for case in cases:
+            for name in case["data"]:
+                assert f'"{name}": .' in code or f'd["{name}"] = ' in code, (op, name)
+
+
+def test_every_direct_action_is_in_the_list():
+    ops = {w["op"] for _, w in E.WORDS if w and w["op"] != "undo"}
+    assert ops <= set(SENT), ops - set(SENT)

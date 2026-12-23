@@ -78,6 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.menu.setStatus(msg)
             self.overlay.buddy.view.apply(.error)
         }
+        // No question to another app may take longer than this. macOS' own limit is 6 s for each, and a limit set on an app does not hold for the
+        // things inside it: one that froze in the middle of a read held Clack up for as long.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
         system.onEvent = { [weak self] kind in self?.turns.systemEvent(kind) }
         system.onPermission = { [weak self] kind, on in
             guard let self else { return }

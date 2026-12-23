@@ -1,0 +1,357 @@
+{
+ "reminder.add": [
+  {
+   "args": {
+    "title": "call mom",
+    "due": "2027-05-12T17:00"
+   },
+   "data": {
+    "title": "call mom",
+    "due": "2027-05-12T17:00",
+    "list": "Reminders",
+    "completed": false
+   }
+  }
+ ],
+ "reminder.done": [
+  {
+   "args": {
+    "title": "stamps"
+   },
+   "data": {
+    "title": "buy stamps",
+    "due": "",
+    "list": "Reminders",
+    "completed": true
+   }
+  }
+ ],
+ "reminder.move": [
+  {
+   "args": {
+    "title": "report",
+    "due": "2027-05-17T09:00"
+   },
+   "data": {
+    "title": "the report",
+    "due": "2027-05-17T09:00",
+    "list": "Work",
+    "completed": false
+   }
+  },
+  {
+   "args": {
+    "title": "report",
+    "due": "2027-05-17"
+   },
+   "data": {
+    "title": "the report",
+    "due": "2027-05-17T16:00",
+    "list": "Work",
+    "completed": false
+   }
+  }
+ ],
+ "event.add": [
+  {
+   "args": {
+    "title": "haircut",
+    "start": "2027-05-15T11:00"
+   },
+   "data": {
+    "title": "haircut",
+    "start": "2027-05-15T11:00",
+    "end": "2027-05-15T12:00",
+    "calendar": "Home"
+   }
+  },
+  {
+   "args": {
+    "title": "holiday",
+    "start": "2027-05-20"
+   },
+   "data": {
+    "title": "holiday",
+    "start": "2027-05-20",
+    "end": "2027-05-20T23:59",
+    "calendar": "Home"
+   }
+  }
+ ],
+ "event.move": [
+  {
+   "args": {
+    "title": "haircut",
+    "start": "2027-05-16"
+   },
+   "data": {
+    "title": "Haircut",
+    "start": "2027-05-16T11:00",
+    "end": "2027-05-16T12:00",
+    "calendar": "Home"
+   }
+  }
+ ],
+ "note.add": [
+  {
+   "args": {
+    "text": "the key is under the pot"
+   },
+   "data": {
+    "text": "the key is under the pot\n",
+    "done": true
+   }
+  }
+ ],
+ "file.rename": [
+  {
+   "args": {
+    "what": "a.pdf",
+    "to": "March invoice"
+   },
+   "data": {
+    "name": "March invoice.pdf",
+    "folder": "Documents",
+    "path": "/Users/x/Documents/March invoice.pdf",
+    "exists": true
+   }
+  }
+ ],
+ "file.move": [
+  {
+   "args": {
+    "what": "March invoice",
+    "to": "Documents"
+   },
+   "data": {
+    "name": "March invoice.pdf",
+    "folder": "Documents",
+    "path": "/Users/x/Documents/March invoice.pdf",
+    "exists": true
+   }
+  }
+ ],
+ "file.copy": [
+  {
+   "args": {
+    "what": "March invoice"
+   },
+   "data": {
+    "name": "March invoice copy.pdf",
+    "folder": "Documents",
+    "path": "/Users/x/Documents/March invoice.pdf",
+    "exists": true
+   }
+  }
+ ],
+ "file.folder": [
+  {
+   "args": {
+    "name": "Taxes"
+   },
+   "data": {
+    "name": "Taxes",
+    "folder": "Documents",
+    "path": "/Users/x/Documents/March invoice.pdf",
+    "exists": true
+   }
+  }
+ ],
+ "file.trash": [
+  {
+   "args": {
+    "what": "March invoice"
+   },
+   "data": {
+    "name": "March invoice.pdf",
+    "exists": true
+   }
+  }
+ ],
+ "file.open": [
+  {
+   "args": {
+    "what": "March invoice"
+   },
+   "data": {
+    "name": "March invoice.pdf",
+    "folder": "Documents",
+    "path": "/Users/x/Documents/March invoice.pdf",
+    "exists": true
+   }
+  }
+ ],
+ "file.find": [
+  {
+   "args": {
+    "what": "March invoice"
+   },
+   "data": {
+    "name": "March invoice.pdf",
+    "folder": "Documents",
+    "path": "/Users/x/Documents/March invoice.pdf",
+    "exists": true,
+    "count": 2
+   }
+  }
+ ],
+ "volume": [
+  {
+   "args": {
+    "to": 30
+   },
+   "data": {
+    "level": 30,
+    "muted": false
+   }
+  },
+  {
+   "args": {
+    "by": "+"
+   },
+   "data": {
+    "level": 42,
+    "muted": false
+   }
+  },
+  {
+   "args": {
+    "mute": true
+   },
+   "data": {
+    "level": 0,
+    "muted": true
+   }
+  }
+ ],
+ "dark": [
+  {
+   "args": {
+    "on": true
+   },
+   "data": {
+    "on": true
+   }
+  }
+ ],
+ "wifi": [
+  {
+   "args": {
+    "on": false
+   },
+   "data": {
+    "on": false
+   }
+  }
+ ],
+ "media": [
+  {
+   "args": {
+    "do": "pause"
+   },
+   "data": {
+    "playing": false
+   }
+  },
+  {
+   "args": {
+    "do": "play"
+   },
+   "data": {
+    "playing": true
+   }
+  },
+  {
+   "args": {
+    "do": "next"
+   },
+   "data": {
+    "done": true
+   }
+  }
+ ],
+ "timer": [
+  {
+   "args": {
+    "seconds": 600
+   },
+   "data": {
+    "seconds": 600,
+    "done": true
+   }
+  },
+  {
+   "args": {
+    "cancel": true
+   },
+   "data": {
+    "cancelled": 1,
+    "done": true
+   }
+  }
+ ],
+ "screenshot": [
+  {
+   "args": {
+    "what": "screen"
+   },
+   "data": {
+    "exists": true,
+    "name": "Screenshot 2027-05-11 at 13.05.00.png",
+    "folder": "Desktop"
+   }
+  }
+ ],
+ "window": [
+  {
+   "args": {
+    "do": "left"
+   },
+   "data": {
+    "done": true
+   }
+  }
+ ],
+ "tab": [
+  {
+   "args": {
+    "do": "new"
+   },
+   "data": {
+    "done": true
+   }
+  }
+ ],
+ "app": [
+  {
+   "args": {
+    "do": "quit",
+    "name": "Slack"
+   },
+   "data": {
+    "name": "Slack",
+    "done": true
+   }
+  },
+  {
+   "args": {
+    "do": "hide",
+    "name": "Slack"
+   },
+   "data": {
+    "name": "Slack",
+    "done": true
+   }
+  }
+ ],
+ "mail.draft": [
+  {
+   "args": {
+    "to": "nina@example.com"
+   },
+   "data": {
+    "done": true
+   }
+  }
+ ]
+}

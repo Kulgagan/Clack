@@ -157,7 +157,7 @@ actor DirectActions {
     /// Set when a reminder is due; with a time it also rings then. Calls: EKAlarm.
     private func setDue(_ r: EKReminder, _ iso: String) {
         r.dueDateComponents = iso.isEmpty ? nil : Self.parts(iso)
-        for alarm in r.alarms ?? [] { r.removeAlarm(alarm) }
+        for alarm in r.alarms ?? [] where alarm.structuredLocation == nil { r.removeAlarm(alarm) }  // "when I get home" stays
         if iso.contains("T"), let d = DataItem.parseWireTime(iso) { r.addAlarm(EKAlarm(absoluteDate: d)) }
     }
 
@@ -203,8 +203,10 @@ actor DirectActions {
     }
 
     private func moveReminder(_ a: [String: JSONValue]) async throws -> DirectOutcome {
-        let r = try await reminder(a), before = Self.iso(r.dueDateComponents)
-        setDue(r, a.text("due"))
+        let r = try await reminder(a), before = Self.iso(r.dueDateComponents), to = a.text("due")
+        // Only a day was said: the hour stays, as with events. Not when undoing, which says exactly how it was.
+        let keepsHour = a["id"] == nil && !to.contains("T") && before.contains("T")
+        setDue(r, keepsHour ? to + before.dropFirst(10) : to)
         try store.save(r, commit: true)
         await Self.show("com.apple.reminders")
         return (told(try reread(r.calendarItemIdentifier)), DirectUndo("reminder.move", ["id": .string(r.calendarItemIdentifier), "due": .string(before)]))
@@ -221,7 +223,8 @@ actor DirectActions {
             guard let r = store.calendarItem(withIdentifier: id) as? EKReminder else { throw DirectError.notFound }
             try store.remove(r, commit: true)
         }
-        return (["done": .bool(EKEventStore().calendarItem(withIdentifier: id) == nil)], nil)
+        let fresh = EKEventStore()
+        return (["done": .bool(type == .event ? fresh.event(withIdentifier: id) == nil : fresh.calendarItem(withIdentifier: id) == nil)], nil)
     }
 
     private func told(_ e: EKEvent) -> [String: JSONValue] {
@@ -248,12 +251,21 @@ actor DirectActions {
         return (told(saved), DirectUndo("event.remove", ["id": .string(id)]))
     }
 
-    /// Move the next event with this title, keeping how long it is. Calls: EKEventStore.events, FileMatch.best.
+    /// The event with this title that begins at a time. An identifier alone means the first one of a series, not the one that was moved.
+    /// Calls: EKEventStore.events.
+    private static func event(titled title: String, at start: Date, in store: EKEventStore) -> EKEvent? {
+        store.events(matching: store.predicateForEvents(withStart: start.addingTimeInterval(-60), end: start.addingTimeInterval(60), calendars: nil))
+            .first { $0.title == title && abs($0.startDate.timeIntervalSince(start)) < 61 }
+    }
+
+    /// Move the next event with this title, keeping how long it is. Calls: EKEventStore.events, FileMatch.best, event(titled:at:in:).
     private func moveEvent(_ a: [String: JSONValue]) async throws -> DirectOutcome {
         try await access(.event)
         let day: TimeInterval = 86400
         var found: EKEvent?
-        if let id = picked(a) ?? a["id"]?.stringValue {
+        if let at = DataItem.parseWireTime(a.text("at")) {  // undo: exactly the one that was moved
+            found = Self.event(titled: a.text("title"), at: at, in: store)
+        } else if let id = picked(a) {
             found = store.event(withIdentifier: id)
         } else {
             let soon = store.events(matching: store.predicateForEvents(withStart: Calendar.current.startOfDay(for: Date()), end: Date().addingTimeInterval(60 * day), calendars: nil)).sorted { $0.startDate < $1.startDate }
@@ -262,7 +274,7 @@ actor DirectActions {
             if titles.count > 1 { throw which(hits.map { $0.title ?? "" }, hits.compactMap(\.eventIdentifier)) }
             found = hits.first
         }
-        guard let e = found, let id = e.eventIdentifier, let to = DataItem.parseWireTime(a.text("start")) else { throw DirectError.notFound }
+        guard let e = found, let to = DataItem.parseWireTime(a.text("start")) else { throw DirectError.notFound }
         guard e.calendar?.allowsContentModifications ?? false else {
             throw DirectError(code: "failed", data: ["say": .string("That event is on a calendar that can't be changed from here.")])
         }
@@ -275,9 +287,10 @@ actor DirectActions {
         e.startDate = start
         e.endDate = start.addingTimeInterval(long)
         try store.save(e, span: .thisEvent, commit: true)
-        guard let saved = EKEventStore().event(withIdentifier: id) else { throw DirectError(code: "failed") }
+        let title = e.title ?? ""
+        guard let saved = Self.event(titled: title, at: start, in: EKEventStore()) else { throw DirectError(code: "failed") }
         await Self.show("com.apple.iCal")
-        return (told(saved), DirectUndo("event.move", ["id": .string(id), "start": before]))
+        return (told(saved), DirectUndo("event.move", ["title": .string(title), "at": .string(DataItem.wireTime(start)), "start": before]))
     }
 
     // MARK: - notes, e-mail, apps

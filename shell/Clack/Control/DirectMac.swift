@@ -53,8 +53,11 @@ enum DirectMac {
         let fixed = DirectError(code: "failed", data: ["say": .string("This sound output has no volume your Mac can change. Use its own buttons.")])
         var undo: [String: JSONValue] = [:]
         if let m = a["mute"]?.boolValue {
-            guard set(dev, kAudioDevicePropertyMute, UInt32(m ? 1 : 0)) || (was != nil && set(dev, main, Float32(m ? 0 : max(was!, 0.3)))) else { throw fixed }
-            undo = ["mute": .bool((muted ?? 0) != 0)]
+            if set(dev, kAudioDevicePropertyMute, UInt32(m ? 1 : 0)) {
+                undo = ["mute": .bool((muted ?? 0) != 0)]
+            } else if let was, set(dev, main, m ? 0 : max(was, 0.3)) {  // no mute of its own: volume 0, and back to what it was
+                undo = ["to": .number(Double((was * 100).rounded()))]
+            } else { throw fixed }
         } else {
             guard let was else { throw fixed }
             var to = was
