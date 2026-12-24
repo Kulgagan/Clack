@@ -362,3 +362,116 @@ def test_abandon_cancels_nothing_when_the_turn_reads_nothing():
         return eng
 
     assert asyncio.run(go()).cancelled == 0
+
+
+# ------------------------------------------------------------------ the connection breaks, or the Mac sleeps
+def real_brain(tmp_path, monkeypatch, load_models=False):
+    monkeypatch.setenv("CLACK_HOME", str(tmp_path))
+    from clack_brain.server import Brain as RealBrain
+
+    return RealBrain(token="t", load_models=load_models)
+
+
+async def speaking_turn(b, takes: float = 0.0) -> Turn:
+    """A reply in the middle of its speech; stopped, it needs `takes` seconds to wind down."""
+    t = Turn(id="old", mode="talk", begin=P.TurnBegin.model_validate(json.loads((FIXTURES / "turn.begin.json").read_text())))
+    t.speech_done = asyncio.Event()
+
+    async def reply():
+        await t.speech_done.wait()
+        await asyncio.sleep(takes)
+        t.finished = True
+        b.turns.replying = None
+
+    b.turns.turn = b.turns.replying = t
+    t.gen_task = asyncio.create_task(reply())
+    await b._status("speaking")
+    return t
+
+
+def test_a_broken_connection_does_not_leave_it_speaking(tmp_path, monkeypatch):
+    """bench/soak.py: the app came back, was told "speaking", and that stayed until the next question."""
+    async def go():
+        b = real_brain(tmp_path, monkeypatch)
+        b.models.ready.set()
+        await speaking_turn(b)
+        await b.shell_gone()
+        return b.state
+
+    assert asyncio.run(go()) == "idle"
+
+
+def test_a_turn_begun_while_the_old_reply_winds_down_is_kept(tmp_path, monkeypatch):
+    async def go():
+        b = real_brain(tmp_path, monkeypatch)
+        b.models.ready.set()
+        old = await speaking_turn(b, takes=0.2)
+        gone = asyncio.create_task(b.shell_gone())
+        await asyncio.sleep(0.05)
+        new = b.turns.turn = Turn(id="new", mode="talk", begin=old.begin)  # the app is back and the keys are held
+        await b._status("listening")
+        await gone
+        return b.state, new
+
+    state, new = asyncio.run(go())
+    assert not new.cancelled and not new.finished
+    assert state == "listening"
+
+
+def test_sleep_while_the_models_load_does_not_say_ready(tmp_path, monkeypatch):
+    async def go():
+        b = real_brain(tmp_path, monkeypatch, load_models=True)
+        await b.handle(P.SystemEvent(kind="sleep"))
+        before = b.state
+        b.models.ready.set()
+        await b._status("error", "Something went wrong")  # one reply failed: that is over after a sleep
+        await b.handle(P.SystemEvent(kind="sleep"))
+        return before, b.state
+
+    assert asyncio.run(go()) == ("loading", "idle")
+
+
+def test_a_second_connection_ends_what_the_first_was_waiting_for(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from clack_brain.server import create_app
+
+    b = real_brain(tmp_path, monkeypatch)
+    gone = []
+
+    async def shell_gone():
+        gone.append(b.ws is not None)
+
+    b.shell_gone = shell_gone
+    hello = (FIXTURES / "hello.json").read_text()
+    with TestClient(create_app(b)) as c:
+        head = {"Authorization": "Bearer t"}
+        with c.websocket_connect("/ws", headers=head) as one:
+            one.send_text(hello)
+            one.receive_text()
+            with c.websocket_connect("/ws", headers=head) as two:
+                two.send_text(hello)
+                two.receive_text()
+                assert gone == [True]
+    assert gone == [True, False]
+
+
+def test_a_line_whose_sound_never_ends_is_no_error(monkeypatch):
+    async def go():
+        b = Brain()
+        o = TurnOrchestrator(b)
+        t = Turn(id="t1", mode="talk", begin=P.TurnBegin.model_validate(json.loads((FIXTURES / "turn.begin.json").read_text())))
+        real = asyncio.wait_for
+        monkeypatch.setattr("clack_brain.turn.asyncio.wait_for", lambda what, s: real(what, 0.05 if s == 30 else s))
+
+        async def reply(turn):
+            await o._say_line(turn, "I didn't catch that.")
+
+        o._reply = reply
+        await o._run_reply(t)
+        t.speech.cancel()
+        return b, t, o
+
+    b, t, o = asyncio.run(go())
+    assert not [m for m in b.sent if isinstance(m, P.ErrorMsg)]
+    assert t.finished and o.replying is None

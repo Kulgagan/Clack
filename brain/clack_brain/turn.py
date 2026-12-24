@@ -1015,6 +1015,8 @@ class TurnOrchestrator:
         sp.end()
         try:
             await asyncio.wait_for(done.wait(), 30)
+        except asyncio.TimeoutError:  # the line is on the screen; that its sound never ended is no error to show, as after other replies
+            pass
         finally:
             t.finished = True
             if self.replying is t:

@@ -64,6 +64,7 @@ class World:
         self.mail_top, self.mail_open, self.archived, self.deleted_mail = 0, None, [], []
         self.sent, self.compose = None, None
         self.opened_urls: list[str] = []
+        self.ids: dict[int, str] = {}  # what the last look numbered; nothing before the first
 
     # ---- what is on the screen
     def window(self):

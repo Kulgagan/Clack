@@ -189,12 +189,10 @@ class Brain:
 
     async def on_system_event(self, kind: str) -> None:
         """The Mac went to sleep, another user came, the sound output changed, or memory is short. A task or a reply does not go on
-        while nobody is there. Calls: TurnOrchestrator.interrupt / drop, AudioPlayer.device_changed, ModelManager.free_memory."""
+        while nobody is there. Calls: _nobody_there, AudioPlayer.device_changed, ModelManager.free_memory."""
         log.info("system: %s", kind)
         if kind in ("sleep", "away"):
-            await self.turns.interrupt("system", quiet=True)
-            await self.turns.drop()
-            await self._status("idle")
+            await self._nobody_there("system")
         elif kind in ("audio_output", "wake"):
             await asyncio.to_thread(self.models.player.device_changed)
         elif kind == "memory_low":
@@ -202,10 +200,21 @@ class Brain:
 
     async def shell_gone(self) -> None:
         """The connection broke (the app restarted, or the Mac slept): what waits for an answer gets none, and a reply or a task is
-        stopped, since nobody sees or does it any more. Calls: ShellRequests.drop, TurnOrchestrator.interrupt / drop."""
+        stopped, since nobody sees or does it any more. Calls: ShellRequests.drop, _nobody_there."""
         self.requests.drop()
-        await self.turns.interrupt("disconnected", quiet=True)
-        await self.turns.drop()
+        await self._nobody_there("disconnected")
+
+    async def _nobody_there(self, reason: str) -> None:
+        """Stop the turn there is, and be idle: a reply that is stopped says nothing itself, and the app that comes back is told the
+        state (hello), so it would show "speaking" until the next question. Stopping takes up to 3 s; a turn begun meanwhile is the
+        user's next one and is left alone. While the models load it stays "loading".
+        Calls: TurnOrchestrator.interrupt / drop, _status."""
+        turn = self.turns.turn
+        await self.turns.interrupt(reason, quiet=True)
+        if self.turns.turn is turn:
+            await self.turns.drop()
+            if self.models.ready.is_set():
+                await self._status("idle")
 
     # ------------------------------------------------------------ settings
     SHELL_KEYS = ("hotkeys.talk", "hotkeys.dictate", "hotkeys.typed", "hotkeys.home", "voice.captions",
@@ -347,9 +356,9 @@ def create_app(brain: Brain) -> FastAPI:
     async def ws_endpoint(ws: WebSocket) -> None:
         """The shell connection: check the token, then route audio and JSON messages.
 
-        Only one shell at a time; a new connection replaces the old one.
+        Only one shell at a time; a new connection replaces the old one, and what that one was doing ends.
 
-        Calls: TurnOrchestrator.on_audio (binary frames), protocol.parse_shell_message,
+        Calls: Brain.shell_gone, TurnOrchestrator.on_audio (binary frames), protocol.parse_shell_message,
             Brain.handle, Brain.send(ErrorMsg) on bad messages or handler errors.
         Needs: the "Authorization: Bearer <token>" header from BrainClient.swift.
         """
@@ -358,13 +367,14 @@ def create_app(brain: Brain) -> FastAPI:
             await ws.close(code=4401)
             return
         await ws.accept()
-        if brain.ws is not None:
+        old, brain.ws = brain.ws, ws
+        log.info("shell connected")
+        if old is not None:
             try:
-                await brain.ws.close(code=4000)
+                await old.close(code=4000)
             except Exception:  # noqa: BLE001
                 pass
-        brain.ws = ws
-        log.info("shell connected")
+            await brain.shell_gone()  # not in the old one's `finally`: brain.ws is no longer its own
         try:
             while True:
                 m = await ws.receive()

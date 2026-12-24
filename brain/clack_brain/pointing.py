@@ -145,6 +145,9 @@ class Pointing:
 
         try:
             return await asyncio.wait_for(ground(self.o.conv_engine, self.o.conv, t.l3_mark, label, kind), 6.0)
+        except asyncio.TimeoutError:
+            log.warning("grounding took over 6 s, the reply's own numbers are used")  # a busy Mac, not an error
+            return None
         except Exception:  # noqa: BLE001
             log.exception("grounding failed")
             return None
