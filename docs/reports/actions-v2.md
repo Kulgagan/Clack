@@ -28,12 +28,12 @@ Part 9 (other models) needs a yes for the downloads.** Would I ship it to strang
 
 | Target | Wanted | Measured | |
 |---|---|---|---|
-| Known bugs that can be fixed here | 0 open | 60 found, 59 fixed; one is not fixable here (3, the test tools); recovery time below | |
-| Soak, 8 hours | no crash, hang, stuck turn | SOAK | |
+| Known bugs that can be fixed here | 0 open | 66 found, 65 fixed; one is not fixable here (3, the test tools); recovery time below | |
+| Soak, 8 hours | no crash, hang, stuck turn | first run (a65b920): no crash, no hang, 1,019 turns, but 12 stuck after a broken connection (bug 61, fixed); second run on the fixed code: SOAK | |
 | Each failure of part 10 caused on purpose | recovers or explains itself | the table in part 10; not on a real Mac: permissions, sleep, a frozen app | partly |
 | Back after a crash of the brain | 5 s, and told | 1.4 s without, **7.0 s with its models**; told if something was lost | **not reached**: 5.6 s of it is reading 5.6 GB of weights and warming up |
 | Clean install and upgrade, five each | all | 15 of 15 first launches and updates in separate data folders | reached with a local package; never downloaded from GitHub |
-| Memory of the brain | under 10 GB, flat | 8.9 GB median, 9.6 GB highest in `memory_eval`; SOAKGB in the soak | |
+| Memory of the brain | under 10 GB, flat | was 11.3 GB in the first soak, 12.2 at most (`memory_eval` with its 8 turns said 8.9); now 7.4 to 8.3 GB, and 8.9, at most 9.6, for someone who dictates all the time; SOAKGB in the second soak | |
 | Both suites ten times in a row | no failure, flake, warning | 10 of 10: 1,348 Python and 81 Swift tests, while the soak ran | reached |
 | Talking, pointing, dictation | no worse | see below | reached |
 
@@ -406,6 +406,23 @@ list, and it understood only 8 of 685 phrases more.
 **Fresh phrases, twice.** Set b gave 76.0% right and 5.5% wrong. After that was worked on (b: 88%, none wrong), set c, other commands and details, gave 72.7% and 4.2%: more wording rules help on what has been seen and hardly on what
 has not. What did carry over is what not to do: a name or title with words left over is never carried out, it goes to the model or the screen. What is left there is done the slow way (about 10 s instead of 1).
 
+## Memory: what the first soak showed (2026-12-24)
+
+`memory_eval` has 8 turns and no dictation, so it could not see what an hour of use does. The soak could: 11.3 GB in the middle, 12.2 at most, flat. What held it, and what became of it:
+
+| What | Size | Now |
+|---|---|---|
+| Blocks that Clack had freed and macOS kept in case they are wanted again (`MALLOC_LARGE (empty)`) | 0.8 GB, 2 GB in a test made for it; nothing gives them back later | the brain is started with `MallocLargeCache=0`; 5 ms more per screenshot |
+| The table that turns tokens into numbers, for what the 9B reads: a step needs one row of 2 kB | 0.57 GB | those rows are read from the model's file (`llm/word_table.py`); the same numbers, but a token must be known before the next step is queued: 18.0 instead of 18.8 tokens a second |
+| Every checkpoint kept the KV arrays of its time, and a cache gets new ones whenever it grows | up to 0.5 GB | a checkpoint only knows how far they go |
+| Six checkpoints of 52 MB per conversation; only pinned ones and the newest were ever gone back to | 0.2 GB | four |
+| Freed GPU memory that MLX keeps | 0.3 GB | 0.1 GB, as fast in four rounds each |
+| A second copy of the same tokenizer for the dictation model | 0.2 GB | one for both; the model is loaded in 0.4 s instead of 1.5 |
+| The dictation model itself (1.1 GB) | stayed 5 minutes after the last dictation | 2 minutes |
+
+Checked: a session with pictures, forks, rollbacks and a long task gives the same words and reads the same number of tokens as before the change; dictation has the same 1.3% wrong words; intent 69 of 69. Not done: the voice in
+16 bits would save 0.16 GB more, but it sounds slightly different (19 dB), which nobody has listened to.
+
 ## What is next
 
 1. `real_eval.py --player rules`, then `--player 9b`, on a real screen (10 and 30 minutes, the lid open).
@@ -472,6 +489,12 @@ has not. What did carry over is what not to do: a name or title with words left 
 | 58 | "A reminder for twenty minutes" is at 20:00 | a length read as a clock time | lengths first | `test_a_field_holds_what_was_meant_or_nothing_is_done` | d95e0c3 |
 | 59 | The progress of the first download falls from 4.5 GB to 0 | a file being renamed is in neither name | what has landed cannot get less | `test_a_download_never_goes_backwards` | 22ba4b2 |
 | 60 | (tests) three speaker tests fail with the lid closed | macOS opens the output and never asks for a sample | an output that keeps time | `tests/no_hardware` | d19e3fe |
+| 61 | The app shows "speaking" or "thinking" until the next question (12 of 29 broken connections in the 8-hour soak) | a reply that is stopped quietly says nothing, and nobody set the state after a broken connection | `Brain._nobody_there`, one way to stop for a broken connection, sleep and another user | `test_a_broken_connection_does_not_leave_it_speaking` | cde8365 |
+| 62 | A question begun within 3 s of the app coming back is thrown away | the clean-up dropped whatever turn there was when it was done, not the one it was for | the turn is remembered before the wait | `test_a_turn_begun_while_the_old_reply_winds_down_is_kept` | cde8365 |
+| 63 | The Mac sleeps during the first start: Clack says it is ready while its models still load | sleep set "idle" without asking | only once the models are ready | `test_sleep_while_the_models_load_does_not_say_ready` | cde8365 |
+| 64 | A second connection replaces the first, and what the first asked for waits for its timeout while the old reply goes on | only the connection in charge cleaned up, and it no longer was | the new one does it | `test_a_second_connection_ends_what_the_first_was_waiting_for` | cde8365 |
+| 65 | "Something went wrong" after a short line that was shown and said | its sound was waited for without catching the timeout, unlike the three other places | as there | `test_a_line_whose_sound_never_ends_is_no_error` | cde8365 |
+| 66 | The brain takes 11.3 GB after an hour of use, 12.2 at most | three things kept twice, see "Memory" | see "Memory" | `test_engine_memory.py` | MEMCOMMIT |
 | 53 | (tests) `test_cancelling_the_awaiting_task_stops_the_steps` fails on a busy Mac | waited by the clock | waits for the event | 18 runs, six at once | 8dff8ad |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |

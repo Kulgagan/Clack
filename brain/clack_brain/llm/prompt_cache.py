@@ -28,7 +28,7 @@ FORMAT = 1  # bump when the on-disk prompt cache layout changes
 @dataclass
 class Prefix:
     """The start of an earlier conversation that a new one can begin from instead of prefilling it
-    again: its token keys, next M-RoPE position and cache layers (as in mlx_engine._Checkpoint.layers).
+    again: its token keys, next M-RoPE position and cache layers (MLXEngine._layers).
 
     Calls: nothing. Needs: nothing.
     """

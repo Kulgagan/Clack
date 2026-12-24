@@ -125,6 +125,9 @@ final class BrainProcess {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" + (env["PATH"] ?? "")
         env["PYTHONUNBUFFERED"] = "1"
+        // macOS keeps large blocks that a program has freed, in case it wants them again: 0.8 GB of old screenshots after an hour,
+        // and nothing gives them back later. Without that a screenshot takes 5 ms longer.
+        env["MallocLargeCache"] = "0"
         if bundled {
             let support = NSHomeDirectory() + "/Library/Application Support/Clack"
             let caches = NSHomeDirectory() + "/Library/Caches/Clack"

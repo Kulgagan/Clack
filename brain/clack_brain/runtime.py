@@ -40,7 +40,7 @@ log = logging.getLogger(__name__)
 StatusFn = Callable[[str, str | None], Awaitable[None]]
 
 LLM_FILES = ["*.json", "*.safetensors", "*.jinja", "*.txt", "*.model"]  # what mlx_lm / mlx_vlm read from a repo
-SMALL_IDLE_S = 300.0  # the dictation model leaves memory this long after the last dictation
+SMALL_IDLE_S = 120.0  # the dictation model leaves memory this long after the last dictation; it is back in 0.4 s, while you speak
 SPACE_MARGIN = 1024**3  # keep 1 GB free beyond the downloads themselves
 
 
@@ -130,7 +130,7 @@ class ModelManager:
         return key == self.spec("cleanup").key and all(self.spec(r).key != key for r in ("talk", "scene3d", "summary"))
 
     async def cleanup_engine(self):
-        """The dictation model, loaded now if it is not in memory (about 1.5 s: dictation asks for it as you start
+        """The dictation model, loaded now if it is not in memory (0.4 s, or 2 s when macOS has to read it from the disk: dictation asks for it as you start
         to speak), and dropped again SMALL_IDLE_S after the last use. None if it cannot be loaded: the words then go in as heard.
         Calls: _load_engine, _drop_when_idle. Needs: its weights on disk (load_all fetched them)."""
         key = self.spec("cleanup").key

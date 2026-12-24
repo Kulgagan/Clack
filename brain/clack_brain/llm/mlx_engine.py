@@ -35,12 +35,16 @@ Used by: llm/factory.make_engine; then turn.py (staged talk turns, fork for
 from __future__ import annotations
 
 import asyncio
+import copy
+import hashlib
 import logging
 import threading
 import time
 import uuid
+import weakref
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, AsyncIterator
 
 import numpy as np
@@ -63,6 +67,7 @@ from .engine import (
 )
 from .guide import WISH, Next, Vocab
 from .prompt_cache import Prefix, is_kv
+from .word_table import use_file
 
 log = logging.getLogger(__name__)
 
@@ -147,6 +152,30 @@ def vision_finish(vt: Any, state: tuple[Any, Any, Any]) -> Any:
     return feats
 
 
+_TOKENIZERS: weakref.WeakValueDictionary[str, Any] = weakref.WeakValueDictionary()  # tokenizer_files() -> the loaded one
+
+
+def tokenizer_files(path: str) -> str:
+    """What tells two models' tokenizers apart: a digest of their files. Calls: hashlib."""
+    h = hashlib.sha256()
+    for name in ("tokenizer.json", "tokenizer_config.json"):
+        f = Path(path) / name
+        h.update(f.read_bytes() if f.is_file() else b"-")
+    return h.hexdigest()
+
+
+def shared_tokenizer(path: str) -> Any | None:
+    """The tokenizer a loaded model already has, if this one's files are the same, with this model's own chat template: the dictation
+    model comes and goes, and a second copy was 0.17 GB and 0.8 s each time. None: load it. Calls: tokenizer_files, copy.copy (the
+    tables behind it are shared)."""
+    known, template = _TOKENIZERS.get(tokenizer_files(path)), Path(path) / "chat_template.jinja"
+    if known is None or not template.is_file():
+        return None
+    tok = copy.copy(known)
+    tok.chat_template = template.read_text()
+    return tok
+
+
 @dataclass
 class _Checkpoint:
     """A restorable cache point: token count, next M-RoPE position, per-layer state.
@@ -203,7 +232,7 @@ class MLXEngine:
         worker: MLXWorker | None = None,
         name: str = "mlx",
         prefill_chunk: int = 64,
-        max_checkpoints: int = 6,
+        max_checkpoints: int = 4,
         context: int = 16384,
         vision: bool = True,
     ) -> None:
@@ -212,6 +241,8 @@ class MLXEngine:
         Calls: default_worker if none given. Needs: model_path and context from models.toml
             prefill_chunk: speech recognition can only cut in between two pieces, and does so right when the key is released. A piece of 128
             tokens held it up for 1.0 s; 64 for 0.5 s, at 5% more time per token (9 rounds each, 2026-12-22).
+            max_checkpoints: 52 MB each for the 9B. Conversations go back to a pinned one or the newest, in talk and in tasks (measured
+            2026-12-24); two of the six kept before were never used.
         """
         self.name = name
         self.model_path = model_path
@@ -243,21 +274,29 @@ class MLXEngine:
     def _load_sync(self) -> None:
         """Blocking load: model, processor, tokenizer, image token id, end-of-turn token ids.
 
-        Calls: mlx_vlm.load. Needs: the model folder on disk; runs on the MLX worker.
+        Calls: mlx_vlm.load, shared_tokenizer (a text model with the tokenizer of one that is loaded). Needs: the model folder on disk;
+        runs on the MLX worker.
         """
         import os
 
         import mlx.core as mx
         from mlx_vlm import load
+        from mlx_vlm.utils import load_model
 
         gpu_memory.limit()
         t = time.monotonic()
         path = os.path.expanduser(self.model_path)
-        self.model, self.processor = load(path, lazy=True)
+        self.processor = None if self.vision else shared_tokenizer(path)
+        if self.processor is not None:
+            self.model = load_model(Path(path), lazy=True)
+        else:
+            self.model, self.processor = load(path, lazy=True)
         if not self.vision:
             self.model.pop("vision_tower", None)
+        use_file(self.model.language_model, path)  # before anything is read
         mx.eval(self.model.parameters())
         self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
+        _TOKENIZERS.setdefault(tokenizer_files(path), self.tokenizer)
         cfg = self.model.config
         self.image_token_id = int(getattr(cfg, "image_token_id", None) or getattr(cfg, "image_token_index"))
         self.merge_size = int(cfg.vision_config.spatial_merge_size)
@@ -450,24 +489,36 @@ class MLXEngine:
         return st
 
     def _snapshot(self, st: _ConvState, pinned: bool = False) -> _Checkpoint:
-        """Capture a checkpoint: KV layers by reference + offset, recurrent arrays by reference.
+        """Capture a checkpoint: how far the KV layers go, and the recurrent arrays by reference.
 
+        Every checkpoint is a beginning of what the cache holds now, so the KV arrays themselves are not in it. They were: a cache gets
+        new ones whenever it grows, and each checkpoint kept the ones of its time, up to 0.5 GB of the same numbers.
         Calls: nothing. Needs: nothing.
         """
         layers = []
         for c in st.cache:
             if is_kv(c):
-                layers.append(("kv", c.keys, c.values, c.offset))
+                layers.append(("kv", c.offset))
             else:
                 layers.append(("arr", list(c.cache)))
         return _Checkpoint(len(st.keys), st.next_pos, layers, pinned)
 
+    @staticmethod
+    def _layers(st: _ConvState, cp: _Checkpoint) -> list[Any]:
+        """A checkpoint with its KV arrays, for a copy (Prefix.layers, _cache_from_layers). Calls: nothing."""
+        return [("kv", c.keys, c.values, x[1]) if x[0] == "kv" else x for c, x in zip(st.cache, cp.layers)]
+
     def _restore(self, st: _ConvState, cp: _Checkpoint) -> None:
-        """Roll the cache back to a checkpoint and drop later checkpoints. Calls: nothing. Needs: nothing."""
+        """Roll the cache back to a checkpoint and drop later checkpoints. After something long, what is behind it is given back.
+        Calls: mlx.core. Needs: runs on the MLX worker."""
+        import mlx.core as mx
+
         for c, saved in zip(st.cache, cp.layers):
             if saved[0] == "kv":
-                _, k, v, off = saved
-                c.keys, c.values, c.offset = k, v, off
+                c.offset = saved[1]
+                if c.keys is not None and c.keys.shape[2] > c.offset + 2048:
+                    c.keys, c.values = mx.array(c.keys[..., : c.offset, :]), mx.array(c.values[..., : c.offset, :])
+                    mx.eval(c.keys, c.values)
             else:
                 c.cache = list(saved[1])
         del st.keys[cp.n_tokens :]
@@ -840,10 +891,10 @@ class MLXEngine:
         """The cache as it is now, kept for later conversations. The layers are referenced, not copied:
         a conversation never rewrites the cache before the end of its L1, and the new one copies them.
         Calls: _snapshot. Needs: runs on the MLX worker."""
-        return Prefix(list(st.keys), st.next_pos, self._snapshot(st).layers)
+        return Prefix(list(st.keys), st.next_pos, self._layers(st, self._snapshot(st)))
 
     def _cache_from_layers(self, layers: list[Any]) -> list[Any]:
-        """A new cache holding a copy of saved layers (a checkpoint's or a kept prefix's): KV entries up
+        """A new cache holding a copy of saved layers (_layers of a checkpoint, or a kept prefix's): KV entries up
         to their offset are copied, recurrent arrays referenced (they are replaced, never written in
         place). Calls: lm.make_cache, mlx.core. Needs: runs on the MLX worker."""
         import mlx.core as mx
@@ -1006,7 +1057,7 @@ class MLXEngine:
             cp = next((c for c in st.checkpoints if c.n_tokens == mark.token), None)
             if cp is None:
                 return None
-            cache = self._cache_from_layers(cp.layers)
+            cache = self._cache_from_layers(self._layers(st, cp))
             new = _ConvState(cache=cache, keys=list(st.keys[: cp.n_tokens]), next_pos=cp.next_pos)
             new.checkpoints = [self._snapshot(new, pinned=True)]
             return new

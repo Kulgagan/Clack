@@ -100,7 +100,7 @@ class Soak:
     # ------------------------------------------------------------------ the process, as BrainProcess.swift does it
     async def start(self) -> None:
         self.token = secrets.token_hex(16)
-        env = {**os.environ, "CLACK_HOME": str(self.home)}
+        env = {**os.environ, "CLACK_HOME": str(self.home), "MallocLargeCache": "0"}  # as BrainProcess.environment
         t = time.monotonic()
         self.proc = await asyncio.create_subprocess_exec(sys.executable, str(HERE / "soak_brain.py"), "--port", "0", "--token-stdin", "--exit-on-stdin-eof", "--log-file",
                                                          str(self.folder / "brain.log"), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
