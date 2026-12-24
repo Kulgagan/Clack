@@ -19,6 +19,23 @@ import Testing
         return try! JSONDecoder().decode(Traces.self, from: Data(contentsOf: f))
     }()
 
+    /// The real run of 2026-12-24: a switch on a page that takes 1.2 s was "confirmed" after 1 ms, and pressed again.
+    @Test func whatCouldNotBeReadIsNoChange() {
+        #expect(ScreenFacts.toggled(from: nil, to: "0") == nil)
+        #expect(ScreenFacts.toggled(from: "0", to: nil) == nil)
+        #expect(ScreenFacts.toggled(from: "0", to: "0") == false)
+        #expect(ScreenFacts.toggled(from: "0", to: "1") == true)
+        var busy = ScreenFacts(pid: 7), there = ScreenFacts(pid: 7)
+        busy.busy = true
+        (there.title, there.focus, there.pageAddress) = ("Inbox", [1, 2, 3, 4], "https://example.com")
+        #expect(there.differs(from: busy).isEmpty && busy.differs(from: there).isEmpty)
+        #expect(there.anotherPage(than: busy) == nil && busy.anotherPage(than: there) == false)
+        var next = there
+        (next.title, next.focus) = ("Sent", [])
+        #expect(next.differs(from: there) == ["title", "focus"] && next.anotherPage(than: there) == true)
+        #expect(there.differs(from: there).isEmpty && ScreenFacts(pid: 8).differs(from: busy) == ["app"])
+    }
+
     @Test func everyTraceEndsAsWritten() {
         #expect(Self.traces.judge.count >= 11)
         for c in Self.traces.judge {

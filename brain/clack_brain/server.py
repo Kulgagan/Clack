@@ -33,7 +33,7 @@ from pydantic import ValidationError
 
 from . import __version__, gpu_memory, hub, intent
 from . import protocol as P
-from .actions import ShellRequests
+from .actions import RESULTS, ShellRequests
 from .diagram.manager import DiagramManager
 from .dictation.flow import DictationFlow
 from .dictation.vocab import Dictionary
@@ -281,7 +281,7 @@ class Brain:
         """Route one parsed shell message to the subsystem that handles it.
 
         Calls: TurnOrchestrator (turn.* / ui.part_clicked / interrupt), SceneManager / DiagramManager.closed,
-            DictationFlow.edit_observed, change_setting, ShellRequests.resolve (action.result, drive.result, permission.response),
+            DictationFlow.edit_observed, change_setting, ShellRequests.resolve (actions.RESULTS),
             TurnOrchestrator.on_drive_killed, send (hello replies).
         Needs: messages parsed by protocol.parse_shell_message.
         """
@@ -328,7 +328,7 @@ class Brain:
                 log.warning("draft insert failed: %s", msg.error)
         elif t == "settings.changed":
             await self.change_setting(msg.key, msg.value)
-        elif t in ("action.result", "drive.result", "direct.result", "permission.response"):
+        elif t in RESULTS:
             self.requests.resolve(msg)  # what actions.py asked the shell to do, read or confirm
         elif t == "system.event":
             await self.on_system_event(msg.kind)

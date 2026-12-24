@@ -791,7 +791,8 @@ def sorry(op: Op, res: P.DirectResult) -> str:
     if e == "unsaved":
         return f"{what} is asking about unsaved changes. Have a look, then it will close."
     if e == "timeout":
-        return f"Your Mac didn't answer in time, so I don't know if it worked. Please check before asking me to {_DOING.get(op.op, 'do it')} again."
+        return (f"Your Mac didn't answer in time, so I don't know if it worked. If it is asking for your permission, please answer that first. "
+                f"Then check before asking me to {_DOING.get(op.op, 'do it')} again.")
     return res.data.get("say") or f"I couldn't {_DOING.get(op.op, 'do that')}."
 
 

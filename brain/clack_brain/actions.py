@@ -47,11 +47,14 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 
 
 # ------------------------------------------------------------ shell round trips
+RESULTS = ("action.result", "drive.result", "direct.result", "permission.response")  # what answers a request: hand each of them to resolve()
+
+
 class ShellRequests:
     """Round trips with the shell, matched by request id: action.request -> action.result, drive.action ->
     drive.result, direct.request -> direct.result, permission.request -> permission.response.
 
-    Calls: the send function (Brain.send). Needs: Brain.handle to pass each of those results to resolve().
+    Calls: the send function (Brain.send). Needs: whoever listens (Brain.handle) to pass RESULTS to resolve().
     """
 
     def __init__(self, send: Callable[[P.Msg], Awaitable[None]]) -> None:

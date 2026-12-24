@@ -39,6 +39,38 @@ public struct ReactionLimits: Sendable {
     public init() {}
 }
 
+/// What Accessibility says in a few quick questions (1 to 3 ms when the app is not busy). Calls: nothing.
+public struct ScreenFacts: Equatable, Sendable {
+    public var pid: Int32
+    public var title = ""
+    public var focus: [Double] = []     // the focused element's frame, global
+    public var focusValue = ""
+    public var pageAddress = ""
+    public var loading = false
+    public var busy = false             // the app did not answer everything: what is missing is unknown, not empty
+    /// Calls: nothing.
+    public init(pid: Int32 = 0) { self.pid = pid }
+
+    /// What is another than before the action: "app", "title", "focus". What one of the two could not read is no difference. Calls: nothing.
+    public func differs(from b: ScreenFacts) -> [String] {
+        let known = !busy && !b.busy
+        return [("app", pid != b.pid), ("title", known && title != b.title), ("focus", known && focus != b.focus)].filter(\.1).map(\.0)
+    }
+
+    /// Is another page or window there? nil: there is no telling. Calls: nothing.
+    public func anotherPage(than b: ScreenFacts) -> Bool? {
+        if b.busy { return nil }
+        return !busy && (title != b.title || (pageAddress != b.pageAddress && !pageAddress.isEmpty))
+    }
+
+    /// Did a switch change, from its value before and now (nil: could not be read)? "Could not be read" was once kept as "", so whatever
+    /// was read next was a change, and a switch was confirmed 1 ms after the click on a page that takes a second. Calls: nothing.
+    public static func toggled(from was: String?, to now: String?) -> Bool? {
+        guard let was, let now else { return nil }
+        return was != now
+    }
+}
+
 /// The screen at one moment, compared with just before the action. Calls: nothing.
 public struct ReactionSample: Sendable {
     /// ms since the wait began (right after the action; for a second look at the same one, since then).

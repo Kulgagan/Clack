@@ -36,16 +36,7 @@ actor ScreenReader {
 
     // MARK: - before an action
 
-    /// What Accessibility says in a few quick questions (1 to 3 ms when the app is not busy). Calls: nothing.
-    struct Facts: Equatable, Sendable {
-        var pid: pid_t = 0
-        var title = ""
-        var focus: [Double] = []     // the focused element's frame, global
-        var focusValue = ""
-        var pageAddress = ""
-        var loading = false
-        var busy = false             // the app did not answer: it is doing something
-    }
+    typealias Facts = ScreenFacts
 
     /// The screen just before an action, to tell its effect from everything else. Calls: nothing.
     private struct Before {
@@ -57,7 +48,8 @@ actor ScreenReader {
         var restless = RestlessTiles()
         var facts: Facts
         var target: AXUIElement?
-        var role = "", label = "", value = ""
+        var role = "", label = ""
+        var value: String?           // nil: could not be read
         var menuOpen = false
     }
 
@@ -91,7 +83,7 @@ actor ScreenReader {
             b.target = target
             b.role = AX.string(target, kAXRoleAttribute as String)
             b.label = DriveSession.name(target)
-            b.value = AX.string(target, kAXValueAttribute as String)
+            b.value = AX.value(target).0
         }
         b.menuOpen = Self.menuOpen(pid: b.facts.pid)
         before = b
@@ -105,7 +97,7 @@ actor ScreenReader {
         func bare(_ s: String) -> String { s.filter { !$0.isNumber } }
         if b.facts.pid != then.pid || bare(b.facts.title) != bare(then.title) { return true }
         if typing, b.facts.focus != then.focus { return true }
-        if let was, let now = ["0": "off", "1": "on"][b.value], now != was { return true }
+        if let was, let now = ["0": "off", "1": "on"][b.value ?? ""], now != was { return true }
         return false
     }
 
@@ -116,8 +108,15 @@ actor ScreenReader {
         AXUIElementSetMessagingTimeout(app, 0.15)
         let (w, e) = AX.ask(app, kAXFocusedWindowAttribute as String)
         if e == .cannotComplete { f.busy = true; return f }
-        if let w, CFGetTypeID(w) == AXUIElementGetTypeID() { f.title = AX.string(w as! AXUIElement, kAXTitleAttribute as String) }
-        if let el = AX.element(app, kAXFocusedUIElementAttribute as String) {
+        if let w, CFGetTypeID(w) == AXUIElementGetTypeID() {
+            let (title, e) = AX.ask(w as! AXUIElement, kAXTitleAttribute as String)
+            if e == .cannotComplete { f.busy = true; return f }
+            f.title = title as? String ?? ""
+        }
+        let (focused, e2) = AX.ask(app, kAXFocusedUIElementAttribute as String)
+        if e2 == .cannotComplete { f.busy = true; return f }
+        if let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() {
+            let el = focused as! AXUIElement
             if let r = AX.frame(el) { f.focus = [Double(r.minX), Double(r.minY), Double(r.width), Double(r.height)] }
             if AX.string(el, kAXSubroleAttribute as String) != (kAXSecureTextFieldSubrole as String) {
                 f.focusValue = String(AX.string(el, kAXValueAttribute as String).suffix(2000))
@@ -178,14 +177,14 @@ actor ScreenReader {
                     last = g
                 }
             }
-            var focusMoved = !f.busy && f.focus != b.facts.focus
+            let differs = f.differs(from: b.facts)
+            var focusMoved = differs.contains("focus")
             if focusMoved, let a = b.spotArea, f.focus.count == 4 {  // to the clicked thing itself: it felt the click, no more
                 let (x, y) = (f.focus[0] + f.focus[2] / 2 - b.display.x, f.focus[1] + f.focus[3] / 2 - b.display.y)
                 if x >= a[0], x <= a[0] + a[2], y >= a[1], y <= a[1] + a[3] { (focusMoved, s.near) = (false, true) }
             }
             if watcher.targetSpoke { s.near = true }
-            for (sign, differs) in [("app", pid != b.facts.pid), ("title", !f.busy && f.title != b.facts.title), ("focus", focusMoved)]
-            where differs && !signs.contains(sign) { signs.append(sign) }
+            for sign in differs where (sign != "focus" || focusMoved) && !signs.contains(sign) { signs.append(sign) }
             for sign in watcher.signs where !signs.contains(sign) { signs.append(sign) }
             s.signs = signs
             s.t = (ProcessInfo.processInfo.systemUptime - start) * 1000
@@ -201,7 +200,7 @@ actor ScreenReader {
     /// Is the effect the brain expects there? nil when it named none, or when there is no telling. Calls: AX.
     private static func met(_ r: ActionRequest, _ b: Before, _ f: Facts) -> Bool? {
         switch r.expect ?? "" {
-        case "toggled": return value(of: b).map { $0 != b.value }
+        case "toggled": return ScreenFacts.toggled(from: b.value, to: value(of: b))
         case "chosen": return value(of: b).map { ["1", "true", "selected"].contains($0) }
         case "focused":
             guard let t = b.target, let box = AX.frame(t), f.focus.count == 4 else { return nil }
@@ -210,23 +209,23 @@ actor ScreenReader {
             func bare(_ s: String) -> String { s.filter { !$0.isWhitespace }.lowercased() }
             return f.focus.isEmpty ? nil : bare(f.focusValue).contains(bare(String((r.expectText ?? "").suffix(1000))))
         case "menu": return !b.menuOpen && menuOpen(pid: f.pid)
-        case "page": return f.busy ? false : (f.title != b.facts.title || (f.pageAddress != b.facts.pageAddress && !f.pageAddress.isEmpty))
+        case "page": return f.anotherPage(than: b.facts)
         default: return nil
         }
     }
 
     /// The target's value now. Apps built with SwiftUI replace a control when it changes: then it is what is in its place
-    /// with the same role and name. nil when it is gone. Calls: AX, AXUIElementCopyElementAtPosition.
+    /// with the same role and name. nil when it is gone or did not answer. Calls: AX.value, AXUIElementCopyElementAtPosition.
     private static func value(of b: Before) -> String? {
         guard let t = b.target else { return nil }
-        let (v, e) = AX.ask(t, kAXValueAttribute as String)
-        if e == .success { return (v as? NSNumber)?.stringValue ?? (v as? String) ?? "" }
+        let (v, e) = AX.value(t)
+        if let v { return v }
         guard e == .invalidUIElement, let a = b.spotArea else { return nil }
         var el: AXUIElement?
         let (x, y) = (b.display.x + a[0] + a[2] / 2, b.display.y + a[1] + a[3] / 2)
         guard AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(b.facts.pid), Float(x), Float(y), &el) == .success, let el,
               AX.string(el, kAXRoleAttribute as String) == b.role, LabelMatch.same(DriveSession.name(el), b.label) || b.label.isEmpty else { return nil }
-        return AX.string(el, kAXValueAttribute as String)
+        return AX.value(el).0
     }
 
     /// The web page in the front window: down from the window, at most 60 ms. Calls: AX.

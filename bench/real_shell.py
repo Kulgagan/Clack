@@ -22,7 +22,7 @@ from pathlib import Path
 import websockets
 
 from clack_brain import protocol as P
-from clack_brain.actions import ShellRequests
+from clack_brain.actions import RESULTS, ShellRequests
 
 
 class RealShell:
@@ -37,6 +37,7 @@ class RealShell:
         self.answer, self.asked, self.killed = "once", [], ""
         self.mine: tuple[str, ...] = ()  # the apps this run may click and type in (part of the name); nothing goes to any other
         self.front = ""
+        self.pressed = ""  # the name of what was pressed last: its state is in the log
         self.log: list[dict] = []  # every action and look, short, for the report
         self._ready = asyncio.Event()
 
@@ -83,7 +84,7 @@ class RealShell:
                 await self.send(P.HelloAck(brain_version="bench", profile="bench"))
                 await self.send(P.Status(state="idle"))
                 self._ready.set()
-            elif m.type in ("action.result", "drive.result", "permission.response"):
+            elif m.type in RESULTS:
                 self.requests.resolve(m)
             elif m.type == "drive.killed":
                 self.killed = m.reason
@@ -109,8 +110,10 @@ class RealShell:
         ms = round((asyncio.get_running_loop().time() - t0) * 1000)
         if isinstance(msg, P.ActionRequest):
             self.log.append({"look": msg.kind, "expect": msg.expect, "after": bool(msg.after), "how": res.outcome, "signs": res.signs, "waited_ms": res.waited_ms, "read_ms": res.read_ms, "ms": ms,
-                             "elements": len(res.elements), "text": len(res.screen_text), "cut": res.cut, "app": res.app.name, "ok": res.ok, "error": res.error})
+                             "elements": len(res.elements), "text": len(res.screen_text), "cut": res.cut, "app": res.app.name, "ok": res.ok, "error": res.error,
+                             "target": [[e.role, e.value[:20]] for e in res.elements if self.pressed and self.pressed in (e.title, e.description)][:4] if msg.expect in ("toggled", "chosen") else []})
         else:
+            self.pressed = msg.label if isinstance(msg, P.DriveAction) else ""
             what = {"do": msg.op, "args": msg.args} if isinstance(msg, P.DirectRequest) else {"do": msg.action, "label": (msg.label or msg.combo or msg.path or "")[:40]}
             self.log.append({**what, "ok": res.ok, "error": res.error, "ms": ms})
         return res
