@@ -71,6 +71,7 @@ class World:
     site: Site = field(default_factory=Site)
     dir: Path = field(default_factory=lambda: Path(tempfile.mkdtemp(prefix="clack-test-", dir=os.environ.get("CLACK_TEST_DIR"))))
     sid: str = ""
+    editor: int = 0  # the TextEdit the test started (its process): the owner's own stays out of it
 
     def page(self, name: str, **kw) -> None:
         """Show a page of the test site in front. Calls: Popen, open."""
@@ -89,6 +90,25 @@ class World:
         """What the site has for this run. Calls: Site.of."""
         return self.site.of(name, self.sid)
 
+    def edit(self, f: Path) -> None:
+        """Show a file in a TextEdit of the test's own. Calls: open, pgrep."""
+        self.close_editor()
+        there = set(sh("pgrep", "-x", "TextEdit").split())
+        subprocess.run(["open", "-n", "-a", "TextEdit", str(f)], check=True)
+        end = time.monotonic() + 10
+        while not self.editor and time.monotonic() < end:
+            self.editor = next((int(p) for p in sh("pgrep", "-x", "TextEdit").split() if p not in there), 0)
+            time.sleep(0.1)
+
+    def close_editor(self) -> None:
+        """Calls: os.kill."""
+        if self.editor:
+            try:
+                os.kill(self.editor, signal.SIGKILL)  # without asking what to do with its text
+            except ProcessLookupError:
+                pass
+            self.editor = 0
+
     def folder(self) -> Path:
         """A fresh folder with a few files, shown in the Finder. Calls: open."""
         d = self.dir / f"Clack test {self.sid}"
@@ -101,6 +121,7 @@ class World:
 
     def close(self) -> None:
         """Quit what was started (known by the test folder in its arguments), delete what was made. Calls: pgrep, shutil.rmtree."""
+        self.close_editor()
         for sig in (signal.SIGTERM, signal.SIGKILL):
             for pid in sh("pgrep", "-f", str(self.dir)).split():
                 if int(pid) != os.getpid():
@@ -152,11 +173,14 @@ def running(name: str) -> bool:
     return bool(sh("pgrep", "-x", name))
 
 
-def frame(owner: str) -> dict:
-    """The front window of an app: x, y, w, h on the display, {} without one on screen. Calls: osascript (JavaScript, CGWindowList)."""
-    js = ("ObjC.import('CoreGraphics'); const l = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0))); "
-          f"const w = l.find(x => x.kCGWindowOwnerName == '{owner}' && x.kCGWindowLayer == 0 && x.kCGWindowBounds.Width > 100); "
-          "const d = $.CGDisplayBounds($.CGMainDisplayID()); JSON.stringify(w ? {x: w.kCGWindowBounds.X, y: w.kCGWindowBounds.Y, w: w.kCGWindowBounds.Width, h: w.kCGWindowBounds.Height, sw: d.size.width, sh: d.size.height} : {})")
+def frame(pid: int) -> dict:
+    """The front window of a process: x, y, w, h on the display it is on, which is sw x sh; {} without one on screen.
+    Calls: osascript (JavaScript, CGWindowList, NSScreen)."""
+    js = ("ObjC.import('CoreGraphics'); ObjC.import('AppKit'); const l = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1 | 16, 0))); "
+          f"const w = l.find(x => x.kCGWindowOwnerPID == {pid} && x.kCGWindowLayer == 0 && x.kCGWindowBounds.Width > 100), b = w && w.kCGWindowBounds; "
+          "const s = $.NSScreen.screens.js.map(s => s.frame), top = s[0].size.height, all = s.map(f => ({x: f.origin.x, y: top - f.origin.y - f.size.height, w: f.size.width, h: f.size.height})); "
+          "const d = b && (all.find(d => b.X + b.Width / 2 >= d.x && b.X + b.Width / 2 < d.x + d.w && b.Y + b.Height / 2 >= d.y && b.Y + b.Height / 2 < d.y + d.h) || all[0]); "
+          "JSON.stringify(b ? {x: b.X - d.x, y: b.Y - d.y, w: b.Width, h: b.Height, sw: d.w, sh: d.h} : {})")
     try:
         return json.loads(sh("osascript", "-l", "JavaScript", "-e", js) or "{}")
     except ValueError:
@@ -249,10 +273,10 @@ def there(w: World, name: str) -> bool:
 
 
 def doc(w: World, text: str = "one line\n") -> Path:
-    """A text file of the test's own, open in TextEdit. Calls: open."""
+    """A text file of the test's own, open in a TextEdit of its own. Calls: World.edit."""
     f = w.dir / f"clacktest {w.sid}.txt"
     f.write_text(text)
-    subprocess.run(["open", "-a", "TextEdit", str(f)], check=True)
+    w.edit(f)
     return f
 
 
@@ -289,10 +313,10 @@ def shot_gone(w: World) -> None:
 
 
 def side(where: str) -> Callable[[World], bool]:
-    """Is the TextEdit window there? Calls: frame."""
+    """Is the window of the test's TextEdit there, on the display it is on? Calls: frame."""
     def check(w: World) -> bool:
         time.sleep(0.6)
-        f = frame("TextEdit")
+        f = frame(w.editor)
         if not f:
             return where == "gone"
         half = abs(f["w"] - f["sw"] / 2) < 40
@@ -325,7 +349,7 @@ TASKS |= {
     "file_copy": Task("make a copy of clacktest report", lambda w: own(w, "report.txt"), lambda w: len(list((w.dir / f"Clack test {w.sid}").glob("clacktest report*"))) == 2, [], "Finder"),
     "file_trash": Task("move clacktest draft to the trash", lambda w: own(w, "draft.txt", "notes.txt"), lambda w: not there(w, "clacktest draft.txt") and there(w, "clacktest notes.txt"), [], "Finder", after=out_of_trash),
     "file_trash_no": Task("delete clacktest draft", lambda w: own(w, "draft.txt"), lambda w: there(w, "clacktest draft.txt"), [], "Finder", answer="deny", refused=True),
-    "file_open": Task("open clacktest letter", lambda w: own(w, "letter.txt"), lambda w: bool(frame("TextEdit")), [], "Finder"),
+    "file_open": Task("open clacktest letter", lambda w: own(w, "letter.txt"), lambda w: any(frame(int(p)) for p in sh("pgrep", "-x", "TextEdit").split()), [], "Finder"),
     "file_folder": Task("make a new folder here called clacktest taxes", lambda w: own(w, "notes.txt"), lambda w: (w.dir / f"Clack test {w.sid}" / "clacktest taxes").is_dir(), [], "Finder"),
     "file_missing": Task("open clacktest unicorn", lambda w: own(w, "notes.txt"), lambda w: True, [], "Finder", refused=True),
     # sound and looks
@@ -376,12 +400,12 @@ class Rules:
 
 
 async def in_front(shell: RealShell, name: str, timeout: float = 15.0, app: str = "") -> bool:
-    """Wait until the app or page a task starts on is what Clack sees in front. app: the app it has to be, when two show the
-    same page. Calls: RealShell.ask."""
+    """Wait until the app or page a task starts on is what Clack sees in front, in a window of the test's own. app: the app it has to be,
+    when two show the same page. Calls: RealShell.ask, RealShell.ours."""
     end = time.monotonic() + timeout
     while name and time.monotonic() < end:
         r = await shell.ask(P.ActionRequest(request_id=f"front{time.monotonic()}", kind="controls"))
-        if r.ok and app.lower() in r.app.name.lower() and (name.lower() in r.app.name.lower() or name.lower() in r.window_title.lower()):
+        if r.ok and shell.ours() and app.lower() in r.app.name.lower() and (name.lower() in r.app.name.lower() or name.lower() in r.window_title.lower()):
             return True
         await asyncio.sleep(0.3)
     return not name
@@ -478,7 +502,8 @@ async def run(a) -> list[dict]:
     """The tasks, one after the other. Stops for good when the user takes the mouse. Calls: ActLoop.run."""
     await idle(a.idle)
     shell = RealShell(Path(a.app))
-    shell.mine = ("Google Chrome", "Safari", "Finder", "System Settings", "TextEdit", "Cursor", "Chess", "Calculator")
+    shell.mine = {"Google Chrome": ("- Test site",), "Safari": ("- Test site",), "Finder": ("Clack test", "clacktest", "Archive", "Receipts"), "TextEdit": ("clacktest",),
+                  "System Settings": (), "Cursor": (), "Chess": (), "Calculator": ()}
     hello = await shell.start()
     print("connected; permissions:", hello.permissions.model_dump(), "displays:", len(hello.displays), flush=True)
     if locked():

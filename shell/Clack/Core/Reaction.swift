@@ -63,10 +63,11 @@ public struct ScreenFacts: Equatable, Sendable {
         return !busy && (title != b.title || (pageAddress != b.pageAddress && !pageAddress.isEmpty))
     }
 
-    /// Did a switch change, from its value before and now (nil: could not be read)? "Could not be read" was once kept as "", so whatever
-    /// was read next was a change, and a switch was confirmed 1 ms after the click on a page that takes a second. Calls: nothing.
+    /// Did a switch change, from its value before and now? nil: there is no telling, because one of them could not be read or is empty (a
+    /// switch always has a state). An empty one was once a change, and a switch was confirmed 1 ms after the click on a page that takes a
+    /// second. Calls: nothing.
     public static func toggled(from was: String?, to now: String?) -> Bool? {
-        guard let was, let now else { return nil }
+        guard let was, let now, !was.isEmpty, !now.isEmpty else { return nil }
         return was != now
     }
 }

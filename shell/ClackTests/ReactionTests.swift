@@ -23,6 +23,8 @@ import Testing
     @Test func whatCouldNotBeReadIsNoChange() {
         #expect(ScreenFacts.toggled(from: nil, to: "0") == nil)
         #expect(ScreenFacts.toggled(from: "0", to: nil) == nil)
+        #expect(ScreenFacts.toggled(from: "", to: "0") == nil)
+        #expect(ScreenFacts.toggled(from: "0", to: "") == nil)
         #expect(ScreenFacts.toggled(from: "0", to: "0") == false)
         #expect(ScreenFacts.toggled(from: "0", to: "1") == true)
         var busy = ScreenFacts(pid: 7), there = ScreenFacts(pid: 7)

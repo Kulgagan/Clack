@@ -35,8 +35,10 @@ class RealShell:
         self.hello: P.Hello | None = None
         self.requests = ShellRequests(self.send)
         self.answer, self.asked, self.killed = "once", [], ""
-        self.mine: tuple[str, ...] = ()  # the apps this run may click and type in (part of the name); nothing goes to any other
-        self.front = ""
+        # The apps this run may click and type in, and what the title of the window has to have in it (one of these; nothing: any window).
+        # The owner's own browser has a window called "Inbox" too: the run of 2026-12-24 looked at it.
+        self.mine: dict[str, tuple[str, ...]] = {}
+        self.front, self.title = "", ""
         self.pressed = ""  # the name of what was pressed last: its state is in the log
         self.log: list[dict] = []  # every action and look, short, for the report
         self._ready = asyncio.Event()
@@ -100,13 +102,14 @@ class RealShell:
         if isinstance(msg, P.PermissionRequest):
             self.asked.append(msg.title)
             return P.PermissionResponse(request_id=msg.request_id, decision=self.answer)
-        if isinstance(msg, P.DriveAction) and not any(m.lower() in self.front.lower() for m in self.mine):
-            self.killed = f"{self.front or 'no app'} came to the front, which is not part of the test"
-            return P.DriveResult(request_id=msg.request_id, ok=False, error=self.killed)
+        if isinstance(msg, P.DriveAction) and not self.ours():
+            if not any(m.lower() in self.front.lower() for m in self.mine):
+                self.killed = f"{self.front or 'no app'} came to the front, which is not part of the test"
+            return P.DriveResult(request_id=msg.request_id, ok=False, error=self.killed or "this window is not part of the test")
         t0 = asyncio.get_running_loop().time()
         res = await self.requests.ask(msg, timeout)
         if isinstance(msg, P.ActionRequest) and res.ok:
-            self.front = res.app.name
+            self.front, self.title = res.app.name, res.window_title
         ms = round((asyncio.get_running_loop().time() - t0) * 1000)
         if isinstance(msg, P.ActionRequest):
             self.log.append({"look": msg.kind, "expect": msg.expect, "after": bool(msg.after), "how": res.outcome, "signs": res.signs, "waited_ms": res.waited_ms, "read_ms": res.read_ms, "ms": ms,
@@ -117,6 +120,10 @@ class RealShell:
             what = {"do": msg.op, "args": msg.args} if isinstance(msg, P.DirectRequest) else {"do": msg.action, "label": (msg.label or msg.combo or msg.path or "")[:40]}
             self.log.append({**what, "ok": res.ok, "error": res.error, "ms": ms})
         return res
+
+    def ours(self) -> bool:
+        """Is the window of the last look one of the test's own? Calls: nothing."""
+        return any(m.lower() in self.front.lower() and (not parts or any(p.lower() in self.title.lower() for p in parts)) for m, parts in self.mine.items())
 
     def dump(self) -> str:
         """The log as lines. Calls: nothing."""

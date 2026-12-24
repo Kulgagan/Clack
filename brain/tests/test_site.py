@@ -1,5 +1,6 @@
 """The test website of bench/real_eval.py: what a page does reaches its state, late when asked to."""
 
+import asyncio
 import json
 import sys
 import time
@@ -42,3 +43,25 @@ def test_every_page_answers_and_keeps_its_state():
         assert time.monotonic() - t >= 0.55
     finally:
         site.close()
+
+
+def test_the_bench_only_acts_in_windows_of_its_own():
+    """The owner's own browser had a window called "Inbox" in front, and the bench took it for the test's page. Nothing was clicked, by luck."""
+    from clack_brain import protocol as P
+    from real_shell import RealShell
+
+    shell = RealShell(Path("/nowhere/Clack.app"))
+    shell.mine = {"Google Chrome": ("- Test site",), "Chess": ()}
+    sent = []
+
+    async def app(m):
+        sent.append(m.type)
+        shell.requests.resolve(P.DriveResult(request_id=m.request_id, ok=True))
+
+    shell.requests._send = app
+    press = P.DriveAction(request_id="1", action="press", label="Star")
+    for front, title, ok, over in (("Google Chrome", "Inbox - Test site - Google Chrome", True, False), ("Google Chrome", "Inbox (3) - Mail - Google Chrome", False, False),
+                                   ("Chess", "Game 1", True, False), ("Code", "Inbox - Test site", False, True)):
+        shell.front, shell.title, shell.killed = front, title, ""
+        assert asyncio.run(shell.ask(press)).ok is ok and bool(shell.killed) is over, front
+    assert len(sent) == 2

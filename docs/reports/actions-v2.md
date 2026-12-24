@@ -16,8 +16,8 @@ Part 9 (other models) needs a yes for the downloads.** Would I ship it to strang
 | `act_eval` with lag, three rounds | 98% | 87 of 87 | reached (this suite was tuned on) |
 | Apps nothing was tuned on (`held_out.py --apps`, three rounds) | | **68 of 75 (91%)**, from 17 of 25 before | the honest number for new apps |
 | Direct actions, 200+ phrasings | 99% | own phrasings 282 of 282; another author's, fresh: **80% done directly, 18% left to the screen, 1.7% wrong** | **not reached** |
-| End of speech to a verified direct action | 1.5 s | the brain's part 0.01 s from code, about 0.7 s when the model takes the words apart; the Mac's part was never measured | **open: needs a real Mac** |
-| 40+ short tasks in real apps, three rounds | 95% | `real_eval.py` has 43; not run | **open** |
+| End of speech to a verified direct action | 1.5 s | the brain's part 0.01 s from code, about 0.7 s when the model takes the words apart; the Mac's part 0.0 to 0.6 s, median 0.2 | the parts add up to less; never measured in one piece with a voice |
+| 40+ short tasks in real apps, three rounds | 95% | `real_eval.py` has 43. Played by rules 22 of 22, each once; with the 9B not run | **open** |
 | Long tasks (17 wanted, 18 in the suite) | 16 | 14, 15, 15 and 15 of 18, **without lag** (bug 70) | **not reached**: `hangman` and `sortlist` run out of their 90 s, `lamps` is misread |
 | Median of a long task that is done | 20 s | 19.9 s | reached |
 | Time to the first action | 2 s | 2.0 s of model time (1.0 s before it thought first) | on the line |
@@ -28,7 +28,7 @@ Part 9 (other models) needs a yes for the downloads.** Would I ship it to strang
 
 | Target | Wanted | Measured | |
 |---|---|---|---|
-| Known bugs that can be fixed here | 0 open | 73 found, 72 fixed (71 to be confirmed on a real Mac); one is not fixable here (3, the test tools); recovery time below | |
+| Known bugs that can be fixed here | 0 open | 74 found, 73 fixed; one is not fixable here (3, the test tools); recovery time below | |
 | Soak, 8 hours | no crash, hang, stuck turn | first run (a65b920): no crash, no hang, 1,019 turns, but 12 stuck after a broken connection (bug 61, fixed); second run on the fixed code, 6.4 hours: none of any of them, 21 broken connections; the eight hours on the final code are still to come | **open** |
 | Each failure of part 10 caused on purpose | recovers or explains itself | the table in part 10; not on a real Mac: permissions, sleep, a frozen app | partly |
 | Back after a crash of the brain | 5 s, and told | 1.4 s without, **7.0 s with its models**; told if something was lost | **not reached**: 5.6 s of it is reading 5.6 GB of weights and warming up |
@@ -431,10 +431,16 @@ dictation, next to the answers of the 9B. It is loaded in 0.4 s while you speak,
 Checked: a session with pictures, forks, rollbacks and a long task gives the same words and reads the same number of tokens as before the change; dictation has the same 1.3% wrong words; intent 69 of 69. Not done: the voice in
 16 bits would save 0.16 GB more, but it sounds slightly different (19 dB), which nobody has listened to.
 
-## Second contact with real apps (2026-12-24, 6 minutes, played by rules)
+## On a real Mac (2026-12-24, three runs, played by rules, two displays)
 
-On the screen: 6 of 7 done, in 1.4 to 6.1 s, nothing falsely claimed (star, cart, form, a dialog in the way, a slow page, opening a folder). Not done: `web_switch` (bug 71).
-The 15 direct actions say nothing: they were done (the new folder lay there, selected), but the bench never took the answers in (bug 72). They have to be run again.
+| | Done | Never said "done" when it was not | Time |
+|---|---|---|---|
+| On the screen: star, cart, form, a dialog in the way, a switch on a page that takes 1.2 s, a page that loads for 3 s, a folder | 7 of 7 | 7 of 7 | 1.4 to 5.8 s, median 2.0 |
+| Direct: folders, move, trash, volume, mute, dark mode, windows, quit an app, screenshot | 15 of 15 | 15 of 15 | 0.0 to 0.6 s, median 0.2 |
+
+Not in one go: the first run could not count direct actions (bug 72). The second had 18 of 22; three of the other four were wrong checks (the window was on the second display) or the wrong window (bug 74), one was real (bug 71).
+The third repeated these. The rules see only what the model would be told, so this is what the Mac's side can do; how the 9B does in the same apps is not measured yet.
+The first use of the Finder and of System Events asks for permission, and the action waits for the answer (17.7 s once).
 
 ## What is next
 
@@ -512,9 +518,10 @@ The 15 direct actions say nothing: they were done (the new folder lay there, sel
 | 68 | A sound process stays behind when the brain is gone, with the sound output open (once, for two hours; not once in 150 tries to cause it) | it stopped its stream before it ended, and CoreAudio can lock up in that | it just ends; macOS closes what it had open | `test_it_ends_with_the_brain_even_if_macos_never_lets_go_of_the_sound` | 14b57d6 |
 | 69 | (tests) A start-up test opened the Mac's real speakers and left them open | only the speech tests had the output without a speaker | every test has it (`tests/conftest.py`) | the whole suite with an output that reports who opens it: nobody | 14b57d6 |
 | 70 | (benchmark) `long_eval --lag` ends at Wordle, and in a browser no element had the id it was seen with | Wordle keeps the letters typed in `cur`, where the simulated browser keeps its page | the browser knows its page's ids | `test_every_page_of_the_long_tasks_can_be_looked_at_under_lag` (9 of 26 failed) | 05f7795 |
-| 71 | A switch on a slow page was "confirmed" 1 ms after the click, and pressed again (first real run, `web_switch`) | a value, title or focus that could not be read before the action was kept as "empty", so the next reading was a change. Likely, not proven: it needs another real run | what could not be read is unknown, and no change (`ScreenFacts`) | `whatCouldNotBeReadIsNoChange` | daf86a4 |
+| 71 | A switch on a slow page was "confirmed" 1 ms after the click, and pressed again (first real run, `web_switch`) | a value, title or focus that could not be read before the action was kept as "empty", so the next reading was a change; that alone was not it (second real run). Chrome also gives a switch an empty value for a moment | what could not be read, and a switch without a state, is unknown and no change (`ScreenFacts`). Third real run: confirmed after 1.2 s, one press | `whatCouldNotBeReadIsNoChange` | daf86a4 |
 | 72 | (benchmark) On a real Mac every direct action was done and counted as a timeout | the bench had its own list of answers, without `direct.result` | one list for both (`actions.RESULTS`) | `test_every_answer_to_a_request_is_one_that_is_handed_on` | daf86a4 |
 | 73 | "Your Mac didn't answer in time" while macOS asks whether Clack may control the Finder | the sentence did not say so | it does | read | daf86a4 |
+| 74 | (benchmark) On a real Mac the bench took the owner's own browser window "Inbox" for its page; nothing was clicked | only the app and a word of the title were compared | the title has to be the test's own, before every action; a TextEdit of its own | `test_the_bench_only_acts_in_windows_of_its_own` | REAL |
 | 53 | (tests) `test_cancelling_the_awaiting_task_stops_the_steps` fails on a busy Mac | waited by the clock | waits for the event | 18 runs, six at once | 8dff8ad |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
