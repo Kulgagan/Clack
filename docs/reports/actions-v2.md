@@ -18,7 +18,7 @@ Part 9 (other models) needs a yes for the downloads.** Would I ship it to strang
 | Direct actions, 200+ phrasings | 99% | own phrasings 282 of 282; another author's, fresh: **80% done directly, 18% left to the screen, 1.7% wrong** | **not reached** |
 | End of speech to a verified direct action | 1.5 s | the brain's part 0.01 s from code, about 0.7 s when the model takes the words apart; the Mac's part was never measured | **open: needs a real Mac** |
 | 40+ short tasks in real apps, three rounds | 95% | `real_eval.py` has 43; not run | **open** |
-| Long tasks (17 wanted, 18 in the suite) | 16 | 14, 15, 15 and 15 of 18 | **not reached**: `hangman` and `sortlist` run out of their 90 s, `lamps` is misread |
+| Long tasks (17 wanted, 18 in the suite) | 16 | 14, 15, 15 and 15 of 18, **without lag** (bug 70) | **not reached**: `hangman` and `sortlist` run out of their 90 s, `lamps` is misread |
 | Median of a long task that is done | 20 s | 19.9 s | reached |
 | Time to the first action | 2 s | 2.0 s of model time (1.0 s before it thought first) | on the line |
 | Says "done" when it is not | 0 | 0 of 87, 0 of 72 long, 3 of 75 on new apps, 1 of 52 practice jobs | **not reached on new apps** |
@@ -28,7 +28,7 @@ Part 9 (other models) needs a yes for the downloads.** Would I ship it to strang
 
 | Target | Wanted | Measured | |
 |---|---|---|---|
-| Known bugs that can be fixed here | 0 open | 67 found, 66 fixed; one is not fixable here (3, the test tools); recovery time below | |
+| Known bugs that can be fixed here | 0 open | 70 found, 69 fixed; one is not fixable here (3, the test tools); recovery time below | |
 | Soak, 8 hours | no crash, hang, stuck turn | first run (a65b920): no crash, no hang, 1,019 turns, but 12 stuck after a broken connection (bug 61, fixed); second run on the fixed code, 6.4 hours: none of any of them, 21 broken connections; the eight hours on the final code are still to come | **open** |
 | Each failure of part 10 caused on purpose | recovers or explains itself | the table in part 10; not on a real Mac: permissions, sleep, a frozen app | partly |
 | Back after a crash of the brain | 5 s, and told | 1.4 s without, **7.0 s with its models**; told if something was lost | **not reached**: 5.6 s of it is reading 5.6 GB of weights and warming up |
@@ -504,6 +504,9 @@ Checked: a session with pictures, forks, rollbacks and a long task gives the sam
 | 65 | "Something went wrong" after a short line that was shown and said | its sound was waited for without catching the timeout, unlike the three other places | as there | `test_a_line_whose_sound_never_ends_is_no_error` | cde8365 |
 | 66 | The brain takes 11.3 GB after an hour of use, 12.2 at most | three things kept twice, see "Memory" | see "Memory" | `test_engine_memory.py` | 65dc751 |
 | 67 | 9.8 GB at most in the second soak | the dictation model stayed for two minutes after each dictation, next to the 9B's answers | it leaves when a question begins | `test_the_dictation_model_leaves_when_a_question_begins_but_never_while_it_works` | b2cafc6 |
+| 68 | A sound process stays behind when the brain is gone, with the sound output open (once, for two hours; not once in 150 tries to cause it) | it stopped its stream before it ended, and CoreAudio can lock up in that | it just ends; macOS closes what it had open | `test_it_ends_with_the_brain_even_if_macos_never_lets_go_of_the_sound` | 14b57d6 |
+| 69 | (tests) A start-up test opened the Mac's real speakers and left them open | only the speech tests had the output without a speaker | every test has it (`tests/conftest.py`) | the whole suite with an output that reports who opens it: nobody | 14b57d6 |
+| 70 | (benchmark) `long_eval --lag` ends at Wordle, and in a browser no element had the id it was seen with | Wordle keeps the letters typed in `cur`, where the simulated browser keeps its page | the browser knows its page's ids | `test_every_page_of_the_long_tasks_can_be_looked_at_under_lag` (9 of 26 failed) | 05f7795 |
 | 53 | (tests) `test_cancelling_the_awaiting_task_stops_the_steps` fails on a busy Mac | waited by the clock | waits for the event | 18 runs, six at once | 8dff8ad |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |

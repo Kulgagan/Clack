@@ -243,7 +243,7 @@ Every hotkey can be rebound in Home > Settings.
 | **Python 3.12, FastAPI, uv** | The brain, its local WebSocket server, and its packaging |
 | **MLX, mlx-lm, mlx-vlm, parakeet-mlx, mlx-audio** | Every model, on the Apple GPU |
 | **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
-| **pytest, Swift Testing, `bench/`** | 1,362 Python tests, 81 Swift tests and 32 benchmark scripts |
+| **pytest, Swift Testing, `bench/`** | 1,389 Python tests, 81 Swift tests and 32 benchmark scripts |
 | **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
 | **GitHub Actions** | Builds and publishes the app for every version tag, for the install command to fetch |
 
