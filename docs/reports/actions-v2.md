@@ -494,7 +494,7 @@ Checked: a session with pictures, forks, rollbacks and a long task gives the sam
 | 63 | The Mac sleeps during the first start: Clack says it is ready while its models still load | sleep set "idle" without asking | only once the models are ready | `test_sleep_while_the_models_load_does_not_say_ready` | cde8365 |
 | 64 | A second connection replaces the first, and what the first asked for waits for its timeout while the old reply goes on | only the connection in charge cleaned up, and it no longer was | the new one does it | `test_a_second_connection_ends_what_the_first_was_waiting_for` | cde8365 |
 | 65 | "Something went wrong" after a short line that was shown and said | its sound was waited for without catching the timeout, unlike the three other places | as there | `test_a_line_whose_sound_never_ends_is_no_error` | cde8365 |
-| 66 | The brain takes 11.3 GB after an hour of use, 12.2 at most | three things kept twice, see "Memory" | see "Memory" | `test_engine_memory.py` | MEMCOMMIT |
+| 66 | The brain takes 11.3 GB after an hour of use, 12.2 at most | three things kept twice, see "Memory" | see "Memory" | `test_engine_memory.py` | 65dc751 |
 | 53 | (tests) `test_cancelling_the_awaiting_task_stops_the_steps` fails on a busy Mac | waited by the clock | waits for the event | 18 runs, six at once | 8dff8ad |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |
