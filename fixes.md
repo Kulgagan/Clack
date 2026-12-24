@@ -1195,7 +1195,7 @@ screenshot read.
 
 ## 22. Quick actions: open an app, read the calendar or reminders, inside the answer
 
-*2026-12-16. The protocol, shell and fixtures were committed in `e5658c5`; the brain side, tests, benchmarks
+*2026-12-16. The protocol, shell and fixtures were committed in `df801a3`; the brain side, tests, benchmarks
 and docs are not committed yet.*
 
 **What was asked.** Can Clack do things on the Mac, still fully locally, and fast enough to use? For
@@ -1275,7 +1275,7 @@ from the Mac (EventKit), and pointing on the opened app uses the text on screen.
   - Brain: `brain/clack_brain/{turn.py,server.py,settings.py}`, `parse/tags.py`, `agents/tools/builtin.py`,
     `home/home.html`.
   - Bench and docs: `bench/fake_shell.py` (`--actions`), `README.md`.
-- In `e5658c5`: `protocol.py`, `protocol/gen_fixtures.py` and the two fixtures,
+- In `df801a3`: `protocol.py`, `protocol/gen_fixtures.py` and the two fixtures,
   `shell/Clack/Control/QuickActions.swift`, `Core/AppMatch.swift`, `Core/Messages.swift`,
   `App/TurnController.swift`, `Info.plist`, `Package.swift`, `ClackTests/CoreTests.swift`.
   `QuickActions.swift` changed again since then (bundle ids).
@@ -1619,7 +1619,7 @@ screenshot each) showed 19.3 GB. 7.8 GB of that was memory MLX had freed and kep
 
 ## 29. What Clack sees is true: it waits for the reaction, not for the first quiet moment
 
-*2026-12-22, branch `actions-v2`, commits 83525df to 2b55e63. The whole record with every number: `docs/reports/actions-v2.md`.*
+*2026-12-22, branch `actions-v2`, commits c463571 to f66ee83. The whole record with every number: `docs/reports/actions-v2.md`.*
 
 **What happened.** After a click Clack looked again as soon as the screen held still. An app that needs 150 ms or more to react was still showing the old screen then, so
 the model was told "nothing changed", clicked again, and undid its own work. No test could see it: the simulated apps answered at once.
@@ -1640,7 +1640,7 @@ finished 7 of 25 tasks, with 600 ms one.
 
 ## 30. Everyday commands are done, not clicked
 
-*2026-12-22, commits f773cb4, 58e6822, 0950371*
+*2026-12-22, commits e680d38, 67675fd, 1119575*
 
 Reminders, events, notes, files, volume, dark mode, Wi-Fi, music, timers, screenshots, windows, tabs, quitting apps and e-mail drafts go straight to macOS, are read back, and can be undone.
 Code takes the words apart (`direct.py`, `when.py`); the 9B copies fields or picks from fixed answers when it cannot, and code checks both.
@@ -1651,7 +1651,7 @@ And the other way round: 146 phrases that only sound like commands. The wider ne
 
 ## 31. The loop acts first, writes only what exists, and reads ahead
 
-*2026-12-22, commits 9d32210, 073414e*
+*2026-12-22, commits 263402d, 769b33c*
 
 - **From text at once.** A picture and a plan (9 s) only for games and drawings, or when two actions in a row did nothing. Several fields and boxes in one reply.
 - **"Done" is checked in code**: "deleted" needs a step that deleted, every part of the goal needs a trace, a text that is only typed is not "added". Faster replies had made false claims
@@ -1664,7 +1664,7 @@ And the other way round: 146 phrases that only sound like commands. The wider ne
 
 ## 32. Things that go wrong around Clack
 
-*2026-12-22, commits 9b79b27 to e3c17d6. Each was caused on purpose; the table is in `docs/reports/actions-v2.md`, part 10.*
+*2026-12-22, commits a7cd4b1 to 355a9f6. Each was caused on purpose; the table is in `docs/reports/actions-v2.md`, part 10.*
 
 - **Files.** One damaged byte in the settings or the memory kept Clack from ever starting again (10 of 14 kinds of damage). They are read tolerantly now, written in one step, and what nobody can read is kept as `.damaged`.
   Checked on a disk that is really full: it says so, stays up, and starts again.
@@ -1683,7 +1683,7 @@ failed. What one side really sends now lies in a file that the other is tested a
 
 ## 33. What the tuned suites hid
 
-*2026-12-23, commits 8dff8ad to the end of the branch. Numbers in `docs/reports/actions-v2.md`.*
+*2026-12-23, commits a63fdc8 to the end of the branch. Numbers in `docs/reports/actions-v2.md`.*
 
 The suites said 87 of 87. Twenty-five apps that nothing had been tuned on said 17 of 25. Those failures stay sealed; 52 new practice jobs (`bench/practice.py`) were written to find the reasons, and most of them were not the model:
 
@@ -1707,7 +1707,7 @@ The held-out apps, measured again after each of the two practice sets: 64 of 75,
 
 ## 35. What eight hours of use showed
 
-*2026-12-24, commits cde8365 to the end of the branch. `bench/soak.py`; numbers in `docs/reports/actions-v2.md`, "Memory".*
+*2026-12-24, commits 23e4860 to the end of the branch. `bench/soak.py`; numbers in `docs/reports/actions-v2.md`, "Memory".*
 
 Every short test was green. Eight hours of a restless user were not:
 
