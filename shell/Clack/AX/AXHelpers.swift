@@ -18,9 +18,27 @@ enum AX {
         return err == .success ? v : nil
     }
 
+    /// Raw attribute value and why there is none: `.cannotComplete` is an app that did not answer in time, which is not the
+    /// same as having nothing to say. Calls: AXUIElementCopyAttributeValue. Needs: nothing.
+    static func ask(_ el: AXUIElement, _ name: String) -> (CFTypeRef?, AXError) {
+        var v: CFTypeRef?
+        let err = AXUIElementCopyAttributeValue(el, name as CFString, &v)
+        return (err == .success ? v : nil, err)
+    }
+
     /// Attribute as a string (numbers and attributed strings converted). Calls: attr. Needs: nothing.
     static func string(_ el: AXUIElement, _ name: String) -> String {
-        guard let v = attr(el, name) else { return "" }
+        text(attr(el, name))
+    }
+
+    /// The value of a control: "" when it has none, nil when it could not be read (and why). Calls: ask, text. Needs: nothing.
+    static func value(_ el: AXUIElement) -> (String?, AXError) {
+        let (v, e) = ask(el, kAXValueAttribute as String)
+        return ([.success, .noValue, .attributeUnsupported].contains(e) ? text(v) : nil, e)
+    }
+
+    /// Strings, numbers and attributed strings as text, "" for anything else. Calls: nothing. Needs: nothing.
+    private static func text(_ v: CFTypeRef?) -> String {
         if let s = v as? String { return s }
         if let n = v as? NSNumber { return n.stringValue }
         if let a = v as? NSAttributedString { return a.string }

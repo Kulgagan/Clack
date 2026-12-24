@@ -97,12 +97,22 @@ public struct AXElementInfo: Codable, Equatable, Sendable {
     public var help: String
     public var frame: [Double]
     public var enabled: Bool
+    /// A name for a control that has none (Core/ScreenParts.swift), the part of the window it is in (1 is the first of
+    /// ActionResult.areas) and the row it belongs to; nil when there is none.
+    public var hint: String?; public var area: Int?; public var row: Int?
     /// Calls: nothing. Needs: nothing.
     public init(id: Int, role: String, subrole: String = "", title: String = "", description: String = "",
                 value: String = "", help: String = "", frame: [Double], enabled: Bool = true) {
         self.id = id; self.role = role; self.subrole = subrole; self.title = title; self.description = description
         self.value = value; self.help = help; self.frame = frame; self.enabled = enabled
     }
+}
+
+/// A part of the front window (dialog, menu, popover, main, sidebar, toolbar, footer). Sent inside action.result.
+public struct ScreenArea: Codable, Equatable, Sendable {
+    public var kind: String; public var name: String; public var frame: [Double]
+    /// Calls: nothing. Needs: nothing.
+    public init(kind: String, name: String = "", frame: [Double]) { self.kind = kind; self.name = name; self.frame = frame }
 }
 
 /// Shared: a drawing shape in overlay.draw (an arrow to x, y; a circle, highlight or underline of x1, y1, x2, y2).
@@ -281,6 +291,31 @@ public struct DriveResult: ShellMessage, Codable { public static let type = "dri
     public init(requestId: String, ok: Bool, method: String, error: String? = nil) { self.requestId = requestId; self.ok = ok; self.method = method; self.error = error }
 }
 
+/// Shell -> brain: something happened to the Mac (sleep, wake, away, back, audio_output, memory_low). From App/SystemWatcher.swift.
+public struct SystemEvent: ShellMessage, Codable, Sendable { public static let type = "system.event"
+    public var kind: String
+    /// Calls: nothing. Needs: nothing.
+    public init(kind: String) { self.kind = kind }
+}
+
+/// How to take a direct action back: another direct.request. Sent inside direct.result.
+public struct DirectUndo: Codable, Equatable, Sendable {
+    public var op: String; public var args: [String: JSONValue]
+    /// Calls: nothing. Needs: nothing.
+    public init(_ op: String, _ args: [String: JSONValue]) { self.op = op; self.args = args }
+}
+
+/// Shell -> brain: the outcome of a direct.request. `data` is what was read back afterwards, never what was asked for.
+public struct DirectResult: ShellMessage, Codable, Sendable { public static let type = "direct.result"
+    public var requestId: String; public var ok: Bool; public var error: String?
+    public var data: [String: JSONValue]; public var choices: [String]; public var undo: DirectUndo?
+    enum CodingKeys: String, CodingKey { case requestId = "request_id", ok, error, data, choices, undo }
+    /// Calls: nothing. Needs: nothing.
+    public init(requestId: String, ok: Bool, error: String? = nil, data: [String: JSONValue] = [:], choices: [String] = [], undo: DirectUndo? = nil) {
+        self.requestId = requestId; self.ok = ok; self.error = error; self.data = data; self.choices = choices; self.undo = undo
+    }
+}
+
 /// Shell -> brain: the user took over (Esc, mouse moved, talk chord).
 public struct DriveKilled: ShellMessage, Codable { public static let type = "drive.killed"
     public var reason: String
@@ -358,9 +393,16 @@ public struct ActionResult: ShellMessage, Codable, Sendable { public static let 
     public var moved: [[Double]]?
     /// Named things further down the window, out of sight ("AXButton Send"): reached by scrolling.
     public var below: [String]?
+    /// How the action asked about (ActionRequest.after) went (Core/Reaction.swift), how long that took, and what reacted.
+    public var outcome: ReactionOutcome?; public var waitedMs: Int?; public var signs: [String]?
+    /// Why `elements` is not all there is ("count", "time", "depth", "no answer"); nil when it is.
+    public var cut: String?
+    /// The parts of the window (AXElementInfo.area).
+    public var areas: [ScreenArea]?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", ok, items, app, windowTitle = "window_title", elements, screenText = "screen_text", error
         case windowFrame = "window_frame", menus, focused, readMs = "read_ms", displayId = "display_id", image, imageFrame = "image_frame", moved, below
+        case outcome, waitedMs = "waited_ms", signs, cut, areas
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, ok: Bool = true, items: [DataItem] = [], app: FrontApp = FrontApp(), windowTitle: String = "",
@@ -384,7 +426,7 @@ public let shellMessageTypes: [String: Decodable.Type] = [
     DictationEditObserved.type: DictationEditObserved.self, InsertResult.type: InsertResult.self,
     SettingsChanged.type: SettingsChanged.self, PermissionResponse.type: PermissionResponse.self,
     DriveResult.type: DriveResult.self, DriveKilled.type: DriveKilled.self,
-    ActionResult.type: ActionResult.self,
+    ActionResult.type: ActionResult.self, DirectResult.type: DirectResult.self, SystemEvent.type: SystemEvent.self,
 ]
 
 // MARK: - Brain -> Shell
@@ -483,8 +525,11 @@ public struct DriveAction: Codable, Sendable { public var requestId: String; pub
     public var toX: Double?; public var toY: Double?; public var toAxId: Int?; public var toRole: String?; public var toLabel: String?
     public var text: String?; public var combo: String?; public var path: String?
     public var dx: Double?; public var dy: Double?; public var pid: Int32?
+    /// The target's state as the brain saw it ("on", "off"): another one by now means nothing is done ("changed"),
+    /// unless `force` (the brain has looked again).
+    public var was: String?; public var force: Bool?
     enum CodingKeys: String, CodingKey { case requestId = "request_id", action, displayId = "display_id", x, y, axId = "ax_id", role, label
-        case toX = "to_x", toY = "to_y", toAxId = "to_ax_id", toRole = "to_role", toLabel = "to_label", text, combo, path, dx, dy, pid }
+        case toX = "to_x", toY = "to_y", toAxId = "to_ax_id", toRole = "to_role", toLabel = "to_label", text, combo, path, dx, dy, pid, was, force }
 }
 /// Brain -> shell: a quick action inside a talk turn (brain/clack_brain/actions.py): open an app or website,
 /// read the calendar or reminders (Control/QuickActions.swift), or read the front window's controls for a reply
@@ -495,9 +540,13 @@ public struct ActionRequest: Codable, Sendable {
     public var displayId: UInt32?; public var withText: Bool?
     /// open: the browser to open a website in. Looks at the screen: wait this long for it to settle; menus too.
     public var withApp: String?; public var settleMs: Int?; public var withMenus: Bool?; public var withImage: Bool?
+    /// The drive.action whose effect to wait for, and what that should be: toggled, chosen, focused, text (expectText in
+    /// the focused field), menu, page. See brain/clack_brain/protocol.py.
+    public var after: String?; public var expect: String?; public var expectText: String?
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id", kind, target, start, end, view, day, displayId = "display_id", withText = "with_text"
         case withApp = "with_app", settleMs = "settle_ms", withMenus = "with_menus", withImage = "with_image"
+        case after, expect, expectText = "expect_text"
     }
     /// Calls: nothing. Needs: nothing.
     public init(requestId: String, kind: String, target: String? = nil, start: String? = nil, end: String? = nil,
@@ -505,6 +554,11 @@ public struct ActionRequest: Codable, Sendable {
         self.requestId = requestId; self.kind = kind; self.target = target; self.start = start; self.end = end
         self.view = view; self.day = day; self.displayId = displayId; self.withText = withText
     }
+}
+/// Brain -> shell: one everyday thing macOS can do itself (brain/clack_brain/direct.py, Control/DirectActions.swift). dry: only find
+/// what it is about. Answered with direct.result.
+public struct DirectRequest: Codable, Sendable { public var requestId: String; public var op: String; public var args: [String: JSONValue]; public var dry: Bool?
+    enum CodingKeys: String, CodingKey { case requestId = "request_id", op, args, dry }
 }
 /// Brain -> shell: drive mode on/off (arms the kill switch).
 public struct DriveSessionMsg: Codable, Sendable { public var active: Bool; public var jobId: String?
@@ -558,6 +612,7 @@ public enum BrainMessage: Sendable {
     case permissionRequest(PermissionRequest), permissionDismiss(RequestRef)
     case driveAction(DriveAction), driveSession(DriveSessionMsg), homeURL(HomeURL), speak(SpeakMsg)
     case settingsUpdate(SettingsUpdate), modelsProgress(ModelsProgress), actionRequest(ActionRequest)
+    case directRequest(DirectRequest)
     case unknown(String)
 
     /// Wire types the shell understands. Calls: nothing. Needs: nothing.
@@ -565,8 +620,8 @@ public enum BrainMessage: Sendable {
         "hello.ack", "status", "stt.partial", "stt.final", "assistant.sentence", "speech.sentence_start", "speech.done",
         "overlay.point", "overlay.draw", "overlay.clear", "card.show", "scene.show", "scene.focus", "diagram.show",
         "diagram.focus", "insert.text", "error",
-        "permission.request", "permission.dismiss", "drive.action", "drive.session", 
-        "home.url", "speak", "settings.update", "models.progress", "action.request",
+        "permission.request", "permission.dismiss", "drive.action", "drive.session",
+        "home.url", "speak", "settings.update", "models.progress", "action.request", "direct.request",
     ]
 
     /// Decode a JSON frame by its `type` field into the matching case.
@@ -605,6 +660,7 @@ public enum BrainMessage: Sendable {
         case "settings.update": return .settingsUpdate(try dec(SettingsUpdate.self))
         case "models.progress": return .modelsProgress(try dec(ModelsProgress.self))
         case "action.request": return .actionRequest(try dec(ActionRequest.self))
+        case "direct.request": return .directRequest(try dec(DirectRequest.self))
         default: return .unknown(t)
         }
     }

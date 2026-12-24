@@ -1,0 +1,3169 @@
+[
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Alert that I need to feed the cat at 7 pm now please.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Could you send me a reminder for 7 pm about the cat? Feed the cat.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Do a quick reminder about feeding the cat for 7 pm.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Hey, could you please remind me to feed the cat at 7 pm?",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Hey, wanna remind me to feed the cat at 7 pm? Thanks.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "I'd love it if you could remind me to feed the cat at 7 pm.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Please set a notification to feed the cat at 7 pm for me.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Remind me to take care of the cat at 7 pm when you can.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Set a reminder for 7 pm for feeding the cat.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to feed the cat at 7 pm",
+"said": "Uh just go ahead and remind me to feed the cat at 7 pm please.",
+"want": {
+"op": "reminder.add",
+"title": "feed the cat",
+"due": "2027-05-11T19:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Could you set a reminder for me to dial Aunt May tomorrow at 10 am?",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Give me a reminder to call Aunt May tomorrow at 10 am",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Hey, just a reminder: call Aunt May tomorrow at 10 am",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Just remind me to speak with Aunt May tomorrow at 10 am please",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Please remind me to call Aunt May tomorrow at 10 am",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Remind me now that I need to contact Aunt May tomorrow at 10 am",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Remind me to give Aunt May a call tomorrow at ten in the morning",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Remind me to make that call to Aunt May tomorrow at 10 am",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Remind me to reach out to Aunt May tomorrow at 10 am",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me to call Aunt May tomorrow at 10 am",
+"said": "Set a notification for me to phone Aunt May tomorrow at 10 am",
+"want": {
+"op": "reminder.add",
+"title": "call Aunt May",
+"due": "2027-05-12T10:00"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "could you please remind me in 30 minutes that I need to move the laundry?",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "go ahead and remind me in 30 minutes about moving the laundry",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "hello helper, can you set a notification for me in 30 minutes to move the laundry",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "hey just set a reminder for me in 30 minutes to move the laundry over here",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "just put a reminder in 30 minutes for me to move the laundry",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "like can you remind me in 30 minutes to go move the laundry?",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "please remind me in 30 minutes to move the laundry",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "set a reminder for me in 30 minutes regarding moving the laundry",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "um remind me to move the laundry in 30 minutes please",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me in 30 minutes to move the laundry",
+"said": "would you mind reminding me in 30 minutes to move the laundry around?",
+"want": {
+"op": "reminder.add",
+"title": "move the laundry",
+"due": "2027-05-11T13:35"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Alert me on Friday about submitting the report.",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Can you jot down a reminder for me to submit the report on Friday?",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Could you please remind me on Friday to submit the report?",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Go ahead and remind me to submit the report on Friday.",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Hey, set a reminder for me on Friday to submit the report.",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Just make a note to submit the report on Friday.",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Okay, set that up so I get reminded on Friday to submit the report.",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Please send me a notification on Friday regarding the report submission.",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Remind me about Friday to ensure the report gets submitted.",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "remind me on Friday to submit the report",
+"said": "Uh, remind me later this Friday to submit the report.",
+"want": {
+"op": "reminder.add",
+"title": "submit the report",
+"due": "2027-05-14"
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Add that buy stamps item to my reminders would you mind",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Assistant could you add a reminder for buy stamps",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Can you add the reminder for buying stamps?",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Could you check my reminders and add buy stamps please",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Go ahead and add buy stamps to my reminders for me",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Hey assistant please add buy stamps to my reminders",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Hey do me a favor and add buy stamps to my reminders",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "I need you to add buy stamps right to my reminders",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Just add buy stamps to my list of reminders now",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "add buy stamps to my reminders",
+"said": "Please help me add buy stamps to my reminders",
+"want": {
+"op": "reminder.add",
+"title": "buy stamps",
+"due": ""
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "I'd like to move my reminder about the report to Monday at 9 am please",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "assist me with moving my reminder about the report to Monday at 9 am",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "can you take my reminder about the report and set it for Monday at 9 am?",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "could you move my reminder about the report to Monday at 9 am?",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "just move my reminder about the report to Monday at 9 am for me",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "please reposition my reminder about the report to Monday at 9 am",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "shift my reminder about the report over to Monday at 9 am for me",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "take care of moving my reminder about the report to Monday at 9 am",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "move my reminder about the report to Monday at 9 am",
+"said": "taking my reminder about the report and moving it to Monday at 9 am now",
+"want": {
+"op": "reminder.move",
+"title": "report",
+"due": "2027-05-17T09:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Could you just pop a dentist appointment into my calendar on Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Go ahead and add a dentist appointment to my calendar on Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Hey add that dentist appointment to my calendar on Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Hey could you please add a dentist appointment to my calendar on Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Just put a dentist appointment on my calendar for Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Kindly add a dentist appointment into my calendar on Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Please schedule a dentist appointment in my calendar on Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Uh, can you schedule a dentist appointment on my calendar this Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "add a dentist appointment to my calendar on Thursday at 2 pm",
+"said": "Um make sure to add a dentist appointment to my calendar on Thursday at 2 pm",
+"want": {
+"op": "event.add",
+"title": "dentist appointment",
+"start": "2027-05-13T14:00"
+}
+},
+{
+"seed": "put lunch with Maya on my calendar tomorrow at noon",
+"said": "add lunch with Maya on my calendar tomorrow at noon when you get a chance",
+"want": {
+"op": "event.add",
+"title": "lunch with Maya",
+"start": "2027-05-12T12:00"
+}
+},
+{
+"seed": "put lunch with Maya on my calendar tomorrow at noon",
+"said": "add lunch with Maya to my calendar for tomorrow at noon thanks",
+"want": {
+"op": "event.add",
+"title": "lunch with Maya",
+"start": "2027-05-12T12:00"
+}
+},
+{
+"seed": "put lunch with Maya on my calendar tomorrow at noon",
+"said": "could you put lunch with Maya on my calendar tomorrow at noon",
+"want": {
+"op": "event.add",
+"title": "lunch with Maya",
+"start": "2027-05-12T12:00"
+}
+},
+{
+"seed": "put lunch with Maya on my calendar tomorrow at noon",
+"said": "put lunch with Maya on my calendar tomorrow at noon babe",
+"want": {
+"op": "event.add",
+"title": "lunch with Maya",
+"start": "2027-05-12T12:00"
+}
+},
+{
+"seed": "put lunch with Maya on my calendar tomorrow at noon",
+"said": "put lunch with Maya on my calendar tomorrow at noon if you don't mind",
+"want": {
+"op": "event.add",
+"title": "lunch with Maya",
+"start": "2027-05-12T12:00"
+}
+},
+{
+"seed": "put lunch with Maya on my calendar tomorrow at noon",
+"said": "schedule lunch with Maya on my calendar for tomorrow at noon please",
+"want": {
+"op": "event.add",
+"title": "lunch with Maya",
+"start": "2027-05-12T12:00"
+}
+},
+{
+"seed": "put lunch with Maya on my calendar tomorrow at noon",
+"said": "schedule me in for lunch with Maya on tomorrow at noon",
+"want": {
+"op": "event.add",
+"title": "lunch with Maya",
+"start": "2027-05-12T12:00"
+}
+},
+{
+"seed": "put lunch with Maya on my calendar tomorrow at noon",
+"said": "sorry to bother you but can you put lunch with Maya on my calendar tomorrow at noon",
+"want": {
+"op": "event.add",
+"title": "lunch with Maya",
+"start": "2027-05-12T12:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Could you move the dentist appointment over to Friday at 4 pm?",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Go ahead and move the dentist appointment to Friday at 4 pm",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Hey, can we shift that dentist appointment to Friday at 4 pm?",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "I'd like to change the dentist appointment to Friday at 4 pm if possible",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Just update the dentist appointment for Friday at 4 pm please",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Move my dentist appointment to this Friday at 4 PM",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Please reschedule the dentist appointment to Friday at 4 pm",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Take the dentist appointment and move it to Friday at 4 pm",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Transfer the dentist appointment to Friday at 4 pm please",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "move the dentist appointment to Friday at 4 pm",
+"said": "Uh, move the dentist appointment to Friday at 4 pm now",
+"want": {
+"op": "event.move",
+"title": "dentist appointment",
+"start": "2027-05-14T16:00"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "Alright assist me in making a note that indicates the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "Hey okay can you write down a note stating the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "Hey there, could you maybe add a note that the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "Hi Siri could you jot down a note that the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "I was wondering if you could create a note that says the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "could you go ahead and make a note that reads the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "could you please create a note with the text that the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "create a note telling me the spare key is under the pot would be great",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "hey Siri make a note that says the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "make a note that says the spare key is under the pot",
+"said": "uh hmmm can we make a note here saying the spare key is under the pot",
+"want": {
+"op": "note.add",
+"text": "the spare key is under the pot"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "can you rename budget.xlsx to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "could you rename budget.xlsx to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "go ahead and rename budget.xlsx to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "go on and change budget.xlsx to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "here rename budget.xlsx as family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "just rename budget.xlsx to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "please rename the file budget.xlsx to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "take a shot at renaming budget.xlsx to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "whoops i need budget.xlsx renamed to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "rename budget.xlsx to family budget",
+"said": "would you mind renaming budget.xlsx to family budget",
+"want": {
+"op": "file.rename",
+"what": "budget.xlsx",
+"to": "family budget"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Can you move the contract.pdf file to the destination my documents folder?",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Execute a move command to place contract.pdf inside the my documents folder",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Hey could you please move the file contract.pdf into the my documents folder?",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Just move contract.pdf over to the my documents folder for me please",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Let's move contract.pdf to my documents folder before we wrap up",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Move that contract.pdf document into the folder called my documents",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Put contract.pdf in my documents folder when you have a second",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Transferred contract.pdf to my documents folder is what I need right now",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "move contract.pdf to my documents folder",
+"said": "Who can move contract.pdf into the my documents folder for me right this second?",
+"want": {
+"op": "file.move",
+"what": "contract.pdf",
+"to": "Documents"
+}
+},
+{
+"seed": "copy photo.jpg to the desktop",
+"said": "copy photo.jpg and place it on the desktop thanks",
+"want": {
+"op": "file.copy",
+"what": "photo.jpg",
+"to": "Desktop"
+}
+},
+{
+"seed": "copy photo.jpg to the desktop",
+"said": "copy photo.jpg located at root to the desktop",
+"want": {
+"op": "file.copy",
+"what": "photo.jpg",
+"to": "Desktop"
+}
+},
+{
+"seed": "copy photo.jpg to the desktop",
+"said": "copy that photo.jpg file over to the desktop please",
+"want": {
+"op": "file.copy",
+"what": "photo.jpg",
+"to": "Desktop"
+}
+},
+{
+"seed": "copy photo.jpg to the desktop",
+"said": "copy the file named photo.jpg into the desktop directory",
+"want": {
+"op": "file.copy",
+"what": "photo.jpg",
+"to": "Desktop"
+}
+},
+{
+"seed": "copy photo.jpg to the desktop",
+"said": "could you copy photo.jpg to the desktop",
+"want": {
+"op": "file.copy",
+"what": "photo.jpg",
+"to": "Desktop"
+}
+},
+{
+"seed": "copy photo.jpg to the desktop",
+"said": "just copy photo.jpg to the desktop right now",
+"want": {
+"op": "file.copy",
+"what": "photo.jpg",
+"to": "Desktop"
+}
+},
+{
+"seed": "copy photo.jpg to the desktop",
+"said": "uh could someone help me copy photo.jpg to the desktop?",
+"want": {
+"op": "file.copy",
+"what": "photo.jpg",
+"to": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Can you go ahead and create a new folder on the desktop called Holiday",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Could you whip up a new folder on my desktop called Holiday",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Hey, get me a fresh folder on the desktop with the name Holiday",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Hey, please create a brand new folder on my desktop named Holiday",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Hey, pop a new folder onto my desktop and label it Holiday",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Hi there, please create a new folder on my desktop and name it Holiday",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Make sure to add a new folder on my desktop and name it Holiday",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Would you mind making a new folder on my desktop that we'll call Holiday?",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "make a new folder on my desktop called Holiday",
+"said": "Yo, make a new folder on my desktop and name it Holiday",
+"want": {
+"op": "file.folder",
+"name": "Holiday",
+"folder": "Desktop"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "delete old-notes.txt and put it in the trash",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "go ahead and trashed move old-notes.txt to the bin",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "hey could you move old-notes.txt to the trash",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "just move that old-notes.txt file over to the trash now",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "move the file old-notes.txt into the trash please",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "oh can someone move old-notes.txt into the trash?",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "sheesh just move old-notes.txt to the trash already",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "take old-notes.txt and move it to the trash would you?",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "throw away old-notes.txt for me",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "move old-notes.txt to the trash",
+"said": "would you mind tossing old-notes.txt into the trash?",
+"want": {
+"op": "file.trash",
+"what": "old-notes.txt"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Can you search for the file called insurance.pdf?",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Do you have a moment to find the file called insurance.pdf?",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Find me the file called insurance.pdf",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Go ahead and find the file called insurance.pdf",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Hey could you find the file called insurance.pdf",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Just find the file called insurance.pdf for me thanks",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Locate the file called insurance.pdf please",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Please go on and find the file called insurance.pdf",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Um could you maybe find the file called insurance.pdf",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "find the file called insurance.pdf",
+"said": "Whoa sorry just find the file called insurance.pdf",
+"want": {
+"op": "file.find",
+"what": "insurance.pdf"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Can you open the most recent file in my downloads?",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Do a favor and open the most recent file in my downloads",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Go ahead and open the most recent file in my downloads",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Hey, could you open the most recent file in my downloads please?",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Just open the most recent file in my downloads",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Open the most recent file in my downloads, would you?",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Please open the most recent file in my downloads",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Pop open the most recent file in my downloads",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "Uh, open the most recent file in my downloads",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open the most recent file in my downloads",
+"said": "What's up, open the most recent file in my downloads?",
+"want": {
+"op": "file.open",
+"what": "latest",
+"folder": "Downloads"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "could you open taxes.pdf",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "go ahead and open taxes.pdf",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "hey please just open taxes.pdf for me",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "just open taxes.pdf when you can",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "open that document named taxes.pdf",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "please open the file taxes.pdf",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "sir would you mind opening taxes.pdf",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "uh could we maybe get taxes.pdf open now",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "open taxes.pdf",
+"said": "whoa hold on someone open taxes.pdf",
+"want": {
+"op": "file.open",
+"what": "taxes.pdf"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Bump the volume up.",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Can you crank up the volume?",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Execute a command to turn the volume up.",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Help increase the volume up please.",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Hey, could you please turn the volume up?",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Hi there, do a volume up adjustment.",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Just turn the volume up.",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Pick the volume level up.",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Raise the volume up.",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume up",
+"said": "Turn the volume up for me thanks.",
+"want": {
+"op": "volume",
+"by": "+"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "Alrighty turn the volume down there.",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "Could you please turn the volume down?",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "D'you mind turning the volume down?",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "Hey, can you turn the volume down?",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "I need to turn the volume down actually.",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "Just turn the volume down now.",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "Mind turning the volume down for me?",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "Okay so turn the volume down.",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "Turn the volume down.",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "turn the volume down",
+"said": "Um, turn the volume down please.",
+"want": {
+"op": "volume",
+"by": "-"
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Alright go ahead and change the volume to 35 percent now",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Can you whip the volume over to 35 percent for me",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Could you possibly set the audio volume to 35 percent",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Hey could you set the volume to 35 percent",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Hey there let's set the volume right to 35 percent",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Just make sure the volume is set to 35 percent please",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Please adjust my volume setting to be exactly 35 percent",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Sure go on and set the volume to 35 percent",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Uh honestly just set the volume to 35 percent would ya",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "set the volume to 35 percent",
+"said": "Yo bump that volume up to 35 percent real quick",
+"want": {
+"op": "volume",
+"to": 35
+}
+},
+{
+"seed": "mute my Mac",
+"said": "Can you mute my Mac?",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "mute my Mac",
+"said": "Could you please mute my Mac",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "mute my Mac",
+"said": "Go ahead and mute my Mac",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "mute my Mac",
+"said": "Hey, mute my Mac",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "mute my Mac",
+"said": "I'd like to mute my Mac",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "mute my Mac",
+"said": "Just mute my Mac now",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "mute my Mac",
+"said": "Please mute my Mac",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "mute my Mac",
+"said": "Whoa um can you mute my Mac",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "mute my Mac",
+"said": "You better mute my Mac",
+"want": {
+"op": "volume",
+"mute": true
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Alright go on and unmute my Mac",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Can you unmute my Mac again",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Could you please unmute my Mac?",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Hey, go ahead and unmute my Mac",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "I need my Mac to be unmuted",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Just unmute my Mac for me",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Kindly unmute my Mac when you can",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Let's get my Mac unmuted please",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Unmute this Mac now",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "unmute my Mac",
+"said": "Whoops I think I silenced it",
+"want": {
+"op": "volume",
+"mute": false
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Activate dark mode now",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Could you please turn on dark mode?",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Enable dark mode please",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Fire up dark mode for this window",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Go ahead and turn on dark mode",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Hey can you turn on dark mode for me?",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Just turn on dark mode if you could",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Make it dark mode",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Set the display to dark mode",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "turn on dark mode",
+"said": "Switch to dark mode",
+"want": {
+"op": "dark",
+"on": true
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Can someone switch everything to light mode",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Could we change the theme to light mode right away",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Help me turn the display settings to light mode",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Hey could you please switch my mac to light mode",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Hi there I need to switch to light mode please",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "I'm trying to switch to light mode but need help",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Please activate light mode on my computer",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Someone switch over to light mode please",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Switch this device to light mode right now",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "switch to light mode",
+"said": "Would you mind switching to light mode for me",
+"want": {
+"op": "dark",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Alright, go ahead and turn off the Wi-Fi.",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Can you turn off the Wi-Fi right now?",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Hey, turn off the Wi-Fi.",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Just hit that button to turn off the Wi-Fi.",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Let's turn off the Wi-Fi.",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Make sure to turn off the Wi-Fi.",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Please just turn off the Wi-Fi for me.",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Turn off the Wi-Fi please.",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Uh, could we turn off the Wi-Fi?",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn off the Wi-Fi",
+"said": "Would you mind turning off the Wi-Fi?",
+"want": {
+"op": "wifi",
+"on": false
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Alright, turn the Wi-Fi back on",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Buddy, can you just turn the Wi-Fi back on",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Here, just turn the Wi-Fi back on for us",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Hey man, go ahead and turn the Wi-Fi back on please",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Hey, could you please turn the Wi-Fi back on",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Hi friend, would you mind turning the Wi-Fi back on for me",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Listen, I really need the Wi-Fi turned back on",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Oh sorry, could you turn the Wi-Fi back on when you get a chance",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Uh, maybe you could turn the Wi-Fi back on?",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "turn the Wi-Fi back on",
+"said": "Yo, switch the Wi-Fi back on",
+"want": {
+"op": "wifi",
+"on": true
+}
+},
+{
+"seed": "pause the music",
+"said": "Alright go ahead and pause the music",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "Can you stop the music for me right now",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "Could you please pause the music",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "Do something and just pause the music",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "Hey Siri, pause the music",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "I was hoping you could pause the music",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "Just pause the music okay",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "Pause the music please if you don't mind",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "Please pause the music now",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "pause the music",
+"said": "Whoa Siri pause the music please",
+"want": {
+"op": "media",
+"do": "pause"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "could you skip to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "go ahead and skip to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "hey can you skip to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "just skip over to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "literally skip to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "move on to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "please skip to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "skip over to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "switch it over to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "skip to the next song",
+"said": "uh could we skip to the next song",
+"want": {
+"op": "media",
+"do": "next"
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "Alright set a timer for 8 minutes",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "Could you please set a timer for 8 minutes",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "Go ahead and set a timer for 8 minutes",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "Hey can you set a timer for 8 minutes",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "I need you to set a timer for 8 minutes",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "Is it possible to set a timer for 8 minutes",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "Just go ahead and set a timer for 8 minutes",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "Set me a timer for 8 minutes please",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "set a timer for 8 minutes",
+"said": "Whoa just set a timer for 8 minutes",
+"want": {
+"op": "timer",
+"seconds": 480
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Alright help me cancel the timer over here.",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Can you knock that timer out?",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Could you please cancel the timer?",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Go ahead and cancel the timer for us.",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Hey can you stop the timer for me?",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "I need to cancel the timer.",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Just cancel the timer would be great.",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Okay someone please cancel the timer.",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Stop the timer, thanks.",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "cancel the timer",
+"said": "Uh actually we should just cancel the timer.",
+"want": {
+"op": "timer",
+"cancel": true
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "I would appreciate it if you took a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "can you take a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "could you maybe take a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "go ahead and take a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "help me take a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "please take a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "sorry just take a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "take like a screenshot of the whole screen actually",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "uh take a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of the whole screen",
+"said": "would you mind taking a screenshot of the whole screen",
+"want": {
+"op": "screenshot",
+"what": "screen"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Alright take a screenshot of this window now",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Can I get a screenshot of this window",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Do you mind taking a screenshot of this window",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Go ahead and screenshot this window for me",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Hey could you take a screenshot of this window?",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Hit the screenshot button on this window",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Just take a screenshot of this window when you can",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Please capture a screenshot of this window",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Snap this window into a screenshot for me",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "take a screenshot of this window",
+"said": "Take a screenshot of this window please",
+"want": {
+"op": "screenshot",
+"what": "window"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "Hey, could you put this window on the left half of the screen for me?",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "I was wondering if you could place this window on the left half of the screen",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "assist me with placing this window on the left half of the screen now",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "can you shift this window over to the left half of my Mac display?",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "could you possibly transfer this window to the left half of the screen?",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "help me move this window to the left side of the screen please",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "just move this window to the left half of the screen thanks",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "move this window on the left half of the screen would be great",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "put this window on the left half of the screen and then maybe we can do something else",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "put this window on the left half of the screen",
+"said": "whoops I need help putting this window on the left half of the screen",
+"want": {
+"op": "window",
+"do": "left"
+}
+},
+{
+"seed": "minimize this window",
+"said": "can you minimize this window",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "minimize this window",
+"said": "could you please minimize this window for me",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "minimize this window",
+"said": "go ahead and minimize this window",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "minimize this window",
+"said": "help me minimize this window",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "minimize this window",
+"said": "hey could you just minimize this window",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "minimize this window",
+"said": "mind minimizing this window please",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "minimize this window",
+"said": "minimize this window now",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "minimize this window",
+"said": "this window needs to be minimized",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "minimize this window",
+"said": "why don't we minimize this window right away",
+"want": {
+"op": "window",
+"do": "minimise"
+}
+},
+{
+"seed": "open a new tab",
+"said": "I'd like to open a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "can we open a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "could you open a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "go ahead and open a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "let's open a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "mind if I open a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "open a fresh new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "open up a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "please go ahead and open a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "open a new tab",
+"said": "please open a new tab",
+"want": {
+"op": "tab",
+"do": "new"
+}
+},
+{
+"seed": "close this tab",
+"said": "absolutely close this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "close the tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "could you close this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "go ahead and close this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "hey can you close this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "i need you to close this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "mhm just close this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "please close this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "uh close this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "close this tab",
+"said": "would you mind closing this tab",
+"want": {
+"op": "tab",
+"do": "close"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Alright somebody else please quit the Spotify program.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Do a thing where it quits Spotify.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Hey, could you tell my Mac to quit Spotify?",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Hurry up and stop Spotify on my Mac.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Just give the command to quit Spotify.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Now shut down Spotify for me please.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Okay just close the Spotify app on the computer.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Please exit Spotify immediately.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Uh turn off Spotify right now.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "quit Spotify",
+"said": "Yo tell the machine to kill the Spotify process.",
+"want": {
+"op": "app",
+"do": "quit",
+"name": "Spotify"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Could you please write an email to nina@example.com regarding the picnic?",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Create a draft email addressed to nina@example.com about the picnic",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Draft an email for nina@example.com concerning the picnic please",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "I need an email drafted to nina@example.com about the picnic",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Just draft a note to nina@example.com about the picnic",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Make up an email to send to nina@example.com about the picnic",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Please could someone type out an email to nina@example.com on the picnic topic",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Put together an email to nina@example.com about the picnic",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Who can draft an email to nina@example.com regarding the picnic?",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+},
+{
+"seed": "draft an email to nina@example.com about the picnic",
+"said": "Write a message to nina@example.com about the picnic for me",
+"want": {
+"op": "mail.draft",
+"to": "nina@example.com",
+"subject": "the picnic"
+}
+}
+]

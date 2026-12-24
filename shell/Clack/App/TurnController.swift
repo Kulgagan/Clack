@@ -4,7 +4,8 @@
 //     AXSnapshot, ScreenCapture, ScreenText (OCR for turn.screen_text), Displays, StrokeClassifier (mouse trail -> turn.stroke),
 //     BrainClient (send messages and audio), OverlayManager (overlays, bubble, cards, 3D),
 //     TextInserter + EditWatcher (insert.text and vocabulary learning), DriveSession (clicks, typing), ScreenReader,
-//     QuickActions (action.request: open an app, read the calendar or reminders),
+//     QuickActions (action.request: open an app, read the calendar or reminders), DirectActions (direct.request: what macOS can
+//     do itself) and its TimerCenter,
 //     TextBoxPanel / PromptPanel (Overlay/), Permissions.
 // Needs: Microphone, Screen Recording, Accessibility and Input Monitoring permissions; brain
 //     messages decoded by Core/Messages.swift; its counterpart is brain/clack_brain/turn.py.
@@ -12,6 +13,7 @@
 
 import AppKit
 @preconcurrency import ApplicationServices  // AXUIElement is not marked Sendable
+import AVFoundation
 import ClackCore
 
 /// Shell-side coordinator: chord events -> capture + messages; brain messages ->
@@ -22,7 +24,9 @@ final class TurnController {
     let mic = MicCapture()
     let overlay: OverlayManager
     let drive: DriveSession
-    var homeURL: URL?
+    var homeURL: URL? { didSet { if let u = homeURL { onHomeURL?(u) } } }
+    /// The brain said where Home is: once, and again after every restart.
+    var onHomeURL: ((URL) -> Void)?
     var onStatus: ((String, String?) -> Void)?
     /// models.progress: the model download and load steps, for the first window (AppDelegate -> StartupStatus).
     var onProgress: ((ModelsProgress) -> Void)?
@@ -49,6 +53,8 @@ final class TurnController {
     private var lastAXRefs: [Int: AXUIElement] = [:]
     private let reader = ScreenReader()
     private lazy var quickActions = QuickActions(reader: reader)
+    private let timers = MainActor.assumeIsolated { TimerCenter() }
+    private lazy var directActions = DirectActions(timers: timers)
     private var homeCombo: (ModifierSet, String) = ([.control, .command], "a")
 
     // stroke tracking
@@ -71,6 +77,11 @@ final class TurnController {
         self.overlay = overlay
         self.drive = DriveSession(overlay: overlay, reader: reader)
         mic.onFrame = { [weak self] f in self?.client.sendAudio(f) }
+        mic.onFailure = { [weak self] in
+            guard let self, self.turn != nil else { return }
+            self.endTurn(reason: "cancelled")
+            self.showError("Clack can't hear anything: the microphone didn't start. Check the input in System Settings, Sound, then try again.")
+        }
         mic.onLevel = { [weak self] l in
             guard let self else { return }
             self.overlay.buddy.view.setLevel(l)
@@ -91,6 +102,11 @@ final class TurnController {
         overlay.onCardClosed = { [weak self] cid in self?.client.send(CardClosed(cardId: cid)) }
         drive.onKilled = { [weak self] reason in self?.client.send(DriveKilled(reason: reason)) }
         drive.onResult = { [weak self] r in self?.client.send(r) }
+        MainActor.assumeIsolated {
+            timers.onDone = { [weak self] text in
+                self?.overlay.bubble.show(text, nearGlobal: Displays.mouseGlobal(), autoHide: 12)
+            }
+        }
     }
 
     // MARK: - chords
@@ -164,6 +180,33 @@ final class TurnController {
         Task { try await ScreenCapture.capture(displayId: display.id) }
     }
 
+    /// The Mac sleeps, another user is here, or something changed that the brain needs to know (SystemWatcher). Nothing goes on
+    /// recording, typing or clicking meanwhile. Calls: endTurn, DriveSession.kill, BrainClient.send(SystemEvent).
+    func systemEvent(_ kind: String) {
+        if kind == "sleep" || kind == "away" {
+            drive.kill(reason: "system")
+            if tap.machine.handsFree { tap.stopHandsFree() }
+            if turn != nil { endTurn(reason: "cancelled") }
+            textBox.orderOut(nil)
+            overlay.clear(turn: nil)
+        }
+        if kind == "wake" || kind == "back" { tap.revive() }
+        client.send(SystemEvent(kind: kind))
+    }
+
+    /// The brain is gone (it crashed or was restarted). What it was doing is lost, and the user is told so; nothing stays half
+    /// pressed or half open. Calls: DriveSession.kill, endTurn, dismissPrompt, showError.
+    func disconnected() {
+        let lost = drive.active ? "what I was doing" : ["thinking", "speaking"].contains(brainState) ? "my answer" : turn != nil ? "what you were saying" : ""
+        drive.kill(reason: "disconnected")
+        drive.setActive(false)
+        if turn != nil { endTurn(reason: "cancelled") }
+        for id in Array(prompts.keys) { dismissPrompt(id)?.orderOut(nil) }
+        overlay.clear(turn: nil)
+        brainState = "loading"
+        if !lost.isEmpty { showError("Clack's engine stopped, and \(lost) was lost. It is starting again: please ask once more in a moment.") }
+    }
+
     /// Start a talk or dictation turn: interrupt any reply, refuse password fields for dictation,
     /// send turn.begin, stream the mic; for talk also start the screenshot, AX snapshot and trail.
     /// Calls: newTurnContext, sendBegin, MicCapture.startStreaming, OverlayManager.beginTurn,
@@ -171,11 +214,18 @@ final class TurnController {
     private func beginTurn(mode: String, handsFree: Bool = false) {
         if ["speaking", "thinking"].contains(brainState) { client.send(Interrupt(reason: "new_turn")) }
         if let t = turn, t.mode != "type" { endTurn(reason: "cancelled") }
+        // Without these a turn recorded silence and ended without a word.
+        guard Permissions.mic else { refuse(.mic, handsFree: handsFree); return }
+        guard client.connected else {
+            showError("Clack is still starting. Try again in a moment.")
+            if handsFree { tap.stopHandsFree() }
+            return
+        }
         guard let display = Displays.forTurn() else { return }
         let shot = mode == "talk" ? startScreenshot(display: display) : nil
         guard let t = newTurnContext(mode: mode, display: display) else { return }
         if mode == "dictate" && t.focused.info.isSecure {
-            showNotice("Not in password fields", near: t)
+            showNotice("Clack never types into password fields.", near: t)
             if handsFree { tap.stopHandsFree() }
             return
         }
@@ -191,6 +241,13 @@ final class TurnController {
             showNotice(handsFree ? "Listening (hands-free)..." : "Listening...", near: t, autoHide: nil)
             if handsFree { startHandsFreeTimer() }
         }
+    }
+
+    /// Say which permission is missing and open its page in System Settings. Calls: showError, Permissions.open.
+    private func refuse(_ k: Permissions.Kind, handsFree: Bool) {
+        if handsFree { tap.stopHandsFree() }
+        if k == .mic, AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { Permissions.requestMic { _ in }; return }
+        showError(k.missing, action: { Permissions.open(k.pane) })
     }
 
     /// Send turn.begin with the frontmost app, window title, display and focused element. Calls: AX.focusedWindowTitle, BrainClient.send. Needs: nothing.
@@ -214,10 +271,10 @@ final class TurnController {
     private func captureScreen(for t: ShellTurn, shot started: Task<ScreenCapture.Shot, Error>? = nil) {
         let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
         axQueue.async { [weak self] in
-            let (els, refs) = AXSnapshot.capture(pid: pid, display: t.display)
+            let tree = AXSnapshot.capture(pid: pid, display: t.display)
             DispatchQueue.main.async {
-                self?.lastAXRefs = refs
-                self?.client.send(TurnAXSnapshot(turnId: t.id, elements: els))
+                self?.lastAXRefs = tree.refs
+                self?.client.send(TurnAXSnapshot(turnId: t.id, elements: tree.elements))
             }
         }
         let client = self.client, reader = self.reader
@@ -238,7 +295,11 @@ final class TurnController {
                 _ = await reader.lines(on: t.display)
             } catch {
                 Task { @MainActor in
-                    self?.showError("Screen capture failed. Check Screen Recording in System Settings.", action: { Permissions.open(.screen) })
+                    if Permissions.screen {  // allowed, and still no picture: the turn goes on without one
+                        NSLog("Clack: screen capture failed: \((error as NSError).domain) \((error as NSError).code)")
+                    } else {
+                        self?.showError(Permissions.Kind.screen.missing, action: { Permissions.open(.screen) })
+                    }
                 }
             }
         }
@@ -412,6 +473,9 @@ final class TurnController {
                     client.send(look.result)
                 }
             }
+        case .directRequest(let r):
+            let client = self.client, actions = directActions
+            Task { client.send(await actions.perform(r)) }
         case .unknown(let t): NSLog("Clack: unknown brain message \(t)")
         }
     }
@@ -473,7 +537,7 @@ final class TurnController {
     func showError(_ message: String, action: (() -> Void)? = nil) {
         overlay.buddy.view.apply(.error)
         let p = Displays.mouseGlobal()
-        overlay.bubble.show(message, nearGlobal: CGPoint(x: p.x + 20, y: p.y + 40), autoHide: 4)
+        overlay.bubble.show(message, nearGlobal: CGPoint(x: p.x + 20, y: p.y + 40), autoHide: BubblePlace.seconds(toRead: message), whole: true)
         action?()
     }
 }

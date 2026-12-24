@@ -200,7 +200,7 @@ def order_layers(rank: dict[str, int], ids: list[str], edges: list[tuple[str, st
             pos = {v: k for k, v in enumerate(ref)}
             cur = {v: k for k, v in enumerate(lay[r])}  # list.sort empties the list while it runs
 
-            def bary(v: str) -> float:
+            def bary(v: str, pos=pos, cur=cur) -> float:
                 ps = [pos[u] for u in nbrs[v] if u in pos]
                 return sum(ps) / len(ps) if ps else cur[v]
 

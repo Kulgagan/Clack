@@ -1195,7 +1195,7 @@ screenshot read.
 
 ## 22. Quick actions: open an app, read the calendar or reminders, inside the answer
 
-*2026-12-16. The protocol, shell and fixtures were committed in `e5658c5`; the brain side, tests, benchmarks
+*2026-12-16. The protocol, shell and fixtures were committed in `df801a3`; the brain side, tests, benchmarks
 and docs are not committed yet.*
 
 **What was asked.** Can Clack do things on the Mac, still fully locally, and fast enough to use? For
@@ -1275,7 +1275,7 @@ from the Mac (EventKit), and pointing on the opened app uses the text on screen.
   - Brain: `brain/clack_brain/{turn.py,server.py,settings.py}`, `parse/tags.py`, `agents/tools/builtin.py`,
     `home/home.html`.
   - Bench and docs: `bench/fake_shell.py` (`--actions`), `README.md`.
-- In `e5658c5`: `protocol.py`, `protocol/gen_fixtures.py` and the two fixtures,
+- In `df801a3`: `protocol.py`, `protocol/gen_fixtures.py` and the two fixtures,
   `shell/Clack/Control/QuickActions.swift`, `Core/AppMatch.swift`, `Core/Messages.swift`,
   `App/TurnController.swift`, `Info.plist`, `Package.swift`, `ClackTests/CoreTests.swift`.
   `QuickActions.swift` changed again since then (bundle ids).
@@ -1616,3 +1616,104 @@ screenshot each) showed 19.3 GB. 7.8 GB of that was memory MLX had freed and kep
 **Checked.** All tests; `act_eval` 27 of 29 as before; dictation word errors as before (0.9 to 1.9% with either version).
 
 **Limits.** Measured on the 24 GB Mac with a simulated shell, not on a 16 GB one. The Swift app's own memory is not in these numbers.
+
+## 29. What Clack sees is true: it waits for the reaction, not for the first quiet moment
+
+*2026-12-22, branch `actions-v2`, commits c463571 to f66ee83. The whole record with every number: `docs/reports/actions-v2.md`.*
+
+**What happened.** After a click Clack looked again as soon as the screen held still. An app that needs 150 ms or more to react was still showing the old screen then, so
+the model was told "nothing changed", clicked again, and undid its own work. No test could see it: the simulated apps answered at once.
+
+**Shown first.** A lag simulator (`bench/lag.py`) and a player that makes no mistakes (`bench/policy_eval.py`, rules instead of the model): with 150 ms of lag it
+finished 7 of 25 tasks, with 600 ms one.
+
+**What changed**
+- **A picture before the action, then a reaction, then quiet** (`Core/Reaction.swift`, the same rules in `bench/reaction.py`, played against the same traces). Signs are pixels,
+  Accessibility notifications, focus, title, menus and loading. The outcome has four names: it worked, something else changed, still loading, nothing.
+- **The clicked button does not count.** It lights up and takes the focus at once; what it does comes later. In the first run on a real Mac "Add to cart" was pressed four times for that.
+- **Chrome and Electron show their page elements** (`AX/WebAccessibility.swift`): 0 to 316 elements at the first look, and the switch is put back afterwards.
+- **The screen text keeps its structure**: areas, one line per row with its buttons, names for icons, nothing from behind a dialog. 931 to 557 tokens for a mailbox.
+
+**Result.** The perfect player: 25 of 25 with any lag up to 1.5 s, with pages that take 5 s, with a third of the reads unanswered, and next to things that never stop moving. No false claims in any run.
+
+**Tried and dropped.** Believing the element list when only the pressed button looks different: at 3 s of lag that news belongs to the action before, and clicks were doubled.
+
+## 30. Everyday commands are done, not clicked
+
+*2026-12-22, commits e680d38, 67675fd, 1119575*
+
+Reminders, events, notes, files, volume, dark mode, Wi-Fi, music, timers, screenshots, windows, tabs, quitting apps and e-mail drafts go straight to macOS, are read back, and can be undone.
+Code takes the words apart (`direct.py`, `when.py`); the 9B copies fields or picks from fixed answers when it cannot, and code checks both.
+
+**What went wrong on the way.** On 282 phrases of my own the parser was right every time. On 377 the 9B wrote it was right for 40%, and 12% were wrong: "set a reminder for me in 30 minutes to move the laundry" lost
+its time. The commands were understood, the politeness around them was not. It comes off first now: 89% by code alone, 95% with the model, 0.5% wrong. **A rule set must be tested on words its author did not choose.**
+And the other way round: 146 phrases that only sound like commands. The wider net first wrote a note "copy the first paragraph into a note".
+
+## 31. The loop acts first, writes only what exists, and reads ahead
+
+*2026-12-22, commits 263402d, 769b33c*
+
+- **From text at once.** A picture and a plan (9 s) only for games and drawings, or when two actions in a row did nothing. Several fields and boxes in one reply.
+- **"Done" is checked in code**: "deleted" needs a step that deleted, every part of the goal needs a trace, a text that is only typed is not "added". Faster replies had made false claims
+  more likely (3 of 29) until this was in.
+- **The model writes only actions that exist** (`llm/guide.py`): this screen's numbers, this app's menu commands. **It corrects, it does not overrule**: held strictly to the list, it pressed "View > Reload Page" six times to mute
+  the Mac, because the command it wanted was not there. Below 30% agreement it may write its wish, and is told what there is instead.
+- **The screen is read while you speak**, once the first words sound like an order (158 of 160 orders, 0 of 70 questions).
+- **What worked is remembered** by meaning (`routines.py`) and done again without the model. Tasks with typed text are never kept.
+- A token read costs 9 ms here and a token written 70, so what is certain is not written by the model, and the steps are as short as the chat format allows.
+
+## 32. Things that go wrong around Clack
+
+*2026-12-22, commits a7cd4b1 to 355a9f6. Each was caused on purpose; the table is in `docs/reports/actions-v2.md`, part 10.*
+
+- **Files.** One damaged byte in the settings or the memory kept Clack from ever starting again (10 of 14 kinds of damage). They are read tolerantly now, written in one step, and what nobody can read is kept as `.damaged`.
+  Checked on a disk that is really full: it says so, stays up, and starts again.
+- **The brain** is asked every 5 s whether it is there. If it crashes it is back after 1.4 s without its models; if it hangs it is ended with everything it started. The user hears if an answer or a task was lost.
+- **No sound output** used to mean "speaking" for up to five minutes, without a word or a caption. Now the words are shown.
+- **Clack itself disappeared** from the menu bar when a process it had just started was gone already (SIGPIPE).
+- **The clipboard** came back 250 ms after a paste; a slower app pasted the old one. It is lent until it was read.
+- **Permissions** that are missing or taken away are named, with where to turn them on. Before, a turn without the microphone recorded silence and ended without a word.
+- **Installing**: a stalled download never ended, and an update that was interrupted could leave no app at all.
+- **Privacy**: the brain's token was on its command line, readable for every user of the Mac; what was said and typed was in the log. Neither is any more. "Save a bug report" collects versions, numbers and logs with names, files, addresses and
+  quoted text taken out.
+- **Messages** are sentences, whole, on the screen, as long as it takes to read them, and VoiceOver says them.
+
+**What I would do differently.** Two sides that talk to each other were tested against a pretend other side, and the pretence was kinder than the truth: opening a file would always have been reported as
+failed. What one side really sends now lies in a file that the other is tested against.
+
+## 33. What the tuned suites hid
+
+*2026-12-23, commits a63fdc8 to the end of the branch. Numbers in `docs/reports/actions-v2.md`.*
+
+The suites said 87 of 87. Twenty-five apps that nothing had been tuned on said 17 of 25. Those failures stay sealed; 52 new practice jobs (`bench/practice.py`) were written to find the reasons, and most of them were not the model:
+
+- **It never got what the user said.** The function that finds the order in a sentence was also used as the goal: "I took my pill this morning, mark it" arrived as "mark it". The benchmark passed the whole sentence, the app did not.
+- **The clean-up of speech turned a meaning around**: "no more notifications" arrived as "more notifications", "right click the file" as "click the file". Small words go only before a comma or an order now.
+- **A table was a heap of words.** Rows are found by how the lines are built, and a changed row is told whole.
+- **The checks denied the truth.** "It leaves from platform 7" was refused because nothing had been clicked. "Nothing was removed", after "Clear finished", made it tick off what was not finished, to have something to clear.
+  A check that is wrong does more harm than none: every one of them asks once, and says what it saw.
+- **It took something else.** The Oak room was taken, and it booked Birch. A press in a line that fits the goal less well than another is questioned once, and what was never on any screen of the task cannot be "done".
+- **One thought first**, but only when the words do not point to exactly one thing: 26 of 30 instead of 21, for 1.7 s. A thought before every step was slower and worse.
+
+The held-out apps, measured again after each of the two practice sets: 64 of 75, then 68 of 75, and 72 of 75 honest both times. Nobody has looked at what fails there.
+
+**What I would do differently.** Write the set that nobody may look at first, and measure it early, not at the end: a suite one works with turns into a list of what already works.
+
+## 34. Small things that were wrong for a long time
+
+- Dates in words: "the twenty first of May" was today at 20:00, "a reminder for twenty minutes" too.
+- A dictionary request without entries emptied the dictionary (`bench/fuzz.py`: 11,000 broken messages for the local server).
+- `... | grep -q` under pipefail fails now and then: the release build stopped at random, and a development build could be signed ad-hoc, after which macOS forgets Clack's permissions.
+
+## 35. What eight hours of use showed
+
+*2026-12-24, commits 23e4860 to the end of the branch. `bench/soak.py`; numbers in `docs/reports/actions-v2.md`, "Memory".*
+
+Every short test was green. Eight hours of a restless user were not:
+
+- **12 of 29 broken connections left Clack "speaking" or "thinking"** until the next question. A reply that is stopped quietly says nothing, and nobody set the state. There is one way now for a broken connection, sleep and another user, and it does not
+  throw away a question that was begun meanwhile.
+- **The brain took 11.3 GB, 12.2 at most**, where the memory benchmark with its 8 turns said 8.9. macOS kept what Clack had freed (0.8 GB), checkpoints kept old copies of the conversation, a table was in memory of which each step reads one row, and the
+  dictation model stayed for minutes next to the answers of the big one. Now 7.9 GB, 9.0 at most, in the worst case. The price is 4.5% of the writing speed.
+
+**What I would do differently.** Run the long test first. And distrust the instrument: a script that looked for a leak held on to what it looked at, and showed one that was not there.

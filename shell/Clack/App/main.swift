@@ -6,6 +6,10 @@
 
 import AppKit
 
+// Clack writes to processes it starts (its engine, osascript). If one of them is gone by then, the write has to fail with an error; by
+// default macOS ends the writer instead, and Clack disappeared from the menu bar without a word.
+signal(SIGPIPE, SIG_IGN)
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

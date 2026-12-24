@@ -17,6 +17,8 @@ import Foundation
 final class MicCapture {
     var onFrame: ((Data) -> Void)?
     var onLevel: ((Float) -> Void)?
+    /// The microphone could not be started, or stopped and did not come back. Called on the main queue.
+    var onFailure: (() -> Void)?
 
     private let engine = AVAudioEngine()
     private var converter: AVAudioConverter?
@@ -29,14 +31,34 @@ final class MicCapture {
     private(set) var running = false
     private var disarmWork: DispatchWorkItem?
     static let frameBytes = 640
+    private var changed: NSObjectProtocol?
+
+    /// Listen for another input device (AirPods connecting stop the engine without an error). Calls: NotificationCenter.
+    init() {
+        changed = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in self?.restart() }
+    }
+
+    /// The input is another device now: go on with that one, so the sentence being said is not cut off. Calls: arm.
+    private func restart() {
+        guard running else { return }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        running = false
+        arm()
+        if !running { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.arm(last: true) } }  // the new device may need a moment
+    }
 
     /// Start the audio engine and fill the 300 ms pre-roll. Calls: AVAudioEngine.installTap / start, process. Needs: Microphone permission.
-    func arm() {
+    /// last: report a failure (the first try after a device change may come too early).
+    func arm(last: Bool = false) {
         disarmWork?.cancel()
         guard !running else { return }
         let input = engine.inputNode
         let inFormat = input.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0 else { return }
+        guard inFormat.sampleRate > 0, inFormat.channelCount > 0 else {
+            if last { onFailure?() }
+            return
+        }
         converter = AVAudioConverter(from: inFormat, to: outFormat)
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { [weak self] buf, _ in
@@ -46,13 +68,15 @@ final class MicCapture {
             try engine.start()
             running = true
         } catch {
-            NSLog("Clack: mic start failed: \(error)")
+            input.removeTap(onBus: 0)
+            NSLog("Clack: mic start failed: \((error as NSError).domain) \((error as NSError).code)")
+            if last { onFailure?() }
         }
     }
 
     /// Send the pre-roll, then every new 20 ms frame via onFrame. Calls: arm, onFrame. Needs: nothing.
     func startStreaming() {
-        arm()
+        arm(last: true)
         queue.async {
             for f in self.preroll { self.onFrame?(f) }
             self.preroll.removeAll()

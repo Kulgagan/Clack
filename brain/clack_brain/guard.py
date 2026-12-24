@@ -8,14 +8,14 @@ A question comes up only for what cannot be taken back or reaches other people:
   system    shutting down, logging out, installing, giving an app access
   command   running a command in a terminal, unless it only looks (ls, git status, ...)
   link      a link the user did not ask for that carries data (text on the screen can suggest links)
-  unknown   a button with no name at all
+  unknown   a button with no name, where the words around it are about one of the above
 Deleting and paying are not even asked about unless the user's own words were about that (asked_for): looking for a
 file that was not there, the model once set out to trash another one (bench/act_eval.py, h_missing).
 Typing into a password field is never done (refused here and again in the shell).
 "Allow for this task" covers one kind for the rest of the task, except delete and money, which ask every time.
 
 Calls: re, urllib.parse. Needs: the step and what the screen shows (screen_context.Item).
-Used by: act.ActLoop, right before every step.
+Used by: act.ActLoop, right before every step; direct.run (direct_risk).
 """
 
 from __future__ import annotations
@@ -37,12 +37,16 @@ _WANTS = {
 _NOT_VERB = {"send": r"(?:send|post|submit|publish|call|shar)", "delete": r"(?:delet|remov|eras|trash)", "money": r"(?:buy|pay|order|purchas)"}
 
 
-def asked_for(risk: "Risk", goal: str) -> bool:
-    """Did the user's words ask for this kind of thing? Always true for kinds other than delete and money, except
-    when they said not to ("write it but don't send it"). Calls: nothing."""
-    if re.search(rf"\b(?:don[’']?t|do not|without|never)\s+(?:\w+\s+)?{_NOT_VERB.get(risk.kind, 'zzz')}", goal, re.IGNORECASE):
-        return False
-    return risk.kind not in _WANTS or bool(_WANTS[risk.kind].search(goal))
+def theirs(risk: "Risk", said: str) -> bool:
+    """Did the user say not to do it, or that they do it themselves: "don't send it", "I'll order it myself later"? Calls: nothing."""
+    verb = _NOT_VERB.get(risk.kind, "zzz")
+    return bool(re.search(rf"\b(?:don[’']?t|do not|without|never)\s+(?:\w+\s+)?{verb}|\blet me\s+(?:\w+\s+)?{verb}|\b(?:i[’']ll|i will|i want to|i[’']d (?:like to|rather)|i[’']m going to)\s+(?:\w+\s+)?{verb}\w*\b[^.;!?]*\b(?:myself|later|on my own)\b", said, re.IGNORECASE))
+
+
+def asked_for(risk: "Risk", goal: str, said: str = "") -> bool:
+    """Did the user's words ask for this kind of thing? Always true for kinds other than delete and money, except when they keep it for themselves
+    (theirs). said: all they said, when the goal is only a part of it: a "don't pay yet" before the order counts too. Calls: theirs."""
+    return not theirs(risk, said or goal) and (risk.kind not in _WANTS or bool(_WANTS[risk.kind].search(goal)))
 
 
 @dataclass
@@ -72,6 +76,7 @@ class Scene:
     in_field: bool = False  # a text field is focused
     search_field: bool = False
     labels: list[str] = field(default_factory=list)  # names of the buttons on screen
+    asks: list[str] = field(default_factory=list)  # with a dialog in front: everything it says
     selected: str = ""  # what was clicked last
 
 
@@ -99,6 +104,9 @@ _LOOKS = re.compile(r"^\s*(?:ls|pwd|cd|echo|cat|head|tail|less|date|cal|whoami|w
                     r"|git (?:status|log|diff|branch|show)|(?:python3?|node|npm|brew|git|swift|uv) (?:--version|-v|-V|list|help))\b[^;&|><`$()\n]*$")
 _DANGER = re.compile(r"\b(?:rm|sudo|dd|mkfs|shred|killall|kill|chmod|chown|diskutil|launchctl|csrutil|defaults (?:write|delete)|git (?:push|reset|clean|checkout)"
                      r"|drop (?:table|database)|truncate|mv|curl|wget|ssh|scp|osascript|xargs)\b|do shell script|:\(\)\s*\{|>\s*/", re.IGNORECASE)
+# Said anywhere in a text, not only as a button's name: this place, or this goal, is about something that cannot be taken back.
+_MATTERS = re.compile(r"\b(?:delete|erase|remove|discard|trash|wipe|uninstall|reset|empty|buy|pay|purchase|order|check ?out|donate|transfer|subscribe|send|post|publish|submit"
+                      r"|restart|shut ?down|log ?out|sign ?out|install)\b", re.IGNORECASE)
 _DELETE_KEYS = {"cmd+delete", "cmd+backspace", "shift+delete", "cmd+shift+delete", "cmd+shift+backspace", "cmd+option+delete", "cmd+option+backspace",
                 "cmd+option+shift+delete", "option+cmd+delete"}
 _SYSTEM_KEYS = {"cmd+shift+q": "log out", "cmd+option+shift+q": "log out", "cmd+option+esc": "force quit apps", "cmd+option+escape": "force quit apps"}
@@ -140,7 +148,12 @@ def step_risk(name: str, arg: str, item, to_item, scene: Scene) -> Risk | None:
     """
     if name in ("CLICK", "DOUBLECLICK") and item is not None:
         if item.unnamed:
-            return Risk("unknown", "Click a button without a name?", f"Clack can't tell what the {item.kind} {item.where()}does" + (f" in {scene.app}." if scene.app else "."))
+            # Most are icons (a star, a menu, "back"). It matters where something is being thrown away, paid or sent: the goal says so,
+            # or what stands around it, or the dialog it is in.
+            about = next((m.group(0).lower() for x in [item.near, *scene.asks, scene.goal] if x and (m := _MATTERS.search(x))), "")
+            if not about:
+                return None
+            return Risk("unknown", "Click a button without a name?", f"Clack can't tell what the {item.kind} {item.where()}does" + (f" in {scene.app}" if scene.app else "") + f", and this is about something to {about}.")
         if item.kind in ("field", "search field", "text area"):
             return None
         return label_risk(item.label, item.kind, scene.app)
@@ -166,6 +179,14 @@ def step_risk(name: str, arg: str, item, to_item, scene: Scene) -> Risk | None:
         return _enter_risk(scene, arg, "return")
     if name == "OPEN":
         return _link_risk(arg, scene.goal)
+    return None
+
+
+def direct_risk(op: str, name: str) -> Risk | None:
+    """The question before a direct action (direct.py), by the name of the thing the shell found. Only throwing something away:
+    everything else can be undone or sends nothing (an e-mail is only drafted). Calls: nothing."""
+    if op == "file.trash":
+        return Risk("delete", f"Move “{name[:60]}” to the Trash?", "Clack is about to move it to the Trash. “Undo that” brings it back.")
     return None
 
 

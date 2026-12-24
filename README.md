@@ -71,7 +71,7 @@ curl -fsSL https://raw.githubusercontent.com/Kulgagan/Clack/main/scripts/install
         <li><b>Build a 3D model</b> you can turn and click, then answer questions about the part you clicked.</li>
         <li><b>Draft a reply</b> straight into the app you're in: "reply saying I can make Thursday".</li>
         <li><b>Open apps and check your day:</b> "what do I have today?" opens Calendar, reads your events and points at each one as it says it.</li>
-        <li><b>Do things for you:</b> "turn on dark mode", "rename this to March invoice", "search up how LLMs work on YouTube and play the first one". The buddy clicks, types, scrolls, drags and uses menus while you watch. It asks before deleting, buying or sending; move the mouse to take over.</li>
+        <li><b>Do things for you:</b> "turn on dark mode", "remind me at five to call mom", "rename this to March invoice", "search up how LLMs work on YouTube and play the first one". What macOS can do itself happens at once; for the rest the buddy clicks, types, scrolls and uses menus while you watch. It asks before deleting, buying or sending; move the mouse to take over.</li>
         <li><b>Remember you</b> in plain markdown files you can read and edit.</li>
       </ul>
     </td>
@@ -116,8 +116,8 @@ free, local, and private.
 | Speaking | [Kokoro-82M](https://huggingface.co/mlx-community/Kokoro-82M-bf16) | 0.4 GB |
 
 All four run on the Apple GPU through Apple's [MLX](https://github.com/ml-explore/mlx)
-framework, and the brain that runs them uses about 9 GB of memory while you work with it (just under 10 GB at its highest).
-The dictation model is only in memory while you dictate (1 GB more). The app itself is native Swift,
+framework, and the brain that runs them uses about 8 GB of memory while you work with it (9 GB at its highest).
+The dictation model is only in memory while you dictate (1 GB). The app itself is native Swift,
 and the "brain" that runs the models is Python. Clack sets all of it up on its own, so you
 don't need Python, Homebrew or anything else installed.
 
@@ -132,8 +132,9 @@ don't need Python, Homebrew or anything else installed.
 | **Internet** | Only for the first launch (about 11 GB to download) |
 
 Intel Macs, Windows and Linux are not supported: the models run on MLX, which needs Apple
-Silicon. Clack was built and measured on a MacBook Air M3 with 24 GB. On 16 GB it works,
-but it's tight next to a browser and other big apps (the memory figures here are from the 24 GB Mac).
+Silicon. Clack was built and measured on a MacBook Air M3 with 24 GB, and that is the only Mac it
+has been tested on. Its brain takes 8 to 9 GB, so a 16 GB Mac should run it with little else open, but
+nobody has checked that yet. When macOS says memory is short, Clack gives back what it can.
 
 ## Install
 
@@ -183,7 +184,8 @@ The welcome window asks for these. You grant each one in **System Settings > Pri
 | Screen Recording ("Screen & System Audio Recording" on macOS 15+) | Seeing the display under your cursor |
 | Accessibility | Reading on-screen controls, pointing at them, clicking and typing when you ask it to do something |
 | Input Monitoring | Global hotkeys (<kbd>⌃</kbd> <kbd>⌥</kbd>, <kbd>fn</kbd> <kbd>⌃</kbd>) |
-| Calendars, Reminders | Reading them when you ask about your schedule or your reminders. Adding one is done in the app itself, on screen |
+| Calendars, Reminders | Reading them when you ask about your schedule or your reminders, and adding or changing one when you tell it to |
+| Automation (Notes, Finder, System Events) | Writing a note, working with the file you selected, switching dark mode. macOS asks the first time you say one of these |
 
 If a switch is on but Clack still shows that permission as missing, quit Clack from the
 menu bar and open it again.
@@ -206,7 +208,7 @@ select Clack in that list, remove it with the **–** button, and grant it again
 free the space (about 13 GB):
 
 - `~/Library/Application Support/Clack`: settings, memory, engine
-- `~/Library/Caches/Clack`
+- `~/Library/Caches/Clack` and `~/Library/Logs/Clack`
 - the `models--mlx-community--*` folders in `~/.cache/huggingface/hub`: the models
 
 </details>
@@ -241,7 +243,7 @@ Every hotkey can be rebound in Home > Settings.
 | **Python 3.12, FastAPI, uv** | The brain, its local WebSocket server, and its packaging |
 | **MLX, mlx-lm, mlx-vlm, parakeet-mlx, mlx-audio** | Every model, on the Apple GPU |
 | **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
-| **pytest, Swift Testing, `bench/`** | 474 Python tests, 57 Swift tests and 17 benchmark scripts |
+| **pytest, Swift Testing, `bench/`** | 1,391 Python tests, 82 Swift tests and 32 benchmark scripts |
 | **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
 | **GitHub Actions** | Builds and publishes the app for every version tag, for the install command to fetch |
 
@@ -337,27 +339,24 @@ nothing else: it never reads the screen again, which would cost it 6 to 9 s. Whi
 each event in Calendar, found by its title in the text on screen. "Open Safari." just opens Safari.
 
 **Doing things for you.** An order like "turn on dark mode" never goes to the talking model, which could only
-say it did it. It goes to a loop that really does it, one checked step at a time:
-1. **Start without the model when the words are enough.** A web search is a link, a setting opens on its own page,
-   and a switch in plain view is just clicked, or left alone if it is already right.
-2. **Read the screen as text, not as a picture.** A screenshot costs the 9B 5 to 6 s. Instead Clack captures the
-   screen (about 35 ms), finds what changed since the last look, and reads only that with Apple's on-device
-   Vision (10 to 45 ms). It merges that with the Accessibility tree: names for icons that have none, clickable text
-   on web pages, which "Delete" belongs to which row, and the app's menu commands.
-3. **Pick one action.** Click, double-click, right-click, drag, scroll, type, a key, or a menu command. Things keep
-   their number for the whole task, and after each step the model reads only what changed, about 50 to 90 tokens.
-4. **Check before touching anything.** Right before the click, the app must still be in front and the control must still
-   be there with the same name. If it moved, Clack follows it. If it is gone or covered, nothing is clicked.
-5. **Check before saying "done".** If nothing changed, or the switch is still the wrong way round, the model is told
-   so and goes on. If it cannot be confirmed, Clack says that.
+say it did it. It is really done, in the first of these ways that fits:
+1. **Directly.** What macOS can do itself is not clicked: reminders, events, notes, files, volume, dark mode, Wi-Fi, music, timers,
+   screenshots, windows, tabs, quitting apps, e-mail drafts. Code takes the words apart ("hey, could you maybe remind me at five to
+   call mom" too), the model only helps with odd phrasings, and what was done is read back before Clack says so. "Undo that" takes it back.
+2. **The way it worked last time.** A finished task is kept as steps by meaning (the button "Archive" in the toolbar), and the same words are
+   done again without the model. Nothing you typed is ever kept. The file is `routines.json` in Clack's folder; delete it if you like.
+3. **On the screen, step by step.** Clack captures the screen (about 35 ms), reads what changed with Apple's on-device Vision, and merges it
+   with the Accessibility tree into a short text: areas, rows with their buttons, numbers to refer to. The model picks an action from what
+   is really there; it cannot press a button that does not exist. While you are still speaking, Clack notices that an order is coming and
+   reads the screen ahead.
 
-**Longer or unfamiliar tasks** ("fill in this form", "play this") get a second gear. Clack takes one small picture of the window,
-writes itself a plan (how this screen is used, what to do, what will show it is done), and thinks before moves that matter.
-Things without a name, like the squares of a board, get numbers drawn on the picture so it can click them. It notices when it
-is getting nowhere, looks again, and checks the picture before saying it is done. Nothing about any site or app is built in.
-The plan ends in a short list of steps. Each message then carries a compact status: the step it is on, what is done, what is
-left, how the last action went, and notes it took along from other pages. So "search up Wordle and play it" goes on after the search.
-This takes 2 to 8 s per action.
+After every action it waits for the reaction and then for quiet, however slow the app is, and tells the model which it was: it worked,
+something else happened, it is still loading, or nothing happened. Right before a click the control must still be there with the same name.
+"Done" is checked in code where it can be: something is only "deleted" or "sent" if a step did that, and every part of what you asked for
+must have left a trace. If it cannot be confirmed, Clack says that.
+
+**Games, drawings and tasks that get stuck** get a second gear: a small picture of the window, a plan, and a thought before moves that matter.
+Things without a name, like the squares of a board, get numbers drawn on the picture. Nothing about any site or app is built in.
 
 **What it asks about.** Opening, clicking, typing, scrolling, settings and closing windows just happen. Clack asks first
 before deleting, paying, sending or posting, shutting down, logging out or installing, and before running a terminal
@@ -376,19 +375,20 @@ at once.
   start instead of redoing it: 0.02 s instead of 10 to 15 s.
 - **One GPU worker with priorities.** All model work goes through a single queue, cut into
   small pieces, so speech recognition and the voice can always jump ahead of a long read.
-- **Small in memory.** About 9 GB in use, down from 19: freed GPU memory is given back instead of kept, speech
+- **Small in memory.** About 8 GB in use, down from 19: freed GPU memory is given back instead of kept, speech
   recognition runs at 8 bits with the same words, the voice is computed in stages, the dictation model comes and goes, and
   PyTorch is not installed. `bench/memory_eval.py` measures it.
 
 | Measured on a MacBook Air M3, 24 GB | Result |
 |---|---|
 | Time to first token, once the screenshot is read | 0.24 s |
-| Letting go of the keys to hearing the answer (median, benchmark) | about 2.8 s |
-| The same in everyday use (last 25 logged questions, before the latest changes) | about 6 s |
-| Doing things: time to pick each action (simulated apps) | about 0.9 s |
-| Letting go of the dictation keys to text ready | 381 ms |
+| Letting go of the keys to hearing the answer, a new screen each time (median) | about 4.2 s |
+| Everyday commands ("remind me to...", "rename this to...") understood from other people's wordings | 80% done directly, 18% by hand on the screen, 2% wrong |
+| Doing things in apps it has never seen (25 simulated apps, 3 rounds) | 68 of 75 right; 72 of 75 times it told the truth about how it went |
+| Doing things: time to pick each action | about 1 s |
+| Letting go of the dictation keys to text ready | 306 ms |
 | Dictation word error rate, raw to cleaned up | 7.7% → 1.3% |
-| Brain recovery after a crash | 1.8 s |
+| Back after a crash of the engine | 7 s with its models, 1.4 s for a first answer that says so |
 
 <details>
 <summary><b>Models and fallbacks</b></summary>

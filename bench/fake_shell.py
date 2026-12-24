@@ -79,6 +79,19 @@ async def mac_answer(m: dict) -> dict:
     return json.loads((await MAC.ask(P.parse_brain_message(m))).model_dump_json())
 
 
+def direct_answer(m: dict) -> dict:
+    """What Control/DirectActions.swift sends back when it worked: the fields it really sends (protocol/direct_data.json), with what was asked for in them.
+    Without this a direct action waited its full 20 s here. Calls: nothing."""
+    a, op = m["args"], m["op"]
+    known = json.loads((Path(__file__).parents[1] / "protocol" / "direct_data.json").read_text()).get(op, [{"data": {"done": True}, "args": {}}])
+    data = dict(next((c for c in known if c["args"] == a), next((c for c in known if set(c["args"]) == set(a)), known[0]))["data"])
+    data |= {k: v for k, v in a.items() if k in data}
+    data |= {"level": a["to"]} if "to" in a and op == "volume" else {"muted": a["mute"]} if "mute" in a else {"playing": a["do"] == "play"} if op == "media" and "playing" in data else {}
+    if op == "file.rename":
+        data["name"] = a["to"] + ".pdf"
+    return {"type": "direct.result", "request_id": m["request_id"], "ok": True, "data": data}
+
+
 def jpeg_b64(img: Image.Image) -> str:
     buf = io.BytesIO()
     img.convert("RGB").save(buf, format="JPEG", quality=85)
@@ -188,6 +201,9 @@ async def run(a) -> None:
                     if a.actions:
                         data = msg["kind"] in ("calendar", "reminders") or msg.get("target") in ("Calendar", "Reminders")
                         await ws.send(json.dumps(fake_action_result(msg) if data else await mac_answer(msg)))
+                elif kind == "direct.request" and a.actions:
+                    print(f"   direct.request {msg['op']} {msg['args']} +{time.monotonic() - t_up:.2f}s")
+                    await ws.send(json.dumps(direct_answer(msg)))
                 elif kind in ("drive.action", "permission.request") and a.actions:
                     what = {k: msg[k] for k in ("action", "label", "text", "combo", "path", "title") if msg.get(k)}
                     print(f"   {kind} {what} +{time.monotonic() - t_up:.2f}s")

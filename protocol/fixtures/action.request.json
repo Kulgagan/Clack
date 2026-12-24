@@ -10,5 +10,8 @@
   "with_app": "",
   "settle_ms": 1200,
   "with_menus": true,
-  "with_image": true
+  "with_image": true,
+  "after": "drv_3",
+  "expect": "text",
+  "expect_text": "buy eggs"
 }

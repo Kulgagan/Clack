@@ -7,7 +7,7 @@ Layout under the app support dir:
 (scenes/ belongs to scene3d/manager.py, dictionary.json to dictation/vocab.py.)
 No screenshots or audio are ever written here.
 
-Calls: rapidfuzz (deduping and forgetting facts), json.
+Calls: rapidfuzz (deduping and forgetting facts), files (tolerant reading, writing in one step, logs with a cap).
 Needs: the data folder from settings.app_support_dir (passed in by server.py).
 Used by: server.Brain (owns it as brain.memory), turn.py (REMEMBER / FORGET / SEEN,
     turn records, L1 memory), dictation/flow.py (metrics), memory/summarize.py
@@ -16,7 +16,6 @@ Used by: server.Brain (owns it as brain.memory), turn.py (REMEMBER / FORGET / SE
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 from datetime import date, datetime, timedelta
@@ -24,6 +23,8 @@ from pathlib import Path
 from typing import Any
 
 from rapidfuzz import fuzz
+
+from .. import files
 
 DEDUPE_RATIO = 85
 FORGET_RATIO = 70
@@ -67,10 +68,12 @@ class MemoryStore:
             (root / sub).mkdir(parents=True, exist_ok=True)
         self.profile_path = self.mem_dir / "PROFILE.md"
         self.volatile_path = self.mem_dir / "VOLATILE.md"
-        if not self.profile_path.exists():
-            self.profile_path.write_text(PROFILE_TEMPLATE)
-        if not self.volatile_path.exists():
-            self.volatile_path.write_text(VOLATILE_TEMPLATE)
+        for path, start in ((self.profile_path, PROFILE_TEMPLATE), (self.volatile_path, VOLATILE_TEMPLATE)):
+            if not path.exists():
+                try:
+                    files.write_text(path, start)
+                except OSError:
+                    pass  # a full disk: read() gives the empty template
         self._lock = threading.Lock()
 
     # ----------------------------------------------------------- markdown
@@ -79,12 +82,13 @@ class MemoryStore:
         return self.profile_path if kind == "profile" else self.volatile_path
 
     def read(self, kind: str) -> str:
-        """Read PROFILE.md or VOLATILE.md. Calls: _path. Needs: nothing."""
-        return self._path(kind).read_text()
+        """Read PROFILE.md or VOLATILE.md, whatever state it is in. Calls: _path, files.read_text. Needs: nothing."""
+        return files.read_text(self._path(kind), PROFILE_TEMPLATE if kind == "profile" else VOLATILE_TEMPLATE)
 
     def write(self, kind: str, text: str) -> None:
-        """Overwrite PROFILE.md or VOLATILE.md (Home > Memory editor). Calls: _path. Needs: nothing."""
-        self._path(kind).write_text(text if text.endswith("\n") else text + "\n")
+        """Overwrite PROFILE.md or VOLATILE.md (Home > Memory editor). Raises OSError when the disk is full; the old one is then still
+        there. Calls: _path, files.write_text. Needs: nothing."""
+        files.write_text(self._path(kind), text if text.endswith("\n") else text + "\n")
 
     def facts(self, kind: str) -> list[str]:
         """Bullet facts in a memory file. Calls: read, _is_fact, _fact_text. Needs: nothing."""
@@ -157,13 +161,12 @@ class MemoryStore:
 
     # --------------------------------------------------------------- logs
     def _append_jsonl(self, path: Path, rec: dict[str, Any]) -> None:
-        """Append one JSON line to a file, under the store's lock.
+        """Append one JSON line to a file, under the store's lock. A full disk loses the line, not the turn.
 
-        Calls: json.dumps. Needs: nothing from other files.
+        Calls: files.append_json. Needs: nothing else.
         """
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with self._lock, path.open("a") as f:
-            f.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+        with self._lock:
+            files.append_json(path, rec)
 
     def log_turn(self, conv_id: str, rec: dict[str, Any], day: date | None = None) -> None:
         """Append a turn record to conversations/<date>/<conv_id>.jsonl.
@@ -192,18 +195,14 @@ class MemoryStore:
     def turns_for_day(self, day: date) -> list[dict[str, Any]]:
         """Every turn record of a day, sorted by time (for daily summaries).
 
-        Calls: json.loads. Needs: nothing from other files.
+        Calls: files.read_json_lines. Needs: nothing from other files.
         """
         out = []
         d = self.root / "conversations" / day.isoformat()
         if not d.exists():
             return out
         for p in sorted(d.glob("*.jsonl")):
-            for line in p.read_text().splitlines():
-                try:
-                    out.append(json.loads(line))
-                except json.JSONDecodeError:
-                    pass
+            out += files.read_json_lines(p)
         out.sort(key=lambda r: r.get("ts", ""))
         return out
 
@@ -214,23 +213,19 @@ class MemoryStore:
     def conversations(self, day: str) -> list[dict[str, Any]]:
         """A day's conversations with their turns, newest first (Home > History).
 
-        Calls: json.loads. Needs: nothing from other files.
+        Calls: files.read_json_lines. Needs: nothing from other files.
         """
         out = []
         for p in sorted((self.root / "conversations" / day).glob("*.jsonl")):
-            turns = [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
+            turns = files.read_json_lines(p)
             if turns:
                 out.append({"conv_id": p.stem, "turns": turns, "start": turns[0].get("ts")})
         out.sort(key=lambda c: c.get("start") or "", reverse=True)
         return out
 
     def recent_metrics(self, n: int = 50) -> list[dict[str, Any]]:
-        """Last n metrics rows (Home > Debug). Calls: json.loads. Needs: nothing."""
-        p = self.root / "metrics" / "turns.jsonl"
-        if not p.exists():
-            return []
-        lines = p.read_text().splitlines()[-n:]
-        return [json.loads(l) for l in lines if l.strip()]
+        """Last n metrics rows (Home > Debug). Calls: files.read_json_lines. Needs: nothing."""
+        return files.read_json_lines(self.root / "metrics" / "turns.jsonl")[-n:]
 
     # -------------------------------------------------------------- daily
     def daily_path(self, day: date) -> Path:
@@ -239,7 +234,7 @@ class MemoryStore:
 
     def write_daily(self, day: date, text: str) -> None:
         """Write a day's summary. Calls: daily_path. Needs: text from memory/summarize.py."""
-        self.daily_path(day).write_text(text.strip() + "\n")
+        files.write_text(self.daily_path(day), text.strip() + "\n")
 
     def recent_daily(self, n: int = 2, before: date | None = None) -> list[str]:
         """The last n daily summaries before a date, as "Weekday Mon DD: text" (for L1).
@@ -247,16 +242,15 @@ class MemoryStore:
         Calls: nothing from other files. Needs: nothing.
         """
         before = before or date.today()
-        files = sorted((self.root / "daily").glob("*.md"), reverse=True)
         out = []
-        for p in files:
+        for p in sorted((self.root / "daily").glob("*.md"), reverse=True):
             try:
                 d = date.fromisoformat(p.stem)
             except ValueError:
                 continue
             if d >= before:
                 continue
-            out.append(f"{d.strftime('%A %b %d')}: {p.read_text().strip()}")
+            out.append(f"{d.strftime('%A %b %d')}: {files.read_text(p).strip()}")
             if len(out) >= n:
                 break
         return out

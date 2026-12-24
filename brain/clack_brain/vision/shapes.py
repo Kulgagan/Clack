@@ -77,7 +77,7 @@ def mark(img: Image.Image, numbered: list[tuple[int, Box]], above: bool = False)
         font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 13)
     except OSError:
         font = ImageFont.load_default()
-    for n, (x, y, w, h) in numbered:
+    for n, (x, y, _w, _h) in numbered:
         t = f"#{n}"
         x, y = max(0, x), max(0, y - 15 if above else y)
         tw = d.textlength(t, font=font)

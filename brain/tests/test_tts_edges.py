@@ -1,6 +1,7 @@
 """Speech flow: each chunk's edge silence shaped to how it ends, and word timings for the captions."""
 
 import asyncio
+from pathlib import Path
 
 import numpy as np
 
@@ -92,3 +93,23 @@ def test_british_voices_get_british_pronunciation():
     k = KokoroTTS()
     assert [k.lang_for(v) for v in ("bf_emma", "bf_isabella", "bm_george", "bm_lewis")] == ["b"] * 4
     assert [k.lang_for(v) for v in ("af_heart", "am_adam", "af_bella")] == ["a"] * 3
+
+
+def test_a_long_path_to_the_speech_data_gets_a_copy_with_a_short_one(tmp_path, monkeypatch):
+    """espeak-ng ends the process when its data has a path of more than 160 bytes (found by bench/first_launch.sh, in a deep folder)."""
+    import espeakng_loader
+
+    from clack_brain.tts import kokoro
+
+    real = espeakng_loader.get_data_path()
+    kokoro.short_speech_data()
+    assert espeakng_loader.get_data_path() == real  # short enough here: nothing changes
+    monkeypatch.setenv("CLACK_HOME", str(tmp_path / "home"))
+    for name, text in (("x" * 170, "data"), ("z" * 170, "a newer version")):  # an update brings other data
+        deep = tmp_path / name
+        deep.mkdir()
+        (deep / "phontab").write_text(text)
+        monkeypatch.setattr(espeakng_loader, "get_data_path", lambda deep=deep: str(deep))
+        kokoro.short_speech_data()
+        short = Path(espeakng_loader.get_data_path())
+        assert short == tmp_path / "home" / "speech-data" == short.resolve() and (short / "phontab").read_text() == text

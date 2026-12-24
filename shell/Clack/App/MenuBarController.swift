@@ -35,8 +35,9 @@ final class MenuBarController: NSObject {
         let debug = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")
         let dm = NSMenu()
         dm.addItem(withTitle: "Capture eval sample", action: #selector(captureEval), keyEquivalent: "").target = self
-        dm.addItem(withTitle: "Open brain log", action: #selector(openLog), keyEquivalent: "").target = self
+        dm.addItem(withTitle: "Show the log", action: #selector(openLog), keyEquivalent: "").target = self
         debug.submenu = dm
+        m.addItem(withTitle: "Save a bug report...", action: #selector(bugReport), keyEquivalent: "").target = self
         m.addItem(debug)
         m.addItem(.separator())
         m.addItem(withTitle: "Quit Clack", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -58,6 +59,15 @@ final class MenuBarController: NSObject {
 
     /// Calls: EvalCapture.capture. Needs: nothing.
     @objc private func captureEval() { EvalCapture.capture() }
+
+    /// Put what helps to find a mistake into a zip in Downloads, and show it. Calls: BugReport.save, AppDelegate.
+    @objc private func bugReport() {
+        BugReport.save(connected: app?.client.connected ?? false) { [weak self] file in
+            if let file { NSWorkspace.shared.activateFileViewerSelecting([file]) } else {
+                self?.app?.turns.showError("The bug report could not be saved. Is there space left on this Mac?")
+            }
+        }
+    }
 
     /// Open ~/Library/Logs/Clack/brain.log. Calls: NSWorkspace.open. Needs: nothing.
     @objc private func openLog() {
@@ -85,7 +95,7 @@ enum EvalCapture {
         }()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let (els, _) = AXSnapshot.capture(pid: pid, display: d, budget: 1.0, maxElements: 800)
+        let els = AXSnapshot.capture(pid: pid, display: d, budget: 1.0, maxElements: 800).elements
         Task {
             guard let shot = try? await ScreenCapture.capture(displayId: d.id, quality: 0.92) else { return }
             try? shot.jpeg.write(to: dir.appendingPathComponent("\(stamp).jpg"))

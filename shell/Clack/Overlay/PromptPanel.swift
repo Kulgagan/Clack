@@ -60,5 +60,6 @@ final class PromptPanel: NonActivatingPanel {
             setFrameOrigin(NSPoint(x: d.x + d.width - frame.width - 24, y: primaryH - (d.y + 50) - frame.height))
         }
         orderFrontRegardless()
+        BubblePanel.announce("Clack asks: \(title) \(contentView?.subviews.compactMap { ($0 as? NSTextField)?.stringValue }.dropFirst().first ?? "")")
     }
 }

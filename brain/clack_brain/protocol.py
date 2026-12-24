@@ -100,6 +100,18 @@ class AXElement(Msg):
     help: str = ""
     frame: list[float]  # [x, y, w, h] display-local points
     enabled: bool = True
+    hint: str = ""  # a name for a control that has none: its label beside it, placeholder or identifier ("new note")
+    area: int = 0  # which of ActionResult.areas it is in (1 is the first), 0: none
+    row: int = 0  # things with the same number are one row, card or list entry; 0: none
+
+
+class ScreenArea(Msg):
+    """A part of the front window. dialog: in front of everything else, which cannot be used until it is closed. menu, popover:
+    open on top. main, sidebar, toolbar, footer: from the app's own structure or a web page's landmarks. Sent inside action.result."""
+
+    kind: Literal["dialog", "menu", "popover", "main", "sidebar", "toolbar", "footer"]
+    name: str = ""
+    frame: list[float]
 
 
 class Shape(Msg):
@@ -319,10 +331,19 @@ class ActionResult(Msg):
     moved: list[list[float]] = []  # where the picture changed since the last look: up to 4 boxes [x, y, w, h]
     image: ScreenImage | None = None  # the front window, at most 832 px, when asked for (with_image)
     image_frame: list[float] | None = None  # what it covers: [x, y, w, h] in display points
+    # How the action asked about (ActionRequest.after) went. confirmed: the expected effect is there. changed: something
+    # reacted and came to rest, not the expected effect if one was named. loading: still loading after the full wait.
+    # nothing: no reaction in the full wait. "": not after an action.
+    outcome: Literal["", "confirmed", "changed", "loading", "nothing"] = ""
+    waited_ms: int | None = None
+    signs: list[str] = []  # what reacted: value, focus, title, window, menu, layout, app, picture, target
+    cut: Literal["", "count", "time", "depth", "no answer"] = ""  # the elements are not all of them, and why
+    areas: list[ScreenArea] = []  # the parts of the window (AXElement.area)
 
 
 class DriveResult(Msg):
-    """The outcome of a drive.action; error says why nothing was done.
+    """The outcome of a drive.action; error says why nothing was done. "changed": the window, the focus or the target is
+    not as it was at the brain's last look, so it was not done (DriveAction.force does it anyway).
 
     Shell -> brain (from DriveSession.swift). Resolved by actions.ShellRequests.
     """
@@ -332,6 +353,41 @@ class DriveResult(Msg):
     ok: bool
     method: str = ""  # "ax" | "event"
     error: str | None = None
+
+
+class SystemEvent(Msg):
+    """Something happened to the Mac that Clack has to know about. sleep, wake; away, back: another user's screen (fast user
+    switching); audio_output: sound goes to another device now; memory_low: macOS is short of memory.
+
+    Shell -> brain (from App/SystemWatcher.swift). Handled by Brain.on_system_event.
+    """
+
+    type: Literal["system.event"] = "system.event"
+    kind: Literal["sleep", "wake", "away", "back", "audio_output", "memory_low"]
+
+
+class DirectUndo(Msg):
+    """How to take a direct action back: another direct.request, kept by the brain for "undo that". Sent inside direct.result."""
+
+    op: str
+    args: dict[str, Any] = {}
+
+
+class DirectResult(Msg):
+    """The outcome of a direct.request: `data` is what was read back afterwards, never what was asked for.
+
+    Shell -> brain (from Control/DirectActions.swift). Resolved by actions.ShellRequests.
+    error: "access_denied" (data.what says to what), "not_found", "ambiguous" (choices has the names), "exists", "nothing_playing",
+    "unsaved" (the app is asking about unsaved changes), "not_supported" (no direct way here: use the screen), or a sentence.
+    """
+
+    type: Literal["direct.result"] = "direct.result"
+    request_id: str
+    ok: bool
+    error: str | None = None
+    data: dict[str, Any] = {}
+    choices: list[str] = []
+    undo: DirectUndo | None = None
 
 
 class DriveKilled(Msg):
@@ -349,7 +405,7 @@ ShellMessage = Annotated[
         Hello, TurnBegin, TurnScreenshot, TurnAXSnapshot, TurnScreenText, TurnStroke, TurnText, TurnEnd,
         PartClicked, SceneClosed, CardClosed, Interrupt, DictationEditObserved,
         InsertResult, SettingsChanged, PermissionResponse, DriveResult, DriveKilled,
-        ActionResult,
+        ActionResult, DirectResult, SystemEvent,
     ],
     Field(discriminator="type"),
 ]
@@ -598,7 +654,9 @@ class DriveAction(Msg):
     Brain -> shell (DriveSession.swift); answered with drive.result.
     x, y, ax_id, role, label: the target as the brain saw it (ax_id absent: a line of text read off the screen,
     label is that text). keys: text pressed key by key on whatever has the focus, no text field needed. to_*: where a drag ends. path: a menu command ("File > Export"). pid: the app that must
-    be in front, or nothing is done.
+    be in front, or nothing is done. was: the target's state as the brain saw it ("on", "off"). If that, the window or
+    the focus is another by now, nothing is done and the error is "changed", so a slow effect of the last action is never
+    answered with a second click. force: do it all the same (the brain has looked again).
     """
 
     type: Literal["drive.action"] = "drive.action"
@@ -621,6 +679,8 @@ class DriveAction(Msg):
     dx: float | None = None
     dy: float | None = None
     pid: int | None = None
+    was: str | None = None
+    force: bool = False
 
 
 class ActionRequest(Msg):
@@ -634,8 +694,13 @@ class ActionRequest(Msg):
     calendar: start and end ("YYYY-MM-DDTHH:MM", local). reminders: the open ones.
     with_app: the browser to open a website in.
     controls: a look at the front app for the act loop (act.py): its Accessibility elements, whose ids
-    drive.action can press, with with_text the text on its display, with with_menus its menu commands. It is
-    taken once the screen stops moving, or after settle_ms (shell/Clack/Capture/ScreenReader.swift).
+    drive.action can press, with with_text the text on its display, with with_menus its menu commands.
+    after: the request_id of the drive.action whose effect to wait for. The shell compares with the screen just before it,
+    waits for a real reaction and then for quiet, and says how it went (ActionResult.outcome). expect: the effect to look
+    for, which ends the wait the moment it is there: toggled (the target's state is another one), chosen (the target is
+    on), focused (the keyboard is in it), text (the focused field holds expect_text), menu (one is open), page (another
+    page, loaded). Without after, it is taken as it is now, at most settle_ms after the screen stops moving
+    (shell/Clack/Capture/ScreenReader.swift, Core/Reaction.swift).
     """
 
     type: Literal["action.request"] = "action.request"
@@ -652,6 +717,24 @@ class ActionRequest(Msg):
     settle_ms: int = 0
     with_menus: bool = False
     with_image: bool = False  # also a small picture of the front window (only when the act loop needs to see)
+    after: str = ""
+    expect: Literal["", "toggled", "chosen", "focused", "text", "menu", "page"] = ""
+    expect_text: str = ""
+
+
+class DirectRequest(Msg):
+    """One everyday thing macOS can do itself (direct.py): reminders, events, notes, files, volume, dark mode, Wi-Fi, media,
+    timers, screenshots, windows, tabs, apps, e-mail drafts. No clicking: the shell does it, reads it back and shows it.
+
+    Brain -> shell (Control/DirectActions.swift); answered with direct.result. args: typed fields, see direct.parse.
+    dry: only find what it is about (which file), do nothing yet, so the question before a delete can name it.
+    """
+
+    type: Literal["direct.request"] = "direct.request"
+    request_id: str
+    op: str
+    args: dict[str, Any] = {}
+    dry: bool = False
 
 
 class DriveSessionMsg(Msg):
@@ -715,7 +798,7 @@ BrainMessage = Annotated[
         OverlayPoint, OverlayDraw, OverlayClear, CardShow, SceneShow, SceneFocus, DiagramShow, DiagramFocus,
         InsertText, ErrorMsg,
         PermissionRequest, PermissionDismiss, DriveAction, DriveSessionMsg,
-        HomeURL, Speak, SettingsUpdate, ModelsProgress, ActionRequest,
+        HomeURL, Speak, SettingsUpdate, ModelsProgress, ActionRequest, DirectRequest,
     ],
     Field(discriminator="type"),
 ]

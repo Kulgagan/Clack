@@ -13,13 +13,18 @@ Used by: runtime.ModelManager (creates it), tts/player.SpeechPipeline (synthesiz
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
+import shutil
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from .. import gpu_memory
+from ..settings import app_support_dir
 from .base import Runner, default_runner
 
 log = logging.getLogger(__name__)
@@ -53,6 +58,29 @@ def _in_stages() -> None:
 
         staged.in_stages = True
         cls.__call__ = staged
+
+
+ESPEAK_PATH_MAX = 150  # it keeps 160 bytes for the path, with a few of its own behind it
+
+
+def short_speech_data() -> None:
+    """espeak-ng (words Kokoro does not know) has room for 160 bytes of path. With a longer one it looks where its own build machine had the data,
+    and ends the whole process: Clack's engine then stopped at every start, for anybody with a long user name or a home on another volume. With
+    a long path it gets a copy (a few MB) in Clack's data folder, whose path is 60 characters shorter. Not a link: phonemizer follows it back.
+    Calls: espeakng_loader, settings.app_support_dir. Needs: called before misaki is imported."""
+    import espeakng_loader
+
+    real = Path(espeakng_loader.get_data_path())
+    if len(os.fsencode(real)) <= ESPEAK_PATH_MAX:
+        return
+    copy = app_support_dir() / "speech-data"
+    if not (copy / "phontab").exists() or (copy / "phontab").stat().st_size != (real / "phontab").stat().st_size:
+        new = copy.with_name("speech-data.new")
+        shutil.rmtree(new, ignore_errors=True)
+        shutil.copytree(real, new)
+        shutil.rmtree(copy, ignore_errors=True)
+        new.rename(copy)
+    espeakng_loader.get_data_path = lambda: str(copy)
 
 
 class KokoroTTS:
@@ -91,6 +119,7 @@ class KokoroTTS:
         self.runner = runner or default_runner
         self.model: Any = None
         self.load_s: float | None = None
+        self.loading: asyncio.Task | None = None  # it is on its way (ModelManager.load_voice): a first sentence waits for it
 
     async def load(self) -> None:
         """Load the model and warm it up (pronunciation and GPU kernels) on the runner.
@@ -101,6 +130,8 @@ class KokoroTTS:
         def _load():
             """Blocking load + warm-up, run on the MLX worker. Calls: load_model, _synth_sync."""
             from mlx_audio.tts.utils import load_model
+
+            short_speech_data()
 
             gpu_memory.limit()
             _in_stages()
@@ -170,6 +201,7 @@ class KokoroTTS:
                                speed: float | None = None) -> tuple[np.ndarray, list[int], int]:
         """Like synthesize, plus when each word starts (ms) and the duration (ms); used by
         tts/player.SpeechPipeline so captions follow the voice. Calls: _synth_timed_sync on the runner."""
+        await self._there()
         v, s = voice or self.voice, speed or self.speed
         return await self.runner(lambda: self._synth_timed_sync(text, v, s))
 
@@ -179,5 +211,11 @@ class KokoroTTS:
         Calls: _synth_sync through self.runner (the MLX worker at audio priority).
         Needs: a loaded model.
         """
+        await self._there()
         v, s = voice or self.voice, speed or self.speed
         return await self.runner(lambda: self._synth_sync(text, v, s))
+
+    async def _there(self) -> None:
+        """Wait for the model while it loads; if that fails, the call after this one says so. Calls: nothing."""
+        if self.model is None and self.loading is not None:
+            await asyncio.wait({self.loading})

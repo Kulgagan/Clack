@@ -13,6 +13,8 @@ Used by: server.create_app.
 
 from __future__ import annotations
 
+import logging
+import secrets
 import statistics
 from datetime import date
 from pathlib import Path
@@ -29,7 +31,9 @@ from .settings import DEFAULTS
 if TYPE_CHECKING:
     from .server import Brain
 
+log = logging.getLogger(__name__)
 PAGE = Path(__file__).parent / "home" / "home.html"
+FULL = "That couldn't be saved. Your disk may be full."
 # Brand images the Home page shows (ink-only, transparent versions of assets/Logo*.png).
 PAGE_ASSETS = {"clack-wordmark.png", "clack-mark.png"}
 
@@ -44,9 +48,16 @@ def mount(app: FastAPI, brain: "Brain") -> None:
 
         Calls: nothing. Needs: Brain.token.
         """
-        tok = req.headers.get("x-clack-token") or req.query_params.get("token")
-        if tok != brain.token:
+        tok = req.headers.get("x-clack-token") or req.query_params.get("token") or ""
+        if not secrets.compare_digest(tok.encode(), brain.token.encode()):
             raise HTTPException(status_code=401, detail="bad token")
+
+    def need(body: dict, **fields: type | tuple) -> None:
+        """Refuse a request whose fields are missing or of another kind (400), before anything is changed: a dictionary request without entries
+        emptied the dictionary. Calls: nothing."""
+        for name, kind in fields.items():
+            if name not in body or not isinstance(body[name], kind):
+                raise HTTPException(status_code=400, detail=f"That can't be saved: \"{name}\" is missing or not valid.")
 
     @app.get("/home", response_class=HTMLResponse)
     async def home(request: Request) -> HTMLResponse:
@@ -93,10 +104,13 @@ def mount(app: FastAPI, brain: "Brain") -> None:
         A value the settings refuse (a bad number, a color that is not hex) is a 400 with the reason.
         """
         check(request)
+        need(body, key=str, value=object)
         try:
             await brain.change_setting(body["key"], body["value"])
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(status_code=507, detail=FULL) from exc
         return {"ok": True, "value": brain.settings.get(body["key"])}
 
     @app.post("/api/new_chat")
@@ -126,9 +140,10 @@ def mount(app: FastAPI, brain: "Brain") -> None:
                 await mm.load_all()
                 await brain.turns.ensure_conversation(force_new=True)
             except Exception as exc:  # noqa: BLE001  (a failed download or load: show it, keep serving)
+                log.exception("model reload failed")
                 await mm.progress.fail(load_error_text(exc))
-                await brain.send(P.Status(state="error", detail=f"Model load failed: {exc}"))
-                raise HTTPException(status_code=500, detail=str(exc)[:200]) from exc
+                await brain.send(P.Status(state="error", detail="Clack's models could not be loaded"))
+                raise HTTPException(status_code=500, detail=load_error_text(exc)) from exc
             await mm.progress.finish()
             await brain.send(P.Status(state="idle"))
         else:
@@ -195,10 +210,14 @@ def mount(app: FastAPI, brain: "Brain") -> None:
     async def put_memory(request: Request, body: dict = Body(...)) -> dict:
         """Save an edited memory file. Calls: check, MemoryStore.write. Needs: {kind, text}."""
         check(request)
+        need(body, kind=str, text=str)
         kind = body["kind"]
         if kind not in ("profile", "volatile"):
-            raise HTTPException(400)
-        brain.memory.write(kind, body["text"].replace("—", ", "))
+            raise HTTPException(status_code=400, detail="That can't be saved: there is no such file.")
+        try:
+            brain.memory.write(kind, body["text"].replace("—", ", "))
+        except OSError as exc:
+            raise HTTPException(status_code=507, detail=FULL) from exc
         return {"ok": True}
 
     # ------------------------------------------------------- dictionary
@@ -212,7 +231,13 @@ def mount(app: FastAPI, brain: "Brain") -> None:
     async def put_dict(request: Request, body: dict = Body(...)) -> dict:
         """Replace the dictionary. Calls: check, Dictionary.replace_all. Needs: {entries}."""
         check(request)
-        brain.dictionary.replace_all(body.get("entries", []))
+        need(body, entries=list)
+        if not all(isinstance(e, dict) for e in body["entries"]):
+            raise HTTPException(status_code=400, detail="That can't be saved: an entry is not valid.")
+        try:
+            brain.dictionary.replace_all(body["entries"])
+        except OSError as exc:
+            raise HTTPException(status_code=507, detail=FULL) from exc
         return {"ok": True, "entries": [e.__dict__ for e in brain.dictionary.entries]}
 
     # ----------------------------------------------------------- metrics

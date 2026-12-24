@@ -10,7 +10,7 @@
 set -euo pipefail
 NAME="Clack Dev"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
-if security find-identity -p codesigning "$KEYCHAIN" | grep -q "\"$NAME\""; then
+if [[ "$(security find-identity -p codesigning "$KEYCHAIN")" == *"\"$NAME\""* ]]; then
   echo "Identity \"$NAME\" already exists."
   exit 0
 fi

@@ -2,10 +2,12 @@
 //
 // Every click is checked at the last moment: the right app must be in front, and the control must still be there
 // with the same name. If it moved, Clack follows it; if it is gone, nothing is clicked and the brain is told, so it
-// looks again instead of hitting whatever took its place.
+// looks again instead of hitting whatever took its place. The same if the window, the keyboard or the switch is another
+// than the brain saw: the action before may have taken effect late. The screen just before each action is kept
+// (ScreenReader.begin / ready), so the next look can tell what this one did.
 //
 // Calls: AXUIElementPerformAction (presses without moving the mouse), InputSynth (mouse and keyboard events),
-//     AXSnapshot.capture and ScreenReader.lines (finding a target again), AppMenus.press, TextInserter.insert,
+//     AXSnapshot.capture and ScreenReader (finding a target again, the screen before an action), AppMenus.press, TextInserter.insert,
 //     OverlayManager.buddy (flies ahead of each action), Displays.map.
 // Needs: Accessibility permission; the id -> AXUIElement map of the brain's latest look at the screen;
 //     drive.session / drive.action messages (brain/clack_brain/act.py).
@@ -84,18 +86,33 @@ final class DriveSession {
         func fail(_ e: String) -> DriveResult { DriveResult(requestId: a.requestId, ok: false, method: "", error: e) }
         guard active else { return fail("stopped") }
         if let w = wrongApp(a) { return fail(w) }
+        guard let screen = Displays.geometry().first(where: { $0.id == a.displayId }) ?? AppWindow.display(pid: a.pid ?? 0) ?? Displays.forTurn() else { return fail("no display") }
+        /// Right before doing it: keep the screen as it is now, and stop if it is not what the brain saw any more (the last
+        /// action may only have taken effect now). Calls: ScreenReader.ready / stale.
+        func changed(_ t: Target? = nil, typing: Bool = false) async -> Bool {
+            await reader.ready(target: t?.element, at: t?.element.flatMap { AX.frame($0) } ?? t.map { CGRect(x: $0.point.x - 30, y: $0.point.y - 12, width: 60, height: 24) }, again: t != nil)
+            return a.force == true ? false : await reader.stale(typing: typing, was: a.was)
+        }
+        let pointed = ["click", "press", "double_click", "right_click", "drag", "scroll"].contains(a.action)
+        // The first picture is taken while the buddy is on its way.
+        let first = Task { [reader] in await reader.begin(a.requestId, display: screen) }
+        if !pointed { await first.value }
         switch a.action {
         case "type_text":
+            if await changed(typing: true) { return fail("changed") }
             return await type(a, ok: ok, fail: fail)
         case "keys":  // pressed on the page or game itself: nothing there says "text field"
             guard let text = a.text, !text.isEmpty else { return fail("no keys") }
             if let el = AX.focusedElement(), AX.string(el, kAXSubroleAttribute as String) == (kAXSecureTextFieldSubrole as String) { return fail("password field") }
+            if await changed(typing: true) { return fail("changed") }
             return await InputSynth.type(text, stop: stop, gap: 45_000_000) ? ok("event") : fail("stopped")
         case "key":
+            if await changed(typing: true) { return fail("changed") }
             guard let combo = a.combo, InputSynth.key(combo) else { return fail("no such key") }
             return ok("event")
         case "menu":
             let path = (a.path ?? "").split(separator: ">").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            if await changed() { return fail("changed") }
             if let e = await AppMenus.press(path, pid: a.pid ?? NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0) { return fail(e) }
             return ok("ax")
         case "scroll":
@@ -104,6 +121,8 @@ final class DriveSession {
             guard let at else { return fail("nowhere to scroll") }
             if let c = covered(at, pid: a.pid) { return fail(c) }
             guard await lead(to: at) else { return fail("stopped") }
+            await first.value
+            _ = await changed(Target(point: at, element: nil, display: nil))
             await InputSynth.scroll(dx: a.dx ?? 0, dy: a.dy ?? 0, at: at, stop: stop)
             return ok("event")
         case "click", "press", "double_click", "right_click", "drag":
@@ -112,6 +131,13 @@ final class DriveSession {
             if let w = wrongApp(a) { return fail(w) }
             if let el = t.element, let f = AX.frame(el), f.width > 0 { t.point = Self.middle(f, on: t.display) }  // it may have moved during the flight
             if let c = covered(t.point, pid: a.pid) { return fail(c) }
+            await first.value
+            if a.action != "press" || t.element == nil {  // the pointer goes there before the picture is taken: what lights up under it is not the click's doing
+                InputSynth.move(to: t.point)
+                try? await Task.sleep(nanoseconds: 70_000_000)
+            }
+            if await changed(t) { return fail("changed") }
+            guard active else { return fail("stopped") }
             if a.action == "drag" {
                 guard let to = await locate(a.to, refs) else { return fail("the place to drop it is not there any more") }
                 overlay.buddy.fly(toGlobal: to.point, label: nil, quick: true)
@@ -206,9 +232,9 @@ final class DriveSession {
             }
             guard let display, !label.isEmpty else { return nil }
             let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
-            let (els, fresh) = AXSnapshot.capture(pid: pid, display: display, budget: 0.3, maxElements: 600)
-            let hits = els.filter { $0.role == a.role && LabelMatch.same(Self.name($0), label) }
-            guard let best = hits.min(by: { Self.far($0.frame, a) < Self.far($1.frame, a) }), let el = fresh[best.id] else { return nil }
+            let tree = AXSnapshot.capture(pid: pid, display: display, budget: 0.5, maxElements: 1500)
+            let hits = tree.elements.filter { $0.role == a.role && LabelMatch.same(Self.name($0), label) }
+            guard let best = hits.min(by: { Self.far($0.frame, a) < Self.far($1.frame, a) }), let el = tree.refs[best.id] else { return nil }
             // Several with this name ("Delete" on every row) and none where it was: guessing would hit the wrong one.
             if hits.count > 1, Self.far(best.frame, a) > 40 { return nil }
             return Target(point: Self.middle(AX.frame(el) ?? .zero, on: display), element: el, display: display)
@@ -229,7 +255,7 @@ final class DriveSession {
     }
 
     /// What an element is called, as the brain names it. Calls: AX.string.
-    private static func name(_ el: AXUIElement) -> String {
+    static func name(_ el: AXUIElement) -> String {
         for k in [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute] {
             let s = AX.string(el, k as String)
             if !s.isEmpty { return s }

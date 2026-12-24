@@ -18,6 +18,7 @@
 #   CLACK_INSTALL_DIR  the folder Clack.app goes in (default: /Applications, or ~/Applications
 #                      when /Applications isn't writable)
 #   CLACK_NO_OPEN=1    don't open Clack at the end
+#   CLACK_STALL_S      seconds without data after which a download counts as broken (scripts/test-install.sh)
 # Calls: curl, ditto (unzip and copy), codesign (--verify), xattr, pgrep/ps/kill, open.
 # Needs: an Apple Silicon Mac on macOS 14.2 or later. No sudo.
 # Keep in step with: scripts/build-release.sh (Clack.app sits at the root of Clack.zip) and
@@ -33,11 +34,16 @@ MIN_MACOS="14.2"
 
 TMP=""
 STAGED=""
+BEFORE=""  # the app that was there, moved aside while the new one takes its place
+APP=""
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
+  # Stopped in the middle of the exchange: the old app goes back where it was.
+  if [[ -n "$BEFORE" && -e "$BEFORE" && ! -e "$APP" ]]; then mv "$BEFORE" "$APP"; fi
+  if [[ -n "$BEFORE" ]]; then rm -rf "$BEFORE"; fi
   if [[ -n "$STAGED" ]]; then rm -rf "$STAGED"; fi
   if [[ -n "$TMP" ]]; then rm -rf "$TMP"; fi
 }
@@ -78,6 +84,7 @@ quit_running() {
 
 main() {
   trap cleanup EXIT
+  trap 'exit 130' INT TERM HUP
 
   [[ "$(uname -s)" == "Darwin" ]] || die "$APP_NAME is a Mac app; this installer only runs on macOS."
   # hw.optional.arm64 is 1 on Apple Silicon even when this shell runs under Rosetta.
@@ -98,13 +105,15 @@ main() {
 
   TMP="$(mktemp -d)"
   say "Downloading $APP_NAME"
-  curl -fL --retry 3 --progress-bar -o "$TMP/$APP_NAME.zip" "$ZIP_URL" \
-    || die "could not download $ZIP_URL. Check your connection and try again."
+  # A connection that breaks is taken up where it broke (-C -), one that delivers next to nothing for 30 s counts as broken.
+  curl -fL --connect-timeout 20 --speed-limit 1000 --speed-time "${CLACK_STALL_S:-30}" --retry 5 --retry-delay 2 --retry-all-errors -C - \
+    --progress-bar -o "$TMP/$APP_NAME.zip" "$ZIP_URL" \
+    || die "could not download $ZIP_URL. Check your connection and run the same command again. Nothing on this Mac was changed."
 
   say "Checking the download"
   # The zip's checksums make a damaged download fail here.
   ditto -x -k "$TMP/$APP_NAME.zip" "$TMP/unzipped" 2>/dev/null \
-    || die "the download is damaged. Run the installer again."
+    || die "the download is damaged. Run the installer again. Nothing on this Mac was changed."
   local src="$TMP/unzipped/$APP_NAME.app"
   [[ -d "$src" ]] || die "$APP_NAME.app is missing from the download."
   codesign --verify --deep --strict "$src" 2>/dev/null || die "the app in the download fails its signature check."
@@ -122,10 +131,14 @@ main() {
   xattr -dr com.apple.quarantine "$STAGED" 2>/dev/null || true
   codesign --verify --deep --strict "$STAGED" 2>/dev/null || die "the copied app fails its signature check."
   quit_running "$app"
+  # The old app is moved aside, not deleted: whatever goes wrong from here on, there is a whole app in its place (cleanup).
+  APP="$app"
   if [[ -e "$app" ]]; then
-    rm -rf "$app" || die "could not remove the old $app. Quit $APP_NAME and run the installer again."
+    BEFORE="$dest/.$APP_NAME.app.before"
+    rm -rf "$BEFORE"
+    mv "$app" "$BEFORE" || die "could not replace the old $app. Quit $APP_NAME and run the installer again."
   fi
-  mv "$STAGED" "$app"
+  mv "$STAGED" "$app" || die "could not put the new $APP_NAME.app in $dest. The one you had is back in its place."
   STAGED=""
 
   if [[ "${CLACK_NO_OPEN:-}" != "1" ]]; then

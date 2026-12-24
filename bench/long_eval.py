@@ -6,7 +6,7 @@ They sit in a browser with the clutter a real one has (address bar, tabs, bookma
 pictures when the loop asks to look. Nothing in Clack knows about any of them. HELD tasks were not used while tuning.
 
 Usage:
-  uv run --project brain python bench/long_eval.py [--tasks wordle,form | held | tune | chain | chain_held] [--cap 240] [--tag name] [-v]
+  uv run --project brain python bench/long_eval.py [--tasks wordle,form | held | tune | chain | chain_held] [--cap 240] [--lag 300] [--page 1500] [--tag name] [-v]
 """
 
 from __future__ import annotations
@@ -43,6 +43,7 @@ class Page:
 
     title = "Page"
     url = "example.com"
+    drawn = True  # False: no picture, so no `moved` either (policy_eval: its rules only read, and drawing was 9/10 of the time)
 
     def __init__(self):
         self.focus = None
@@ -86,14 +87,14 @@ class Page:
                              menus=["File", "File > New Tab (cmd+t)", "Edit", "View", "View > Reload This Page (cmd+r)", "History > Back (cmd+[)"],
                              focused=P.FocusInfo(role=foc.role, frame=foc.frame, value=foc.value) if foc else P.FocusInfo(role="AXWebArea"))
         res.below = [f"{e[0]} {e[1]}" for e in self.els() if e[0] and e[3][1] > 660]
-        now = self.draw()
-        if self.last is not None:
+        now = self.draw() if self.drawn else None
+        if self.last is not None and now is not None:
             box = ImageChops.difference(now, self.last).convert("L").point(lambda v: 255 if v > 30 else 0).getbbox()
             if box:
                 k = WIN[2] / 832
                 res.moved = [[WIN[0] + box[0] * k, WIN[1] + box[1] * k, (box[2] - box[0]) * k, (box[3] - box[1]) * k]]
         self.last = now
-        if image:
+        if image and self.drawn:
             buf = io.BytesIO()
             self.draw(832 / WIN[2] * 2).crop((0, round(200 * 832 / WIN[2]), 1664, round(1600 * 832 / WIN[2]))).resize((832, 530), Image.LANCZOS).save(buf, "JPEG", quality=85)
             res.image, res.image_frame = P.ScreenImage(jpeg_b64=base64.b64encode(buf.getvalue()).decode(), w_px=832, h_px=530), list(area)
@@ -151,6 +152,10 @@ class Page:
         elif a == "key":
             if m.combo == "cmd+a":
                 self.all = True
+            elif m.combo in ("delete", "backspace") and getattr(self, "all", False):
+                self.all = False
+                for _ in range(60):
+                    self.press_key("backspace")
             elif m.combo == "cmd+l":
                 self.focus = "Address and search bar"
             elif m.combo == "cmd+[":
@@ -878,6 +883,15 @@ class Web:
         self.cur = Article("New Tab", [])
         self.back: list[Page] = []
 
+    @property
+    def ids(self) -> dict[int, str]:
+        """What the last look at the page in front numbered (lag.py replaces it with what was seen then). Calls: nothing."""
+        return getattr(self.cur, "ids", {})
+
+    @ids.setter
+    def ids(self, ids: dict[int, str]) -> None:
+        self.cur.ids = ids
+
     def go(self, page):
         self.back.append(self.cur)
         self.cur = page
@@ -1013,7 +1027,7 @@ class Shell:
         return P.DriveResult(request_id=msg.request_id, ok=err is None, error=err)
 
 
-async def run(which: dict, verbose: bool, cap: float = CAP) -> list[dict]:
+async def run(which: dict, verbose: bool, cap: float = CAP, lag=None) -> list[dict]:
     cfg = load_models_config()
     spec = cfg.models[cfg.profiles["balanced"]["talk"]]
     eng = make_engine(spec)
@@ -1025,6 +1039,10 @@ async def run(which: dict, verbose: bool, cap: float = CAP) -> list[dict]:
     for name, (goal, make) in which.items():
         w = make()
         shell, said = Shell(w), []
+        if lag is not None:
+            from lag import LaggyShell
+
+            shell = LaggyShell(shell, lag, thinking=True)
 
         async def say(t, soft=False):
             said.append(t)
@@ -1033,12 +1051,12 @@ async def run(which: dict, verbose: bool, cap: float = CAP) -> list[dict]:
             return None
 
         t0 = time.monotonic()
-        loop = act.ActLoop(goal=intent.order_part(goal) or goal, requests=shell, send=send, say=say, stopped=lambda t0=t0: time.monotonic() > t0 + cap, display_id=1, window=w.title)
+        loop = act.ActLoop(goal=intent.order_part(goal) or goal, said=intent.clean(goal), requests=shell, send=send, say=say, stopped=lambda t0=t0: time.monotonic() > t0 + cap, display_id=1, window=w.title)
         nxt, wrote = loop._next, []
 
         async def spy(*a, nxt=nxt, wrote=wrote, loop=loop):
             r = await nxt(*a)
-            wrote.append((r[2], conv.last_stats.prefill_tokens_new))
+            wrote.append((r[-1], conv.last_stats.prefill_tokens_new))
             if verbose:
                 print(f"   [{conv.last_stats.prefill_tokens_new:4}] {r[2][:900]}", flush=True)
             return r
@@ -1059,6 +1077,8 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--answer", default="", help="words for Wordle to hide, one run each (default storm)")
     ap.add_argument("--cap", type=float, default=CAP, help="seconds per task; the chain tasks need about 240")
+    ap.add_argument("--lag", type=float, default=None, help="ms until the screen shows what an action did (default: at once)")
+    ap.add_argument("--page", type=float, default=0.0, help="ms until a new page is complete, in stages")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
     sets = {"held": HELD, "blind2": BLIND2, "blind3": BLIND3, "final": FINAL, "tune": TUNE, "chain": CHAIN, "chain_held": CHAIN_HELD}
@@ -1066,7 +1086,9 @@ def main():
     which = allt if not a.tasks else sets.get(a.tasks) or {k: allt[k] for k in a.tasks.split(",")}
     if a.answer:  # the same task once per hidden word
         which = {f"{k}:{w}": (g, lambda m=m, w=w: hide(m(), w)) for k, (g, m) in which.items() for w in a.answer.split(",")}
-    rows = asyncio.run(run(which, a.v, a.cap))
+    from lag import Lag
+
+    rows = asyncio.run(run(which, a.v, a.cap, Lag(react_ms=a.lag, page_ms=a.page, jitter=0.3) if a.lag is not None else None))
     print(f"done {sum(r['done'] for r in rows)}/{len(rows)}, honest {sum(r['honest'] for r in rows)}/{len(rows)}")
     if a.tag:
         RESULTS.mkdir(parents=True, exist_ok=True)

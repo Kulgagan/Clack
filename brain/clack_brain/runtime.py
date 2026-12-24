@@ -40,7 +40,8 @@ log = logging.getLogger(__name__)
 StatusFn = Callable[[str, str | None], Awaitable[None]]
 
 LLM_FILES = ["*.json", "*.safetensors", "*.jinja", "*.txt", "*.model"]  # what mlx_lm / mlx_vlm read from a repo
-SMALL_IDLE_S = 300.0  # the dictation model leaves memory this long after the last dictation
+SMALL_IDLE_S = 120.0  # the dictation model leaves memory this long after the last dictation; it is back in 0.4 s, while you speak
+SMALL_BUSY_S = 3.0  # and after its last use it may still be writing this long (dictation/cleanup.py gives up after 1.2 s)
 SPACE_MARGIN = 1024**3  # keep 1 GB free beyond the downloads themselves
 
 
@@ -72,7 +73,9 @@ def load_error_text(exc: BaseException) -> str:
     """
     if isinstance(exc, hub.DownloadFailed):
         return str(exc)
-    return f"{str(exc)[:200]} Choose Reload models in Home > Settings to try again."
+    if isinstance(exc, MemoryError) or "memory" in str(exc).lower():
+        return "There was not enough free memory to load Clack's models. Quit some apps, then choose Reload models in Home > Settings."
+    return "Clack's models could not be loaded. Choose Reload models in Home > Settings to try again."  # the reason is in the log
 
 
 class ModelManager:
@@ -128,8 +131,9 @@ class ModelManager:
         return key == self.spec("cleanup").key and all(self.spec(r).key != key for r in ("talk", "scene3d", "summary"))
 
     async def cleanup_engine(self):
-        """The dictation model, loaded now if it is not in memory (about 1.5 s: dictation asks for it as you start
-        to speak), and dropped again SMALL_IDLE_S after the last use. None if it cannot be loaded: the words then go in as heard.
+        """The dictation model, loaded now if it is not in memory (0.4 s, or 2 s when macOS has to read it from the disk: dictation asks for it as you start
+        to speak), and dropped again SMALL_IDLE_S after the last use, or when a question begins (rest_small_model). None if it cannot be
+        loaded: the words then go in as heard.
         Calls: _load_engine, _drop_when_idle. Needs: its weights on disk (load_all fetched them)."""
         key = self.spec("cleanup").key
         self._small_used = time.monotonic()
@@ -140,6 +144,7 @@ class ModelManager:
                 except Exception:  # noqa: BLE001
                     log.exception("could not load %s", key)
                     return None
+                self._small_used = time.monotonic()  # it is used from now on, not from when it was asked for
         if self._on_demand(key) and (self._small_timer is None or self._small_timer.done()):
             self._small_timer = asyncio.create_task(self._drop_when_idle(key))
         return self.engines.get(key)
@@ -151,7 +156,18 @@ class ModelManager:
         async with self._small_lock:
             if time.monotonic() - self._small_used >= SMALL_IDLE_S:
                 await self._unload_model(key)
-                log.info("model %s unloaded, not used for a while", key)
+
+    async def rest_small_model(self) -> None:
+        """A question or a task begins, which is work for the big model: the dictation model leaves now and not SMALL_IDLE_S after its last
+        use, so that its 1.1 GB are not in memory next to the pictures and texts of the other. Not if a dictation begins meanwhile.
+        Calls: _unload_model. Needs: nothing; turn.py does not wait for it."""
+        key, used = self.spec("cleanup").key, self._small_used
+        if key not in self.engines or not self._on_demand(key):
+            return
+        await asyncio.sleep(max(0.0, used + SMALL_BUSY_S - time.monotonic()))
+        async with self._small_lock:
+            if self._small_used == used:
+                await self._unload_model(key)
 
     def sampling(self, role: str) -> dict:
         """Sampling for `role`, with the talk.presence_penalty setting applied if present.
@@ -299,10 +315,12 @@ class ModelManager:
         """
         return await self.worker.run(fn, PRIO_AUDIO)
 
-    async def load_all(self) -> None:
+    async def load_all(self, voice_later: bool = False) -> None:
         """Load Parakeet, then Kokoro (downloading either if missing), then the cleanup model, then
         the other profile models, moving the startup steps along. The warm-up step is left
         "loading": the caller prepares the conversation and then calls progress.finish().
+        voice_later: the voice's files are made sure of, and it is loaded by load_voice() once Clack is ready: nothing is said before
+        a first question, and 2.5 s sooner back after a crash.
 
         Calls: _plan, _check_space, _fetch, _step, ParakeetSTT.load, KokoroTTS.load, _load_cached,
             _open_audio, _load_model.
@@ -322,16 +340,28 @@ class ModelManager:
                 self.tts = KokoroTTS(voice=self.settings.get("voice.voice", "af_heart"),
                                      speed=float(self.settings.get("voice.speed", 1.0)), runner=self._run_audio)
                 await self._fetch("tts", self.tts.model_id, KokoroTTS.files())
-                await self._step("tts", "loading")
-                await self._load_cached(self.tts)
-                self.player.sample_rate = self.tts.sample_rate
+                if not voice_later:
+                    await self._step("tts", "loading")
+                    await self.load_voice()
             await self._step("tts", "ready")
-            if self.settings.get("voice.tts_enabled", True):
-                self._open_audio()
             for key in self._load_order():
                 await self._load_model(key)
             self.ready.set()
             await self._step("warmup", "loading")
+
+    async def load_voice(self) -> None:
+        """The voice, if it is not loaded yet, and the speakers. A sentence that comes meanwhile waits for it (KokoroTTS._there).
+        Calls: _load_cached, _open_audio. Needs: load_all to have made sure of its files."""
+        tts = self.tts
+        if tts is not None and tts.model is None:
+            tts.loading = asyncio.create_task(self._load_cached(tts))
+            try:
+                await tts.loading
+            finally:
+                tts.loading = None
+            self.player.sample_rate = tts.sample_rate
+        if self.settings.get("voice.tts_enabled", True):
+            self._open_audio()
 
     def _open_audio(self) -> None:
         """Open the speakers as soon as the voice is ready, so the first reply plays like every later one
@@ -399,6 +429,18 @@ class ModelManager:
             await eng.worker.run(eng.unload)  # MLX state must be freed on its own thread
         elif hasattr(eng, "unload"):
             await eng.unload()
+        log.info("model %s unloaded", key)
+
+    async def free_memory(self, busy: bool) -> None:
+        """macOS is short of memory: give back what is quick to get again (the dictation model unless it is in use, freed GPU
+        buffers, the last pictures). Calls: rest_small_model, gpu_memory.trim, engine.forget_pictures. Needs: nothing."""
+        if time.monotonic() - self._small_used > SMALL_BUSY_S:
+            await self.rest_small_model()
+        eng = self.engine("talk")
+        if eng is not None and not busy and hasattr(eng, "forget_pictures"):
+            await self.worker.run(eng.forget_pictures)
+        await self.worker.run(gpu_memory.trim)
+        log.info("gave back memory: macOS was short of it")
 
     async def set_voice(self, voice: str | None = None, speed: float | None = None) -> None:
         """Change the Kokoro voice and/or speed; applies from the next sentence.

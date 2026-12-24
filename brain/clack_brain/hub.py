@@ -201,12 +201,14 @@ async def ensure(repo_id: str, patterns: list[str], on_progress: Progress, poll:
     from huggingface_hub import snapshot_download
 
     folder = cache_folder(repo_id)
-    await on_progress(bytes_on_disk(folder), None)  # show "downloading" before the size lookup
+    done = bytes_on_disk(folder)
+    await on_progress(done, None)  # show "downloading" before the size lookup
     total = await asyncio.to_thread(total_bytes, repo_id, patterns)
     log.info("downloading %s (%s bytes)", repo_id, total)
     task = asyncio.ensure_future(asyncio.to_thread(snapshot_download, repo_id, allow_patterns=patterns))
     while not task.done():
-        await on_progress(bytes_on_disk(folder), total)
+        done = max(done, bytes_on_disk(folder))  # a file that is being renamed is in neither name for a moment: 4.5 GB, then 0, then 4.5 GB
+        await on_progress(done, total)
         await asyncio.wait({task}, timeout=poll)
     task.result()  # re-raise a failed download
     await on_progress(total or bytes_on_disk(folder), total)

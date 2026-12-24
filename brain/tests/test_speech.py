@@ -67,6 +67,49 @@ async def test_pipeline_plays_all_sentences():
     assert started == [0, 1, 2] and errors == []
 
 
+async def test_without_a_speaker_the_reply_is_shown_and_ends():
+    """It never ended before: no captions, nothing said, "speaking" for up to five minutes."""
+    class Mute(FakePlayer):
+        def open(self):
+            raise RuntimeError("could not open the audio output: no default output device")
+
+    started, errors = await run_pipeline(Mute(working=False))
+    assert started == [0, 1, 2] and len(errors) == 1 and "showing the words" in errors[0] and "device" not in errors[0]
+
+
+async def test_a_voice_that_fails_in_the_middle_shows_the_rest():
+    class Hoarse(FakeTTS):
+        n = 0
+
+        async def synthesize(self, text, voice=None, speed=None):
+            self.n += 1
+            if self.n == 2:
+                raise ValueError("bad phonemes")
+            return await super().synthesize(text)
+
+    started, errors = [], []
+    done = asyncio.Event()
+    sp = SpeechPipeline(Hoarse(), FakePlayer(working=True), started.append, done.set, on_error=errors.append, ms_per_word=1)
+    for i in range(3):
+        sp.say(i, "Open the settings.")
+    sp.end()
+    await asyncio.wait_for(done.wait(), 5)
+    assert sorted(started) == [0, 1, 2] and len(errors) == 1
+
+
+def test_another_sound_output_is_used_from_the_next_reply_on():
+    from clack_brain.tts.player import AudioPlayer
+
+    p, closed = AudioPlayer(), []
+    p.close = lambda: closed.append(1)
+    p._sent_seq = 1  # something is playing
+    p.device_changed()
+    assert not closed and p._stale
+    p._done_seq = 1
+    p.device_changed()
+    assert closed and not p._stale
+
+
 async def test_stalled_device_falls_back_to_captions():
     p = FakePlayer(working=False)
     started, errors = await run_pipeline(p)
@@ -173,19 +216,12 @@ async def test_device_that_stops_calling_back_mid_reply_is_still_caught():
 import time as _time  # noqa: E402
 
 import numpy as _np  # noqa: E402
-import pytest  # noqa: E402
 
 
 def _speaker():
-    """A real AudioPlayer (it plays silence), or skip where there is no output device."""
+    """The real AudioPlayer and the real speaker process. Calls: AudioPlayer.open."""
     from clack_brain.tts.player import AudioPlayer
 
-    try:
-        import sounddevice as sd
-
-        sd.query_devices(kind="output")
-    except Exception:  # noqa: BLE001
-        pytest.skip("no audio output device")
     p = AudioPlayer()
     p.open()
     return p
@@ -262,3 +298,21 @@ async def test_a_line_spoken_after_the_reply_is_not_one_of_its_sentences():
     p.on_segment_start("speak")  # what the speaker process reports for Brain.speak's line
     await asyncio.sleep(0.05)
     assert started == [0, 1, 2]
+
+
+def test_it_ends_with_the_brain_even_if_macos_never_lets_go_of_the_sound(tmp_path, monkeypatch):
+    """Found after a test run: a speaker process without a brain, for two hours in a lock inside CoreAudio that it had asked to stop."""
+    import os
+    from pathlib import Path
+
+    kind = (Path(__file__).parent / "no_hardware" / "sounddevice.py").read_text()
+    (tmp_path / "sounddevice.py").write_text(kind + "\n\nOutputStream.stop = OutputStream.close = lambda self: threading.Event().wait()\n")
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join((str(tmp_path), os.environ["PYTHONPATH"])))
+    p = _speaker()
+    proc = p._proc
+    try:
+        p._cmd.close()  # what it sees when the brain is gone
+        assert _wait(lambda: proc.poll() is not None)
+    finally:
+        proc.kill()
+        p.close()

@@ -22,7 +22,9 @@ Used by: __main__.py (creates Brain and the app); every subsystem holds a
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
+import secrets
 from datetime import datetime
 from typing import Any
 
@@ -31,7 +33,7 @@ from pydantic import ValidationError
 
 from . import __version__, gpu_memory, hub, intent
 from . import protocol as P
-from .actions import ShellRequests
+from .actions import RESULTS, ShellRequests
 from .diagram.manager import DiagramManager
 from .dictation.flow import DictationFlow
 from .dictation.vocab import Dictionary
@@ -47,6 +49,7 @@ from .tasks import spawn
 from .turn import TurnOrchestrator
 
 log = logging.getLogger(__name__)
+BROKE = "Something went wrong inside Clack. Please try that again."  # the reason is in the log
 
 
 class Brain:
@@ -112,13 +115,15 @@ class Brain:
         delay = 10.0
         while True:
             try:
-                await self.models.load_all()
+                await self.models.load_all(voice_later=True)
                 await self.turns.ensure_conversation()
                 await self.turns.ensure_act()
-                await self.models.engine("talk").prewarm(ChatMessage("system", intent.ROUTE_PROMPT))
-                await self.worker.run(gpu_memory.trim)
                 await self.models.progress.finish()
                 await self._status("idle", None)
+                # Ready: what a first question does not need at once comes now.
+                await self.models.load_voice()
+                await self.models.engine("talk").prewarm(ChatMessage("system", intent.ROUTE_PROMPT))
+                await self.worker.run(gpu_memory.trim)
                 return
             except hub.DownloadFailed as exc:
                 log.warning("model download failed (%s), trying again in %.0f s", exc.__cause__ or exc, delay)
@@ -129,7 +134,7 @@ class Brain:
             except Exception as exc:  # noqa: BLE001
                 log.exception("model load failed")
                 await self.models.progress.fail(load_error_text(exc))
-                await self._status("error", f"Model load failed: {exc}")
+                await self._status("error", "Clack's models could not be loaded")
                 return
 
     async def stop(self) -> None:
@@ -181,6 +186,35 @@ class Brain:
         if self.settings.get("voice.tts_enabled", True) and self.models.tts:
             audio = await self.models.tts.synthesize(text)
             self.models.player.enqueue("speak", audio)
+
+    async def on_system_event(self, kind: str) -> None:
+        """The Mac went to sleep, another user came, the sound output changed, or memory is short. A task or a reply does not go on
+        while nobody is there. Calls: _nobody_there, AudioPlayer.device_changed, ModelManager.free_memory."""
+        log.info("system: %s", kind)
+        if kind in ("sleep", "away"):
+            await self._nobody_there("system")
+        elif kind in ("audio_output", "wake"):
+            await asyncio.to_thread(self.models.player.device_changed)
+        elif kind == "memory_low":
+            await self.models.free_memory(self.turns.busy)
+
+    async def shell_gone(self) -> None:
+        """The connection broke (the app restarted, or the Mac slept): what waits for an answer gets none, and a reply or a task is
+        stopped, since nobody sees or does it any more. Calls: ShellRequests.drop, _nobody_there."""
+        self.requests.drop()
+        await self._nobody_there("disconnected")
+
+    async def _nobody_there(self, reason: str) -> None:
+        """Stop the turn there is, and be idle: a reply that is stopped says nothing itself, and the app that comes back is told the
+        state (hello), so it would show "speaking" until the next question. Stopping takes up to 3 s; a turn begun meanwhile is the
+        user's next one and is left alone. While the models load it stays "loading".
+        Calls: TurnOrchestrator.interrupt / drop, _status."""
+        turn = self.turns.turn
+        await self.turns.interrupt(reason, quiet=True)
+        if self.turns.turn is turn:
+            await self.turns.drop()
+            if self.models.ready.is_set():
+                await self._status("idle")
 
     # ------------------------------------------------------------ settings
     SHELL_KEYS = ("hotkeys.talk", "hotkeys.dictate", "hotkeys.typed", "hotkeys.home", "voice.captions",
@@ -247,7 +281,7 @@ class Brain:
         """Route one parsed shell message to the subsystem that handles it.
 
         Calls: TurnOrchestrator (turn.* / ui.part_clicked / interrupt), SceneManager / DiagramManager.closed,
-            DictationFlow.edit_observed, change_setting, ShellRequests.resolve (action.result, drive.result, permission.response),
+            DictationFlow.edit_observed, change_setting, ShellRequests.resolve (actions.RESULTS),
             TurnOrchestrator.on_drive_killed, send (hello replies).
         Needs: messages parsed by protocol.parse_shell_message.
         """
@@ -294,8 +328,10 @@ class Brain:
                 log.warning("draft insert failed: %s", msg.error)
         elif t == "settings.changed":
             await self.change_setting(msg.key, msg.value)
-        elif t in ("action.result", "drive.result", "permission.response"):
+        elif t in RESULTS:
             self.requests.resolve(msg)  # what actions.py asked the shell to do, read or confirm
+        elif t == "system.event":
+            await self.on_system_event(msg.kind)
         elif t == "drive.killed":
             await self.turns.on_drive_killed(msg.reason)  # the user took over
 
@@ -307,40 +343,38 @@ def create_app(brain: Brain) -> FastAPI:
         Brain.handle, TurnOrchestrator.on_audio, home_api.mount.
     Needs: the Brain from __main__.py.
     """
-    app = FastAPI(title="Clack brain", docs_url=None, redoc_url=None, openapi_url=None)
-
-    @app.on_event("startup")
-    async def _startup() -> None:
-        """Start the brain's background work. Calls: Brain.start. Needs: nothing."""
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        """The brain's background work runs as long as the server does. Calls: Brain.start / stop. Needs: nothing."""
         await brain.start()
-
-    @app.on_event("shutdown")
-    async def _shutdown() -> None:
-        """Stop the brain cleanly. Calls: Brain.stop. Needs: nothing."""
+        yield
         await brain.stop()
+
+    app = FastAPI(title="Clack brain", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
         """The shell connection: check the token, then route audio and JSON messages.
 
-        Only one shell at a time; a new connection replaces the old one.
+        Only one shell at a time; a new connection replaces the old one, and what that one was doing ends.
 
-        Calls: TurnOrchestrator.on_audio (binary frames), protocol.parse_shell_message,
+        Calls: Brain.shell_gone, TurnOrchestrator.on_audio (binary frames), protocol.parse_shell_message,
             Brain.handle, Brain.send(ErrorMsg) on bad messages or handler errors.
         Needs: the "Authorization: Bearer <token>" header from BrainClient.swift.
         """
         auth = ws.headers.get("authorization", "")
-        if auth != f"Bearer {brain.token}":
+        if not secrets.compare_digest(auth.encode(), f"Bearer {brain.token}".encode()):
             await ws.close(code=4401)
             return
         await ws.accept()
-        if brain.ws is not None:
+        old, brain.ws = brain.ws, ws
+        log.info("shell connected")
+        if old is not None:
             try:
-                await brain.ws.close(code=4000)
+                await old.close(code=4000)
             except Exception:  # noqa: BLE001
                 pass
-        brain.ws = ws
-        log.info("shell connected")
+            await brain.shell_gone()  # not in the old one's `finally`: brain.ws is no longer its own
         try:
             while True:
                 m = await ws.receive()
@@ -355,19 +389,21 @@ def create_app(brain: Brain) -> FastAPI:
                 try:
                     msg = P.parse_shell_message(text)
                 except ValidationError as exc:
-                    log.warning("bad message: %s", str(exc)[:300])
-                    await brain.send(P.ErrorMsg(code="bad_message", message=str(exc)[:200]))
+                    # Where it is wrong, never what was in it: a message can hold the screen or what was typed.
+                    log.warning("bad message: %s", "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['type']}" for e in exc.errors()[:4]))
+                    await brain.send(P.ErrorMsg(code="bad_message", message=BROKE))
                     continue
                 try:
                     await brain.handle(msg)
-                except Exception as exc:  # noqa: BLE001
+                except Exception:  # noqa: BLE001
                     log.exception("handler failed for %s", msg.type)
-                    await brain.send(P.ErrorMsg(code="handler_failed", message=f"{msg.type}: {exc}"[:200]))
+                    await brain.send(P.ErrorMsg(code="handler_failed", message=BROKE))
         except WebSocketDisconnect:
             pass
         finally:
             if brain.ws is ws:
                 brain.ws = None
+                await brain.shell_gone()
             log.info("shell disconnected")
 
     mount_home(app, brain)

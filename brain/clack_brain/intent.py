@@ -27,12 +27,19 @@ from urllib.parse import quote_plus
 # ------------------------------------------------------------------ cleaning up speech
 _NAME = r"(?:yo ?)?(?:clack|clak|klack|clac|klak|claque|cleck|klek|clack's)"
 # "Clack" as speech to text often hears it. Only a name when it is called out ("Clock, ...") or an order follows.
-_MISHEARD = re.compile(r"^(?:(?:yo|hey|hi|ok|okay|no|so|and|um)[\s,]+)*(?:clock|quack|black|plaque|clark|cluck|crack|flack|clap|click|glack|clag|collect|claude|cleo|jack|lack|like)"
+_MISHEARD = re.compile(r"^(?:(?:yo|hey|hi|ok|okay|no|so|and|um)[\s,]+)*(?:clock|quack|black|plaque|clark|cluck|crack|flack|clap|glack|clag|collect|claude|cleo|jack|lack|like)"
                        r"(?:\s*,\s*|\s+(?=(?:can|could|would|will) you\b|i (?:want|need)|we're|we are|please\b|(?:go|open|close|search|look up|turn|play|pause|scroll|go to|type|find"
                        r"|click|show|start|stop|launch|switch|pull up|delete|send|rename|move|make|google|mute|put|get|take)\b))", re.IGNORECASE)
+# "click" is that too, but it is also an order of its own: "click play" is a button on the page. The name only when what follows is a
+# whole order ("click play some jazz", "click, open Notes").
+_CLICK_NAME = re.compile(r"^(?:(?:yo|hey|hi|ok|okay|no|so|and|um)[\s,]+)*click(?:\s*,\s*|\s+(?=(?:can|could|would|will) you\b|(?:please\s+)?(?:go|open|close|search|look up|turn|play|pause|scroll|type|find"
+                         r"|show|start|stop|launch|switch|pull up|delete|send|rename|move|make|google|mute|put|get|take)\s+\S+\s+\S))", re.IGNORECASE)
 _LEAD = re.compile(
-    r"^(?:" + _NAME + r"|no|nope|nah|yes|yeah|yep|i mean(?: like)?|i meant(?: like)?|i said|you should|you can|go on and|go and|go(?= (?:open|search|turn|click|find|play|close|look|get|to open)\b)|yo|hey|hi|hello|okay|ok|so|well|alright|all right|right|um+|uh+|uhm+|er|like|please|just|now"
-    r"|actually|also|then|and|wait|go ahead and|go ahead|try to|try and|let's|lets|let us|i want to|i wanna|i need to"
+    r"^(?:" + _NAME + r"|yes|yeah|yep|i mean(?: like)?|i meant(?: like)?|i said|you should|you can|go on and|go and|go(?= (?:open|search|turn|click|find|play|close|look|get|to open)\b)|yo|hey|hi|hello|okay|ok|so|alright|all right|um+|uh+|uhm+|er|please|just"
+    # These also mean something. "No more notifications" was "more notifications", "right click the file" was "click the file", "like this video" was "this video".
+    r"|(?:no|nope|nah|like|right|wait|well|now)(?=\s*[,.!?:;-]|\s+(?:no|yeah|yes|so|please|just|actually|um+|uh+|like|i (?:mean|meant|said|want|need)|(?:can|could|would|will) (?:you|we)|do(?:n[’']?t| not)|let[’']?s|go|open|close|search|look up|turn|play|pause|scroll|type|find|show"
+    r"|start|stop|launch|switch|pull up|delete|send|rename|move|make|google|mute|unmute|put|get|take|set|add|remind|write|press|select|choose|quit|minimi[sz]e|archive|copy|save|undo)\b(?!\s+(?:button|tab|key|link|icon|bar)\b)|\s*$)"
+    r"|actually|also|then|and|go ahead and|go ahead|try to|try and|let's|lets|let us|i want to|i wanna|i need to"
     r"|(?:can|could|would|will) (?:you|we)|(?:i want|i need|i'd like|i would like|i'd love) you to|help me"
     r"|do me a favou?r and|quickly|real quick|maybe|kindly)\b[\s,.!?:;-]*", re.IGNORECASE)
 _FILLER = re.compile(r"(?:,\s*)?\b(?:um+|uh+|uhm+|erm+)\b,?", re.IGNORECASE)
@@ -50,7 +57,7 @@ def clean(text: str) -> str:
     t = re.sub(r"\b([\w-]+) dot (com|io|org|net|ai|dev|co|app|gg|tv|edu|gov|me|xyz)\b", r"\1.\2", t, flags=re.IGNORECASE)
     t = re.sub(r"\bsearch(?:up|uk|ed up|es up)\s*(?=\w)", "search up ", t, flags=re.IGNORECASE)  # heard as one word
     t = _STUTTER.sub(r"\1", t)
-    t = _MISHEARD.sub("", t)
+    t = _CLICK_NAME.sub("", _MISHEARD.sub("", t))
     while True:
         s = _LEAD.sub("", t, count=1).lstrip(" ,.!?:;-")
         if s == t or not s:
@@ -150,6 +157,49 @@ def is_long(goal: str) -> bool:
     if _LONG.search(goal) or len(re.findall(r"\b(?:and|then)\b", goal, re.IGNORECASE)) >= 2 or more >= 2 or more and _ELSEWHERE.search(goal):
         return True
     return not _SIMPLE.match(t)
+
+
+# What only a picture shows: games and puzzles, drawings, how something looks. Everything else is read as text first.
+_EYES = re.compile(r"\b(?:play (?:this|against|a (?:round|level))|games?|puzzles?|mazes?|solve|win|beat|levels?"
+                   r"|draw(?:ing)?|paint|sketch|crop|chart|graph|looks? like|colou?r(?:ed|s)?|shapes?|on the (?:map|picture|photo|image|canvas))\b", re.IGNORECASE)
+
+
+def needs_eyes(goal: str) -> bool:
+    """Is this about something a list of controls cannot show? Only then does a task start with a picture (4 s) and a plan (5 s). Calls: re."""
+    return bool(_EYES.search(goal))
+
+
+# "the cheapest blue mug", "one under 20 dollars": nothing on a screen says it, it has to be worked out.
+_COMPARES = re.compile(r"\b(?:(?!(?:rest|test|west|east|guest|request|interest|forest|chest|nest|quest|invest|protest|contest|suggest|digest|honest|arrest|harvest|latest|crest|vest|pest|best man)\b)[a-z]{2,}(?:e|i)st|most|least|best|fewest"
+                       r"|(?:under|below|over|above|less than|more than|at least|at most|up to|between) (?:\$|€|£)?\d+)\b", re.IGNORECASE)
+
+
+def compares(goal: str) -> bool:
+    """Does a thing have to be picked by comparing? Then one thought comes before the action: clicking at once, the 9B took a wrong one in 5 of 14
+    random shops, and in 1 with a thought (2 s). Calls: re."""
+    return bool(_COMPARES.search(goal))
+
+
+_TO_KNOW = re.compile(r"^(?:please )?(?:find (?:me |out|us )|look up\b|check (?:if|whether|when|how|what|which|who|where|the|my|for)\b|see (?:if|whether|when|how|what|which|who)\b|tell me\b|read me\b|track\b|get me the (?:number|time|price|address|name|date)\b|(?:when|where|who|what|which|how (?:much|many|long|far|old))\b)|\b(?:look it up|find (?:that|it) out|find out|check that for me)$", re.IGNORECASE)
+
+
+def asks_to_know(goal: str) -> bool:
+    """Is it done when the answer is told ("look up what the south sold in February")? Then nothing has to be clicked. Calls: re."""
+    return bool(_TO_KNOW.search(goal))
+
+
+def parts(goal: str) -> list[str]:
+    """What a goal asks for, one thing each: "search for a recipe, and put the ingredients in a note" -> two. A greeting or a remark
+    ("Jazz would be nice, play it") is not one. Calls: split at the next verb (_CUT), _sentences, is_order."""
+    out: list[str] = []
+    for x in _sentences(goal.partition(_CORRECTS)[0]):
+        at = 0
+        for m in _CUT.finditer(x):
+            if x[at: m.start()].strip():
+                out.append(x[at: m.start()])
+            at = m.end()
+        out.append(x[at:])
+    return [p for p in (clean(x).strip(" ,.!?") for x in out) if is_order(p)]
 
 
 def order_part(text: str) -> str:
@@ -292,7 +342,8 @@ class First:
 # Where a search ends and the next thing to do starts: "Wordle | and do today's", "lofi, | then play the second one".
 _NEXT_VERB = (r"click|play|open|tap|select|watch|scroll|pick|choose|press|add|buy|copy|send|read|tell|find|do|solve|beat|win|finish|complete|fill|put|write|make|save|compare"
               r"|download|book|reserve|order|start|take|turn|close|show|go|pause|enter|type|use|sign|log|get|set|give|check|paste|email|text|message|share|see|let|search|look"
-              r"|sort|join|try|pull|work|answer|skip|create|note|jot|summari[sz]e|sum|plan|move|rename|delete|print|reply|post|calculate|figure")
+              r"|sort|join|try|pull|work|answer|skip|create|note|jot|summari[sz]e|sum|plan|move|rename|delete|print|reply|post|calculate|figure"
+              r"|mute|unmute|archive|hide|unhide|empty|restart|switch|remove|drag|duplicate|schedule|remind|increase|change|unsubscribe|cancel|upload|attach|quit|launch|stop|resume|replace|minimi[sz]e")
 _CUT = re.compile(rf"(?P<by>\s*,\s*(?:and\s+)?(?:then\s+)?|\s+(?:and\s+)?then\s+|\s+and\s+)(?=(?:{_NEXT_VERB})\b)", re.IGNORECASE)
 _ABOUT_HOW = re.compile(r"^(?:how|what|why|where|when|who|which|(?:the )?(?:best|easiest|fastest) ways?|ways?|tips)\b", re.IGNORECASE)  # "how to lose weight and get fit"
 _ON_SCREEN = re.compile(r"\b(?:it|this|that|them|these|one|first|second|third|top|links?|results?|videos?|game|me|my|us|today's|note|page|site)\b", re.IGNORECASE)

@@ -52,12 +52,12 @@ class DictationFlow:
         """
         fe = t.begin.focused_element
         if fe.is_secure:
-            await self.b.send(P.ErrorMsg(code="secure_field", message="Not in password fields", turn_id=t.id))
+            await self.b.send(P.ErrorMsg(code="secure_field", message="Clack never types into password fields.", turn_id=t.id))
             t.finished = True
             return
         stt = self.b.models.stt
         if stt is None:
-            await self.b.send(P.ErrorMsg(code="models_loading", message="Speech model is still loading.", turn_id=t.id))
+            await self.b.send(P.ErrorMsg(code="models_loading", message="Clack is still starting. Try again in a moment.", turn_id=t.id))
             t.finished = True
             return
         async def partial(text: str) -> None:
@@ -167,4 +167,4 @@ class DictationFlow:
         """
         pairs = await asyncio.to_thread(self.b.dictionary.learn, m.inserted, m.now)
         if pairs:
-            log.info("learned vocabulary: %s", pairs)
+            log.info("learned %d words", len(pairs))

@@ -68,7 +68,7 @@ class SceneManager:
         try:
             scene, info = await generate_scene(eng, description, self.b.models.sampling("scene3d"))
         except (SceneInvalid, Exception) as exc:  # noqa: BLE001
-            log.warning("scene generation failed: %s", exc)
+            log.warning("scene generation failed: %s", type(exc).__name__)
             card_id = "card_" + uuid.uuid4().hex[:8]
             await self.b.send(P.CardShow(turn_id=turn.id, idx=0, card_id=card_id, title="3D model",
                                          body=f"I couldn't build a model of {description[:80]}."))

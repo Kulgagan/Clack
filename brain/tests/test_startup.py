@@ -82,6 +82,21 @@ async def test_ensure_skips_local_folders_and_cached_repos(tmp_path, hf_cache, m
     assert seen == []
 
 
+async def test_a_download_never_goes_backwards(hf_cache, monkeypatch):
+    """A file on the way from "abc.incomplete" to "abc" was in neither name for a moment, and 4.5 GB became 0."""
+    sizes, seen = iter([0, 500, 0, 700, 700, 700]), []
+    monkeypatch.setattr(hub, "bytes_on_disk", lambda folder: next(sizes, 1000))
+    monkeypatch.setattr(hub, "is_cached", lambda *a: False)
+    monkeypatch.setattr(hub, "total_bytes", lambda *a: 1000)
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda *a, **k: [time.sleep(0.002) for _ in range(2000) if len(seen) < 5])
+
+    async def progress(done, total):
+        seen.append(done)
+
+    await hub.ensure("org/model", ["*.safetensors"], progress, poll=0.005)
+    assert seen[:4] == [0, 500, 500, 700] and seen == sorted(seen), seen
+
+
 async def test_ensure_reports_bytes_as_they_land(hf_cache, monkeypatch):
     blobs = hub.cache_folder("org/model") / "blobs"
 
@@ -90,10 +105,12 @@ async def test_ensure_reports_bytes_as_they_land(hf_cache, monkeypatch):
             raise FileNotFoundError("not cached")
         blobs.mkdir(parents=True, exist_ok=True)
         part = blobs / "abc.incomplete"
-        for _ in range(4):  # 4 x 250 bytes, like a download in chunks
+        for k in range(1, 5):  # 4 x 250 bytes, like a download in chunks; the next one when this one was reported, however busy the Mac is
             with part.open("ab") as f:
                 f.write(b"x" * 250)
-            time.sleep(0.03)
+            end = time.monotonic() + 5
+            while not any(d >= 250 * k for d, _ in seen) and time.monotonic() < end:
+                time.sleep(0.002)
         part.rename(blobs / "abc")
         return str(blobs.parent)
 
@@ -348,8 +365,8 @@ async def test_a_failed_download_is_one_sentence_and_retryable(tmp_path, monkeyp
 
 
 def test_other_load_errors_say_how_to_try_again():
-    assert runtime.load_error_text(RuntimeError("bad weights")) == (
-        "bad weights Choose Reload models in Home > Settings to try again.")
+    text = runtime.load_error_text(RuntimeError("bad weights"))
+    assert "bad weights" not in text and text.endswith("Choose Reload models in Home > Settings to try again.")  # the reason is for the log
 
 
 async def test_space_check_refuses_downloads_that_will_not_fit(tmp_path, monkeypatch):
@@ -393,3 +410,36 @@ async def test_the_dictation_model_is_only_in_memory_while_used(tmp_path, monkey
     await asyncio.sleep(0.15)
     assert dropped == [small] and mm.engine("cleanup") is None and mm.engine("talk") is not None
     assert (await mm.cleanup_engine()).key == small and made == [big, small, small]
+
+
+async def test_the_dictation_model_leaves_when_a_question_begins_but_never_while_it_works(tmp_path, monkeypatch):
+    """The eight-hour soak: it stayed two minutes after every dictation, next to the answers of the big one: 9.2 instead of 8.1 GB."""
+    dropped = []
+
+    class FakeEngine:
+        def __init__(self, key):
+            self.key = key
+
+        async def load(self):
+            await asyncio.sleep(0.05)
+
+        async def unload(self):
+            dropped.append(self.key)
+
+    monkeypatch.setattr(runtime, "make_engine", lambda spec, worker: FakeEngine(spec.key))
+    monkeypatch.setattr(runtime, "SMALL_BUSY_S", 0.1)
+    mm = runtime.ModelManager(Settings(tmp_path / "settings.toml"), worker=None, status=_quiet)
+    mm._weights = lambda key, spec: asyncio.sleep(0, "somewhere")
+    small = mm.spec("cleanup").key
+    await mm.rest_small_model()  # not there: nothing to do
+    await mm.cleanup_engine()
+    t0 = time.monotonic()
+    await mm.rest_small_model()
+    assert dropped == [small] and mm.engine("cleanup") is None and time.monotonic() - t0 >= 0.05  # what it was writing is finished first
+    await mm.cleanup_engine()
+    rest = asyncio.create_task(mm.rest_small_model())
+    await asyncio.sleep(0.05)
+    await mm.cleanup_engine()  # the next dictation began meanwhile
+    await rest
+    assert dropped == [small] and mm.engine("cleanup") is not None
+    mm._small_timer.cancel()

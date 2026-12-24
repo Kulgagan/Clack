@@ -47,11 +47,30 @@ public struct FrameGrid: Equatable, Sendable {
         return hit.indices.filter { hit[$0] }.map { ($0 % cols, $0 / cols) }
     }
 
+    private var cols: Int { (width + Self.tile - 1) / Self.tile }
+    private var rows: Int { (height + Self.tile - 1) / Self.tile }
+
     /// Share of the frame that differs, 0...1 (1 when the frames cannot be compared). Calls: changedTiles.
     public func changedFraction(from old: FrameGrid) -> Double {
         guard let t = changedTiles(from: old) else { return 1 }
-        let total = ((width + Self.tile - 1) / Self.tile) * ((height + Self.tile - 1) / Self.tile)
-        return total == 0 ? 0 : Double(t.count) / Double(total)
+        return cols * rows == 0 ? 0 : Double(t.count) / Double(cols * rows)
+    }
+
+    /// The tiles that differ, numbered row by row; all of them when the frames cannot be compared (a display changed
+    /// its size). Calls: changedTiles.
+    public func changed(from old: FrameGrid) -> Set<Int> {
+        guard let t = changedTiles(from: old) else { return Set(0..<(cols * rows)) }
+        return Set(t.map { $0.1 * cols + $0.0 })
+    }
+
+    /// The numbers of the tiles a box covers, and the ones right around it. Calls: nothing. Needs: fractions of the frame.
+    public func tiles(under b: Box) -> Set<Int> {
+        guard cols > 0, rows > 0 else { return [] }
+        let tw = Double(Self.tile) / Double(max(1, width)), th = Double(Self.tile) / Double(max(1, height))
+        let c1 = max(0, Int(b.x1 / tw) - 1), c2 = min(cols - 1, Int(b.x2 / tw) + 1)
+        let r1 = max(0, Int(b.y1 / th) - 1), r2 = min(rows - 1, Int(b.y2 / th) + 1)
+        guard c1 <= c2, r1 <= r2 else { return [] }
+        return Set((r1...r2).flatMap { r in (c1...c2).map { r * cols + $0 } })
     }
 
     /// The changed areas as at most `limit` boxes: neighbouring tiles joined, then the closest boxes merged.

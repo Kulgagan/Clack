@@ -64,7 +64,7 @@ async def generate_scene(engine, description: str, sampling: dict, max_tokens: i
         return scene, info
     except SceneInvalid as exc:
         errors = exc.errors
-        log.info("scene invalid, repairing: %s", errors)
+        log.info("scene invalid (%d errors), repairing", len(errors))
     info["attempts"] = 2
     info["first_errors"] = errors
     fix = (

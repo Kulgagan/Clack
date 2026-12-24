@@ -4,12 +4,14 @@ A small model knows what a clue means but is poor at thinking of a word that fit
 Looking one up is quick and exact. It knows nothing about any game: the model reads the clues and writes the pattern.
 
 Calls: dictation/data/en_common_words.txt (most common first), /usr/share/dict/words (what is a real word; part of macOS).
+Guesses keeps the tries at a word, for games: without it the 9B entered the same wrong word three times (bench/long_eval.py, wordle: 4 of 4 with it).
 Needs: nothing else. Used by: act.ActLoop, tests.
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -91,3 +93,78 @@ def look_up(arg: str, tried: list[str] = ()) -> str:  # type: ignore[assignment]
     read = "; ".join(x for x in (pattern or f"{length} letters", "has " + " ".join(need) if need else "", "not " + " ".join(sorted(no)) if no else "",
                                  ", ".join(f"{c} not {d}" for c, d in away)) if x)  # a clue it left out shows
     return f"For {read}: {len(fits)} word{'s fit' if len(fits) > 1 else ' fits'}, the most common first: {', '.join(fits[:SHOWN])}."
+
+
+# Keys by name in [KEYS:...], and what macOS calls them.
+KEY_NAMES = {"enter": "return", "return": "return", "space": "space", "backspace": "delete", "escape": "escape", "esc": "escape", "tab": "tab", "up": "up", "down": "down",
+          "left": "left", "right": "right"}
+# After an attempt at a puzzle or a code: a small model otherwise just tries something that sounds similar.
+DEDUCE = ("Work it out before the next try: from every answer so far, list what is certain (and where), what is in it but elsewhere, and what is ruled out. "
+           "The next try must fit all of that. This thought may be longer. If the answer is a word, do not think one up. End with "
+           "a look-up instead, with exactly what you just worked out: [WORDS:<how many> letters; <letter> at <place>; <letter> not at <place>; has <letters in it somewhere>; no <letters ruled out>] lists the words that fit. "
+           "If the screen says it is over, won or lost, there is no next try: DONE, with how it ended.")
+
+
+def word_of(keys: str) -> str:
+    """The word in a run of keys, if it is an attempt at something ("s t a r t enter" -> "start"), else "". Calls: nothing."""
+    parts = [p for p in re.split(r"[\s,]+", keys.strip().lower()) if p and p not in KEY_NAMES]
+    w = "".join(parts)
+    return w if len(w) >= 4 and w.isalnum() and (len(parts) == 1 or all(len(p) == 1 for p in parts)) else ""
+
+
+@dataclass
+class Guesses:
+    """The words tried so far in one task. Calls: look_up, word_of."""
+
+    tried: list[str] = field(default_factory=list)  # really entered, with enter (not ones sent back)
+    typed: str = ""  # pressed on the page and not entered yet: there is no answer to it to think about
+    listed: str = ""  # the last answer to [WORDS]
+    bounced: str = ""  # the word last sent back to be looked up
+    repeats: int = 0
+
+    @property
+    def answered(self) -> bool:
+        """Is there an answer to a try to think about? Calls: nothing."""
+        return bool(self.tried) and not self.typed
+
+    @property
+    def at_words(self) -> bool:
+        """Was the last try a word (not a number or a code)? Calls: nothing."""
+        return bool(self.tried) and self.tried[-1].isalpha()
+
+    @property
+    def unhelpful(self) -> bool:
+        """Did the last look-up find nothing that fits all of it? Calls: nothing."""
+        return self.listed.startswith("For") or "Words that fit if" in self.listed
+
+    def look_up(self, arg: str) -> str:
+        """[WORDS:...]. Calls: look_up."""
+        self.listed = look_up(arg, self.tried)
+        return self.listed
+
+    def pressed(self, keys: str, entered: bool) -> str:
+        """These keys went to the page. What the model has to be told about it, or "". Calls: word_of."""
+        word = word_of(keys)
+        if entered:
+            self.tried += [x for x in [word or self.typed] if x]
+            self.typed = ""
+            return ""
+        self.typed = word or self.typed
+        return " It was typed, not entered: if it has to be entered, [KEYS:enter]." if word else ""
+
+    def again(self, keys: str) -> str:
+        """Why these keys are not pressed when they are a word that was tried already, or "". Not for ever. Calls: word_of."""
+        word = word_of(keys)
+        if not word or word not in self.tried or self.repeats >= 6:
+            return ""
+        self.repeats += 1
+        return f"Not pressed: you already tried {word}, and its answer is on the screen. {DEDUCE}"
+
+    def not_looked_up(self, keys: str) -> str:
+        """Why a second or later word of the same length is not pressed without a look-up of what fits, or "". Once per word: what the model
+        thinks up is often no word at all, or ignores an answer it has just read out. Calls: word_of."""
+        word, last = word_of(keys), self.tried[-1] if self.tried else ""
+        if not (word.isalpha() and last.isalpha() and len(last) == len(word)) or word in self.listed or self.bounced == word:
+            return ""
+        self.bounced = word
+        return f"Not pressed yet: {word} was thought up, not looked up. From what you just worked out, write the pattern: [WORDS:...]. {HOW}"

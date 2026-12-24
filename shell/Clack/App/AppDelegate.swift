@@ -3,7 +3,7 @@
 // Calls: BrainProcess (starts the Python brain), BrainClient (WebSocket), EventTap (hotkeys),
 //     OverlayManager (buddy, drawings, panels), TurnController (turn logic), MenuBarController,
 //     OnboardingWindow, HomeWindow, StartupStatus (setup and model progress for the first window),
-//     Permissions, Displays.
+//     SystemWatcher (sleep, sound output, memory, permissions taken away), Permissions, Displays.
 // Needs: macOS permissions (Microphone, Screen Recording, Accessibility, Input Monitoring);
 //     the brain at ../brain or bundled in Resources (or CLACK_BRAIN_URL / CLACK_BRAIN_TOKEN for a dev brain).
 // Used by: App/main.swift.
@@ -24,8 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var home: HomeWindow?
     /// Setup (BrainProcess.onSetup) and model download/load progress (models.progress) for the first window.
     let startup = StartupStatus()
+    private let system = SystemWatcher()
     private var permTimer: Timer?
-    static let version = "0.1.0"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
 
     /// Create the overlay, turn controller and menu; hook up brain/client callbacks; start the
     /// brain and the event tap; show onboarding if permissions are missing.
@@ -38,9 +39,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         client.onConnected = { [weak self] in self?.sendHello() }
         client.onDisconnected = { [weak self] reason in
+            NSLog("Clack: brain disconnected (\(reason))")
+            self?.turns.disconnected()
             self?.overlay.buddy.view.apply(.offline)
-            self?.menu.setStatus("Brain disconnected (\(reason)), reconnecting...")
+            self?.menu.setStatus("Clack's engine is starting again...")
         }
+        client.onHung = { [weak self] in self?.brain.restart(why: "it does not answer") }
         client.onMessage = { [weak self] m in self?.turns.handle(m) }
         turns.onStatus = { [weak self] state, detail in self?.menu.setStatus(detail ?? state.capitalized) }
         turns.onProgress = { [weak self] p in
@@ -49,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.startup.progress = p
         }
         turns.onOpenHome = { [weak self] in self?.openHome() }
+        turns.onHomeURL = { [weak self] url in self?.home?.follow(url: url) }
 
         brain.onEndpoint = { [weak self] ep in self?.client.connect(ep) }
         brain.onFailure = { [weak self] msg in
@@ -73,6 +78,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.menu.setStatus(msg)
             self.overlay.buddy.view.apply(.error)
         }
+        // No question to another app may take longer than this. macOS' own limit is 6 s for each, and a limit set on an app does not hold for the
+        // things inside it: one that froze in the middle of a read held Clack up for as long.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1.0)
+        system.onEvent = { [weak self] kind in self?.turns.systemEvent(kind) }
+        system.onPermission = { [weak self] kind, on in
+            guard let self else { return }
+            self.sendHello()  // the brain knows what Clack may do
+            if on { if kind == .inputMonitoring { self.startTapWhenAllowed() } } else {
+                self.turns.showError(kind.missing)
+                self.menu.setStatus(kind.missing.components(separatedBy: ":").first ?? "")
+            }
+        }
+        system.start()
+
         overlay.buddy.view.apply(.loading)  // grey with the outline spinner until the models are ready
         brain.start()
 
@@ -80,8 +99,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Permissions.allGranted || !UserDefaults.standard.bool(forKey: "onboarded") { showOnboarding() }
     }
 
-    /// Stop the brain process on quit. Calls: BrainProcess.stop. Needs: nothing.
+    /// Stop the brain process on quit, and put back what was set in other apps. Calls: BrainProcess.stop,
+    /// WebAccessibility.restore. Needs: nothing.
     func applicationWillTerminate(_ notification: Notification) {
+        WebAccessibility.restore()
         brain.stop()
     }
 
@@ -114,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Calls: HomeWindow.show, MenuBarController.setStatus. Needs: TurnController.homeURL.
     func openHome() {
         guard let url = turns.homeURL else {
-            menu.setStatus("Home is not ready yet (brain still starting)")
+            turns.showError("Clack is still starting. Open Home again in a moment.")
             return
         }
         if home == nil { home = HomeWindow() }

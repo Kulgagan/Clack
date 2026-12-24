@@ -12,7 +12,6 @@ import numpy as np
 
 from clack_brain import actions as A
 from clack_brain import protocol as P
-from clack_brain.llm.engine import GenerationCancelled
 from clack_brain.parse.tags import parse_all, strip_tags
 from clack_brain.turn import Turn, TurnOrchestrator
 from clack_brain.vision.snap import Element
@@ -496,3 +495,11 @@ def test_a_calendar_question_stops_the_screenshot_read_and_leaves_it_out():
     assert len(user.content) == 1 and "read me my reminders" in user.content[0].text  # no screenshot, no screen line
     assert assistant.content == "Opening Reminders. [OPEN:Reminders] [LOOKUP:reminders]"  # it comes up on screen too
     assert "reminders still to do" in result.content
+
+
+def test_every_answer_to_a_request_is_one_that_is_handed_on():
+    """bench/real_shell.py had a list of its own without direct.result: on a real Mac every direct action was done and counted as a timeout."""
+    import typing
+
+    kinds = typing.get_args(typing.get_args(P.ShellMessage)[0])
+    assert {k.model_fields["type"].default for k in kinds if "request_id" in k.model_fields} == set(A.RESULTS)

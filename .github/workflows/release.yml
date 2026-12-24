@@ -3,6 +3,7 @@
 # always named Clack.zip, so https://github.com/Kulgagan/Clack/releases/latest/download/Clack.zip
 # points at the newest release. scripts/install.sh (the README's one Terminal command) downloads
 # that URL, so keep the name; each of those downloads is what the README's download badge counts.
+# checks.yml runs first: a tag whose tests fail publishes nothing.
 name: Release
 
 on:
@@ -18,7 +19,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+
   app:
+    needs: checks  # tests, lint and a build pass first
     runs-on: macos-latest
     timeout-minutes: 30
     steps:

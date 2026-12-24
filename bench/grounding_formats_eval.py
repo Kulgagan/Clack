@@ -201,7 +201,7 @@ async def run(methods: list[str], pipeline: bool = False) -> list[dict]:
                     out.append(piece)
                     if method in ("tag", "circle", "bbox_pre") and "]" in piece:
                         break
-                    if method in ("bbox", "bbox_clean") and re.search(rf'"bbox_2d"\s*:\s*\[[^\]]*\]', "".join(out)):
+                    if method in ("bbox", "bbox_clean") and re.search(r'"bbox_2d"\s*:\s*\[[^\]]*\]', "".join(out)):
                         break
                 text = "".join(out)
                 xy = parse(method, text)

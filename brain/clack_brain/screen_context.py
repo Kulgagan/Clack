@@ -7,6 +7,11 @@ gives icons no name, and text alone does not say what is a button or a switch. M
   - text that belongs to a control is not listed twice; other text can still be clicked;
   - several controls with one name ("Delete" on every row) say what they are next to.
 
+The list keeps the window's structure: grouped by area (what is open on top, the main content, sidebar, toolbar), one line per row
+with the controls that belong to it ("Priya Shah, "Re: apartment lease", 13:49: #40 Archive, #41 Delete"). Sorted by height
+alone, sidebar and content came interleaved, and ten "Archive" buttons did not say whose they were. On a busy page
+whole rows are chosen by the goal's words, within a budget (BUDGET). What is behind a dialog is not offered.
+
 A control keeps its number for the whole task, so "#12" in an older list never means something else. After a step
 the model reads only what is new, changed or gone (tens of tokens instead of hundreds): faster, and it says plainly
 when nothing happened.
@@ -20,10 +25,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import intent, when
 from . import protocol as P
 
-MAX_LISTED = 55  # controls in a full list (about 9 tokens each); [FIND] reaches the rest
-MAX_NEW = 22  # new controls listed after a step
+BUDGET = 440  # tokens of a full list, by tokens(); [FIND] reaches the rest
+BUDGET_NEW = 260  # of what is new after a step
+MAIN_SHARE = 0.75  # of the budget, for rows of the main content the goal does not name: the search field and the sidebar are worth knowing about too
+AREAS = {"menu": "Open menu", "dialog": "In front, to be answered first", "popover": "Open on top", "main": "Main", "": "", "sidebar": "Sidebar", "toolbar": "Toolbar", "footer": "Footer"}
 
 KINDS = {
     "AXButton": "button", "AXCheckBox": "checkbox", "AXSwitch": "switch", "AXRadioButton": "option", "AXPopUpButton": "menu button",
@@ -45,13 +53,25 @@ _RANK = {"row": 2, "cell": 3, "image": 4, "text": 5}
 # Words of a goal that name a kind of thing or an action, not something to look for.
 _GENERIC = {"email", "emails", "file", "files", "folder", "called", "named", "saying", "says", "start", "create", "make", "add", "send", "move", "delete", "rename",
             "archive", "scroll", "down", "close", "play", "one", "first", "last", "next", "off", "mode", "right", "double", "drag", "type", "write", "search",
-            "find", "app", "window", "page", "button", "select", "set", "change", "put", "remove", "show", "hide", "turn", "mac", "mac's", "there", "goto", "all", "subject", "but", "don't", "not", "buy", "cheapest", "this", "game", "win", "try", "against", "computer", "fill", "finish", "sort", "until", "sure", "want", "you", "are", "was", "how", "it's", "then", "just", "please"}
+            "find", "app", "window", "page", "button", "select", "set", "change", "put", "remove", "show", "hide", "turn", "mac", "mac's", "there", "goto", "all", "subject", "but", "don't", "not", "buy", "cheapest", "this", "game", "win", "try", "against", "computer", "fill", "finish", "sort", "until", "sure", "want", "you", "are", "was", "how", "it's", "then", "just", "please", "about",
+            "those", "these", "them", "everything", "anything", "both", "each", "which", "who", "what", "where", "when", "why", "does", "did", "has", "have", "had", "can", "could", "would", "should", "instead", "again", "now", "too", "only", "some", "any", "very", "ones", "least", "much", "many", "yet", "didn't", "doesn't", "won't", "rid", "mean", "look", "take", "get", "give", "let"}
 _STOP = {"the", "and", "for", "with", "that", "this", "from", "into", "open", "click", "turn", "then", "called", "named", "says", "my", "please", "new"}
+
+
+# What sort of thing it is, not which one: a mail list does not say "message" anywhere.
+_SORTS = set("""result results video videos picture photo image item items post article song track message messages conversation thread mail link website site document entry row line thing things note notes event reminder
+             evening morning afternoon noon night today tonight tomorrow weekend early late class room seat table ticket place spot copy version""".split())
 
 
 def key(s: str) -> str:
     """Lower-case words of a label. Calls: nothing."""
     return " ".join(re.findall(r"\w+", s.lower()))
+
+
+def tokens(s: str) -> float:
+    """About how many tokens a line is to Qwen: each digit is one, a word one and a bit, a mark nearly one (within 10% on
+    bench/screen_eval.py's screens). Calls: nothing."""
+    return sum(c.isdigit() for c in s) + 1.15 * len(re.findall(r"[^\W\d_]+", s)) + 0.7 * len(re.findall(r"[^\w\s]", s)) + 1
 
 
 @dataclass
@@ -70,6 +90,9 @@ class Item:
     unnamed: bool = False
     focused: bool = False
     was: str = ""  # what it said before, when only its value changed
+    area: str = ""  # the part of the window it is in (protocol.ScreenArea.kind)
+    row: int = 0  # the row, card or list entry it belongs to
+    by_row: bool = False  # it has no name but the row's
     bar: bool = False  # the browser's own (address bar, tabs, bookmarks), not the page
     n: int = 0
 
@@ -104,14 +127,45 @@ def _inside(p, f) -> bool:
     return f[0] <= p[0] <= f[0] + f[2] and f[1] <= p[1] <= f[1] + f[3]
 
 
+class _Bands:
+    """Things by height, so that a neighbour is looked for among the few on the same lines instead of among all of them:
+    a page with 900 things took 0.8 s to compare everything with everything, at every look. Calls: nothing."""
+
+    STEP = 40.0
+
+    def __init__(self, items=(), frame=lambda i: i.frame) -> None:
+        self.frame, self.rows, self.n = frame, {}, 0
+        for i in items:
+            self.add(i)
+
+    def add(self, i) -> None:
+        """Put a thing on every band it reaches into. Calls: nothing."""
+        f = self.frame(i)
+        for b in range(int(f[1] // self.STEP), int((f[1] + f[3]) // self.STEP) + 1):
+            self.rows.setdefault(b, []).append((self.n, i))
+        self.n += 1
+
+    def between(self, y1: float, y2: float) -> list:
+        """What reaches into the lines from y1 to y2, each once, in the order added (of two equally near things the first
+        one counts). Calls: nothing."""
+        found = {n: i for b in range(int(y1 // self.STEP), int(y2 // self.STEP) + 1) for n, i in self.rows.get(b, ())}
+        return [found[n] for n in sorted(found)]
+
+
 def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: list[float] | None = None,
-          focused: P.FocusInfo | None = None) -> list[Item]:
-    """Accessibility elements and lines of text as one list of things, top to bottom, not numbered yet.
-    Calls: _overlap, _inside, _near. Needs: frames in points of the same display."""
+          focused: P.FocusInfo | None = None, areas: list[P.ScreenArea] = ()) -> list[Item]:  # type: ignore[assignment]
+    """Accessibility elements and lines of text as one list of things, by area and then top to bottom, not numbered yet.
+    With a dialog in front, only what is in it (and open menus). Calls: _overlap, _inside, _near, _rows. Needs: frames in points of the same display."""
+    front = [a for a in areas if a.kind == "dialog"]
+    if front:  # what is behind it cannot be used, and its text is not what the user is asked about
+        ok = {n + 1 for n, a in enumerate(areas) if a.kind in ("dialog", "menu", "popover")}
+        elements = [e for e in elements if e.area in ok]
+        text = [t for t in text if len(t.frame) == 4 and any(_inside((t.frame[0] + t.frame[2] / 2, t.frame[1] + t.frame[3] / 2), a.frame) for a in areas if a.kind in ("dialog", "menu", "popover"))]
     lines = [t for t in text if len(t.frame) == 4 and len(re.sub(r"\W", "", t.text)) >= 2]
     if window:  # other windows, the menu bar and the Dock are not what the steps are about; open menus are elements
         lines = [t for t in lines if _inside((t.frame[0] + t.frame[2] / 2, t.frame[1] + t.frame[3] / 2), window)]
     big = 0.25 * window[2] * window[3] if window else 250_000
+    at = _Bands(lines, lambda t: t.frame)
     items: list[Item] = []
     for e in elements:
         kind = KINDS.get(e.role)
@@ -123,7 +177,7 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
         label, state = raw, ""
         f = tuple(e.frame)
         if not label and f[2] * f[3] < big:  # no name of its own: the words inside it
-            label = " ".join(t.text.strip() for t in lines if _inside((t.frame[0] + t.frame[2] / 2, t.frame[1] + t.frame[3] / 2), f))[:60]
+            label = " ".join(t.text.strip() for t in at.between(f[1], f[1] + f[3]) if _inside((t.frame[0] + t.frame[2] / 2, t.frame[1] + t.frame[3] / 2), f))[:60]
         if kind in ("checkbox", "switch", "option") and e.value in ("0", "1", "2"):
             state = {"0": "off", "1": "on", "2": "partly on"}[e.value]
         elif kind in FIELDS or kind in ("menu button", "slider"):
@@ -132,39 +186,171 @@ def merge(elements: list[P.AXElement], text: list[P.ScreenTextItem], window: lis
                 state = _now(v)
         if not e.enabled:
             state = "greyed out"
+        label = label or e.hint.strip()
         if not label and kind in ("row", "cell", "image", "text"):
             continue
-        items.append(Item(kind, " ".join(label.split())[:60], f, e.role, e.id, raw[:60], state, unnamed=not label and kind not in FIELDS))  # type: ignore[arg-type]
-    items += [Item("text", t.text.strip()[:60], tuple(t.frame), "AXStaticText", None, t.text.strip()[:60]) for t in lines]  # type: ignore[arg-type]
+        items.append(Item(kind, " ".join(label.split())[:60], f, e.role, e.id, raw[:60], state, unnamed=not label and kind not in FIELDS,  # type: ignore[arg-type]
+                          area=areas[e.area - 1].kind if 0 < e.area <= len(areas) else "", row=e.row))
+    items += [Item("text", t.text.strip()[:60], tuple(t.frame), "AXStaticText", None, t.text.strip()[:60], area=_area_at(t.frame, areas)) for t in lines]  # type: ignore[arg-type]
 
     # one thing, one line: a row, its cell and its text all say "Appearance"
     items.sort(key=lambda i: _RANK.get(i.kind, 0))
     kept: list[Item] = []
+    bands = _Bands()
     for i in items:
         k = key(i.label)
-        if k and any(_overlap(i.frame, o.frame) and (key(o.label) == k or (i.kind == "text" and k in key(o.label))) for o in kept):
+        if k and any(_overlap(i.frame, o.frame) and (key(o.label) == k or (i.kind == "text" and k in key(o.label))) for o in bands.between(i.frame[1], i.frame[1] + i.frame[3])):
             continue
         kept.append(i)
+        bands.add(i)
+    _rows(kept, bands)
     for i in kept:
         if focused is not None and focused.frame and i.kind in FIELDS and all(abs(a - b) < 3 for a, b in zip(i.frame, focused.frame)):
             i.focused = True
             if focused.value and not i.state and focused.value != i.label:
                 i.state = _now(focused.value.strip())
         if i.kind in FIELDS and not i.label:
-            i.near = _near(i, kept)
+            i.near = _near(i, _around(bands, i))
             i.label = i.kind
     names: dict[tuple[str, str], int] = {}
     for i in kept:
         names[(i.kind, key(i.label))] = names.get((i.kind, key(i.label)), 0) + 1
+    repeated = {k for (_, k), n in names.items() if n > 1}
+    said = _row_names(kept)
     for i in kept:
-        if i.unnamed or names[(i.kind, key(i.label))] > 1:
-            i.near = i.near or _near(i, kept, {k for (_, k), n in names.items() if n > 1})
-    values = [i for i in kept if i.kind in ("text", "cell") and _VALUE.match(i.label)]
+        if i.unnamed and i.kind in ("checkbox", "switch", "option", "slider", "stepper", "field", "menu button") and said.get(i.row) and sum(o.row == i.row and o.unnamed and o.kind == i.kind for o in _around(bands, i)) == 1:
+            i.label, i.unnamed, i.by_row = said[i.row], False, True  # "Allow when mirroring" and its switch are two things to Accessibility
+        elif i.unnamed and not i.row and i.kind in ("checkbox", "switch", "option", "slider", "stepper", "menu button") and _beside(i, _around(bands, i)):
+            i.label, i.unnamed, i.by_row = _beside(i, _around(bands, i)), False, True
+        elif i.unnamed or names[(i.kind, key(i.label))] > 1:
+            i.near = said.get(i.row, "") if said.get(i.row, i.label) != i.label else ""
+            i.near = i.near or _near(i, _around(bands, i), repeated)
+    values = [i for i in kept if i.kind in ("text", "cell") and not i.row and _VALUE.match(i.label)]
     if len(values) > 1:  # several prices or counts: a list read line by line gives all the names, then all the prices
         for i in values:
-            i.near = _owner(i, [o for o in kept if o.label and not o.unnamed and re.search(r"[^\W\d]{2}", o.label) and not _VALUE.match(o.label)]) or i.near
-    kept.sort(key=lambda i: (round(i.center[1] / 10), i.frame[0]))
+            i.near = _owner(i, [o for o in _around(bands, i, 260) if o.label and not o.unnamed and re.search(r"[^\W\d]{2}", o.label) and not _VALUE.match(o.label)]) or i.near
+    top: dict[int, float] = {}
+    for i in kept:  # a row stays together, where its first thing is
+        if i.row:
+            top[i.row] = min(top.get(i.row, 1e9), i.center[1])
+    order = list(AREAS)
+    kept.sort(key=lambda i: (order.index(i.area), round(top.get(i.row, i.center[1]) / 10), i.row, round(i.center[1] / 10), i.frame[0]))
     return kept
+
+
+def _beside(i: Item, others: list[Item]) -> str:
+    """The label of a control on its own line: the nearest text to its left ("Allow notifications ......... [switch]"), or right after a
+    small box ("[ ] Remember me"). "" when another control is nearer to that text. Calls: nothing."""
+    line = [o for o in others if o is not i and abs(o.center[1] - i.center[1]) < 12]
+    texts = [o for o in line if o.kind == "text" and re.search(r"[^\W\d]{2}", o.label)]
+    if i.kind in ("checkbox", "option"):
+        after = [o for o in texts if 0 <= o.frame[0] - (i.frame[0] + i.frame[2]) < 24]
+        if after:
+            return after[0].label
+    left = [o for o in texts if o.frame[0] + o.frame[2] <= i.frame[0] + 4]
+    if not left:
+        return ""
+    best = max(left, key=lambda o: o.frame[0] + o.frame[2])
+    between = any(o.kind not in ("text", "image") and best.frame[0] < o.frame[0] < i.frame[0] for o in line)
+    return "" if between else best.label
+
+
+def _area_at(frame, areas) -> str:
+    """The smallest area a line of text is in, "" for none. Calls: _inside."""
+    c = (frame[0] + frame[2] / 2, frame[1] + frame[3] / 2)
+    hits = [a for a in areas if _inside(c, a.frame)]
+    return min(hits, key=lambda a: a.frame[2] * a.frame[3]).kind if hits else ""
+
+
+def _rows(items: list[Item], bands: "_Bands") -> None:
+    """Text read off the screen joins the row it lies in, and a page that does not say what its rows are gets them by
+    their looks: at least two lines with the same buttons, each once. Side by side cards (the same button several times on a line) are not rows.
+    Calls: _Bands.between."""
+    known: dict[int, list[Item]] = {}
+    for i in items:
+        if i.row:
+            known.setdefault(i.row, []).append(i)
+    for r, own in known.items():
+        x1, y1 = min(i.frame[0] for i in own), min(i.frame[1] for i in own)
+        x2, y2 = max(i.frame[0] + i.frame[2] for i in own), max(i.frame[1] + i.frame[3] for i in own)
+        for i in bands.between(y1, y2):
+            if not i.row and i.ax_id is None and _inside(i.center, (x1, y1, x2 - x1, y2 - y1)):
+                i.row = r
+    named = {i.area for own in known.values() for i in own}
+    n = _like_a_table(items, named)
+    lines: dict[tuple, list[Item]] = {}
+    for i in items:
+        if i.area not in named and i.kind in ("button", "checkbox", "switch", "link") and i.label:
+            lines.setdefault((i.area, round(i.center[1] / 6)), []).append(i)
+    alike: dict[tuple, list[list[Item]]] = {}
+    for own in lines.values():
+        names = tuple(sorted(key(i.label) for i in own if i.kind in ("button", "checkbox", "switch")))
+        if names and len(set(names)) == len(names):
+            alike.setdefault(names, []).append(own)
+    for same in alike.values():
+        if len(same) < 2:
+            continue
+        for own in same:
+            if any(i.row for i in own):
+                continue
+            y, n = own[0].center[1], n + 1
+            for i in bands.between(y - 14, y + 14):
+                if abs(i.center[1] - y) < 14 and i.area == own[0].area:
+                    i.row = -n  # made up here, never one of the shell's
+
+
+def _same_build(a: list[str], b: list[str]) -> bool:
+    """Two lines of a table: the same kinds of things, or as many, after a name ("14:00 taken" where the other line has a button). Calls: nothing."""
+    return a == b or len(a) == len(b) > 2 and a[0] == b[0] == "text"
+
+
+def _like_a_table(items: list[Item], named: set[str]) -> int:
+    """Rows by their build: neighbouring lines, evenly spaced, that start at the same place and have the same kinds of things in the same order
+    (text, text, button). As single lines "14:12", "Airport", "Platform 7" belonged to nothing. Not cards: there the names are on one line and the
+    prices on the next, close below. Returns how many rows it made. Calls: nothing."""
+    lines: dict[str, list[list[Item]]] = {}
+    for i in sorted((i for i in items if not i.row and i.area not in named and i.label), key=lambda i: (i.area, i.center[1], i.frame[0])):
+        own = lines.setdefault(i.area, [])
+        if own and abs(own[-1][0].center[1] - i.center[1]) < 7:
+            own[-1].append(i)
+        else:
+            own.append([i])
+    n = 0
+    for area in lines.values():
+        for line in area:
+            line.sort(key=lambda i: i.frame[0])
+        k = 0
+        while k < len(area):
+            end, kinds = k + 1, [i.kind for i in area[k]]
+            step = area[end][0].center[1] - area[k][0].center[1] if end < len(area) else 0
+            while end < len(area) and _same_build([i.kind for i in area[end]], kinds) and abs(area[end][0].frame[0] - area[k][0].frame[0]) < 5 and abs(area[end][0].center[1] - area[end - 1][0].center[1] - step) < 5:
+                end += 1
+            rows = area[k:end]
+            if len(rows) > 1 and len(kinds) > 1 and "text" in kinds and 26 <= step <= 90 and not any(all(_VALUE.match(i.label) for i in r) for r in rows):
+                for r in rows:
+                    n += 1
+                    for i in r:
+                        i.row = -n
+            k = end
+    return n
+
+
+def _row_names(items: list[Item]) -> dict[int, str]:
+    """What each row is called: its first words, and a second part if the first alone is on other rows too. Calls: nothing."""
+    own: dict[int, list[Item]] = {}
+    for i in items:
+        if i.row and i.label and not i.unnamed and i.kind in ("text", "link", "row", "cell") and re.search(r"[^\W\d]{2}", i.label):
+            own.setdefault(i.row, []).append(i)
+    names = {r: [i.label for i in sorted(v, key=lambda i: (round(i.center[1] / 10), i.frame[0]))] for r, v in own.items()}
+    count: dict[str, int] = {}
+    for v in names.values():
+        count[v[0]] = count.get(v[0], 0) + 1
+    return {r: (v[0] if count[v[0]] == 1 or len(v) == 1 else f"{v[0]}, {v[1]}")[:60] for r, v in names.items()}
+
+
+def _around(bands: _Bands, i: Item, above: float = 80) -> list[Item]:
+    """What is on the same lines as a thing or up to `above` points over it, in the order of the list. Calls: _Bands.between."""
+    return bands.between(i.frame[1] - above, i.frame[1] + i.frame[3] + 20)
 
 
 _VALUE = re.compile(r"^\W*(?:from |now |usd |us)?[$€£¥₹]?\s*\d[\d.,:]*\s*(?:[%$€£¥₹]|stars?|kr|usd|eur)?\W*$", re.IGNORECASE)
@@ -220,11 +406,16 @@ def goal_words(goal: str) -> list[str]:
     return [w for w in re.findall(r"[\w'-]{3,}", goal.lower()) if w not in _STOP]
 
 
+def _one(word: str) -> str:
+    """"passes" -> "pass", "rooms" -> "room". Calls: nothing."""
+    return re.sub(r"(?:(?<=ss|sh|ch)es|(?<=x)es|(?<!s)s)$", "", word)
+
+
 def relevance(label: str, words: list[str]) -> int:
     """How many of the goal's words a label has (by their first letters: "reminders" finds "Reminder").
     Calls: nothing."""
     ls = re.findall(r"\w+", label.lower())
-    return sum(any(a[:5] == w[:5] or (len(w) > 4 and w in label.lower()) for a in ls) for w in words)
+    return sum(any(a[:5] == w[:5] or _one(a) == _one(w) or (len(w) > 4 and w in label.lower()) for a in ls) for w in words)
 
 
 @dataclass
@@ -241,14 +432,20 @@ class ScreenContext:
     window_frame: list[float] | None = None
     items: list[Item] = field(default_factory=list)
     menus: list[str] = field(default_factory=list)
+    _unlisted: set[int] = field(default_factory=set)  # the numbers scene() left out
     moved: list = field(default_factory=list)  # where the picture changed, on the page (display points)
     shapes: list[Item] = field(default_factory=list)  # numbered on the last picture only
     below: list[str] = field(default_factory=list)  # further down, out of sight
     page: tuple | None = None  # where the web page is, in a browser
     focused: P.FocusInfo | None = None
+    how: str = ""  # how the last action went (protocol.ActionResult.outcome)
+    signs: list[str] = field(default_factory=list)  # what reacted to it
+    waited_ms: int = 0
+    cut: str = ""  # why the controls are not all of them, "" when they are
     _numbers: dict[tuple, int] = field(default_factory=dict)
     _before: dict[int, str] = field(default_factory=dict)
     _where: tuple = ()
+    seen: set[str] = field(default_factory=set)  # every word that was on a screen of this task
     _told_below: list = field(default_factory=list)
     _old: list = field(default_factory=list)
     _order: list = field(default_factory=list)
@@ -263,9 +460,10 @@ class ScreenContext:
         self.window, self.window_frame = res.window_title, res.window_frame
         self.display_id = res.display_id if res.display_id is not None else self.display_id
         self.focused = res.focused
+        self.how, self.signs, self.waited_ms, self.cut = res.outcome, res.signs, res.waited_ms or 0, res.cut
         if res.menus or self._where[0] != self.app:
             self.menus = res.menus
-        self.items = merge(res.elements, res.screen_text, res.window_frame, res.focused)
+        self.items = merge(res.elements, res.screen_text, res.window_frame, res.focused, res.areas)
         self.below = [f'{KINDS.get(b.split(" ", 1)[0], "text")} "{b.split(" ", 1)[1]}"' for b in res.below if " " in b]
         areas = [tuple(e.frame) for e in res.elements if e.role == "AXWebArea" and e.frame[2] > 200 and e.frame[3] > 150]
         self.page = max(areas, key=lambda f: f[2] * f[3]) if areas else None
@@ -274,6 +472,7 @@ class ScreenContext:
         area = self.page or self.window_frame
         self.moved = [m for m in res.moved if len(m) == 4 and (area is None or _inside((m[0] + m[2] / 2, m[1] + m[3] / 2), area))]
         self._number()
+        self.seen.update(re.findall(r"\w+", " ".join([self.app, self.window, *self.menus, *self.below, *(f"{i.label} {i.state}" for i in self.items)]).lower()))
 
     def _number(self) -> None:
         """Give each thing its number: the one it had, or the next free one. Calls: nothing."""
@@ -294,6 +493,13 @@ class ScreenContext:
             base = (self.app, i.kind, key(i.label), i.near)
             k = seen[base] = seen.get(base, -1) + 1
             i.n = self._numbers.setdefault((*base, k), len(self._numbers) + 1)
+
+    @property
+    def no_effect(self) -> bool:
+        """Did the last action do nothing, as far as can be seen? A button that only looks pressed felt the click; what it does may still
+        be on its way. That holds even if the list has something new: with a slow app that is the effect of the action before (tried
+        2026-12-22: believing the list led to doubled clicks and false "done" at 3 s of lag). Calls: nothing."""
+        return self.how == "nothing" or self.how == "changed" and set(self.signs) <= {"target"}
 
     @property
     def in_field(self) -> bool:
@@ -344,42 +550,152 @@ class ScreenContext:
         """'System Settings, window "Appearance"'. Calls: nothing."""
         return f'{self.app or "the front app"}' + (f', window "{self.window[:60]}"' if self.window and self.window != self.app else "")
 
-    def _pick(self, items: list[Item], limit: int) -> list[Item]:
-        """The things most worth listing, in reading order: open menus, what the goal names, controls, then text.
-        Calls: relevance."""
-        words = goal_words(self.goal)
+    def _units(self, items: list[Item]) -> list[list[Item]]:
+        """Things as they are listed: a row with everything in it, or a thing by itself. In the order of the list. In a grid the price is below
+        the name, and with each on a line of its own "the cheapest blue mug" was the lowest price of all, a red one. Calls: nothing."""
+        out: list[list[Item]] = []
+        at: dict[int, list[Item]] = {}
+        names = [i.label[:30] for i in items if i.kind == "link" and not i.row]
+        cards: dict[str, list[Item]] = {}
+        for i in items:
+            if i.kind == "link" and not i.row and names.count(i.label[:30]) == 1:
+                out.append([i])
+                cards[i.label[:30]] = out[-1]
+            elif i.kind == "text" and not i.row and i.near in cards and len(i.label) < 30:
+                cards[i.near].append(i)
+            elif i.row and i.row in at:
+                at[i.row].append(i)
+            else:
+                out.append([i])
+                if i.row:
+                    at[i.row] = out[-1]
+        return out
 
-        def score(i: Item) -> float:
-            return (6 * (i.kind == "menu item") + 5 * i.focused + 4 * min(3, relevance(i.label, words)) + 2 * (i.kind not in ("text", "image"))
-                    - 1.5 * i.unnamed - 0.02 * max(0, len(i.label) - 25))
+    @staticmethod
+    def _write(unit: list[Item]) -> str:
+        """One line for a row: what it is, then what can be done with it: 'Priya Shah, #38 "Re: apartment lease", 13:49: #40 Archive'.
+        Its words need no number while something else in the row can be clicked. Calls: Item.line."""
+        if len(unit) == 1:
+            return unit[0].line()
+        does = [i for i in unit if i.kind not in ("text", "image", "link", "row", "cell")]
+        links = [i for i in unit if i.kind in ("link", "row", "cell")]
+        name = next((i.label for i in unit if i not in does), "")
+        words = [(f'#{i.n} "{i.label}"' if i in links or not links and n == 0 else i.label) + (f" (was {i.was})" if i.was else "")
+                 for n, i in enumerate(i for i in unit if i not in does)]
 
-        top = sorted(items, key=score, reverse=True)[:limit]
-        return [i for i in items if i in top]
+        def control(i: Item) -> str:
+            """A button is its name; anything else says what it is and how it stands."""
+            what = i.kind if i.unnamed else "" if i.by_row or i.label == name else i.label
+            kind = "" if i.kind == "button" or i.unnamed else i.kind
+            state = ", ".join(x for x in (i.state, "typing goes here" if i.focused else "") if x)
+            return " ".join(x for x in (f"#{i.n}", kind, what) if x) + (f" ({state})" if state else "")
+
+        return ", ".join(words) + (": " if words and does else "") + ", ".join(control(i) for i in does)
+
+    def _choose(self, units: list[list[Item]], budget: int, words: list[str]) -> list[list[Item]]:
+        """The rows and things most worth listing within a budget of tokens, in their order: open menus, where the keyboard is, what
+        the goal's words name, controls, then text. Of equals the higher one: "the first" is on the list. Calls: relevance, _write."""
+        said = [" ".join(i.label for i in u) for u in units]
+        # "archive" is on every row of a mailbox: a word most of them have does not tell them apart
+        words = [w for w in words if len(units) < 8 or sum(relevance(x, [w]) for x in said) <= len(units) / 2]
+
+        def score(n: int, u: list[Item]) -> float:
+            one = max(6 * (i.kind == "menu item") + 5 * i.focused + 2 * (i.kind not in ("text", "image")) + (i.kind in FIELDS) - 1.5 * i.unnamed for i in u)
+            return one + 4 * min(3, relevance(said[n], words)) + 1.5 * (u[0].area in ("main", "dialog")) - 0.02 * max(0, len(u[0].label) - 25) - 0.01 * n
+
+        best, left = set(), float(budget)
+        others = any(u[0].area not in ("main", "") for u in units)
+        spare = budget * MAIN_SHARE if others else budget
+        for n, u in sorted(enumerate(units), key=lambda x: -score(*x)):
+            cost = tokens(self._write(u))
+            plain = u[0].area in ("main", "") and not relevance(said[n], words)
+            if (cost <= left and (not plain or cost <= spare)) or not best:
+                best.add(n)
+                left -= cost
+                spare -= cost * plain
+            elif left < 6:
+                break
+        return [u for n, u in enumerate(units) if n in best]
+
+    def _listed(self, units: list[list[Item]], heads: bool = True) -> list[str]:
+        """The chosen rows and things as lines, under the name of their area; small ones of a sidebar or a toolbar share a line. Calls: _write, _lines."""
+        out: list[str] = []
+        several = heads and len({u[0].area for u in units}) > 1
+        for kind, title in AREAS.items():
+            own = [u for u in units if u[0].area == kind]
+            if not own:
+                continue
+            if several and title:
+                out.append(f"{title}:")
+            if kind in ("sidebar", "toolbar", "footer") and all(len(u) == 1 for u in own):
+                out.append("; ".join(self._write(u) for u in own))
+                continue
+            single: list[Item] = []
+            for u in own:
+                if len(u) == 1:
+                    single.append(u[0])
+                    continue
+                out += self._lines(single)
+                single = []
+                out.append("- " + self._write(u))
+            out += self._lines(single)
+        return out
 
     def full(self) -> str:
-        """The whole screen: the app and window, the numbered things, and the menu commands that look useful.
-        Calls: _pick, _menu_lines."""
+        """The whole screen, with the goal known: what to list is chosen for it. Calls: _scene, _for_goal."""
+        text, left = self._scene(goal_words(self.goal))
+        return "\n".join([text, *self._for_goal(left)])
+
+    def scene(self) -> str:
+        """The whole screen without a goal: read while the user is still saying it (turn.TurnOrchestrator._read_ahead). aside() then adds
+        what the goal makes important. Calls: _scene."""
+        text, left = self._scene([])
+        self._unlisted = {i.n for i in left}
+        return text
+
+    def aside(self) -> str:
+        """After scene(), with the goal known: what it names and the list left out, what it names and is not there, and menu commands.
+        Calls: _choose, _for_goal."""
+        words = goal_words(self.goal)
+        left = [i for i in self.items if i.n in self._unlisted]  # by number: there may have been another look since
+        named = [u for u in self._units(left) if relevance(" ".join(i.label for i in u), words)]
+        more = self._listed(self._choose(named, BUDGET_NEW // 2, words), heads=False) if named else []
+        return "\n".join((["Also on this screen:", *more] if more else []) + self._for_goal(left))
+
+    def _for_goal(self, left: list[Item]) -> list[str]:
+        """The goal's own words that nothing here has, how much is not listed, and menu commands that match. Calls: missing, _menu_lines."""
+        out, missing = [], [] if any(i.kind == "field" and not i.bar for i in self.items) else self.missing()  # with a form in front of it, the word may be what to type
+        if missing:
+            listed = self.below or sum(not i.bar and (i.kind in ("cell", "row") or i.row != 0) for i in self.items) > 2
+            out.append("Nowhere on this screen: " + ", ".join(f'"{w}"' for w in missing) + (  # in a list it took the receipt for the invoice; on the first page of a form it went looking for what the third one asks
+                f". Do not settle for something similar: SCROLL:down or FIND it{self._next_page()}." if listed else ". It may come on a later page, or be somewhere else; something similar is not it."))
+        out += self._clock()
+        if left:
+            out.append(f"({len(left)} more things not listed; [FIND:words] looks through them)")
+        return out + self._menu_lines()
+
+    def _scene(self, words: list[str]) -> tuple[str, list[Item]]:
+        """The app and window and the numbered things most worth listing, given the goal's words; and what was left out.
+        Calls: _choose, _listed."""
         keys = {id(i) for i in self.keys().values()}
         rest = [i for i in self.items if id(i) not in keys]
-        shown = self._pick([i for i in rest if not i.bar], MAX_LISTED)
+        units = self._choose(self._units([i for i in rest if not i.bar]), BUDGET, words)
+        shown = [i for u in units for i in u]
         bar = [i for i in rest if i.bar and (i.kind in FIELDS or key(i.label) in _BAR)][:5]
         out = [f"On screen: {self._place()}"]
         if self.page is not None:
             out.append("The page:")
-        out += self._lines(shown) or ["(nothing could be read here)"]
+        out += self._listed(units) or ["(nothing could be read here)"]
+        if self.cut:
+            out.append("(This is not everything: the app " + ("did not answer in time." if self.cut == "no answer" else "has more than could be read at once.") + " [WAIT:1] or [SCROLL:down] if something is missing.)")
         out += self._key_line()
         if self.below:
             out.append("Further down, reached with [SCROLL:down]: " + "; ".join(self.below[:10]))
         if bar:
             out.append("The browser around the page: " + "; ".join(i.line() for i in bar))
-        shown = shown + bar + [i for i in self.items if id(i) in keys or i.bar]
-        missing = self.missing()
-        if missing:
-            out.append("Not on this screen now: " + ", ".join(f'"{w}"' for w in missing) + ". Do not settle for something similar: SCROLL:down or FIND it.")
-        if len(self.items) > len(shown):
-            out.append(f"({len(self.items) - len(shown)} more things not listed; [FIND:words] looks through them)")
+        listed = {id(i) for i in shown + bar}
         self._told_below = self.below
-        return "\n".join(out + self._menu_lines())
+        return "\n".join(out), [i for i in self.items if id(i) not in listed and id(i) not in keys and not i.bar]
 
     @staticmethod
     def _lines(items: list[Item]) -> list[str]:
@@ -412,8 +728,71 @@ class ScreenContext:
         """The goal's own words that nothing here has: the thing may need scrolling to or finding. Without this
         the model took the nearest thing it could see ("archive the invoice email" -> a receipt).
         Calls: goal_words, relevance."""
-        ws = [w for w in goal_words(re.sub(r"\([^)]*\)", "", self.goal)) if w not in _GENERIC]
-        return [w for w in ws if not any(relevance(i.label, [w]) for i in self.items) and not any(relevance(m, [w]) for m in self.menus)][:5]
+        goal = re.sub(r"\([^)]*\)", "", intent.order_part(self.goal) or self.goal)
+        goal = re.sub(r"[\s,]+(?:but|without|before|until|so that)\b.*$", "", goal, flags=re.IGNORECASE)  # "... but stop before paying"
+        goal = re.sub(r"\b(?:called|named|titled|saying|says|as|to|with the (?:name|subject|title))\s+.*$", "", goal, flags=re.IGNORECASE)  # "rename it to X", "save it as X": X is new
+        return [w for w in self._things(goal) if not when.digits(w).isdigit() and not relevance(self.window, [w]) and not any(relevance(i.label, [w]) for i in self.items) and not any(relevance(m, [w]) for m in self.menus)][:5]
+
+    @staticmethod
+    def _things(goal: str) -> list[str]:
+        """The words of a goal that name something: not what to do with it ("mark it" sent it looking for a thing called "mark"). Calls: goal_words."""
+        return [w for w in goal_words(goal.strip().partition(" ")[2]) if w not in _GENERIC]
+
+    def _next_page(self) -> str:
+        """", or go on to the next page: #23 "Next"", when the list goes on there. Calls: nothing."""
+        hit = next((i for i in self.items if not i.bar and i.kind in ("button", "link") and re.match(r"(?:next|older|more|load more|show more)\b", i.label, re.IGNORECASE)), None)
+        return f', or look on the next page: #{hit.n} "{hit.label}"' if hit else ""
+
+    def _clock(self) -> list[str]:
+        """"Two o'clock" where the screen writes 14:00: said, not left to the model. It booked 15:00 for two o'clock. Calls: when.digits."""
+        there = {x for i in self.items if not i.bar for x in re.findall(r"\b\d{2}:\d{2}\b", i.label)}
+        if not any(x >= "13:00" for x in there):
+            return []
+        out = []
+        for m in re.finditer(r"\b(?:(at|for|by|around) )?(\d{1,2})(?::(\d{2}))?(?: ?([ap])\.?m\b\.?| (o'?clock))?(?![\d:])", when.digits(self.goal.lower())):
+            before, h, mins, half, oclock = m.groups()
+            if not (before or half or oclock or mins) or not 1 <= int(h) <= 12:
+                continue
+            ways = [f"{int(h) % 12 + 12 * k:02}:{mins or '00'}" for k in ((0,) if half == "a" else (1,) if half == "p" else (0, 1))]
+            fits = [w for w in ways if w in there] or (ways if half else [])
+            if len(fits) == 1 and fits[0] not in self.goal:
+                said = m.group(0).strip()
+                out.append(f'On this screen "{said.removeprefix(before or "").strip()}" is {fits[0]}.')
+        return out[:2]
+
+    def never_seen(self) -> list[str]:
+        """The things the goal names that have not been on any screen of this task, nor in a menu or a title. Calls: _things, relevance."""
+        goal = re.sub(r"[\s,]+(?:but|except|other than|instead|without|before|until|so that|to|as|called|named|if|when|because|for)\b.*$", "", intent.order_part(self.goal) or self.goal, flags=re.IGNORECASE)
+        return [w for w in self._things(goal) if not when.digits(w).isdigit() and w not in _SORTS and _one(w) not in _SORTS and not relevance(" ".join(self.seen), [w])]
+
+    def names_one(self) -> bool:
+        """Do the goal's words point to exactly one thing here that can be pressed or typed into, or to one menu command, and are they all here? Then
+        there is nothing to think about. A name that is said in full ("click next recipe") counts more than a word of it. Calls: missing, _units, relevance."""
+        things, said = self._things(self.goal), set(key(self.goal).split())
+
+        def points(label: str, words: list[str]) -> int:
+            own = key(label).split()
+            return relevance(label, words) + 2 * (bool(own) and set(own) <= said)
+
+        here = [max(points(i.label, things) for i in u) + relevance(" ".join(i.label for i in u), things) for u in self._units([i for i in self.items if not i.bar]) if any(i.kind not in ("text", "image") for i in u)]
+        menus = [points(m.rsplit(">", 1)[1], goal_words(self.goal)) for m in self.menus if ">" in m]
+        hits = sorted(here if any(here) else menus, reverse=True)
+        return bool(hits) and hits[0] > 0 and (len(hits) == 1 or hits[0] > hits[1]) and not self.missing()
+
+    def better_line(self, item: Item) -> str:
+        """The line of the list that the goal's words fit better than the one this is in: "Oak" for a button in the line of "Birch". "" when there is none, or
+        when the goal is about all of them, or the others. Calls: _things, relevance."""
+        if not item.row or re.search(r"\b(?:all|every\w*|each|both|except|but|others?|rest|not|any)\b", self.goal, re.IGNORECASE):
+            return ""
+        lines: dict[int, list[Item]] = {}
+        for i in self.items:
+            if i.row and i.area == item.area:
+                lines.setdefault(i.row, []).append(i)
+        words = self._things(self.goal)
+        fits = {r: relevance(" ".join(i.label for i in own), words) for r, own in lines.items()}
+        best = max(fits.values())
+        top = [r for r, n in fits.items() if n == best]
+        return "" if fits[item.row] == best or len(top) > max(1, len(fits) // 3) else self._write(lines[top[0]])
 
     def _menu_lines(self) -> list[str]:
         """The menu bar's titles, and up to 8 commands that match the goal. Calls: relevance."""
@@ -429,6 +808,20 @@ class ScreenContext:
     def changed(self) -> bool:
         """Did anything change since the look before? Calls: Item.line."""
         return self._where != (self.app, self.window) or self._before != {i.n: i.line() for i in self.items} or self.reordered
+
+    @property
+    def only_the_cursor(self) -> bool:
+        """Is where the typing goes the only thing that changed? Calls: Item.line."""
+        def still(line: str) -> str:
+            return line.replace(", typing goes here", "").replace(" (typing goes here)", "")
+
+        return self._where == (self.app, self.window) and not self.reordered and {n: still(x) for n, x in self._before.items()} == {i.n: still(i.line()) for i in self.items}
+
+    @property
+    def same_place(self) -> bool:
+        """The same app and window as at the look before, with most of it still there? Calls: nothing."""
+        now = {i.n for i in self.items}
+        return self._where == (self.app, self.window) and len(now & set(self._before)) >= 0.6 * max(1, len(now))
 
     @property
     def reordered(self) -> bool:
@@ -456,18 +849,23 @@ class ScreenContext:
             return self.full()
         if not self.changed:
             return "Nothing changed on screen."
-        new = self._pick([i for i in now.values() if i.n not in self._before], MAX_NEW)
-        diff = [now[n] for n in kept if self._before[n] != now[n].line()]
+        # A row is said whole, as it is now: in pieces, "18:30", "Yoga" and "3 places left" were in three places of the report.
+        touched = {i.row for n, i in now.items() if i.row and self._before.get(n) != i.line()}
+        rows = self._choose(self._units([i for i in now.values() if i.row in touched]), BUDGET_NEW, goal_words(self.goal)) if touched else []
+        new = self._choose(self._units([i for i in now.values() if i.n not in self._before and i.row not in touched]), BUDGET_NEW, goal_words(self.goal))
+        diff = [now[n] for n in kept if self._before[n] != now[n].line() and now[n].row not in touched]
         all_now = {i.n for i in self.items}
         gone = [n for n in self._before if n not in all_now]
         out = [f"Now in {self._place()}."] if self._where != (self.app, self.window) else []
         if self.reordered:
             out.append("The order changed. From top to bottom now: " + "; ".join(self._row(i) for i in self.items if not i.bar and i.kind in ("text", "row", "cell", "link"))[:900])
         if new:
-            out.append("New:\n" + "\n".join(self._lines(new)))
+            out.append("New:\n" + "\n".join(self._listed(new)))
+        if rows:
+            out.append("These lines are new or changed, and now say:\n" + "\n".join(self._listed(rows)))
         if diff:
             out.append("Changed:\n" + "\n".join(i.line() for i in diff[:12]))
-        if gone:
+        if gone and self.cut != "no answer":  # an app that did not answer has not lost its buttons
             out.append("Gone: " + ", ".join(f"#{n}" for n in gone[:15]) + (f" and {len(gone) - 15} more" if len(gone) > 15 else ""))
         out += self._key_line()
         if self.below and self.below != self._told_below:
@@ -535,6 +933,19 @@ class ScreenContext:
             same = [m for m in bare if ">" in m and key(m.split(">")[-1]) == want[-1]]
         return same[0] if same else None
 
+    def instead(self, path: str) -> str:
+        """After a menu command that does not exist: what has the same words, on the screen or in the menus, or else what that menu has.
+        Calls: goal_words, relevance."""
+        bare = [re.sub(r"\s*\([^()]*\+[^()]*\)$", "", m) for m in self.menus if ">" in m]
+        *tops, last = [p.strip() for p in path.split(">")]
+        ws = goal_words(last) or [last.lower()]
+        here = [i.line() for i in sorted(self.items, key=lambda i: -relevance(i.label, ws)) if i.kind not in ("text", "image", "cell", "row") and relevance(i.label, ws)][:4]
+        like = here + sorted((m for m in bare if relevance(m, ws)), key=lambda m: -relevance(m, ws))[:8]
+        if like:
+            return "There is: " + "; ".join(like) + "."
+        own = [m.split(">", 1)[1].strip() for m in bare if tops and key(m.split(">")[0]) == key(tops[0])]
+        return (f"{tops[0]} has only: {'; '.join(own[:14])}. " if own else "") + "What can be done with a thing is often in its own menu: [RIGHTCLICK:#n]."
+
     def search(self, words: str) -> str:
         """[FIND:words]: everything on this screen and in the menus with these words. Calls: relevance."""
         ws = goal_words(words) or [words.lower().strip()]
@@ -542,7 +953,8 @@ class ScreenContext:
         menus = sorted((m for m in self.menus if ">" in m and relevance(m, ws)), key=lambda m: -relevance(m, ws))[:8]
         if not hits and not menus:
             return f"\"{words}\" is not on this screen or in the menus. Scroll, or look somewhere else."
-        return "\n".join([f"Found for \"{words}\":"] + [i.line() for i in hits] + (["Menu commands: " + "; ".join(menus)] if menus else []))
+        rows = self._units([i for i in self.items if i.row and any(i.row == h.row for h in hits)] + [h for h in hits if not h.row])
+        return "\n".join([f"Found for \"{words}\":"] + [self._write(u) for u in rows[:12]] + (["Menu commands: " + "; ".join(menus)] if menus else []))
 
     def switch_state(self, goal: str) -> tuple[Item, str] | None:
         """The switch the goal names if it is NOT how they want it, with the state they asked for; None if it is right

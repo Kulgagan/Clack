@@ -8,8 +8,8 @@ Runs every talk / typed / 3D-part-click turn:
   4. stream the reply through the tag parser and sentence chunker into speech,
      turn visual tags into overlays tied to sentence indexes (pointing.py); [LOOKUP]
      (actions.py) stops the reply, reads the calendar or reminders and goes on with the
-     result; an order ("turn on dark mode") is done by the act loop instead (act.py), and so
-     is one the talk model only claims to do;
+     result; an order is done instead: what macOS can do itself ("remind me at 5") directly
+     (direct.py), the rest on the screen by the act loop (act.py), and so is one the talk model only claims to do;
   5. finish: commit the turn to L2 in idle time, apply memory tags, log the turn
      record and metrics.
 Dictation turns are delegated to dictation/flow.py.
@@ -17,7 +17,7 @@ Dictation turns are delegated to dictation/flow.py.
 Calls: the talk engine (MLXEngine: open_conversation, extend,
     mark, rollback, generate, cancel, prefill_ahead), prompt.builder, parse.tags,
     tts.chunker.SentenceChunker, tts.player.SpeechPipeline, pointing.Pointing (visual tags),
-    actions.TurnActions (opening, calendar), act.ActLoop (doing things), intent (what is claimed),
+    actions.TurnActions (opening, calendar), direct (what macOS can do itself), act.ActLoop (doing things on the screen), intent (what is claimed),
     vision.coords / vision.images / vision.snap (Element), dictation.guards (drafts),
     protocol messages, and Brain subsystems: models, memory, scenes, diagrams, dictation,
     settings, send.
@@ -38,7 +38,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from . import act, intent
+from . import act, direct, intent, routines
 from . import actions as A
 from . import protocol as P
 from .llm.engine import ChatMessage, ConvHandle, Fragment, GenerationCancelled, GenParams, ImagePart, MarkId, TextPart
@@ -46,6 +46,8 @@ from .parse.tags import (LABEL_TAGS, VISUAL_TAGS, InlineLabels, Tag, TagParser, 
                          parse_tag, sanitize_for_speech, strip_tags)
 from .pointing import SCREEN_TALK, Pointing, named_element, words_key
 from .prompt import builder
+from .screen_context import ScreenContext
+from .settings import app_support_dir
 from .tasks import spawn
 from .tts.chunker import SentenceChunker
 from .tts.player import SpeechPipeline
@@ -81,8 +83,10 @@ DIAGRAM_ANNOUNCEMENT = re.compile(  # "Here's a quick diagram.", "Let me draw a 
     r"|(?:let me|i'll|i will|i can) (?:draw|make|sketch|put together|pull up)\b[^.!?]*\b(?:diagram|map|sketch|flowchart|chart)\b[^.!?]*"
     r")[.!]?$", re.IGNORECASE)
 CORRECTION_S = 120.0  # "no, the other one" this soon after a task is about that task
+UNDO_S = 600.0  # "undo that" means the last direct action for this long
 ASK_ANSWER_S = 90.0  # how long after a task ended with a question the next words can be its answer
 SPEECH_DONE_IDX = 1 << 30  # Turn.spoken_idx once the whole reply has been spoken
+PEEK_MS = (1200, 2600)  # of speech: when to look at the words so far (_read_ahead). Four or five words by the first
 NEW_CHAT_PHRASES = {"new chat", "start over", "new conversation", "reset conversation"}
 # Dropping old turns re-reads all of L2 (every remaining turn) from the end of L1. When turns have to go,
 # drop this share of the limits more, so the next few turns only append (fixes.md entry 20).
@@ -182,8 +186,12 @@ class Turn:
     act_run: asyncio.Task | None = None  # the act loop running, cancelled on interrupt
     screen_changed: bool = False  # the reply opened an app: the screenshot is out of date, point by name only
     anchors: list[Element] = field(default_factory=list)  # calendar / reminder items on the opened app's screen
-    hold: asyncio.Event | None = None  # the screenshot read is paused until this is set (_route)
+    hold: asyncio.Event | None = None  # the screenshot read is paused until this is set (_route, _read_ahead; let_go sets it)
+    peeks: int = 0  # how often the words so far were looked at while they were spoken (_read_ahead)
+    peek_task: asyncio.Task | None = None
+    ahead: tuple[ScreenContext, str] | None = None  # the screen as text, read by the act loop's model already
     goal: str = ""  # what to do, when it is not the whole transcript (_route)
+    direct: direct.Op | None = None  # something macOS can do itself (_direct)
     skip_screen: bool = False  # answered from the calendar or reminders: the screenshot is not read (or no further)
 
     def started(self, idx: int) -> asyncio.Event:
@@ -202,6 +210,12 @@ class Turn:
         for k, ev in self.sentence_events.items():
             if k <= idx:
                 ev.set()
+
+    def let_go(self) -> None:
+        """The screenshot's reading goes on, or ends if it is not needed (skip_screen, cancelled). Every way out of a turn comes here:
+        a reading that stays paused would hold the conversation, and the next turn with it. Calls: nothing."""
+        if self.hold is not None:
+            self.hold.set()
 
     def mark(self, key: str) -> None:
         """Record a timing metric (ms since chord down) once. Calls: now_ms. Needs: nothing."""
@@ -240,8 +254,11 @@ class TurnOrchestrator:
         self.act_base: MarkId | None = None  # its end of the system prompt: every task starts here
         self.act_engine = None
         self._act_lock = asyncio.Lock()
+        self.routines: routines.Routines | None = None  # what worked before, read at the first task
         self.last_task: tuple[float, str] | None = None  # (when, goal) of the last thing done, for "no, not that one"
         self.asked: tuple[float, str, str] | None = None  # (when, goal, question) of a task that ended with a question
+        self.which: tuple[float, direct.Done] | None = None  # (when, question) of a direct action that fits several things
+        self.undo: tuple[float, P.DirectUndo] | None = None  # (when, how) to take the last direct action back
 
     # ------------------------------------------------------------ helpers
     async def send(self, msg: P.Msg) -> None:
@@ -326,7 +343,7 @@ class TurnOrchestrator:
             eng = self.mm.engine("talk")
             if eng is None or (self.act_conv is not None and self.act_engine is eng):
                 return
-            self.act_conv = await eng.open_conversation([ChatMessage("system", act.PROMPT)], keep=False)
+            self.act_conv = await eng.open_conversation([ChatMessage("system", act.PROMPT)], keep=False, on_disk="act")
             self.act_base = await eng.mark(self.act_conv)
             self.act_engine = eng
 
@@ -389,7 +406,7 @@ class TurnOrchestrator:
         """turn.begin: interrupt any reply, start STT with partials, prepare the conversation.
 
         Calls: interrupt, _abandon, DictationFlow.begin (dictate mode),
-            ParakeetSTT.start_session, status, _prepare_for_turn (background).
+            ModelManager.rest_small_model (background), ParakeetSTT.start_session, status, _prepare_for_turn (background).
         Needs: the turn.begin message from the shell.
         """
         await self.interrupt("new_turn", quiet=True)
@@ -404,9 +421,10 @@ class TurnOrchestrator:
         if not self.mm.ready.is_set():
             # Nothing can answer yet, so the turn ends here. It used to go on and fail on the missing
             # conversation, and that raw AttributeError replaced this message in the error bubble.
-            await self.send(P.ErrorMsg(code="models_loading", message="Models are still loading.", turn_id=t.id))
+            await self.send(P.ErrorMsg(code="models_loading", message="Clack is still starting. Try again in a moment.", turn_id=t.id))
             t.cancelled = t.finished = True
             return
+        spawn(self.mm.rest_small_model())
         if m.mode == "talk":
             if self.mm.stt:
                 # No live partials for talk turns: the shell only shows them while dictating, and each
@@ -430,6 +448,44 @@ class TurnOrchestrator:
         if t.stt is None:
             return
         await t.stt.feed(data)
+        if (t.peeks < len(PEEK_MS) and t.gen_task is None and hasattr(t.stt, "peek") and t.stt.vad.speech_ms >= PEEK_MS[t.peeks]
+                and (t.peek_task is None or t.peek_task.done()) and self.settings("actions.enabled", True)):
+            t.peeks += 1
+            t.peek_task = asyncio.create_task(self._read_ahead(t))
+
+    async def _read_ahead(self, t: Turn) -> None:
+        """While they are still speaking: do the words so far begin an order? Then the picture is not needed, and the model reads the
+        screen as text instead, so that on release only the goal is new to it. Reading the screen was most of the wait before the first
+        action. A wrong guess costs a question some of its head start and nothing else: nothing is done before the key is released.
+
+        Calls: STT peek, intent.is_order / first_step, direct.parse, ensure_act, ShellRequests.ask, engine.prefill_ahead.
+        Needs: the talk engine and a connected shell. bench/act_eval.py: the first 4 words say it for 158 of 160 orders, and for none of
+        70 questions."""
+        try:
+            words = await t.stt.peek()
+            if t.finished or t.gen_task is not None or len(words.split()) < 3 or not intent.is_order(words):
+                return
+            t.peeks = len(PEEK_MS)
+            t.metrics["order_heard_early"] = True
+            t.hold = t.hold or asyncio.Event()
+            if t.prefilling and self.conv_engine is not None and self.conv is not None:
+                await self.conv_engine.cancel(self.conv)
+            if direct.parse(words, front=t.begin.frontmost_app.name) is not None or intent.first_step(words, t.begin.window_title) is not None:
+                return  # done without a model, or on another app's screen
+            await self.ensure_act()
+            res = await self.b.requests.ask(P.ActionRequest(request_id=f"ahead_{uuid.uuid4().hex[:8]}", kind="controls", display_id=t.display_id,
+                                                            with_text=True, with_menus=True), timeout=5)
+            if not res.ok or t.finished or self.act_engine is None or not hasattr(self.act_engine, "prefill_ahead"):
+                return
+            screen = ScreenContext()
+            screen.look(res)
+            text = screen.scene()
+            await self.act_engine.rollback(self.act_conv, self.act_base)
+            await self.act_engine.prefill_ahead(self.act_conv, [TextPart(text)], after_mark=True)
+            t.ahead = (screen, text)
+            t.mark("t_screen_read_ahead")
+        except Exception:  # noqa: BLE001  (a head start only: without it the turn goes on as usual)
+            log.exception("reading the screen ahead failed")
 
     async def on_screenshot(self, m: P.TurnScreenshot) -> None:
         """turn.screenshot: ingest it in the background. Calls: _ingest_screenshot. Needs: the open turn."""
@@ -475,6 +531,10 @@ class TurnOrchestrator:
         async with self._conv_lock:
             if t.cancelled or t.skip_screen:  # dropped while waiting: the conversation may already be the next turn's
                 return
+            if t.hold is not None:  # an order was heard before the reading began
+                await t.hold.wait()
+                if t.cancelled or t.skip_screen:
+                    return
             t.prefilling = True
             try:
                 await self.conv_engine.extend(self.conv, Fragment(open_parts=parts))
@@ -674,6 +734,11 @@ class TurnOrchestrator:
         if not quiet:
             await self.status("idle")
 
+    async def drop(self) -> None:
+        """A turn that was still being spoken when the connection broke will never end: close it. Calls: _abandon."""
+        if self.turn is not None and not self.turn.finished:
+            await self._abandon(self.turn)
+
     async def on_drive_killed(self, reason: str) -> None:
         """drive.killed: the user moved the mouse or pressed Esc while Clack was doing something. Stop, and say so.
         Calls: interrupt, Brain.speak. Needs: the reply's ActLoop."""
@@ -687,12 +752,13 @@ class TurnOrchestrator:
 
     async def _abandon(self, t: Turn) -> None:
         """Cancel quietly: no reply, nothing added to history. A screenshot, crop or screen line of this
-        turn still being read is stopped (at the next 128-token chunk), so the next turn does not wait for it.
+        turn still being read is stopped (at the next chunk), so the next turn does not wait for it.
 
         Calls: engine.cancel, STT session cancel / aclose, status. Needs: nothing else.
         """
         t.cancelled = True
         t.finished = True
+        t.let_go()
         if t.actions is not None:
             t.actions.cancel()
         if t.prefilling and self.conv_engine is not None and self.conv is not None:
@@ -717,15 +783,28 @@ class TurnOrchestrator:
             pass
         except Exception as exc:  # noqa: BLE001
             log.exception("turn failed")
-            await self.send(P.ErrorMsg(code="turn_failed", message=str(exc)[:200], turn_id=t.id))
+            await self.send(P.ErrorMsg(code="turn_failed", message=self._why(exc), turn_id=t.id))
             await self.status("error", "Something went wrong")
         finally:
+            t.let_go()
             t.full_image = None  # screenshots live only for the turn
             if self.replying is t:  # an error mid-reply must not leave the turn "speaking" forever
                 self.replying = None
             # nor an error before the reply leave it open: `busy` stayed true until the next turn, holding
             # back daily summaries and agent work
             t.finished = True
+
+    @staticmethod
+    def _why(exc: Exception) -> str:
+        """An error as a sentence: what happened and what to do. The exception itself is for the log. Calls: nothing."""
+        s = str(exc).lower()
+        if "still loading" in s:
+            return "Clack's models are still loading. Try again in a moment."
+        if isinstance(exc, MemoryError) or "metal" in s or "allocat" in s or "insufficient memory" in s:
+            return "Your Mac is short of memory, so Clack couldn't answer. Close some apps and ask again."
+        if isinstance(exc, OSError) and getattr(exc, "errno", None) == 28:
+            return "Your disk is full, so Clack couldn't finish that. Free up some space and ask again."
+        return "Something went wrong inside Clack, so I couldn't answer. Please ask again."
 
     async def _transcript(self, t: Turn) -> str | None:
         """The user's words: typed text, a synthetic part-click question, or the final STT result.
@@ -773,7 +852,7 @@ class TurnOrchestrator:
             return
         is_stroke = bool(t.strokes)
         if t.mode == "talk" and (not user_text or len(user_text.split()) < 2) and not is_stroke:
-            log.info("empty or too short transcript %r, cancelling quietly", user_text)
+            log.info("empty or too short transcript (%d characters), cancelling quietly", len(user_text or ""))
             await self._abandon(t)
             return
         if t.mode == "type" and not user_text:
@@ -788,7 +867,12 @@ class TurnOrchestrator:
                 t.skip_screen = True
             else:
                 goal = self._answer_to_question(t.transcript)
-                if goal:  # they answered what the last task ended with: go on with it
+                t.direct = None if goal else await self._direct_op(t)
+                if t.cancelled:
+                    return
+                if t.direct is not None:
+                    t.actions.doing = True
+                elif goal:  # they answered what the last task ended with: go on with it
                     t.transcript, t.actions.doing = goal, True
                 else:
                     t.actions.plan(t.transcript)
@@ -804,6 +888,7 @@ class TurnOrchestrator:
                 t.metrics["screen_skipped"] = True
                 if t.prefilling and self.conv_engine is not None and self.conv is not None:
                     await self.conv_engine.cancel(self.conv)
+        t.let_go()
         if t.mode in ("talk",):
             await self.send(P.SttFinal(turn_id=t.id, text=t.transcript))
         if t.actions is not None and intent.called_off(t.transcript):
@@ -814,6 +899,9 @@ class TurnOrchestrator:
             if t.cancelled:
                 return
             await self._say_line(t, "Okay, starting fresh.")
+            return
+        if t.direct is not None:
+            await self._direct(t)
             return
         if t.actions is not None and t.actions.doing:
             await self._act(t)
@@ -928,6 +1016,8 @@ class TurnOrchestrator:
         sp.end()
         try:
             await asyncio.wait_for(done.wait(), 30)
+        except asyncio.TimeoutError:  # the line is on the screen; that its sound never ended is no error to show, as after other replies
+            pass
         finally:
             t.finished = True
             if self.replying is t:
@@ -983,18 +1073,16 @@ class TurnOrchestrator:
         """Do it, or talk about it? Sets t.actions.doing, and the goal (t.goal) when it is to be done.
         Calls: intent.route / corrected / order_part. Needs: the talk model for unclear words."""
         engine = getattr(self.mm, "engine", None)
-        hold = None
-        if not intent.quick_route(t.transcript) and t.prefilling and self.conv_engine is not None and self.conv is not None:
+        if t.hold is None and not intent.quick_route(t.transcript) and t.prefilling and self.conv_engine is not None and self.conv is not None:
             # The model decides in 0.3 s, but each of its steps would wait for a 0.7 s piece of the screenshot
             # still being read. The read stops where it is and goes on from there if this is a question.
-            hold = t.hold = asyncio.Event()
+            t.hold = asyncio.Event()
             await self.conv_engine.cancel(self.conv)
         try:
             t.actions.doing = await intent.route(t.transcript, engine("talk") if engine else None) == "do"
             t.skip_screen = t.actions.doing
         finally:
-            if hold is not None:
-                hold.set()
+            t.let_go()
         if t.actions.doing:
             before = self.last_task[1] if self.last_task and time.monotonic() - self.last_task[0] < CORRECTION_S else ""
             t.goal = intent.corrected(t.transcript, before) or intent.order_part(t.transcript)
@@ -1009,6 +1097,80 @@ class TurnOrchestrator:
         if len(text.split()) > 4 and intent.is_order(text):
             return ""
         return f"{asked[1]} (you asked: {asked[2]} They said: {text})"
+
+    async def _direct_op(self, t: Turn) -> direct.Op | None:
+        """What macOS can do itself, from the words: the answer to "which one?", "undo that", or a new command. The model is only asked to
+        copy fields out of words that name such a command and do not come apart. Calls: direct.choose / parse / unclear / fill."""
+        which, self.which = self.which, None
+        if which is not None and time.monotonic() - which[0] < ASK_ANSWER_S:
+            n = direct.choose(t.transcript, which[1].choices)
+            if n is not None:
+                return direct.Op(which[1].op.op, {**which[1].op.args, "key": n, "choices": which[1].choices})
+        op = direct.parse(t.transcript, front=t.begin.frontmost_app.name)
+        if op is not None and op.op == "undo":
+            if self.undo is None or time.monotonic() - self.undo[0] > UNDO_S:
+                return None  # nothing of Clack's to undo: the app's own Undo, on the screen
+            (_, u), self.undo = self.undo, None
+            return direct.Op("undo", {"op": u.op, "args": u.args})
+        if op is None and direct.unclear(t.transcript, t.begin.frontmost_app.name) is not None:
+            engine = getattr(self.mm, "engine", None)
+            if t.prefilling and self.conv_engine is not None and self.conv is not None:  # as in _route: not behind the screenshot
+                await self.conv_engine.cancel(self.conv)
+            op = await direct.fill(t.transcript, engine("talk") if engine else None, front=t.begin.frontmost_app.name)
+        return op
+
+    async def _direct(self, t: Turn) -> None:
+        """Do a direct action and say how it went, from what was read back. If there is no direct way after all, the act loop does it
+        on the screen. Calls: direct.run, actions.permission, _speech, send(AssistantSentence), _act, _finish. Needs: a connected shell."""
+        self.replying = t
+        t.metrics["direct"] = t.direct.op
+        done = asyncio.Event()
+        speech, n = self._speech(t, done), [0]
+
+        async def say(text: str) -> None:
+            """Speak a line. Calls: send(AssistantSentence), SpeechPipeline.say."""
+            if t.interrupted or not text:
+                return
+            t.said.append(text)
+            await self.send(P.AssistantSentence(turn_id=t.id, idx=n[0], text=text))
+            speech.say(n[0], text)
+            n[0] += 1
+
+        async def permit(risk) -> bool:
+            return await A.permission(self.b.requests, self.send, say, risk) in ("once", "always")
+
+        out = direct.Done("Sorry, something went wrong while I was doing that. Please check before asking again.")
+        try:
+            t.act_run = asyncio.create_task(direct.run(t.direct, self.b.requests.ask, permit))
+            out = await t.act_run
+        except asyncio.CancelledError:
+            if not t.interrupted:
+                raise
+        except Exception:  # noqa: BLE001
+            log.exception("direct action failed")
+        t.mark("t_direct_done")
+        if out.screen and not t.interrupted:
+            t.metrics["direct_to_screen"] = True
+            await self._act(t, speech, done, n[0])
+            return
+        await say(out.say)
+        if out.ok:
+            self.last_task = (time.monotonic(), intent.clean(t.transcript))
+            self.undo = (time.monotonic(), out.undo) if out.undo is not None else None
+            t.seen = f"Did on the Mac: {out.say}"[:400]
+        elif out.choices:
+            self.which = (time.monotonic(), out)
+        t.full_text = " ".join(t.said)
+        t.tags_log.append({"name": "DIRECT", "args": t.direct.op})
+        t.metrics.update(direct_ok=out.ok)
+        t.mark("t_gen_done")
+        if not t.interrupted:
+            speech.end()
+            try:
+                await asyncio.wait_for(done.wait(), timeout=60)
+            except asyncio.TimeoutError:
+                pass
+        await self._finish(t, None, self.mm.spec("talk"))
 
     async def _act(self, t: Turn, speech: SpeechPipeline | None = None, done: asyncio.Event | None = None,
                    idx: int = 0) -> None:
@@ -1037,11 +1199,15 @@ class TurnOrchestrator:
             n[0] += 1
 
         loop = t.act = act.ActLoop(
-            goal=t.goal or intent.clean(t.transcript) or t.transcript, requests=self.b.requests, send=self.send, say=say,
+            goal=t.goal or intent.clean(t.transcript) or t.transcript, said=intent.clean(t.transcript) if t.goal == intent.order_part(t.transcript) else t.goal, requests=self.b.requests, send=self.send, say=say,
             stopped=lambda: t.interrupted, turn_id=t.id, display_id=t.display_id, window=t.begin.window_title,
-            recent=self._last_exchange(), pointed=tuple(t.strokes[-1].bbox) if t.strokes else None)
+            routines=self._routines(), recent=self._last_exchange(), pointed=tuple(t.strokes[-1].bbox) if t.strokes else None)
         try:
             await self.ensure_act()
+            if t.peek_task is not None:
+                await t.peek_task  # reading the screen: what it has read is not read again
+            if t.ahead is not None:
+                loop.screen, loop.ahead = t.ahead
             t.act_run = asyncio.create_task(loop.run(self.act_engine, self.act_conv, self.act_base,
                                                      act.act_params(self.mm.sampling("talk"))))
             await t.act_run
@@ -1058,7 +1224,8 @@ class TurnOrchestrator:
         t.tags_log += [dict(zip(("name", "args"), x.split(":", 1))) for x in loop.trail]
         if loop.done_log:
             t.seen = f"Did on the Mac: {'; '.join(loop.done_log[-8:])}"[:400]
-        t.metrics.update(act_steps=loop.steps, act_worked=loop.worked, act_failed=loop.failed, act_model_s=loop.times)
+        t.metrics.update(act_steps=loop.steps, act_worked=loop.worked, act_failed=loop.failed, act_model_s=loop.times,
+                         **{f"act_{k}_s": round(v, 2) for k, v in loop.spent.items()})
         t.mark("t_gen_done")
         if not t.interrupted:
             speech.end()
@@ -1067,6 +1234,12 @@ class TurnOrchestrator:
             except asyncio.TimeoutError:
                 pass
         await self._finish(t, None, self.mm.spec("talk"))
+
+    def _routines(self) -> routines.Routines:
+        """What worked before, from the data folder. Calls: routines.Routines."""
+        if self.routines is None:
+            self.routines = routines.Routines(app_support_dir() / "routines.json")
+        return self.routines
 
     def _last_exchange(self) -> str:
         """The last thing said to and by Clack, short, so "that one" and "do it again" mean something to the act
@@ -1523,6 +1696,9 @@ class TurnOrchestrator:
                     self.b.memory.remember(kind, text)
                 else:
                     self.b.memory.forget(kind, text)
+            except OSError:
+                log.warning("a fact could not be saved")
+                await self.send(P.ErrorMsg(code="save_failed", message="I couldn't save that to memory. Your disk may be full.", turn_id=t.id))
             except Exception:  # noqa: BLE001
                 log.exception("memory op failed")
         if t.seen:

@@ -148,6 +148,7 @@ class GenParams:
     enable_thinking: bool = False
     urgent: bool = False  # MLX complete(): run at talk priority, alongside a reply (pointing zoom)
     answer_prefix: str = ""  # MLX: the reply starts with this text (not yielded); grounding's JSON box
+    guide: Any = None  # MLX: llm/guide.py Guide, only what it allows can be written (the act loop); used up by one call
 
     @classmethod
     def from_sampling(cls, sampling: dict[str, Any], **overrides: Any) -> "GenParams":
@@ -175,6 +176,9 @@ class GenStats:
     decode_tps: float | None = None
     vision_ms: float = 0.0
     prefill_ms: float = 0.0
+    # With a guide, at every token where only a few were allowed: how much of what the model wanted was among them (0 to 1), the
+    # chances of its first and second choice, and what was written of the action by then. For the benchmarks; not logged.
+    choices: list[tuple[float, float, float, str]] = field(default_factory=list)
 
 
 @dataclass
