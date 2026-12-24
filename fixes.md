@@ -1704,3 +1704,16 @@ The held-out apps, measured again after each of the two practice sets: 64 of 75,
 - Dates in words: "the twenty first of May" was today at 20:00, "a reminder for twenty minutes" too.
 - A dictionary request without entries emptied the dictionary (`bench/fuzz.py`: 11,000 broken messages for the local server).
 - `... | grep -q` under pipefail fails now and then: the release build stopped at random, and a development build could be signed ad-hoc, after which macOS forgets Clack's permissions.
+
+## 35. What eight hours of use showed
+
+*2026-12-24, commits cde8365 to the end of the branch. `bench/soak.py`; numbers in `docs/reports/actions-v2.md`, "Memory".*
+
+Every short test was green. Eight hours of a restless user were not:
+
+- **12 of 29 broken connections left Clack "speaking" or "thinking"** until the next question. A reply that is stopped quietly says nothing, and nobody set the state. There is one way now for a broken connection, sleep and another user, and it does not
+  throw away a question that was begun meanwhile.
+- **The brain took 11.3 GB, 12.2 at most**, where the memory benchmark with its 8 turns said 8.9. macOS kept what Clack had freed (0.8 GB), checkpoints kept old copies of the conversation, a table was in memory of which each step reads one row, and the
+  dictation model stayed for minutes next to the answers of the big one. Now 7.9 GB, 9.0 at most, in the worst case. The price is 4.5% of the writing speed.
+
+**What I would do differently.** Run the long test first. And distrust the instrument: a script that looked for a leak held on to what it looked at, and showed one that was not there.

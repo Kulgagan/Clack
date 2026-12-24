@@ -406,7 +406,7 @@ class TurnOrchestrator:
         """turn.begin: interrupt any reply, start STT with partials, prepare the conversation.
 
         Calls: interrupt, _abandon, DictationFlow.begin (dictate mode),
-            ParakeetSTT.start_session, status, _prepare_for_turn (background).
+            ModelManager.rest_small_model (background), ParakeetSTT.start_session, status, _prepare_for_turn (background).
         Needs: the turn.begin message from the shell.
         """
         await self.interrupt("new_turn", quiet=True)
@@ -424,6 +424,7 @@ class TurnOrchestrator:
             await self.send(P.ErrorMsg(code="models_loading", message="Clack is still starting. Try again in a moment.", turn_id=t.id))
             t.cancelled = t.finished = True
             return
+        spawn(self.mm.rest_small_model())
         if m.mode == "talk":
             if self.mm.stt:
                 # No live partials for talk turns: the shell only shows them while dictating, and each

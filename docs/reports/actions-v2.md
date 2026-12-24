@@ -3,7 +3,7 @@
 Branch `actions-v2`, started 2026-12-22 from `67cf757`. This file is the running record: what changed, what was measured, what
 failed, what is next. If the work stops half way, go on from "Where it stands".
 
-## Where it stands (2026-12-23)
+## Where it stands (2026-12-24)
 
 **Built and measured in simulation: parts 1 to 8 and most of part 10. Never run on a real Mac beyond six minutes: the direct actions, reading ahead, the messages, VoiceOver, sleep, the sound output, permissions taken away.
 Part 9 (other models) needs a yes for the downloads.** Would I ship it to strangers today? No: see the end of this section.
@@ -28,12 +28,12 @@ Part 9 (other models) needs a yes for the downloads.** Would I ship it to strang
 
 | Target | Wanted | Measured | |
 |---|---|---|---|
-| Known bugs that can be fixed here | 0 open | 66 found, 65 fixed; one is not fixable here (3, the test tools); recovery time below | |
-| Soak, 8 hours | no crash, hang, stuck turn | first run (a65b920): no crash, no hang, 1,019 turns, but 12 stuck after a broken connection (bug 61, fixed); second run on the fixed code: SOAK | |
+| Known bugs that can be fixed here | 0 open | 67 found, 66 fixed; one is not fixable here (3, the test tools); recovery time below | |
+| Soak, 8 hours | no crash, hang, stuck turn | first run (a65b920): no crash, no hang, 1,019 turns, but 12 stuck after a broken connection (bug 61, fixed); second run on the fixed code, 6.4 hours: none of any of them, 21 broken connections; the eight hours on the final code are still to come | **open** |
 | Each failure of part 10 caused on purpose | recovers or explains itself | the table in part 10; not on a real Mac: permissions, sleep, a frozen app | partly |
 | Back after a crash of the brain | 5 s, and told | 1.4 s without, **7.0 s with its models**; told if something was lost | **not reached**: 5.6 s of it is reading 5.6 GB of weights and warming up |
 | Clean install and upgrade, five each | all | 15 of 15 first launches and updates in separate data folders | reached with a local package; never downloaded from GitHub |
-| Memory of the brain | under 10 GB, flat | was 11.3 GB in the first soak, 12.2 at most (`memory_eval` with its 8 turns said 8.9); now 7.4 to 8.3 GB, and 8.9, at most 9.6, for someone who dictates all the time; SOAKGB in the second soak | |
+| Memory of the brain | under 10 GB, flat | was 11.3 GB in the first soak, 12.2 at most (`memory_eval` with its 8 turns said 8.9); second soak 9.0, at most 9.8, flat; now 7.9, at most 9.0, in four minutes of the worst case | reached in the short test; the eight hours are still to come |
 | Both suites ten times in a row | no failure, flake, warning | 10 of 10: 1,348 Python and 81 Swift tests, while the soak ran | reached |
 | Talking, pointing, dictation | no worse | see below | reached |
 
@@ -418,7 +418,15 @@ has not. What did carry over is what not to do: a name or title with words left 
 | Six checkpoints of 52 MB per conversation; only pinned ones and the newest were ever gone back to | 0.2 GB | four |
 | Freed GPU memory that MLX keeps | 0.3 GB | 0.1 GB, as fast in four rounds each |
 | A second copy of the same tokenizer for the dictation model | 0.2 GB | one for both; the model is loaded in 0.4 s instead of 1.5 |
-| The dictation model itself (1.1 GB) | stayed 5 minutes after the last dictation | 2 minutes |
+| The dictation model itself (1.1 GB) | stayed 5 minutes after the last dictation | leaves when a question or a task begins, or after 2 minutes |
+
+The last row came from the second soak (2c4df3f, ended after 6.4 hours because the code changed). It was flat, but in two bands: 8.1 GB without the dictation model and 9.2 with it, 9.8 at most. The model stayed for two minutes after every
+dictation, next to the answers of the 9B. It is loaded in 0.4 s while you speak, so the two need not be there together (`ModelManager.rest_small_model`). Four minutes of the worst case, a dictation every fourth event and hardly a pause:
+
+| | Median | Most | Dictated text after letting go |
+|---|---|---|---|
+| Before | 8.9 GB | 9.6 GB | 302 to 384 ms (3.1 s for the first one) |
+| Now | 7.9 GB | 9.0 GB | 325 to 410 ms (0.7 s for the first one), loaded again each time |
 
 Checked: a session with pictures, forks, rollbacks and a long task gives the same words and reads the same number of tokens as before the change; dictation has the same 1.3% wrong words; intent 69 of 69. Not done: the voice in
 16 bits would save 0.16 GB more, but it sounds slightly different (19 dB), which nobody has listened to.
@@ -495,6 +503,7 @@ Checked: a session with pictures, forks, rollbacks and a long task gives the sam
 | 64 | A second connection replaces the first, and what the first asked for waits for its timeout while the old reply goes on | only the connection in charge cleaned up, and it no longer was | the new one does it | `test_a_second_connection_ends_what_the_first_was_waiting_for` | cde8365 |
 | 65 | "Something went wrong" after a short line that was shown and said | its sound was waited for without catching the timeout, unlike the three other places | as there | `test_a_line_whose_sound_never_ends_is_no_error` | cde8365 |
 | 66 | The brain takes 11.3 GB after an hour of use, 12.2 at most | three things kept twice, see "Memory" | see "Memory" | `test_engine_memory.py` | 65dc751 |
+| 67 | 9.8 GB at most in the second soak | the dictation model stayed for two minutes after each dictation, next to the 9B's answers | it leaves when a question begins | `test_the_dictation_model_leaves_when_a_question_begins_but_never_while_it_works` | this one |
 | 53 | (tests) `test_cancelling_the_awaiting_task_stops_the_steps` fails on a busy Mac | waited by the clock | waits for the event | 18 runs, six at once | 8dff8ad |
 | 14 | A brain that hangs stays so | nothing asked it | ping, restart of the whole process family | by hand, with the app's own `BrainProcess` | part 10a |
 | 7 | A button is pressed again although the first press worked | focus moving to the clicked button counted as its effect (my own, part 2) | see "first contact" | `test_lag.py` (buttons that feel the click) | part 2b |

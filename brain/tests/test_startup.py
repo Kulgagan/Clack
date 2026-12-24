@@ -410,3 +410,36 @@ async def test_the_dictation_model_is_only_in_memory_while_used(tmp_path, monkey
     await asyncio.sleep(0.15)
     assert dropped == [small] and mm.engine("cleanup") is None and mm.engine("talk") is not None
     assert (await mm.cleanup_engine()).key == small and made == [big, small, small]
+
+
+async def test_the_dictation_model_leaves_when_a_question_begins_but_never_while_it_works(tmp_path, monkeypatch):
+    """The eight-hour soak: it stayed two minutes after every dictation, next to the answers of the big one: 9.2 instead of 8.1 GB."""
+    dropped = []
+
+    class FakeEngine:
+        def __init__(self, key):
+            self.key = key
+
+        async def load(self):
+            await asyncio.sleep(0.05)
+
+        async def unload(self):
+            dropped.append(self.key)
+
+    monkeypatch.setattr(runtime, "make_engine", lambda spec, worker: FakeEngine(spec.key))
+    monkeypatch.setattr(runtime, "SMALL_BUSY_S", 0.1)
+    mm = runtime.ModelManager(Settings(tmp_path / "settings.toml"), worker=None, status=_quiet)
+    mm._weights = lambda key, spec: asyncio.sleep(0, "somewhere")
+    small = mm.spec("cleanup").key
+    await mm.rest_small_model()  # not there: nothing to do
+    await mm.cleanup_engine()
+    t0 = time.monotonic()
+    await mm.rest_small_model()
+    assert dropped == [small] and mm.engine("cleanup") is None and time.monotonic() - t0 >= 0.05  # what it was writing is finished first
+    await mm.cleanup_engine()
+    rest = asyncio.create_task(mm.rest_small_model())
+    await asyncio.sleep(0.05)
+    await mm.cleanup_engine()  # the next dictation began meanwhile
+    await rest
+    assert dropped == [small] and mm.engine("cleanup") is not None
+    mm._small_timer.cancel()

@@ -72,6 +72,10 @@ class MM:
     def __init__(self):
         self.tts = TTS()
         self.player = Speaker()
+        self.rested = 0
+
+    async def rest_small_model(self):
+        self.rested += 1
 
     def spec(self, role):
         return type("Spec", (), {"key": "fake"})()
@@ -277,6 +281,7 @@ def test_new_chord_while_thinking_drops_the_old_turn():
     assert eng.generated == 0
     assert t.cancelled
     assert o.turn.id == "t2" and not o.turn.finished
+    assert b.models.rested == 1  # the dictation model makes room for the answer
     assert not [m for m in b.sent if isinstance(m, P.AssistantSentence)]
     assert statuses(b)[-1] == "listening"
 

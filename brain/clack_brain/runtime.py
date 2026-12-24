@@ -41,6 +41,7 @@ StatusFn = Callable[[str, str | None], Awaitable[None]]
 
 LLM_FILES = ["*.json", "*.safetensors", "*.jinja", "*.txt", "*.model"]  # what mlx_lm / mlx_vlm read from a repo
 SMALL_IDLE_S = 120.0  # the dictation model leaves memory this long after the last dictation; it is back in 0.4 s, while you speak
+SMALL_BUSY_S = 3.0  # and after its last use it may still be writing this long (dictation/cleanup.py gives up after 1.2 s)
 SPACE_MARGIN = 1024**3  # keep 1 GB free beyond the downloads themselves
 
 
@@ -131,7 +132,8 @@ class ModelManager:
 
     async def cleanup_engine(self):
         """The dictation model, loaded now if it is not in memory (0.4 s, or 2 s when macOS has to read it from the disk: dictation asks for it as you start
-        to speak), and dropped again SMALL_IDLE_S after the last use. None if it cannot be loaded: the words then go in as heard.
+        to speak), and dropped again SMALL_IDLE_S after the last use, or when a question begins (rest_small_model). None if it cannot be
+        loaded: the words then go in as heard.
         Calls: _load_engine, _drop_when_idle. Needs: its weights on disk (load_all fetched them)."""
         key = self.spec("cleanup").key
         self._small_used = time.monotonic()
@@ -142,6 +144,7 @@ class ModelManager:
                 except Exception:  # noqa: BLE001
                     log.exception("could not load %s", key)
                     return None
+                self._small_used = time.monotonic()  # it is used from now on, not from when it was asked for
         if self._on_demand(key) and (self._small_timer is None or self._small_timer.done()):
             self._small_timer = asyncio.create_task(self._drop_when_idle(key))
         return self.engines.get(key)
@@ -153,7 +156,18 @@ class ModelManager:
         async with self._small_lock:
             if time.monotonic() - self._small_used >= SMALL_IDLE_S:
                 await self._unload_model(key)
-                log.info("model %s unloaded, not used for a while", key)
+
+    async def rest_small_model(self) -> None:
+        """A question or a task begins, which is work for the big model: the dictation model leaves now and not SMALL_IDLE_S after its last
+        use, so that its 1.1 GB are not in memory next to the pictures and texts of the other. Not if a dictation begins meanwhile.
+        Calls: _unload_model. Needs: nothing; turn.py does not wait for it."""
+        key, used = self.spec("cleanup").key, self._small_used
+        if key not in self.engines or not self._on_demand(key):
+            return
+        await asyncio.sleep(max(0.0, used + SMALL_BUSY_S - time.monotonic()))
+        async with self._small_lock:
+            if self._small_used == used:
+                await self._unload_model(key)
 
     def sampling(self, role: str) -> dict:
         """Sampling for `role`, with the talk.presence_penalty setting applied if present.
@@ -415,14 +429,13 @@ class ModelManager:
             await eng.worker.run(eng.unload)  # MLX state must be freed on its own thread
         elif hasattr(eng, "unload"):
             await eng.unload()
+        log.info("model %s unloaded", key)
 
     async def free_memory(self, busy: bool) -> None:
         """macOS is short of memory: give back what is quick to get again (the dictation model unless it is in use, freed GPU
-        buffers, the last pictures). Calls: _unload_model, gpu_memory.trim, engine.forget_pictures. Needs: nothing."""
-        key = self.spec("cleanup").key
-        if self._on_demand(key) and key in self.engines and time.monotonic() - self._small_used > 10:
-            async with self._small_lock:
-                await self._unload_model(key)
+        buffers, the last pictures). Calls: rest_small_model, gpu_memory.trim, engine.forget_pictures. Needs: nothing."""
+        if time.monotonic() - self._small_used > SMALL_BUSY_S:
+            await self.rest_small_model()
         eng = self.engine("talk")
         if eng is not None and not busy and hasattr(eng, "forget_pictures"):
             await self.worker.run(eng.forget_pictures)

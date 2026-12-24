@@ -116,8 +116,8 @@ free, local, and private.
 | Speaking | [Kokoro-82M](https://huggingface.co/mlx-community/Kokoro-82M-bf16) | 0.4 GB |
 
 All four run on the Apple GPU through Apple's [MLX](https://github.com/ml-explore/mlx)
-framework, and the brain that runs them uses about 9 GB of memory while you work with it (just under 10 GB at its highest).
-The dictation model is only in memory while you dictate (1 GB more). The app itself is native Swift,
+framework, and the brain that runs them uses about 8 GB of memory while you work with it (9 GB at its highest).
+The dictation model is only in memory while you dictate (1 GB). The app itself is native Swift,
 and the "brain" that runs the models is Python. Clack sets all of it up on its own, so you
 don't need Python, Homebrew or anything else installed.
 
@@ -133,7 +133,7 @@ don't need Python, Homebrew or anything else installed.
 
 Intel Macs, Windows and Linux are not supported: the models run on MLX, which needs Apple
 Silicon. Clack was built and measured on a MacBook Air M3 with 24 GB, and that is the only Mac it
-has been tested on. Its brain takes 9 to 10 GB, so a 16 GB Mac should run it with little else open, but
+has been tested on. Its brain takes 8 to 9 GB, so a 16 GB Mac should run it with little else open, but
 nobody has checked that yet. When macOS says memory is short, Clack gives back what it can.
 
 ## Install
@@ -243,7 +243,7 @@ Every hotkey can be rebound in Home > Settings.
 | **Python 3.12, FastAPI, uv** | The brain, its local WebSocket server, and its packaging |
 | **MLX, mlx-lm, mlx-vlm, parakeet-mlx, mlx-audio** | Every model, on the Apple GPU |
 | **WebKit, rough.js, Three.js** | Hand-drawn marks, diagrams, the 3D panel and the Home UI |
-| **pytest, Swift Testing, `bench/`** | 1,340 Python tests, 81 Swift tests and 32 benchmark scripts |
+| **pytest, Swift Testing, `bench/`** | 1,362 Python tests, 81 Swift tests and 32 benchmark scripts |
 | **HyperFrames** | The launch film, rendered from HTML ([`marketing/launch-video`](marketing/launch-video)) |
 | **GitHub Actions** | Builds and publishes the app for every version tag, for the install command to fetch |
 
@@ -375,7 +375,7 @@ at once.
   start instead of redoing it: 0.02 s instead of 10 to 15 s.
 - **One GPU worker with priorities.** All model work goes through a single queue, cut into
   small pieces, so speech recognition and the voice can always jump ahead of a long read.
-- **Small in memory.** About 9 GB in use, down from 19: freed GPU memory is given back instead of kept, speech
+- **Small in memory.** About 8 GB in use, down from 19: freed GPU memory is given back instead of kept, speech
   recognition runs at 8 bits with the same words, the voice is computed in stages, the dictation model comes and goes, and
   PyTorch is not installed. `bench/memory_eval.py` measures it.
 
