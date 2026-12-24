@@ -150,11 +150,7 @@ class LaggyShell:
 
     def _frame(self, at: float) -> Frame:
         r = self._now()
-        return Frame(at, r, dict(getattr(self._page(), "ids", {})))
-
-    def _page(self):
-        """Whatever holds the ids of the last look: the world, or a Web's current page. Calls: nothing."""
-        return getattr(self.inner.w, "cur", self.inner.w)
+        return Frame(at, r, dict(getattr(self.inner.w, "ids", {})))
 
     def _changed(self) -> None:
         """The app has just changed: when each stage of that can be seen. Calls: _frame."""
@@ -350,7 +346,7 @@ class LaggyShell:
                 els, cut = self.read_ax()
         shown, ax = self.seen(), self.ax()
         self.waited.append((how, self.clock.now - t0))
-        self._page().ids = dict(ax.ids)  # the ids drive.action presses are this look's
+        self.inner.w.ids = dict(ax.ids)  # the ids drive.action presses are this look's
         out = ax.look.model_copy(update={"request_id": msg.request_id, "elements": els, "screen_text": shown.look.screen_text, "outcome": how, "cut": cut,
                                          "waited_ms": round(self.clock.now - t0), "signs": self.reacted if how else [], "moved": []})
         if msg.with_image:  # drawn as the app is now: by the time a picture is wanted, everything has long shown
@@ -398,7 +394,7 @@ class LaggyShell:
         els, _ = self.read_ax()
         ax = self.ax()
         self.waited.append(("", self.clock.now - t0))
-        self._page().ids = dict(ax.ids)
+        self.inner.w.ids = dict(ax.ids)
         return ax.look.model_copy(update={"request_id": msg.request_id, "elements": els, "screen_text": shot.look.screen_text})
 
 

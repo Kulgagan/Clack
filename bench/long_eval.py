@@ -883,6 +883,15 @@ class Web:
         self.cur = Article("New Tab", [])
         self.back: list[Page] = []
 
+    @property
+    def ids(self) -> dict[int, str]:
+        """What the last look at the page in front numbered (lag.py replaces it with what was seen then). Calls: nothing."""
+        return getattr(self.cur, "ids", {})
+
+    @ids.setter
+    def ids(self, ids: dict[int, str]) -> None:
+        self.cur.ids = ids
+
     def go(self, page):
         self.back.append(self.cur)
         self.cur = page

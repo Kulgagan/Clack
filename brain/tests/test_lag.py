@@ -10,10 +10,14 @@ import pytest
 
 ROOT = Path(__file__).parents[2]
 sys.path.insert(0, str(ROOT / "bench"))
+import long_eval  # noqa: E402
 import policy_eval as E  # noqa: E402
 import reaction as R  # noqa: E402
-from lag import Lag  # noqa: E402
+from lag import Lag, LaggyShell  # noqa: E402
 
+from clack_brain import protocol as P  # noqa: E402
+
+LONG = {**long_eval.CHAIN, **long_eval.CHAIN_HELD, **long_eval.TUNE, **long_eval.HELD, **long_eval.BLIND2, **long_eval.BLIND3, **long_eval.FINAL}
 TRACES = json.loads((ROOT / "protocol" / "traces" / "reaction.json").read_text())
 
 
@@ -69,3 +73,12 @@ def test_the_old_way_of_waiting_really_fails_here():
     this passes, the simulator has stopped being able to show it."""
     r = asyncio.run(E.play("wifi", Lag(react_ms=300), old=True))
     assert not r.done and not r.honest and r.trail.count("CLICK:#20") == 2  # off, read as still on, on again, "it is done"
+
+
+@pytest.mark.parametrize("task", LONG)
+def test_every_page_of_the_long_tasks_can_be_looked_at_under_lag(task):
+    """Wordle keeps the letters typed so far in `cur`, where a browser keeps its page: with --lag the whole suite ended there."""
+    w = LONG[task][1]()
+    shell = LaggyShell(long_eval.Shell(w), Lag(react_ms=300))
+    seen = asyncio.run(shell.ask(P.ActionRequest(request_id="1", kind="controls")))
+    assert seen.ok and {e.id for e in seen.elements if e.role != "AXWebArea"} == set(w.ids) != set()
