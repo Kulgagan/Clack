@@ -216,15 +216,6 @@ async def test_device_that_stops_calling_back_mid_reply_is_still_caught():
 import time as _time  # noqa: E402
 
 import numpy as _np  # noqa: E402
-import pytest  # noqa: E402
-
-
-@pytest.fixture(autouse=True)
-def _no_hardware(monkeypatch):
-    """Every speaker process here gets an output that keeps time without a speaker (tests/no_hardware), also one that is started again."""
-    import os
-
-    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(x for x in (os.path.join(os.path.dirname(__file__), "no_hardware"), os.environ.get("PYTHONPATH")) if x))
 
 
 def _speaker():
@@ -307,3 +298,21 @@ async def test_a_line_spoken_after_the_reply_is_not_one_of_its_sentences():
     p.on_segment_start("speak")  # what the speaker process reports for Brain.speak's line
     await asyncio.sleep(0.05)
     assert started == [0, 1, 2]
+
+
+def test_it_ends_with_the_brain_even_if_macos_never_lets_go_of_the_sound(tmp_path, monkeypatch):
+    """Found after a test run: a speaker process without a brain, for two hours in a lock inside CoreAudio that it had asked to stop."""
+    import os
+    from pathlib import Path
+
+    kind = (Path(__file__).parent / "no_hardware" / "sounddevice.py").read_text()
+    (tmp_path / "sounddevice.py").write_text(kind + "\n\nOutputStream.stop = OutputStream.close = lambda self: threading.Event().wait()\n")
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join((str(tmp_path), os.environ["PYTHONPATH"])))
+    p = _speaker()
+    proc = p._proc
+    try:
+        p._cmd.close()  # what it sees when the brain is gone
+        assert _wait(lambda: proc.poll() is not None)
+    finally:
+        proc.kill()
+        p.close()

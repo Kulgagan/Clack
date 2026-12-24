@@ -149,20 +149,19 @@ def serve(cmd, evt, sample_rate: int, blocksize: int, latency) -> None:
                 break
     except (EOFError, OSError):
         pass  # the brain is gone
-    finally:
-        stop.set()
-        try:
-            stream.stop()
-            stream.close()
-        except Exception:  # noqa: BLE001
-            pass
+    stop.set()
 
 
 def main() -> None:
-    """Subprocess entry: wrap the inherited pipe ends and serve. Calls: serve. Needs: argv from AudioPlayer."""
+    """Subprocess entry: wrap the inherited pipe ends and serve, then end at once. The stream is not stopped first: CoreAudio can lock
+    up in that (seen 2026-12-24: two hours, without a brain, the output still open), and so can what sounddevice does when Python
+    ends. There is nothing to save here, and macOS closes the output of a process that is gone.
+    Calls: serve, os._exit. Needs: argv from AudioPlayer."""
+    import os
     import sys
     from multiprocessing.connection import Connection
 
     cmd_fd, evt_fd, rate, block, latency = sys.argv[1:6]
     lat = latency if latency in ("low", "high") else float(latency)
     serve(Connection(int(cmd_fd), writable=False), Connection(int(evt_fd), readable=False), int(rate), int(block), lat)
+    os._exit(0)

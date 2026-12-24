@@ -3,7 +3,7 @@
 The tests of the speaker process used the Mac's own output. With the lid closed macOS opens it and never asks for a sample, a Mac in a data
 centre may have none, and three tests failed there for no fault of Clack's. The process, its pipes, its queue and its clock stay the real ones.
 
-Used by: tests/test_speech.py (_speaker puts this folder on the process's PYTHONPATH).
+Used by: tests/conftest.py (puts this folder on the PYTHONPATH of every process a test starts).
 """
 
 import threading
